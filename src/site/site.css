@@ -3145,143 +3145,148 @@ input:focus-visible {
   font-weight: 700;
   white-space: nowrap;
 }
+/*
+ * The plans (src/site/pricing.ts planCard): a landscape card a plan. From 1300 px all four two by
+ * two, a little wider than the page so each card keeps both its halves side by side; under it a
+ * row to swipe a card at a time, out to the screen's edges, with a button a plan under it
+ * (`.plans-nav`). Every card is built alike, so the same thing sits at the same place on each:
+ * on the left, in the plan's tone, its name, price and button; on the right, on the card's white,
+ * its limits as numbers, its games as icons, then the video and the extras, a tick for what it
+ * has and a dash and grey for what it has not. The cards are the one place on the site with a
+ * resting shadow: they are what the page sells, lifted off the ground.
+ */
 .plans {
+  /* The cards' offsetLeft is from here: the nav scrolls to them (pricing.ts planNav). */
+  position: relative;
   display: grid;
+  grid-auto-flow: column;
+  /* A card and the edge of the next, so the row says it goes on. */
+  grid-auto-columns: min(640px, 100% - 28px);
   gap: 16px;
-  margin: 0;
-  padding: 0;
+  margin: 0 calc(-1 * var(--gutter));
+  /* Room over the cards for a badge on an edge, and under them for their shadow, which the
+     scrolling row would cut. */
+  padding: 14px var(--gutter) 30px;
+  scroll-padding-inline: var(--gutter);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
   list-style: none;
 }
-@media (min-width: 720px) {
-  .plans {
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    /* Room for the violet card, which stands taller than its row (below). */
-    row-gap: 40px;
-  }
-  /* Four plans (src/site/pricing.ts sets the count): two by two, never three and one alone. */
-  .plans[data-count='4'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.plans::-webkit-scrollbar {
+  display: none;
 }
-@media (min-width: 1100px) {
-  /* Then all four in one row, a little closer, so each card keeps room for its price. */
-  .plans[data-count='4'] {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    column-gap: 12px;
-  }
-  .plans[data-count='4'] .plan {
-    --plan-pad: 24px;
-    position: relative;
-  }
-  /* The badge sits on the card's top edge, so a long name and it never share a narrow row. */
-  .plans[data-count='4'] .plan-badge {
-    position: absolute;
-    top: 0;
-    right: 20px;
-    transform: translateY(-50%);
-  }
-  .plans[data-count='4'] .tone-dark .plan-badge {
-    background: linear-gradient(135deg, #5b3fd6, #0e7fb5);
-    color: #ffffff;
-  }
+.plans > .plan {
+  scroll-snap-align: start;
 }
 @media (min-width: 1300px) {
-  /* Wide screens lend the four cards some of the gutter, so a year's price and its saving share a line. */
-  .plans[data-count='4'] {
-    margin-inline: -40px;
+  .plans {
+    /* 100vw counts a scrollbar: the 48 px leave room for one either way. */
+    --plans-width: min(1280px, 100vw - 48px);
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 18px;
+    margin-inline: calc((100% - var(--plans-width)) / 2);
+    padding: 0;
+    overflow: visible;
   }
 }
+
+/* The card: an inset panel in the plan's tone on the left, what it includes on the right; the
+   two halves wrap, panel over the rest, on a card narrower than both (a phone's). */
 .plan {
-  --plan-pad: clamp(24px, 3vw, 32px);
-  display: grid;
-  /* The top, the price, what it is billed, the line, the button, and the list taking the rest. */
-  grid-template-rows: auto auto auto auto auto 1fr;
-  gap: 12px;
-  padding: var(--plan-pad);
+  container: plan / inline-size;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  padding: 8px;
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-tile);
+  border-radius: 26px;
   background: var(--surface);
+  box-shadow:
+    0 1px 2px rgb(12 15 23 / 0.05),
+    0 24px 48px -32px rgb(12 15 23 / 0.32);
 }
-/*
- * A plan's tone (set in the admin area). Plain is the card above: the free plan, quiet. Bold is
- * the violet, the plan the page points at, the one place on the page that glows. Dark is the
- * ink stage with the two balls' colours as its ring: the top plan.
- */
-.plan.tone-bold {
-  --ink: #ffffff;
-  --muted: rgb(255 255 255 / 0.82);
-  --hairline: rgb(255 255 255 / 0.24);
-  --accent: #ffffff;
+.plan.plan-soft {
+  border-color: rgb(106 70 255 / 0.26);
+}
+/* The plan the page points at: an accent ring and a violet glow under it. */
+.plan.plan-bold {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 32px 64px -30px rgb(90 53 245 / 0.62);
+}
+/* The top plan: the two balls' colours as its ring. */
+.plan.plan-dark {
   border-color: transparent;
   background:
-    radial-gradient(120% 70% at 100% 0%, rgb(255 255 255 / 0.18), transparent 60%),
-    radial-gradient(90% 50% at 0% 100%, rgb(14 165 233 / 0.28), transparent 70%),
-    linear-gradient(165deg, #7650ff 0%, #5a35f5 55%, #4a28d8 100%);
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(135deg, var(--team-a), var(--team-b)) border-box;
+}
+
+/* ── The panel: the plan, its price, its button ───────────────────────── */
+
+.plan-id {
+  display: flex;
+  flex: 1 1 236px;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--inset);
   color: var(--ink);
-  /* A lit top edge and a violet glow under it: the one card on the page that shines. */
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.28),
-    0 32px 80px -28px rgb(90 53 245 / 0.8);
 }
-@media (min-width: 720px) {
-  /* The plan the page points at stands 14 px taller at both ends; its padding grows by as much,
-     so its name, price and button stay level with its neighbours'. */
-  .plan.tone-bold {
-    margin-block: -14px;
-    padding-block: calc(var(--plan-pad) + 14px);
-  }
-}
-/* Soft: white under a violet wash, a step up from the free plan's white and below the violet. */
-.plan.tone-soft {
-  border-color: rgb(106 70 255 / 0.28);
+.plan-id.tone-soft {
   background:
-    radial-gradient(120% 60% at 100% 0%, rgb(124 77 255 / 0.14), transparent 65%),
-    linear-gradient(180deg, rgb(124 77 255 / 0.07), rgb(124 77 255 / 0.02)),
-    var(--surface);
+    radial-gradient(120% 90% at 100% 0%, rgb(124 77 255 / 0.2), transparent 70%),
+    linear-gradient(180deg, rgb(124 77 255 / 0.1), rgb(124 77 255 / 0.05));
 }
-.tone-soft .plan-emblem {
-  background: rgb(124 77 255 / 0.1);
+.plan-id.tone-bold {
+  --ink: #ffffff;
+  --muted: rgb(255 255 255 / 0.8);
+  --hairline: rgb(255 255 255 / 0.24);
+  background:
+    radial-gradient(120% 70% at 100% 0%, rgb(255 255 255 / 0.2), transparent 60%),
+    radial-gradient(90% 60% at 0% 100%, rgb(14 165 233 / 0.3), transparent 70%),
+    linear-gradient(165deg, #7650ff 0%, #5a35f5 55%, #4a28d8 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
 }
-.plan.tone-dark {
+.plan-id.tone-dark {
   --ink: var(--stage-ink);
   --muted: var(--stage-muted);
   --hairline: var(--stage-hairline);
-  --inset: rgb(255 255 255 / 0.08);
-  border: 1.5px solid transparent;
-  /* The ink stage in the two balls' light, as the hero is: violet above, sky below. */
   background:
-    radial-gradient(90% 55% at 100% 0%, rgb(124 77 255 / 0.24), transparent 65%) padding-box,
-    radial-gradient(80% 45% at 0% 100%, rgb(14 165 233 / 0.16), transparent 65%) padding-box,
-    linear-gradient(170deg, #161b2a, #0b0e16) padding-box,
-    linear-gradient(135deg, var(--team-a), var(--team-b)) border-box;
-  color: var(--ink);
+    radial-gradient(100% 60% at 100% 0%, rgb(124 77 255 / 0.34), transparent 65%),
+    radial-gradient(90% 55% at 0% 100%, rgb(14 165 233 / 0.24), transparent 65%),
+    linear-gradient(170deg, #171c2b, #0b0e16);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
 }
 .plan-top {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
+  gap: 12px;
 }
 .plan-name {
-  margin-right: auto;
-  font-size: 1.3125rem;
+  margin: 0;
+  font-size: 1.375rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 .plan-emblem {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 40px;
+  height: 40px;
   flex: none;
-  border-radius: var(--radius-inner);
-  background: var(--inset);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--hairline);
 }
 .plan-emblem svg {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
 }
-/* On the violet, the mark sits on white, as an app's icon does. */
 .tone-bold .plan-emblem {
   background: #ffffff;
   box-shadow: 0 10px 24px -12px rgb(20 8 80 / 0.6);
@@ -3290,73 +3295,88 @@ input:focus-visible {
   background: rgb(255 255 255 / 0.06);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
 }
+/* The badge on the card's top edge, clear of the name whatever its length. */
 .plan-badge {
-  padding: 4px 11px;
+  position: absolute;
+  top: 0;
+  right: 24px;
+  translate: 0 -50%;
+  padding: 4px 10px;
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  background: linear-gradient(135deg, var(--team-a), var(--team-b));
+  box-shadow: 0 6px 16px -8px rgb(90 53 245 / 0.8);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
   line-height: 1.3;
   white-space: nowrap;
 }
-.tone-bold .plan-badge {
-  background: #ffffff;
-  color: #4a28d8;
+/* Two lines on every card, so the prices under them start level. */
+.plan-desc {
+  min-height: 2.9em;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
 }
-.tone-dark .plan-badge {
-  background: linear-gradient(135deg, rgb(124 77 255 / 0.3), rgb(14 165 233 / 0.3));
-  color: var(--ink);
+.plan-cost {
+  display: grid;
+  gap: 4px;
+  margin-top: 2px;
 }
+/* The number large and tight, its sign small at its shoulder, what it is per after it. */
 .plan-price {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  /* As tall as a price, so a plan that says "Coming soon" lines up with one that has one. */
   min-height: 2.75rem;
-  margin-top: 4px;
-  font-weight: 700;
-  font-size: 2.75rem;
-  line-height: 1;
-  letter-spacing: -0.04em;
+  margin: 0;
 }
-.plan-price small {
-  color: var(--muted);
-  font-weight: 500;
-  font-size: 1rem;
+.plan-amount {
+  display: inline-flex;
+  align-items: flex-start;
+  font-size: 2.75rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+.plan-sign {
+  margin: 0.12em 0.04em 0 0;
+  font-size: 0.45em;
+  font-weight: 600;
   letter-spacing: 0;
+}
+.plan-per {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 /* No price yet: a quiet line in the price's place, so the space reads as waiting, not empty. */
 .plan-price.soon {
   align-items: center;
   color: var(--muted);
-  font-size: 1.5rem;
+  font-size: 1.375rem;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
-/* By the year, the month's price struck through before the year's: what the year takes off, seen. */
-.plan-was {
-  align-self: center;
-  margin-right: 4px;
-  color: var(--muted);
-  font-size: 1.5rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  text-decoration-thickness: 2px;
-}
-/* What the price is billed and saves, or that it is free: one line on every card, so the buttons line up. */
-.plan-billed {
+/* By the year, the month's price struck through and what the year saves. */
+.plan-deal {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
-  min-height: 1.6em;
-  margin-top: -4px;
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 500;
+  gap: 8px;
+  min-height: 22px;
+  margin: 0;
 }
-/* What the year saves, in money: a pill in the accent, white on the violet card. */
+.plan-deal:empty {
+  display: none;
+}
+.plan-was {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration-thickness: 1.5px;
+}
 .plan-save {
   padding: 2px 9px;
   border-radius: 999px;
@@ -3366,33 +3386,416 @@ input:focus-visible {
   font-weight: 700;
   white-space: nowrap;
 }
-.plan.tone-bold .plan-save {
+.tone-bold .plan-save {
   background: #ffffff;
   color: #5a35f5;
 }
-.plan.tone-dark .plan-save {
-  background: rgb(124 77 255 / 0.28);
-  color: #d4c8ff;
+.tone-dark .plan-save {
+  background: rgb(124 77 255 / 0.32);
+  color: #d9ceff;
 }
-/* The list and, over it, the plan it builds on: "Everything in Pro, plus". */
-.plan-lists {
-  display: grid;
-  align-content: start;
-}
-.plan-plus {
-  margin-top: 10px;
-  padding-top: 22px;
-  border-top: 1px solid var(--hairline);
+.plan-billed {
+  min-height: 1.35em;
+  margin: 0;
   color: var(--muted);
   font-size: 0.8125rem;
+  line-height: 1.35;
+}
+/* The button at the panel's foot, level on cards side by side. */
+.plan-id > .btn,
+.plan-id > .current {
+  margin-top: auto;
+}
+.plan-id > .btn {
+  min-height: 46px;
+}
+.plan .current {
+  margin-bottom: 0;
+  padding: 13px 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  text-align: center;
+}
+.tone-bold .current,
+.tone-dark .current {
+  background: rgb(255 255 255 / 0.12);
+  color: var(--ink);
+}
+/* White on the violet. */
+.tone-bold .btn-primary {
+  background: #ffffff;
+  color: #4a28d8;
+}
+.tone-bold .btn-primary:hover {
+  background: rgb(255 255 255 / 0.9);
+}
+
+/* ── The right side: limits, games, video, extras ────────────────────── */
+
+.plan-body {
+  display: grid;
+  flex: 999 1 330px;
+  align-content: start;
+  gap: 12px;
+  padding: 12px 12px 8px 20px;
+}
+.plan-part {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+}
+.plan-label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.6875rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
   text-transform: uppercase;
 }
-.plan-plus + ul {
-  margin-top: 12px;
-  padding-top: 0;
-  border-top: 0;
+.plan-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.plan-stats,
+.plan-games,
+.plan-checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The limits: three tiles, the number large and what it counts under it. */
+.plan-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.plan-stat {
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  padding: 7px 11px 8px;
+  border-radius: 12px;
+  background: var(--inset);
+}
+.plan-stat b {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* A word, set smaller to fit and lowered to the numbers' baseline. */
+.plan-stat.wide b {
+  padding-top: 0.13rem;
+  font-size: 1.0625rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.plan-stat span {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+/* The games: a tile each, its icon beside its name; grey, faded and dashed where the plan does not make it. */
+.plan-games {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.plan-game {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 4px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 11px;
+  font-size: 0.71875rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.plan-game img {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 5px;
+}
+.plan-game.off {
+  border: 1px dashed var(--hairline-strong);
+  color: var(--muted);
+  font-weight: 500;
+}
+.plan-game.off img {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+/* Whether new games come to the plan first: beside the games' title, ticked or dashed as a line is. */
+.plan-first {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.plan-first.off {
+  color: var(--muted);
+  font-weight: 500;
+}
+/* Video and extras, side by side. */
+.plan-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 14px;
+}
+.plan-checks {
+  display: grid;
+  gap: 6px;
+}
+.plan-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84375rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.plan-check::before,
+.plan-first::before {
+  content: '';
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 10.5 2.6 2.5L14 7.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / 18px no-repeat,
+    var(--accent);
+}
+.plan-first::before {
+  width: 15px;
+  height: 15px;
+  background-size: 15px;
+}
+.plan-check.off {
+  color: var(--muted);
+  font-weight: 400;
+}
+.plan-check.off::before,
+.plan-first.off::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.5 10h7' stroke='%23878e9c' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
+      center / 18px no-repeat,
+    var(--inset);
+}
+.plan-first.off::before {
+  background-size: 15px;
+}
+/* The looks: a small title over the three as chips, the plan's in the accent, the others struck. */
+.plan-looks {
+  display: grid;
+  gap: 4px;
+}
+.plan-looks-label {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+.plan-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.plan-chip {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 0.71875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.plan-chip.off {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: line-through;
+}
+
+/*
+ * A phone's card, the panel over the rest. The panel packs up: the name, the line on who it is
+ * for, the price with what the year saves beside it, what is billed, the button. What the plan
+ * includes takes the card's width: the looks on one line beside their title, then the video's
+ * and the extras' lines two by two, so nothing wraps.
+ */
+@container plan (width < 566px) {
+  .plan-id {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'top top'
+      'desc desc'
+      'price deal'
+      'billed billed'
+      'action action';
+    gap: 0 12px;
+    padding: 18px;
+  }
+  .plan-cost {
+    display: contents;
+  }
+  .plan-top {
+    grid-area: top;
+  }
+  .plan-price {
+    grid-area: price;
+    min-height: 0;
+    margin-top: 14px;
+  }
+  .plan-amount {
+    font-size: 2.25rem;
+  }
+  .plan-desc {
+    grid-area: desc;
+    min-height: 0;
+    margin-top: 12px;
+  }
+  .plan-deal {
+    grid-area: deal;
+    flex-wrap: wrap;
+    align-self: center;
+    margin-top: 14px;
+  }
+  .plan-billed {
+    grid-area: billed;
+    margin-top: 6px;
+  }
+  .plan-id > .btn,
+  .plan-id > .current {
+    grid-area: action;
+    margin-top: 16px;
+  }
+  .plan-body {
+    gap: 14px;
+    padding: 18px 12px 12px;
+  }
+  .plan-stats {
+    gap: 6px;
+  }
+  .plan-stat {
+    padding-inline: 9px;
+  }
+  .plan-stat span {
+    font-size: 0.6875rem;
+  }
+  .plan-game {
+    flex-direction: column;
+    gap: 4px;
+    padding: 7px 4px 6px;
+  }
+  .plan-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plan-checks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 10px;
+  }
+  .plan-check {
+    gap: 7px;
+    font-size: 0.8125rem;
+  }
+  .plan-looks {
+    grid-column: 1 / -1;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+}
+
+/* ── Under the row to swipe: a button a plan, the one in view marked, between two arrows ── */
+
+.plans-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+@media (min-width: 1300px) {
+  .plans-nav {
+    display: none;
+  }
+}
+.plans-names {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--bg-deep);
+}
+.plans-name {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s var(--ease),
+    color 0.15s var(--ease);
+}
+.plans-name:hover {
+  color: var(--ink);
+}
+.plans-name[aria-current='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 2px 8px -4px rgb(12 15 23 / 0.3);
+}
+.plans-arrow {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+.plans-arrow svg {
+  width: 18px;
+  height: 18px;
+}
+.plans-arrow.back svg {
+  rotate: 180deg;
+}
+.plans-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+/* On a phone the four names fill the width; swiping and the names do what the arrows would. */
+@media (max-width: 519px) {
+  .plans-arrow {
+    display: none;
+  }
+  .plans-name {
+    padding: 0 11px;
+  }
 }
 .plans-more {
   margin-top: 22px;
@@ -3481,80 +3884,8 @@ input:focus-visible {
       center / 20px no-repeat,
     var(--inset);
 }
-.plan-desc {
-  color: var(--muted);
-}
-@media (min-width: 720px) {
-  /* Two lines on every card side by side, so the buttons under them line up. */
-  .plan-desc {
-    min-height: 3.2em;
-  }
-}
-.plan ul {
-  display: grid;
-  align-content: start;
-  gap: 11px;
-  margin: 10px 0 0;
-  padding: 22px 0 0;
-  border-top: 1px solid var(--hairline);
-  list-style: none;
-}
-.plan li {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
-  gap: 10px;
-  font-size: 0.9688rem;
-}
-/* A tick for what is in it, a dash for what is not. */
-.plan li::before {
-  content: '';
-  width: 20px;
-  height: 20px;
-  margin-top: 1px;
-  border-radius: 50%;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 10.5 2.6 2.5L14 7.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-      center / 20px no-repeat,
-    var(--accent);
-}
-.plan li.no {
-  color: var(--muted);
-}
-.plan li.no::before {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.5 10h7' stroke='%23878e9c' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
-      center / 20px no-repeat,
-    var(--inset);
-}
-/* On the violet, the tick turns over: a white disc with a violet check. */
-.tone-bold li::before {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 10.5 2.6 2.5L14 7.5' fill='none' stroke='%235a35f5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-      center / 20px no-repeat,
-    #ffffff;
-}
-.tone-bold li.no::before {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.5 10h7' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
-      center / 20px no-repeat,
-    rgb(255 255 255 / 0.16);
-}
-.tone-dark li::before {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 10.5 2.6 2.5L14 7.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-      center / 20px no-repeat,
-    linear-gradient(135deg, var(--team-a), var(--team-b));
-}
-/* Buttons on the coloured cards: white on the violet, and a waiting one that still reads. */
-.tone-bold .btn-primary {
-  background: #ffffff;
-  color: #4a28d8;
-}
-.tone-bold .btn-primary:hover {
-  background: rgb(255 255 255 / 0.9);
-}
-/* On the ink stage too (the hero's and the close's "Coming soon" while sign-ups are closed): the
-   page's light inset would make a disabled button a white pill with grey on it. */
+/* On the coloured panels and the ink stage (the hero's and the close's "Coming soon" while sign-ups
+   are closed): the page's light inset would make a disabled button a white pill with grey on it. */
 .tone-bold .btn:disabled,
 .tone-dark .btn:disabled,
 .stage .btn:disabled {
@@ -3562,24 +3893,8 @@ input:focus-visible {
   border-color: rgb(255 255 255 / 0.18);
   color: rgb(255 255 255 / 0.85);
 }
-/* `.plan` too, to outweigh `.plan .current` below: without it the violet card's "Your plan" was white on the light inset. */
-.plan.tone-bold .current,
-.plan.tone-dark .current {
-  background: rgb(255 255 255 / 0.12);
-  color: var(--ink);
-}
-.plan .current {
-  padding: 13px 0;
-  border-radius: 999px;
-  background: var(--inset);
-  color: var(--muted);
-  font-weight: 600;
-  font-size: 0.9375rem;
-  text-align: center;
-}
 .plans-note {
-  /* Clear of the violet card, which reaches 14 px below its row. */
-  margin-top: 32px;
+  margin-top: 24px;
   color: var(--muted);
   font-size: 0.9375rem;
 }
@@ -4386,7 +4701,6 @@ input:focus-visible {
       animation-range: cover 15svh cover min(50svh, 640px);
     }
     .fcard,
-    .plans > .plan,
     .faq details,
     .moments figure,
     .gp-choices > li,
@@ -4399,12 +4713,34 @@ input:focus-visible {
       animation-range: cover 15svh cover min(50svh, 640px);
     }
     /* Side by side, each a step (4svh) behind the one before it. */
-    .fbento > .fcard:nth-child(3),
-    .plans > .plan:nth-child(2) {
+    .fbento > .fcard:nth-child(3) {
       animation-range: cover 19svh cover min(54svh, 676px);
     }
-    .plans > .plan:nth-child(3) {
-      animation-range: cover 23svh cover min(58svh, 712px);
+    /*
+     * The plans: two by two, each card as it arrives, the right one a step behind; in the row to
+     * swipe, the row as one, since a card's view() would measure against the row, which scrolls
+     * only sideways (the ⚠️ above).
+     */
+    @media (min-width: 1300px) {
+      .plans > .plan {
+        animation-name: rise-scale;
+        animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+        animation-fill-mode: both;
+        animation-timeline: view();
+        animation-range: cover 15svh cover min(50svh, 640px);
+      }
+      .plans > .plan:nth-child(even) {
+        animation-range: cover 19svh cover min(54svh, 676px);
+      }
+    }
+    @media (max-width: 1299px) {
+      .plans {
+        animation-name: rise;
+        animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+        animation-fill-mode: both;
+        animation-timeline: view();
+        animation-range: cover 15svh cover min(50svh, 640px);
+      }
     }
     .faq details:nth-child(2) {
       animation-range: cover 16svh cover min(51svh, 649px);

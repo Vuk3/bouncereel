@@ -1,5 +1,5 @@
 import type { AccountResponse, PlanTone, PlansResponse, Price, PublicPlan } from '../../shared/api.ts';
-import { GAME_LABELS, GAMES, LOOK_LABELS, LOOKS, describeFeatures, gameAllowed, gamePlans, soundAllowed, type Features, type Game } from '../../shared/features.ts';
+import { GAME_LABELS, GAMES, LOOK_LABELS, LOOKS, gameAllowed, gamePlans, soundAllowed, type Features, type Game } from '../../shared/features.ts';
 import { SIGNUPS_OPEN } from '../../shared/site.ts';
 import { api } from '../api.ts';
 import { superadminView } from '../ui/preview.ts';
@@ -104,81 +104,88 @@ function joinWords(words: string[]): string {
   return words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
 
-/**
- * What a plan adds to the one under it, for its card's list after "Everything in Pro, plus": its
- * other games, more videos, longer ones, the looks, powers, no watermark, the narrator, the follow
- * button, picking the winner, words of your own, a bigger library. Only what it does better.
- */
-export function planGains(below: Features, f: Features): string[] {
-  const out: string[] = [];
-  const had = GAMES.filter((g) => gameAllowed(below, g));
-  const added = GAMES.filter((g) => gameAllowed(f, g) && !had.includes(g)).map((g) => GAME_LABELS[g]);
-  if (f.allGames && !below.allGames) out.push(added.length ? `${joinWords(added)}, and every new game first` : 'Every new game, the day it comes out');
-  else if (added.length) out.push(joinWords(added));
-  const more = (x: number | null, y: number | null) => (y === null ? x !== null : x !== null && y > x);
-  if (more(below.perDay, f.perDay)) out.push(f.perDay === null ? 'Unlimited videos' : `${f.perDay} videos a day`);
-  if (f.maxSeconds > below.maxSeconds) out.push(`Videos up to ${f.maxSeconds} seconds`);
-  if (f.looks.length > below.looks.length) out.push(f.looks.length === LOOKS.length ? 'All three looks' : `The ${joinWords(f.looks.map((l) => LOOK_LABELS[l].toLowerCase()))} looks`);
-  if (f.powers && !below.powers) out.push('Powers: balls that speed up, grow or split');
-  if (!f.watermark && below.watermark) out.push('No watermark');
-  if (soundAllowed(f, 'narrator') && !soundAllowed(below, 'narrator')) out.push('A narrator: the opening and the winner');
-  if (f.follow && !below.follow) out.push('A follow button that asks viewers to follow you');
-  if (f.chooseWinner && !below.chooseWinner) out.push('Pick who wins');
-  if (f.customText && !below.customText) out.push('Your own words: the question, the narrator, the last line');
-  if (more(below.library, f.library)) out.push(f.library === null ? 'Every video kept in your library' : `${f.library} videos kept in your library`);
-  return out;
+/** A price's currency sign and number apart, so the card sets the number large and the sign small: "$" and "4". */
+function moneyParts(price: Price, amount: number): { sign: string; number: string } {
+  const parts = new Intl.NumberFormat('en', { style: 'currency', currency: price.currency, minimumFractionDigits: amount % 100 ? 2 : 0 }).formatToParts(amount / 100);
+  // A sign after the number (some currencies) stays in it, whole.
+  if (parts[0]?.type !== 'currency') return { sign: '', number: parts.map((p) => p.value).join('') };
+  return { sign: parts[0].value, number: parts.slice(1).map((p) => p.value).join('').trim() };
 }
 
+/** A line of a card's lists: a tick when the plan has it, a dash and grey words when not (said to a screen reader too). */
+function planCheck(text: string, has: boolean): HTMLLIElement {
+  const row = el('li', has ? 'plan-check' : 'plan-check off', text);
+  if (!has) row.append(el('span', 'sr-only', ' (not included)'));
+  return row;
+}
+
+/** A limit as a tile: the number large, what it counts under it. A word ("No limit") is set smaller, so it fits the tile. */
+function planStat(value: string, label: string): HTMLLIElement {
+  const tile = el('li', value.length > 4 ? 'plan-stat wide' : 'plan-stat');
+  tile.append(el('b', '', value), el('span', '', label));
+  return tile;
+}
+
+/** One part of a card's right side under its short title: "Limits", "Video", "Extras". */
+function planPart(title: string | HTMLElement, list: HTMLElement): HTMLDivElement {
+  const part = el('div', 'plan-part');
+  part.append(typeof title === 'string' ? el('p', 'plan-label', title) : title, list);
+  return part;
+}
+
+/**
+ * A plan as a landscape card, built the same way for every plan so the same thing sits at the same
+ * place on each. On the left, in the plan's tone: its name, who it is for, its price and its
+ * button. On the right, alike on every card: its three limits as numbers, its games as their
+ * icons (grey and locked where it does not make them), what the video can be and the studio's
+ * extras, a tick for what it has and a dash for what it has not. Nothing is behind a tooltip.
+ */
 function planCard(
   plan: PublicPlan,
-  below: PublicPlan | null,
   data: PlansResponse,
   current: number | null,
   member: boolean,
   heading: 'h2' | 'h3',
   period: Period,
 ): HTMLLIElement {
-  // The plan's tone, set in the admin area: plain, bold (the violet, the plan the page points at) or dark (site.css).
-  const li = el('li', plan.tone === 'plain' ? 'plan' : `plan tone-${plan.tone}`);
+  const f = plan.features;
+  const li = el('li', `plan plan-${plan.tone}`);
+  const panel = el('div', `plan-id tone-${plan.tone}`);
+
+  const top = el('div', 'plan-top');
+  top.append(planEmblem(plan.tone), el(heading, 'plan-name', plan.name));
+  // The badge sits in the card's top corner (site.css), after the name for a screen reader.
+  if (plan.badge) top.append(el('span', 'plan-badge', plan.badge));
+
+  // The price: the number large with its sign small and what it is per; by the year, the month's
+  // price struck through and what the year saves; then what is billed, or that it is free.
+  const cost = el('div', 'plan-cost');
   const price = el('p', 'plan-price');
-  // Under the price, always there so the cards' buttons line up: what it is billed and saves, or a space.
-  const billed = el('p', 'plan-billed', '\u00a0');
+  const deal = el('p', 'plan-deal');
+  const billed = el('p', 'plan-billed');
   if (plan.price) {
-    const lines = priceLines(plan.price, period);
+    const p = plan.price;
+    const lines = priceLines(p, period);
+    const byYear = p.yearly !== null && p.interval === 'month' && period === 'year';
+    const { sign, number } = moneyParts(p, byYear ? Math.round(p.yearly! / 12) : p.amount);
+    const amount = el('span', 'plan-amount');
+    if (sign) amount.append(el('span', 'plan-sign', sign));
+    amount.append(number);
+    price.append(amount);
+    if (lines.per) price.append(el('span', 'plan-per', lines.per));
     if (lines.was) {
       const was = el('s', 'plan-was', lines.was);
       was.setAttribute('aria-label', `was ${lines.was}`);
-      price.append(was);
+      deal.append(was);
     }
-    price.append(lines.amount);
-    if (lines.per) price.append(el('small', '', lines.per));
-    if (lines.note) {
-      billed.textContent = lines.note;
-      if (lines.save) billed.append(' ', el('span', 'plan-save', lines.save));
-    } else if (plan.price.amount === 0) billed.textContent = 'Free, no card needed';
+    if (lines.save) deal.append(el('span', 'plan-save', lines.save));
+    billed.textContent = lines.note ?? (p.amount === 0 ? 'Free, no card needed' : '');
   } else {
     price.classList.add('soon');
     price.textContent = 'Coming soon';
   }
-  // The free plan lists what it makes and its watermark; each plan above it what it adds to the one under it.
-  const list = el('ul');
-  list.setAttribute('aria-label', `What ${plan.name} includes`);
-  const gains = below ? planGains(below.features, plan.features) : [];
-  if (below && gains.length) {
-    for (const gain of gains) list.append(el('li', '', gain));
-  } else {
-    // Its games (a tick: they are what it makes), what it includes, and its watermark.
-    describeFeatures(plan.features).forEach((feature, i) => {
-      if (i === 0 || feature.included || feature.text.includes('watermark')) list.append(el('li', i === 0 || feature.included ? '' : 'no', feature.text));
-    });
-  }
-  const plus = below && gains.length ? el('p', 'plan-plus', `Everything in ${below.name}, plus`) : null;
-  const top = el('div', 'plan-top');
-  top.append(planEmblem(plan.tone), el(heading, 'plan-name', plan.name));
-  if (plan.badge) top.append(el('span', 'plan-badge', plan.badge));
+  cost.append(price, deal, billed);
 
-  // The action sits under the price and the line, above the list: at the same height on every
-  // card, and on a phone before a screen of ticks.
   let action: HTMLElement;
   if (current === plan.id) {
     action = el('p', 'current', 'Your plan');
@@ -201,11 +208,112 @@ function planCard(
     upgrade.disabled = !data.billing;
     action = upgrade;
   }
-  const lists = el('div', 'plan-lists');
-  if (plus) lists.append(plus);
-  lists.append(list);
-  li.append(top, price, billed, el('p', 'plan-desc', plan.description), action, lists);
+  panel.append(top, el('p', 'plan-desc', plan.description), cost, action);
+
+  const stats = el('ul', 'plan-stats');
+  stats.append(
+    planStat(f.perDay === null ? 'No limit' : String(f.perDay), f.perDay === 1 ? 'video a day' : 'videos a day'),
+    planStat(`${f.maxSeconds} s`, 'longest video'),
+    planStat(f.library === null ? 'All' : String(f.library), 'videos kept'),
+  );
+
+  // The games as their icons, in colour where the plan makes them; over them, whether new games come first.
+  const games = el('ul', 'plan-games');
+  for (const game of GAMES) {
+    const has = gameAllowed(f, game);
+    const tile = el('li', has ? 'plan-game' : 'plan-game off');
+    tile.append(Object.assign(document.createElement('img'), { src: `/games/${game}.svg`, alt: '', width: 28, height: 28, loading: 'lazy' }), el('span', '', GAME_LABELS[game]));
+    if (!has) tile.append(el('span', 'sr-only', ' (not included)'));
+    games.append(tile);
+  }
+  const gamesHead = el('div', 'plan-label-row');
+  const first = el('span', f.allGames ? 'plan-first' : 'plan-first off', 'Every new game, first');
+  if (!f.allGames) first.append(el('span', 'sr-only', ' (not included)'));
+  gamesHead.append(el('p', 'plan-label', 'Games'), first);
+
+  // The looks as chips, the plan's in the accent and the others struck through.
+  const looks = el('li', 'plan-looks');
+  const chips = el('span', 'plan-chips');
+  for (const look of LOOKS) {
+    const chip = el('span', f.looks.includes(look) ? 'plan-chip' : 'plan-chip off', LOOK_LABELS[look]);
+    if (!f.looks.includes(look)) chip.append(el('span', 'sr-only', ' (not included)'));
+    chips.append(chip);
+  }
+  looks.append(el('span', 'plan-looks-label', 'Looks'), chips);
+  const video = el('ul', 'plan-checks');
+  video.append(
+    looks,
+    planCheck('Music or silent', soundAllowed(f, 'music') || soundAllowed(f, 'silent')),
+    planCheck('Narrator', soundAllowed(f, 'narrator')),
+    planCheck(f.watermark ? 'Small watermark' : 'No watermark', !f.watermark),
+  );
+  const extras = el('ul', 'plan-checks');
+  extras.append(planCheck('Powers', f.powers), planCheck('Follow button', f.follow), planCheck('Pick who wins', f.chooseWinner), planCheck('Your own words', f.customText));
+  const columns = el('div', 'plan-columns');
+  columns.append(planPart('Video', video), planPart('Extras', extras));
+
+  const body = el('div', 'plan-body');
+  body.append(planPart('Limits', stats), planPart(gamesHead, games), columns);
+  li.append(panel, body);
   return li;
+}
+
+const ARROW = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>';
+
+/**
+ * Under 1300 px the cards are a row to swipe a card at a time (site.css). Under it, a button a
+ * plan that brings its card into view, the one in view marked, between a back and a next arrow.
+ * Built once: the cards it moves to are the list's children, whichever period drew them.
+ */
+function planNav(list: HTMLElement, plans: PublicPlan[]): { nav: HTMLElement; mark: () => void } {
+  const nav = el('div', 'plans-nav');
+  nav.setAttribute('role', 'group');
+  nav.setAttribute('aria-label', 'Plans');
+  const cards = () => [...list.children] as HTMLElement[];
+  // Where a card starts, as the list's scroll position: the list's padding is its scroll padding.
+  const start = (card: HTMLElement) => card.offsetLeft - (parseFloat(getComputedStyle(list).scrollPaddingInlineStart) || 0);
+  const go = (i: number) => {
+    const card = cards()[Math.max(0, Math.min(i, list.children.length - 1))];
+    if (card) list.scrollTo({ left: start(card), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+  let at = 0;
+  const arrow = (label: string, step: number) => {
+    const button = el('button', step < 0 ? 'plans-arrow back' : 'plans-arrow');
+    button.type = 'button';
+    button.setAttribute('aria-label', label);
+    button.innerHTML = ARROW;
+    button.addEventListener('click', () => go(at + step));
+    return button;
+  };
+  const back = arrow('Previous plan', -1);
+  const next = arrow('Next plan', 1);
+  const names = el('div', 'plans-names');
+  const buttons = plans.map((plan, i) => {
+    const button = el('button', 'plans-name', plan.name);
+    button.type = 'button';
+    button.addEventListener('click', () => go(i));
+    return button;
+  });
+  names.append(...buttons);
+  nav.append(back, names, next);
+
+  // The card in view is the one whose start is nearest the list's; at the end of the row, the last.
+  const mark = () => {
+    const all = cards();
+    if (!all.length) return;
+    const x = list.scrollLeft;
+    at = all.reduce((best, card, i) => (Math.abs(start(card) - x) < Math.abs(start(all[best]) - x) ? i : best), 0);
+    if (x > 0 && x >= list.scrollWidth - list.clientWidth - 2) at = all.length - 1;
+    buttons.forEach((button, i) => (i === at ? button.setAttribute('aria-current', 'true') : button.removeAttribute('aria-current')));
+    back.disabled = at === 0;
+    next.disabled = at === all.length - 1;
+  };
+  let frame = 0;
+  list.addEventListener('scroll', () => {
+    if (!frame) frame = requestAnimationFrame(() => ((frame = 0), mark()));
+  }, { passive: true });
+  addEventListener('resize', mark, { passive: true });
+  return { nav, mark };
 }
 
 /**
@@ -251,13 +359,15 @@ export async function renderPlans(): Promise<PlansResponse | null> {
     // A plan's name is one level under the heading above the list: h2 on /pricing, h3 in the home page's section.
     const heading = list.dataset.heading === 'h2' ? 'h2' : 'h3';
     const compare = document.querySelector<HTMLElement>('#plans-compare');
-    // How many cards there are, for the grid: four go two by two, then in one row on a wide screen (site.css).
-    list.dataset.count = String(data.plans.length);
     const draw = (period: Period) => {
-      list.replaceChildren(...data.plans.map((plan, i) => planCard(plan, i ? data.plans[i - 1] : null, data, current, account !== null, heading, period)));
+      list.replaceChildren(...data.plans.map((plan) => planCard(plan, data, current, account !== null, heading, period)));
       if (compare) compare.replaceChildren(compareTable(data.plans, period));
     };
     draw('year');
+    // The row to swipe under 1300 px gets its buttons under it (planNav), once.
+    const { nav, mark } = planNav(list, data.plans);
+    list.after(nav);
+    mark();
     // The switch over the cards, once a plan is sold by the year: Yearly first, with what it saves at most.
     const switcher = document.querySelector<HTMLElement>('#plans-period');
     const best = Math.max(0, ...data.plans.map((p) => (p.price ? yearSaving(p.price) : 0)));
@@ -266,7 +376,10 @@ export async function renderPlans(): Promise<PlansResponse | null> {
       const save = switcher.querySelector<HTMLElement>('.plans-save');
       if (save) save.textContent = `Save up to ${best}%`;
       for (const input of switcher.querySelectorAll<HTMLInputElement>('input[name="plans-period"]')) {
-        input.addEventListener('change', () => draw(input.value as Period));
+        input.addEventListener('change', () => {
+          draw(input.value as Period);
+          mark();
+        });
       }
     }
     const note = document.querySelector<HTMLElement>('#plans-note');

@@ -417,31 +417,49 @@ kits drawn in colours, never crests or photos. Check a claim against [recording 
 page always says what the studio and the server enforce. **By the year first**: over the cards, on
 /pricing and on the home page, a switch (`#plans-period`, the studio's segments) of Yearly, with
 what it saves at most ("Save up to 22%"), and Monthly, shown once a plan is sold by the year. By
-the year a card strikes the month's price through beside the year's as a month, and says under it
-what is billed once a year and what that saves in money ("~~$9~~ $7 / month", "$84 billed once a
-year" and a "Save $24" pill; `priceLines`, `yearSaving`); by the month, the month's price and what
-the year would make it ("$9 / month", "or $7 a month, billed yearly"); the free plan "$0" and
-"Free, no card needed". The line is on every card, so the buttons line up. **A card lists what
-its plan adds**: the free plan what it makes (its games, its limits, its watermark), each plan
-above it "Everything in Free, plus" and only what it does better than the one under it
-(`planGains`). **Compare the plans** (on /pricing, `#compare`, `compareTable`) is every plan
+the year a card gives the year's price as a month, the month's struck through under it with what
+the year saves in money, and what is billed once a year ("$7 / month", "~~$9~~ Save $24", "$84
+billed once a year"; `priceLines`, `yearSaving`); by the month, the month's price and what the
+year would make it ("$9 / month", "or $7 a month, billed yearly"); the free plan "$0" and "Free,
+no card needed". **A card shows everything its plan has and has not**, the same parts in the same
+places on every card, so the cards compare at a glance. **Compare the plans** (on /pricing, `#compare`, `compareTable`) is every plan
 side by side, a row a thing a plan decides, ticks and dashes for what is one or the other, its
 first column fixed while a phone scrolls; the home page links to it under its cards. Nothing can
 be bought yet: sign-ups and payments stay off, every button says Coming soon. **Each card has its plan's tone**
 (set in the admin area, [accounts and billing](./accounts-and-billing.md#6-plans-and-features)),
-and the tone brings the card's drawing (`planEmblem` in
+and the tone colours the card's panel and brings its drawing (`planEmblem` in
 [src/site/pricing.ts](../src/site/pricing.ts)), so the plans climb as a race does:
 
-- `plain`, for the free plan: a quiet white card, an outline button, a ball on its first layer;
-- `bold`, the plan the page points at: the violet card in a violet glow, a white button, the
-  BounceReel mark on a white tile; on a wide screen it stands 14 px taller at both ends, its
-  contents level with its neighbours';
-- `dark`, the top plan: the ink stage in the two balls' light, with their colours as its ring,
-  and the winner's trophy.
+- `plain`, for the free plan: a quiet grey panel, an outline button, a ball on its first layer;
+- `soft`: a violet wash, the ball cracking its layer;
+- `bold`, the plan the page points at: the violet panel, a white button, the BounceReel mark on a
+  white tile, and the card ringed in the accent over a violet glow;
+- `dark`, the top plan: the ink stage in the two balls' light, the winner's trophy, and the
+  balls' colours as the card's ring.
 
-A card reads top to bottom: the drawing, the name and the badge ("Recommended", "Every game"),
-the price, one line on who the plan is for, **the button**, then what it includes. The button
-comes before the list, so it is level on every card and, on a phone, before a screen of ticks.
+**A card is landscape** (`planCard`): on the left, an inset panel in the plan's tone with the
+drawing and the name, one line on who the plan is for (two lines' room, so prices side by side
+start level), the price (the number large with its sign small, "/ month" after it), the deal and
+what is billed, and **the button** at the panel's foot, level on cards side by side. On the right,
+on the card's white and alike on every card: **Limits**, three tiles with the number large (videos
+a day, the longest video, videos kept; "No limit", "All"); **Games**, a tile each with its icon,
+grey, faded and dashed where the plan does not make it, and "Every new game, first" ticked or
+dashed beside the title; then **Video** (the looks as chips, the plan's in the accent and the
+others struck through; music or silent; the narrator; the watermark) and **Extras** (powers, the
+follow button, picking who wins, your own words), a tick for what the plan has and a dash and grey
+for what it has not. Nothing is behind a tooltip; a screen reader hears "(not included)". The
+badge ("Everything") sits on the card's top edge. The cards are the one tile on the site with a
+resting shadow: they are what the page sells.
+
+**From 1300 px the four are two by two**, a little wider than the page (up to 1280 px), each
+about 630 × 340. **Under 1300 px they are a row to swipe** a card at a time, out to the screen's
+edges with the next card's edge in view, and under it a button a plan (the one in view marked)
+between a back and a next arrow (`planNav`; the arrows go under 520 px, where the names fill the
+width). A card narrower than both its halves (a phone's) puts the panel over the rest
+(`flex-wrap`), and a container query (`@container plan`) packs it: the price under the
+description with the deal beside it, the looks on one line beside their title, the video's and
+the extras' lines two by two. Two by two each card rises in as it arrives; the row to swipe
+rises as one, since a card's `view()` would measure against the row.
 A plan without a price says "Coming soon" in the price's place, quieter than a price. The
 default plan's button is Start free (or Open studio); every other one reads "Upgrades open
 soon", disabled, while billing is off. A signed-in visitor sees "Your plan" on theirs; a
@@ -649,3 +667,4 @@ used for.
 - 2026-11-24 - the plan cards strike the month's price through by the year and say what the year saves in money; each lists what it adds to the plan under it ("Everything in Free, plus"); Compare the plans, a table of every plan, on /pricing and linked from the home page.
 - 2026-12-05 - a superadmin's plan preview on the public site: the head draws its frame from `br_preview`, chrome.ts adds its tab (at the bottom edge, clear of the header's links), the pricing page marks the previewed plan "Your plan"; "Your plan" on the violet card reads again (it was white on the light inset).
 - 2026-12-05 - Rookie on the site: four plan cards (two by two, one row from 1100 px), its `soft` card and drawing (the ball cracking its layer), "Every paid plan" for a game on every paid plan, the pricing page's questions and description, the home page's and Ball Race's words on the plans.
+- 2026-12-05 - the plan cards remade as landscape cards: a panel in the plan's tone (name, price, button) beside everything the plan has and has not (limits as numbers, games as icons, the video and the extras with ticks and dashes); two by two from 1300 px, a row to swipe with a button a plan under it below that; a packed phone layout; the badge on the card's edge; `planGains` gone.
