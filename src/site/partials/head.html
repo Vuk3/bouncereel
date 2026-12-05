@@ -30,6 +30,8 @@
       // Before first paint: a saved dark theme (src/ui/theme.ts; light is the default), and
       // whether this browser has a session, from the hint cookie the Worker sets beside the
       // session (worker/auth/session.ts). A hint only: it swaps "Sign in" for "Open studio".
+      // With it, a superadmin's plan preview: the frame in its card tone's colour (src/ui/preview.css),
+      // which src/site/chrome.ts checks with the server and gives its tab.
       try {
         if (localStorage.getItem('bouncereel:theme') === 'dark') {
           document.documentElement.dataset.theme = 'dark';
@@ -37,6 +39,10 @@
           bar.content = bar.dataset.dark;
         }
       } catch {}
-      if (/(?:^|;\s*)br_hint=1/.test(document.cookie)) document.documentElement.dataset.member = '';
+      if (/(?:^|;\s*)br_hint=1/.test(document.cookie)) {
+        document.documentElement.dataset.member = '';
+        const preview = /(?:^|;\s*)br_preview=\d+\.([a-z]+)/.exec(document.cookie);
+        if (preview) document.documentElement.dataset.preview = preview[1];
+      }
     </script>
     <link rel="stylesheet" href="/src/site/site.css" />

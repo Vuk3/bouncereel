@@ -230,7 +230,8 @@ address, redirects here. It shows the signed-in account's videos only.
   ([sound and narration](./sound-and-narration.md) §3). One recorded on a plan the account no longer has
   opens all the same; Record says what the plan lacks.
 - **A superadmin's texts for posting**, in the drawer's last section and behind **Paste texts**
-  (other accounts see none of it, and the route is under `/api/admin`):
+  (other accounts see none of it, nor a superadmin previewing a plan
+  ([accounts-and-billing](./accounts-and-billing.md#previewing-a-plan)), and the route is under `/api/admin`):
   - **Copy what it is about** puts what the video is on the clipboard, the same text the sheet
     after a take shows a superadmin (`postPrompt` in [library.ts](../src/library.ts)): the balls,
     the winner and margin, the look, the question on the first frame, the file and the library
@@ -316,3 +317,4 @@ every club and player played and won). A fourth game adds its own the same way.
 - 2026-11-12 - an Arena Clash thumbnail shows its game's icon whole, over its corner like a race's: the thumbnail is `.thumb.clash`, since the studio card's `.battle` (overflow: hidden) clipped it.
 - 2026-11-14 - each platform's texts in the drawer in its own colours: YouTube a red tint, TikTok black with cyan and pink, Instagram its gradient.
 - 2026-11-23 - Goal Rush in the library: `game` `goal-rush`, its `match_result` column (0012), `MatchSummary` in the list, checked on save; the Videos page's line, winner, kit thumbnail and totals; its text for posts (`BounceReel goal rush:`).
+- 2026-12-05 - a superadmin previewing a plan sees the Videos page as an account on it: its limits, no texts for posting.

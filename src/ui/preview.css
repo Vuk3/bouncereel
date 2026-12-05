@@ -1,0 +1,326 @@
+/*
+ * A superadmin's plan preview (src/ui/preview.ts): a frame round the whole window in a colour for
+ * the plan's card tone, and a tab growing out of its top edge with the plan's name, a menu of the
+ * plans and Exit. While there is no preview the same tab, in slate and without a frame, is the way
+ * into one. <html data-preview="<tone>"> colours them: the heads set it from the preview cookie
+ * before first paint, preview.ts corrects it once the account is known.
+ *
+ * Imported first by src/style.css (the studio and the console pages) and src/site/site.css (the
+ * public site), so its rules come before theirs: they are written under :root to outweigh the
+ * sheets' own buttons and paragraphs.
+ *
+ * Green for the plain card (the free plan), the site's violet for the bold one (the plan the
+ * pricing page points at), orange for the dark one (the top plan): three plans told apart at a
+ * glance, and none of them a colour the pages use round anything. The tab's text is the darkest
+ * that reads on each, 4.5:1 or more: white on the violet, near-black on the green and the orange.
+ */
+
+:root {
+  /*
+   * No preview: the tab in slate, the way into one. Not the ink: the studio's stage is ink in both
+   * themes, and the tab hangs over it; slate reads on the stage and on the grey pages alike.
+   */
+  --preview: #464f63;
+  --preview-ink: #ffffff;
+  --preview-free: #22c55e;
+  --preview-pro: #6a46ff;
+  --preview-top: #f97316;
+  /* The tab's shoulders: how far its foot flares into the edge it hangs from. */
+  --preview-flare: 10px;
+}
+:root[data-preview] {
+  --preview: var(--preview-pro);
+  --preview-ink: #ffffff;
+}
+:root[data-preview='plain'] {
+  --preview: var(--preview-free);
+  --preview-ink: #052e16;
+}
+:root[data-preview='dark'] {
+  --preview: var(--preview-top);
+  --preview-ink: #1c0a00;
+}
+
+/* Over the pages (a modal dialog's top layer still covers it), and never in the way of a click. */
+:root[data-preview]::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  border: 4px solid var(--preview);
+  pointer-events: none;
+  transition: border-color 0.25s ease;
+}
+
+/* ── The tab ───────────────────────────────────────────────────────────── */
+
+:root .preview-tab {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 3px 4px;
+  border-radius: 0 0 14px 14px;
+  background: var(--preview);
+  color: var(--preview-ink);
+  font: 500 12.5px/1 Rubik, system-ui, sans-serif;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+/* The shoulders: a concave curve each side, so the tab grows out of the frame instead of sitting on it. */
+:root .preview-tab::before,
+:root .preview-tab::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: var(--preview-flare);
+  height: var(--preview-flare);
+  pointer-events: none;
+  transition: background 0.25s ease;
+}
+:root .preview-tab::before {
+  right: 100%;
+  background: radial-gradient(circle at 0 100%, transparent calc(var(--preview-flare) - 0.5px), var(--preview) var(--preview-flare));
+}
+:root .preview-tab::after {
+  left: 100%;
+  background: radial-gradient(circle at 100% 100%, transparent calc(var(--preview-flare) - 0.5px), var(--preview) var(--preview-flare));
+}
+/* With no preview the tab is a quiet handle until it is wanted. */
+:root:not([data-preview]) .preview-tab:not(:hover, :focus-within, .open) {
+  opacity: 0.78;
+}
+
+:root .preview-tab button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+:root .preview-tab button:hover:not(:disabled),
+:root .preview-tab.open .preview-toggle {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+:root .preview-tab button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+:root .preview-tab button:disabled {
+  cursor: progress;
+}
+:root .preview-tab b {
+  font-weight: 700;
+}
+:root .preview-exit {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+:root .preview-tab svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root .preview-chevron {
+  margin-right: -3px;
+  transition: transform 0.2s ease;
+}
+:root .preview-tab.open .preview-chevron {
+  transform: rotate(180deg);
+}
+:root .preview-tab.busy .preview-chevron {
+  opacity: 0;
+}
+
+/* ── The menu ──────────────────────────────────────────────────────────── */
+
+:root .preview-menu {
+  --menu-ink: #0c0f17;
+  --menu-muted: #5d667a;
+  --menu-surface: #ffffff;
+  --menu-hover: #f1f3f7;
+  --menu-line: rgb(12 15 23 / 0.08);
+
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  width: min(320px, calc(100vw - 24px));
+  padding: 6px;
+  border: 1px solid var(--menu-line);
+  border-radius: 18px;
+  background: var(--menu-surface);
+  color: var(--menu-ink);
+  line-height: 1.4;
+  white-space: normal;
+  text-align: left;
+  box-shadow:
+    0 1px 2px rgb(12 15 23 / 0.06),
+    0 18px 48px rgb(12 15 23 / 0.2);
+  transform: translateX(-50%);
+  transform-origin: 50% 0;
+  animation: preview-menu-in 0.14s ease-out;
+}
+:root[data-theme='dark'] .preview-menu {
+  --menu-ink: #eef0f6;
+  --menu-muted: #9aa3b8;
+  --menu-surface: #151a26;
+  --menu-hover: #1f2534;
+  --menu-line: rgb(255 255 255 / 0.08);
+}
+:root .preview-menu[hidden] {
+  display: none;
+}
+@keyframes preview-menu-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-4px) scale(0.98);
+  }
+}
+:root .preview-menu-head {
+  margin: 0;
+  padding: 8px 10px 6px;
+  color: var(--menu-muted);
+  font-size: 12px;
+}
+:root .preview-menu-note {
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--menu-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+:root .preview-menu-note:empty {
+  display: none;
+}
+
+/* A plan: its colour, its name over what it makes, a tick when it is the one shown. */
+:root .preview-menu .preview-item {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  padding: 9px 10px;
+  border-radius: 12px;
+  color: var(--menu-ink);
+  text-align: left;
+}
+:root .preview-menu .preview-item:hover:not(:disabled),
+:root .preview-menu .preview-item:focus-visible {
+  background: var(--menu-hover);
+  outline: none;
+}
+:root .preview-menu .preview-item:disabled {
+  opacity: 0.55;
+}
+:root .preview-item-text {
+  display: grid;
+  gap: 3px;
+}
+:root .preview-item-text b {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+:root .preview-item-text small {
+  color: var(--menu-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+:root .preview-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--swatch) 22%, transparent);
+}
+:root .preview-item[data-tone='self'] .preview-swatch {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--menu-ink);
+}
+:root .preview-item[data-tone='plain'] {
+  --swatch: var(--preview-free);
+}
+:root .preview-item[data-tone='bold'] {
+  --swatch: var(--preview-pro);
+}
+:root .preview-item[data-tone='dark'] {
+  --swatch: var(--preview-top);
+}
+:root .preview-menu .preview-check {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
+  opacity: 0;
+}
+:root .preview-item[aria-checked='true'] .preview-check {
+  opacity: 1;
+}
+
+/*
+ * At the bottom (preview.ts sets .at-bottom): on a phone, where the pages' headers fill the top and
+ * the thumb is below, and on the public site, whose header's links run across the top at every
+ * width. The tab hangs up from the bottom edge and its menu opens upwards.
+ */
+:root .preview-tab.at-bottom {
+  top: auto;
+  bottom: 0;
+  padding: 4px 3px 0;
+  border-radius: 14px 14px 0 0;
+}
+:root .preview-tab.at-bottom::before,
+:root .preview-tab.at-bottom::after {
+  top: auto;
+  bottom: 0;
+}
+:root .preview-tab.at-bottom::before {
+  background: radial-gradient(circle at 0 0, transparent calc(var(--preview-flare) - 0.5px), var(--preview) var(--preview-flare));
+}
+:root .preview-tab.at-bottom::after {
+  background: radial-gradient(circle at 100% 0, transparent calc(var(--preview-flare) - 0.5px), var(--preview) var(--preview-flare));
+}
+:root .preview-tab.at-bottom .preview-menu {
+  top: auto;
+  bottom: calc(100% + 10px);
+  transform-origin: 50% 100%;
+}
+:root .preview-tab.at-bottom .preview-chevron {
+  transform: rotate(180deg);
+}
+:root .preview-tab.at-bottom.open .preview-chevron {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-preview]::after,
+  :root .preview-tab,
+  :root .preview-tab::before,
+  :root .preview-tab::after,
+  :root .preview-chevron {
+    transition: none;
+  }
+  :root .preview-menu {
+    animation: none;
+  }
+}

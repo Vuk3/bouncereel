@@ -2,6 +2,7 @@ import {
   PLAN_TONES,
   PRICE_INTERVALS,
   SUBSCRIPTION_STATUSES,
+  type AccountResponse,
   type AdminOverview,
   type AdminPlan,
   type AdminPlansResponse,
@@ -23,6 +24,7 @@ import { api } from '../api.ts';
 import { loadAccount } from '../session.ts';
 import { formatPrice, planEmblem, priceLines } from '../site/pricing.ts';
 import { avatar, displayName, type Person } from '../ui/avatar.ts';
+import { paintPreview, startPreview } from '../ui/preview.ts';
 import { bindThemeToggle } from '../ui/theme.ts';
 
 // The admin area (/admin, superadmins only: the Worker serves these pages to nobody else, and
@@ -34,6 +36,8 @@ import { bindThemeToggle } from '../ui/theme.ts';
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector(selector) as T;
 const root = $('#view');
 const view = document.body.dataset.view ?? 'overview';
+/** The signed-in superadmin, once loaded (Start): the plans' Preview buttons need its id. */
+let me: AccountResponse;
 
 // An end date is the end of a day in UTC (endOfDay), so it is shown in UTC; a moment (joined, last
 // sign-in, a change) is shown in the viewer's own time.
@@ -66,6 +70,7 @@ const ICONS = {
   mail: 'M3 6h18v12H3ZM3 7l9 6 9-6',
   pause: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM10 9v6M14 9v6',
   play: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM10 8.5l5 3.5-5 3.5Z',
+  eye: 'M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
 } as const;
 
 function icon(name: keyof typeof ICONS): SVGSVGElement {
@@ -836,6 +841,8 @@ async function plansView(): Promise<void> {
       'div',
       'plan-actions',
       button([icon('edit'), 'Edit'], '', () => openEditor(plan, reload)),
+      // The studio as an account on the plan sees it, framed in the plan's colour (src/ui/preview.ts).
+      iconButton('eye', `Preview ${plan.name}: the studio as an account on it sees it`, () => void startPreview(me.account.id, plan.id, '/app').catch((err) => flash(errorText(err)))),
       earlier,
       later,
       el('span', 'spacer'),
@@ -871,7 +878,7 @@ async function plansView(): Promise<void> {
   root.replaceChildren(
     viewHead(
       'Plans',
-      'What each plan gives and costs, in the order of the pricing page. A change applies to everyone on the plan at once.',
+      'What each plan gives and costs, in the order of the pricing page. A change applies to everyone on the plan at once. The eye previews a plan: the studio and the site as an account on it sees them.',
       button([icon('plus'), 'New plan'], '', () => openEditor(null, reload)),
     ),
     el('div', 'plan-grid', ...tiles, fresh),
@@ -926,6 +933,8 @@ for (const a of document.querySelectorAll<HTMLAnchorElement>('.side-nav a')) if 
 const VIEWS: Record<string, () => Promise<void>> = { overview, users, user, plans: plansView, log: () => log() };
 void loadAccount()
   .then((account) => {
+    me = account;
+    paintPreview(account);
     $('#me').replaceChildren(avatar(account.account), el('span', 'me-name', displayName(account.account)));
     return (VIEWS[view] ?? overview)();
   })

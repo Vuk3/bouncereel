@@ -1,4 +1,4 @@
-import { PLAN_TONES, type AdminPlan, type Day, type LogEntry, type PlanBody, type PlanTone, type Price, type PublicPlan, type Subscription, type SubscriptionStatus } from '../shared/api.ts';
+import { PLAN_TONES, type AdminPlan, type Day, type LogEntry, type PlanBody, type PlanPreview, type PlanTone, type Price, type PublicPlan, type Subscription, type SubscriptionStatus } from '../shared/api.ts';
 import { EVERYTHING, readFeatures, type Features } from '../shared/features.ts';
 import type { AuthUser } from './auth/session.ts';
 
@@ -54,10 +54,13 @@ function toPrice(row: PlanRow): Price | null {
   return row.price_amount === null || !row.price_currency ? null : { amount: row.price_amount, currency: row.price_currency, interval: row.price_interval, yearly: row.price_year_amount };
 }
 
+/** A tone the code no longer draws reads as plain, as a feature it no longer knows reads as the least. */
+function toneOf(row: PlanRow): PlanTone {
+  return PLAN_TONES.find((t) => t === row.tone) ?? 'plain';
+}
+
 function toPublicPlan(row: PlanRow): PublicPlan {
-  // A tone the code no longer draws reads as plain, as a feature it no longer knows reads as the least.
-  const tone = PLAN_TONES.find((t) => t === row.tone) ?? ('plain' satisfies PlanTone);
-  return { id: row.id, name: row.name, description: row.description, price: toPrice(row), features: parseFeatures(row.features), isDefault: row.is_default === 1, tone, badge: row.badge };
+  return { id: row.id, name: row.name, description: row.description, price: toPrice(row), features: parseFeatures(row.features), isDefault: row.is_default === 1, tone: toneOf(row), badge: row.badge };
 }
 
 function toAdminPlan(row: PlanRow & { subscribers: number }): AdminPlan {
@@ -197,31 +200,40 @@ export interface Entitlements {
   plan: { id: number; name: string };
   subscription: Subscription | null;
   features: Features;
+  /** The plan a superadmin is previewing (AuthUser.preview), while it exists; null otherwise. */
+  preview: PlanPreview | null;
 }
 
 /**
  * What an account may do at `now`: its subscription's plan while that is in force (IN_FORCE),
- * the default plan once it is not, everything for a superadmin. Two reads in one round trip.
+ * the default plan once it is not, everything for a superadmin. A superadmin previewing a plan
+ * gets that plan instead, everywhere a plan is checked (the day, a save, the library), so the
+ * preview is what an account on it gets; a plan deleted meanwhile ends the preview. Two reads in
+ * one round trip.
  */
 export async function entitlements(db: D1Database, user: AuthUser, now: Date): Promise<Entitlements> {
   const at = now.toISOString();
+  const previewing = user.role === 'superadmin' ? user.preview : null;
   const [subscription, plan] = await db.batch<SubscriptionRow | (PlanRow & { id: number })>([
     db.prepare(`${SUBSCRIPTION_SELECT} WHERE s.user_id = ?1`).bind(user.id),
     db
       .prepare(
         `SELECT ${PLAN_COLUMNS} FROM plans WHERE id = COALESCE(
+           (SELECT id FROM plans WHERE id = ?3),
            (SELECT s.plan_id FROM subscriptions s WHERE s.user_id = ?2 AND ${IN_FORCE}),
            (SELECT id FROM plans WHERE is_default = 1))`,
       )
-      .bind(at, user.id),
+      .bind(at, user.id, previewing),
   ]);
   const sub = subscription.results[0] as SubscriptionRow | undefined;
   const row = plan.results[0] as PlanRow | undefined;
   if (!row) throw new Error('There is no default plan (plans.is_default)');
+  const preview = previewing !== null && row.id === previewing;
   return {
     plan: { id: row.id, name: row.name },
     subscription: sub ? toSubscription(sub) : null,
-    features: user.role === 'superadmin' ? EVERYTHING : parseFeatures(row.features),
+    features: user.role === 'superadmin' && !preview ? EVERYTHING : parseFeatures(row.features),
+    preview: preview ? { planId: row.id, name: row.name, tone: toneOf(row) } : null,
   };
 }
 

@@ -42,6 +42,7 @@ export async function getAccount(context: RouteContext): Promise<Response> {
     library: { count, limit: plan.features.library },
     day,
     billing: BILLING,
+    preview: plan.preview,
   };
   return json(body);
 }

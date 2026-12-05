@@ -2,11 +2,12 @@ import type { AccountResponse, Day } from '../../shared/api.ts';
 import { GAME_LABELS, GAMES, gameAllowed, LOOK_LABELS, LOOKS, MAX_VIDEO_SECONDS, soundAllowed, type Features } from '../../shared/features.ts';
 import { api } from '../api.ts';
 import { avatar } from './avatar.ts';
+import { paintPreview } from './preview.ts';
 
 // What the pages behind the sign-in share about the account: the header's links that depend on
-// it (the admin area for a superadmin, the account's picture on the way to its page), the banner
-// asking to confirm the address, how something
-// the plan does not include is marked, and what is left of the plan's day.
+// it (the admin area for a superadmin, the account's picture on the way to its page), a plan
+// preview's frame, the banner asking to confirm the address, how something the plan does not
+// include is marked, and what is left of the plan's day.
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
 
@@ -99,13 +100,15 @@ export function paidTag(paid: boolean, plans = ''): HTMLSpanElement {
 }
 
 /**
- * The header's account-dependent parts (`#admin-link` shows for a superadmin) and the banner that
- * asks to confirm the address (`#verify`) until it is confirmed.
+ * The header's account-dependent parts (`#admin-link` shows for a superadmin, a plan preview too:
+ * it is the way back to the admin area), a plan preview's frame and tab, and the banner that asks
+ * to confirm the address (`#verify`) until it is confirmed.
  */
 export function bindAccountChrome(account: AccountResponse): void {
   const admin = document.querySelector<HTMLElement>('#admin-link');
   if (admin) admin.hidden = account.account.role !== 'superadmin';
   paintAccountLinks(account);
+  paintPreview(account);
   const banner = document.querySelector<HTMLElement>('#verify');
   if (!banner || account.account.verified) return;
   const send = Object.assign(document.createElement('button'), { type: 'button', className: 'link-button', textContent: 'Send it again' });

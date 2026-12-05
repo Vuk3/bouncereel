@@ -1,3 +1,6 @@
+/* A superadmin's plan preview: its frame and tab (src/ui/preview.ts). First, as @import must be. */
+@import '../ui/preview.css';
+
 /*
  * The public site: home, pricing, the sign-in pages, the legal pages (docs/website.md).
  *
@@ -3516,8 +3519,9 @@ input:focus-visible {
   border-color: rgb(255 255 255 / 0.18);
   color: rgb(255 255 255 / 0.85);
 }
-.tone-bold .current,
-.tone-dark .current {
+/* `.plan` too, to outweigh `.plan .current` below: without it the violet card's "Your plan" was white on the light inset. */
+.plan.tone-bold .current,
+.plan.tone-dark .current {
   background: rgb(255 255 255 / 0.12);
   color: var(--ink);
 }

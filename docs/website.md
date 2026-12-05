@@ -79,10 +79,14 @@ plugin in [vite.config.ts](../vite.config.ts), `sitePartials`, from
 signed-in hint (`br_hint`, [accounts-and-billing](./accounts-and-billing.md#2-sessions-and-cookies)),
 which sets `html[data-member]`: CSS then shows the elements marked `data-member` ("Open
 studio") instead of those marked `data-guest`. No request is made to know it, so a visitor from
-a link in a bio costs the Worker nothing.
+a link in a bio costs the Worker nothing. With the hint, a superadmin's plan preview
+(`br_preview`, [accounts-and-billing](./accounts-and-billing.md#previewing-a-plan)) sets
+`html[data-preview]`, which draws the preview's frame ([src/ui/preview.css](../src/ui/preview.css),
+imported first by site.css as by the studio's sheet).
 
-Every public page loads [src/site/chrome.ts](../src/site/chrome.ts) (the theme toggle), and
-its own script where it has one.
+Every public page loads [src/site/chrome.ts](../src/site/chrome.ts) (the theme toggle, and during
+a plan preview its tab, the one time a public page asks for the account), and its own script
+where it has one.
 
 ## 3. The look
 
@@ -440,7 +444,8 @@ comes before the list, so it is level on every card and, on a phone, before a sc
 A plan without a price says "Coming soon" in the price's place, quieter than a price. The
 default plan's button is Start free (or Open studio); every other one reads "Upgrades open
 soon", disabled, while billing is off. A signed-in visitor sees "Your plan" on theirs; a
-superadmin, on no plan, on none ([accounts and billing](./accounts-and-billing.md#7-subscriptions)). The
+superadmin, on no plan, on none ([accounts and billing](./accounts-and-billing.md#7-subscriptions)), but on the
+plan it previews. On the violet and the ink cards "Your plan" is white on a light veil of white. The
 admin area draws each plan with the same drawing, price, list, tone and badge. Until the plans
 arrive the list keeps 80 % of a screen, so what follows starts below the fold and does not jump
 (layout shift). Without JavaScript they never arrive: under `@media (scripting: none)` that space
@@ -641,3 +646,4 @@ used for.
 - 2026-11-24 - a page for each game (games/ball-race.html, arena-clash.html, goal-rush.html, game-page.ts): the stage, a video moment by moment, the rules beside the game playing, three clips, the choices, questions, the other games; linked from the home page, the footer and the sitemap. How it works shows each game (a choice over the steps, `data-how`; `show()`, `matchFacts`, `battleFacts`, `dealFlags`), the gallery a clip of each game, the stage's groups Goal Rush first, each linking to its page. The hero's Arena Clash dice deals only known countries (`KNOWN`). Six new clips recorded by scripts/clips.ts; the game pages' moments by stills.ts.
 - 2026-11-24 - the plans in dollars, by the year first: the Yearly | Monthly switch over the cards (`#plans-period`), the year as a month with what it is billed and saves, the month with what the year would make it; the games' plan lines say from what a month; the pricing page's questions on Pro against Champion, the year, and every new game first; the site's words on the narrator, the follow button and picking the winner say Champion.
 - 2026-11-24 - the plan cards strike the month's price through by the year and say what the year saves in money; each lists what it adds to the plan under it ("Everything in Free, plus"); Compare the plans, a table of every plan, on /pricing and linked from the home page.
+- 2026-12-05 - a superadmin's plan preview on the public site: the head draws its frame from `br_preview`, chrome.ts adds its tab (at the bottom edge, clear of the header's links), the pricing page marks the previewed plan "Your plan"; "Your plan" on the violet card reads again (it was white on the light inset).

@@ -1,3 +1,6 @@
+/* A superadmin's plan preview: its frame and tab (src/ui/preview.ts). First, as @import must be. */
+@import './ui/preview.css';
+
 /*
  * Rubik (SIL Open Font License 1.1): the video's lettering, and the panel's, so the
  * names in the matchup card read the way they will on screen. See public/fonts/README.md.

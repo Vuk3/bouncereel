@@ -133,7 +133,8 @@ photos would expose to the clubs' and photographers' claims.
   ([worker/routes/sides.ts](../worker/routes/sides.ts)). A file's name carries its content's hash,
   so the browser keeps it for good and a new picture is a new address.
 - The studio of a superadmin loads the list and a match's two pictures before its first frame
-  ([pictures.ts](../src/football/pictures.ts)); a crest is trimmed to its shield (the margin and the
+  ([pictures.ts](../src/football/pictures.ts)), unless it is previewing a plan, which shows the kits
+  every other account gets ([accounts-and-billing](./accounts-and-billing.md#previewing-a-plan)); a crest is trimmed to its shield (the margin and the
   parts standing clear of it, like the stars over Red Star's and Partizan's, go) and drawn big on
   white going to its kit's colour at the edge, a photo fills the ball with the player's number on a
   small badge of the shirt. A side with no picture is its kit.
@@ -237,3 +238,4 @@ and won). The superadmin's text for posts starts `BounceReel goal rush:` ([libra
 - 2026-11-23 - a livelier match, at the owner's asking: the balls faster (`SPEED` 780), the goal turning faster (`SPIN` 1.35) and a little narrower (`MOUTH` 0.32, so the goals stay about six a 40 s video), a goal stopping it for 0.7 s (`CELEBRATE`), GOAL! fading into the play; a green, mown, floodlit turf; the goal with its end of the pitch (goal area, spot, lit mouth), a dark net and white posts; the crowd, half each side's, the scorer's half jumping; the site's phone dealing only the big rivalries; eleven little-known Serbia players taken out (453 players, 201 classics); every player's photo found, Maradona's in Argentina's shirt.
 - 2026-11-24 - room under the pitch, at the owner's asking (the crowd, the timeline's goals and HALF TIME touched): the pitch at 82 % round y 985, the goals as balls on the timeline, the chip and the mark lower; the crowd as people in a stand (terraces and stairs, shoulders and heads from above, hands, scarves and flags on a goal); Goal Rush's own page on the site (website.md).
 - 2026-11-24 - a goal sounds like one, at the owner's asking (synthesised, the crowd was a hiss and the whistle a toy): a real referee's whistle and a real stadium's roar (CC0 recordings), 2 s, with a thud; the crowd on screen jumps 1.6 s; no second whistle at the kick-off after a goal.
+- 2026-12-05 - a superadmin previewing a plan sees the kits, not the real crests and photos.

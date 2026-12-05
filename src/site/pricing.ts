@@ -2,6 +2,7 @@ import type { AccountResponse, PlanTone, PlansResponse, Price, PublicPlan } from
 import { GAME_LABELS, GAMES, LOOK_LABELS, LOOKS, describeFeatures, gameAllowed, gamePlans, soundAllowed, type Features, type Game } from '../../shared/features.ts';
 import { SIGNUPS_OPEN } from '../../shared/site.ts';
 import { api } from '../api.ts';
+import { superadminView } from '../ui/preview.ts';
 
 // The plans, read from GET /api/plans: on the home page's pricing section and on /pricing.
 // What each plan includes is written from its features (shared/features.ts), so the page always
@@ -233,8 +234,8 @@ export async function renderPlans(): Promise<PlansResponse | null> {
       api<PlansResponse>('GET', '/api/plans'),
       member ? api<AccountResponse>('GET', '/api/account').catch(() => null) : Promise.resolve(null),
     ]);
-    // A superadmin has every feature whatever its plan, so no card is its own.
-    const current = account && account.account.role !== 'superadmin' ? account.plan.id : null;
+    // A superadmin has every feature whatever its plan, so no card is its own; previewing a plan, that plan's is.
+    const current = account && !superadminView(account) ? account.plan.id : null;
     // A plan's name is one level under the heading above the list: h2 on /pricing, h3 in the home page's section.
     const heading = list.dataset.heading === 'h2' ? 'h2' : 'h3';
     const compare = document.querySelector<HTMLElement>('#plans-compare');

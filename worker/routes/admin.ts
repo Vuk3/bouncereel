@@ -9,12 +9,14 @@ import {
   type LogResponse,
   type MailResult,
   type PlanBody,
+  type PreviewResponse,
   type Price,
   type Subscription,
   type SubscriptionStatus,
   type UserStatus,
 } from '../../shared/api.ts';
 import { featuresProblem, readFeatures } from '../../shared/features.ts';
+import { previewCookie } from '../auth/session.ts';
 import { countActiveSuperadmins, deleteUser, deleteUserSessions, findUserById, setSuspended } from '../auth/store.ts';
 import { selectAdminUser, selectOverview, selectUsers } from '../admin.ts';
 import { deleteFile } from '../files.ts';
@@ -370,6 +372,27 @@ export async function reorderPlans(context: RouteContext): Promise<Response> {
 }
 
 // ── The log ───────────────────────────────────────────────────────────────
+
+/**
+ * PUT /api/admin/preview { planId }: this browser sees the studio and the site as an account on
+ * that plan does, its limits checked by the server too (worker/plans.ts entitlements), until
+ * DELETE, a sign-in or a sign-out, or the browser closes (the preview cookie, auth/session.ts).
+ * Any plan, a hidden or archived one too, so a plan can be looked at before it is shown. Nothing
+ * is stored and no subscription changes, so the log has no line for it.
+ */
+export async function putPreview(context: RouteContext): Promise<Response> {
+  const body = await readJsonObject(context.request);
+  const plan = typeof body.planId === 'number' ? await selectPlan(context.env.DB, body.planId) : null;
+  if (!plan) throw invalid('plan', 'planId must name a plan.');
+  const response: PreviewResponse = { preview: { planId: plan.id, name: plan.name, tone: plan.tone } };
+  return json(response, 200, [previewCookie(context.url, plan)]);
+}
+
+/** DELETE /api/admin/preview: back to everything. */
+export async function endPreview(context: RouteContext): Promise<Response> {
+  const response: PreviewResponse = { preview: null };
+  return json(response, 200, [previewCookie(context.url, null)]);
+}
 
 /** GET /api/admin/log?page=: every change, newest first. */
 export async function getLog({ env, url }: RouteContext): Promise<Response> {

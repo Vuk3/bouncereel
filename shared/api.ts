@@ -342,6 +342,27 @@ export interface AccountResponse {
   library: { count: number; limit: number | null };
   day: Day;
   billing: boolean;
+  /**
+   * The plan a superadmin is previewing in this browser: `plan`, `features`, `library` and `day`
+   * are then that plan's, as an account on it gets them. null for everyone else, and when not
+   * previewing.
+   */
+  preview: PlanPreview | null;
+}
+
+/**
+ * A plan a superadmin is looking at as its accounts see it (docs/accounts-and-billing.md §9): the
+ * pages draw a frame in the colour of the plan's card tone, with its name.
+ */
+export interface PlanPreview {
+  planId: number;
+  name: string;
+  tone: PlanTone;
+}
+
+/** PUT /api/admin/preview { planId } starts one; DELETE /api/admin/preview ends it (null). */
+export interface PreviewResponse {
+  preview: PlanPreview | null;
 }
 
 /** POST /api/account/password */

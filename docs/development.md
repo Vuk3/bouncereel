@@ -309,6 +309,7 @@ The voice model stays in the automation browser's cache, so later runs skip the 
 | Key (`localStorage`) | Holds |
 | --- | --- |
 | `bouncereel:config:v1:<account id>` | the whole config, saved on every change, **per account**; merged into the defaults on load, so missing keys are filled and unknown ones dropped. Removed when the account signs out of this browser. One saved before accounts, under the bare `bouncereel:config:v1`, is taken over by the first account that opens the studio here |
+| `bouncereel:config:v1:<account id>:preview` | the config while a superadmin previews a plan, kept apart so the plan's limits never change its own; forgotten as a preview starts or ends, and at sign-out ([accounts-and-billing](./accounts-and-billing.md#previewing-a-plan)) |
 | `bouncereel:dice` | `{ "powers": true }`: whether the dice may give a ball a power; apart from the config, so loading a matchup keeps it |
 | `bouncereel:hints:v1:<account id>` | `seen` once the first visit's hint has been acted on (the first Play or Record), so it shows once; removed with the config when the account signs out of this browser |
 | `bouncereel:theme` | `light` or `dark`; read by every page's head before first paint, the public site's too |
@@ -316,7 +317,9 @@ The voice model stays in the automation browser's cache, so later runs skip the 
 
 Two cookies come from the Worker, not the pages: the session (HttpOnly) and `br_hint`, which
 only tells the public pages to offer "Open studio"
-([accounts-and-billing](./accounts-and-billing.md#2-sessions-and-cookies)).
+([accounts-and-billing](./accounts-and-billing.md#2-sessions-and-cookies)). A superadmin
+previewing a plan has a third, `br_preview`, from which every page's head draws the preview's
+frame before first paint.
 
 Keys saved under the project's earlier name (`arcade:…`) move to these once, in the boot
 script at the top of the studio, before anything reads them; a key that
@@ -353,3 +356,4 @@ browser's Cache Storage. The videos themselves live in D1, locally in `.wrangler
 - 2026-11-11 - the game switch at the top of the panel; tabs, sections and fields with `show` by game; `npm run tune` checks Arena Clashes of 2 to 12 flags.
 - 2026-11-12 - `npm run tune` holds an Arena Clash to 0.1 s of its length and prints when its first flag goes out.
 - 2026-11-23 - `npm run pictures` (Goal Rush's crests and photos); `npm run tune` checks Goal Rush matches of every pool of clubs and players. After a rebuild the preview must be started again: it keeps the build it started with, and the new pages' scripts answer 404.
+- 2026-12-05 - a plan preview's own studio config (`…:<id>:preview`) and its cookie, `br_preview`.

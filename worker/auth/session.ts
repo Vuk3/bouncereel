@@ -11,6 +11,11 @@ import { deleteExpiredSessions, findSessionUser, insertSession, touchLogin, type
 // Next to it, `br_hint` is a plain cookie with no secret in it, readable by the pages: the
 // home page shows "Open studio" instead of "Sign in" from it without asking the Worker. It is
 // a hint only; nothing on the server ever trusts it.
+//
+// `br_preview` is a superadmin's plan preview (PUT /api/admin/preview): the plan's id and its
+// card's tone, readable by the pages so the head draws the preview's frame before first paint.
+// The server reads only the id, and only for a superadmin (currentUser), whose features it can
+// only take away (worker/plans.ts entitlements): set by hand on any other account, it does nothing.
 
 export interface AuthUser {
   id: number;
@@ -23,6 +28,11 @@ export interface AuthUser {
   avatarKey: string | null;
   hasPassword: boolean;
   google: boolean;
+  /**
+   * The plan a superadmin is previewing in this browser (the preview cookie); null for every other
+   * account, and when there is none. entitlements gives that plan's features instead of everything.
+   */
+  preview: number | null;
 }
 
 const SESSION_DAYS = 30;
@@ -30,6 +40,7 @@ const SECURE_COOKIE = '__Host-br_session';
 /** Plain http (local dev and preview) cannot use the __Host- prefix. */
 const DEV_COOKIE = 'br_session';
 export const HINT_COOKIE = 'br_hint';
+const PREVIEW_COOKIE = 'br_preview';
 
 function readToken(request: Request): string | null {
   for (const part of (request.headers.get('Cookie') ?? '').split(';')) {
@@ -39,23 +50,48 @@ function readToken(request: Request): string | null {
   return null;
 }
 
+/** The plan id in the preview cookie (`<id>.<tone>`), or null. */
+function readPreview(request: Request): number | null {
+  for (const part of (request.headers.get('Cookie') ?? '').split(';')) {
+    const [name, value = ''] = part.trim().split('=');
+    if (name !== PREVIEW_COOKIE) continue;
+    const id = Number(/^(\d{1,15})\./.exec(value)?.[1]);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
+  return null;
+}
+
 export function hasHint(request: Request): boolean {
   return (request.headers.get('Cookie') ?? '').split(';').some((part) => part.trim().startsWith(`${HINT_COOKIE}=`));
 }
 
-function cookie(url: URL, name: string, value: string, maxAgeSeconds: number, httpOnly: boolean): string {
-  const parts = [`${name}=${value}`, 'Path=/', 'SameSite=Lax', `Max-Age=${maxAgeSeconds}`];
+/** A cookie on the whole site; with no `maxAgeSeconds` it lasts until the browser closes. */
+function cookie(url: URL, name: string, value: string, maxAgeSeconds: number | null, httpOnly: boolean): string {
+  const parts = [`${name}=${value}`, 'Path=/', 'SameSite=Lax'];
+  if (maxAgeSeconds !== null) parts.push(`Max-Age=${maxAgeSeconds}`);
   if (httpOnly) parts.push('HttpOnly');
   if (url.protocol === 'https:') parts.push('Secure');
   return parts.join('; ');
 }
 
-/** Set-Cookie headers for a new session and its hint. */
+/**
+ * Set-Cookie headers for a new session and its hint. Any plan preview ends with them, signing in
+ * or out: a browser that changes hands never opens the studio framed as someone else's preview.
+ */
 function sessionCookies(url: URL, token: string, maxAge: number): [string, string][] {
   return [
     ['Set-Cookie', cookie(url, url.protocol === 'https:' ? SECURE_COOKIE : DEV_COOKIE, token, maxAge, true)],
     ['Set-Cookie', cookie(url, HINT_COOKIE, token ? '1' : '', maxAge, false)],
+    previewCookie(url, null),
   ];
+}
+
+/**
+ * The Set-Cookie header that starts previewing `plan`, or ends the preview with null. It lasts
+ * until the browser closes, so a preview left on is not still there days later.
+ */
+export function previewCookie(url: URL, plan: { id: number; tone: string } | null): [string, string] {
+  return ['Set-Cookie', plan ? cookie(url, PREVIEW_COOKIE, `${plan.id}.${plan.tone}`, null, false) : cookie(url, PREVIEW_COOKIE, '', 0, false)];
 }
 
 /** Starts a session for the account; returns the Set-Cookie headers to send with the answer. */
@@ -90,6 +126,7 @@ export function toAuthUser(row: UserRow): AuthUser {
     avatarKey: row.avatar_key,
     hasPassword: row.password_hash !== '',
     google: row.google_sub !== null,
+    preview: null,
   };
 }
 
@@ -98,7 +135,8 @@ export async function currentUser(request: Request, db: D1Database, now: Date): 
   const hash = await sessionTokenHash(request);
   if (!hash) return null;
   const row = await findSessionUser(db, hash, now.toISOString());
-  return row ? toAuthUser(row) : null;
+  if (!row) return null;
+  return { ...toAuthUser(row), preview: row.role === 'superadmin' ? readPreview(request) : null };
 }
 
 export async function requireUser(request: Request, db: D1Database, now: Date): Promise<AuthUser> {

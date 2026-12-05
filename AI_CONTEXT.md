@@ -156,6 +156,7 @@ enough to read whole before the real work starts.
 | **post** | a video's link on one platform (`youtube`, `tiktok`, `instagram`), at most one each |
 | **account** | a user who signed up: email, password hash, role, confirmed or not, suspended or not; signed in by a session cookie ([accounts-and-billing](docs/accounts-and-billing.md)) |
 | **superadmin** | the role with every feature and the admin area; made only by `npm run admin` from the terminal, never over HTTP. Everyone else is `user` |
+| **plan preview** | a superadmin looking at the studio and the site as an account on one plan sees them: the server gives that plan's features, the window gets a frame in the plan's colour with a tab to switch or exit ([accounts-and-billing](docs/accounts-and-billing.md#previewing-a-plan)) |
 | **plan** | a set of feature values with a name, an optional price, an order, visibility and a card on the pricing page (a tone and a badge), stored in D1 and edited in the admin area; Free (the default plan), Pro and Champion, priced in dollars by the month and by the year |
 | **feature** | one thing a plan can unlock, defined in [shared/features.ts](shared/features.ts): the sounds, the narrator, the longest video, the looks, powers, videos a day, the library size, no watermark, the follow button, every game |
 | **day** | the daily allowance's window: the UTC calendar day, so it comes back at midnight UTC; what it has used is kept on the account ([accounts-and-billing](docs/accounts-and-billing.md#6-plans-and-features)) |
@@ -306,6 +307,11 @@ takes effect when it passes, with nothing scheduled.
 - **Every video and link query names the account.** Another account's video is a 404, like a
   missing one.
 - **Nothing reachable over HTTP grants `superadmin`.** Only `npm run admin`.
+- **A superadmin's own tools ask `superadminView`, not the role** ([src/ui/preview.ts](src/ui/preview.ts)):
+  Goal Rush's real pictures, Copy what it is about, the texts for posting, "Everything" on the
+  account page. During a plan preview the role stays (the admin area still opens) but the pages
+  show what an account on the plan sees, and the server gives the plan's features
+  ([accounts-and-billing](docs/accounts-and-billing.md#previewing-a-plan)).
 - **The local database follows `database_id`** in `wrangler.jsonc`: changing the id opens
   an empty local database. It holds the owner's real videos; the first local superadmin receives
   the ones recorded before accounts.

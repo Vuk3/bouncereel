@@ -4,6 +4,7 @@ import { api, ApiError } from './api.ts';
 import { forgetAccount, loadAccount, logout } from './session.ts';
 import { avatar } from './ui/avatar.ts';
 import { bindAccountChrome, dayLine, paintAccountLinks } from './ui/plan.ts';
+import { superadminView } from './ui/preview.ts';
 import { bindThemeToggle } from './ui/theme.ts';
 
 // The account page (/account): the profile (names and a picture), the plan, how much of its day
@@ -50,11 +51,13 @@ function meter(label: string, used: number, limit: number, note: string | null):
 
 function renderPlan(a: AccountResponse): void {
   const box = $('#plan');
-  const superadmin = a.account.role === 'superadmin';
+  // A plan preview shows the plan as an account on it sees it; its own subscription is not that plan's.
+  const superadmin = superadminView(a);
   const name = el('p', 'plan-name', superadmin ? 'Everything (superadmin)' : a.plan.name);
   const lines: string[] = [];
   const sub = a.subscription;
   if (superadmin) lines.push('A superadmin account has every feature, whatever its plan.');
+  else if (a.preview) lines.push(`A preview of ${a.plan.name}: what an account on it gets, with your own videos and today’s. Your account keeps every feature.`);
   else if (sub && sub.planId !== a.plan.id) lines.push(`Your ${sub.planName} plan has ended; you are on ${a.plan.name}.`);
   else if (sub?.endsAt) lines.push(`${sub.status === 'canceled' ? 'Canceled: it ends' : 'It runs until'} ${dateFormat.format(new Date(sub.endsAt))}, then your account moves to the free plan.`);
 
@@ -75,7 +78,7 @@ function renderPlan(a: AccountResponse): void {
 
   // Billing: until a payment provider is connected (billing false), the button waits.
   const billing = $<HTMLButtonElement>('#billing');
-  if (a.billing && !superadmin) {
+  if (a.billing && !superadmin && !a.preview) {
     billing.disabled = false;
     billing.textContent = sub?.source === 'manual' || !sub ? 'Upgrade' : 'Manage billing';
     billing.addEventListener('click', async () => {

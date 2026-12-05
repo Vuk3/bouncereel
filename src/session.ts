@@ -23,13 +23,27 @@ export async function loadAccount(): Promise<AccountResponse> {
 
 /**
  * Saved settings that belong to one account and leave this browser with it: the studio's
- * config and whether its first-visit hint was seen. The theme and the dice's switch stay; they
- * are the device's.
+ * config (and a plan preview's) and whether its first-visit hint was seen. The theme and the
+ * dice's switch stay; they are the device's.
  */
 export function forgetAccount(id: number): void {
   try {
     localStorage.removeItem(`bouncereel:config:v1:${id}`);
     localStorage.removeItem(`bouncereel:hints:v1:${id}`);
+  } catch {
+    // Storage unavailable: there is nothing saved to forget.
+  }
+  forgetPreview(id);
+}
+
+/**
+ * The studio's config while a plan is previewed (src/app.ts configKey): kept apart, so the plan's
+ * limits never change the superadmin's own, and forgotten as a preview starts or ends, so each
+ * starts from the superadmin's own config again.
+ */
+export function forgetPreview(id: number): void {
+  try {
+    localStorage.removeItem(`bouncereel:config:v1:${id}:preview`);
   } catch {
     // Storage unavailable: there is nothing saved to forget.
   }

@@ -53,6 +53,7 @@ import type { Field } from './ui/fields.ts';
 import { Panel } from './ui/panel.ts';
 import { Picker, type PickerItem } from './ui/picker.ts';
 import { bindAccountChrome, dayLine, nextVideoAt, paidTag, planChips, planHoldsBack, planInvite, upgradeLink } from './ui/plan.ts';
+import { superadminView } from './ui/preview.ts';
 import { bindThemeToggle } from './ui/theme.ts';
 
 // The page: one run at a time, driven by requestAnimationFrame. A run is a ball race, an Arena
@@ -71,7 +72,10 @@ import { bindThemeToggle } from './ui/theme.ts';
 
 type Phase = 'intro' | 'race' | 'slowmo' | 'winner' | 'done';
 
-/** Per account (`bouncereel:config:v1:<id>`), so two accounts on one computer never share a matchup. */
+/**
+ * Per account (`bouncereel:config:v1:<id>`), so two accounts on one computer never share a matchup;
+ * a superadmin's plan preview keeps its own (`…:<id>:preview`, configKey).
+ */
 const STORAGE_KEY = 'bouncereel:config:v1';
 const DICE_KEY = 'bouncereel:dice';
 /** Per account (`bouncereel:hints:v1:<id>`): the first visit's hint was seen and acted on (showHint). */
@@ -327,7 +331,8 @@ export class App {
     void Promise.all([600, 700, 800, 900].map((w) => document.fonts.load(`${w} 40px Rubik`))).then(() => this.drawStills());
     if (this.cfg.game === 'arena-clash') this.loadBattleFlags();
     // A superadmin's real crests and photos (src/football/pictures.ts): the list, then this match's two.
-    if (account.account.role === 'superadmin') {
+    // Not in a plan preview, which shows the kits every other account gets.
+    if (superadminView(account)) {
       void loadSideIndex().then(() => {
         this.syncMatch();
         this.loadMatchPictures();
@@ -833,7 +838,7 @@ export class App {
       this.syncMatch();
     }
     // What the video is about, to write its posts from: a superadmin's tool (docs/video-library.md §6).
-    const admin = this.account.account.role === 'superadmin';
+    const admin = superadminView(this.account);
     $('.finished-prompt').hidden = !admin;
     if (admin) {
       const about = $('#finished-prompt');
@@ -1561,7 +1566,8 @@ export class App {
         if (localStorage.getItem(key) === null) localStorage.setItem(key, legacy);
         localStorage.removeItem(STORAGE_KEY);
       }
-      const saved = localStorage.getItem(key);
+      // A preview starts from the superadmin's own config, fitted to the plan (fitPlan), and keeps its changes apart.
+      const saved = localStorage.getItem(this.configKey()) ?? localStorage.getItem(key);
       if (saved) {
         const cfg = savedConfig(JSON.parse(saved));
         // The half-second hold before the start and the 3.5 s winner card were defaults nobody chose:
@@ -1578,9 +1584,18 @@ export class App {
     return balance(DEFAULT_CONFIG) ?? structuredClone(DEFAULT_CONFIG);
   }
 
+  /**
+   * Where the config is saved: the account's own key, or beside it while a plan is previewed, so
+   * the plan's limits (a shorter video, one look, no narrator) never change the superadmin's own
+   * config. The preview's is forgotten as a preview starts or ends (src/session.ts forgetPreview).
+   */
+  private configKey(): string {
+    return `${STORAGE_KEY}:${this.account.account.id}${this.account.preview ? ':preview' : ''}`;
+  }
+
   private save(): void {
     try {
-      localStorage.setItem(`${STORAGE_KEY}:${this.account.account.id}`, JSON.stringify(this.cfg));
+      localStorage.setItem(this.configKey(), JSON.stringify(this.cfg));
     } catch {
       // Storage unavailable: settings just will not survive a reload.
     }

@@ -14,7 +14,9 @@
       // Settings saved under the project's earlier name (arcade:…) move to bouncereel:… once,
       // before anything reads them: the config, the theme, recordings waiting to save.
       // Then a saved dark theme applies before first paint, so the page never flashes light first.
-      // Light is the default; only an explicit choice from the toggle turns it dark.
+      // Light is the default; only an explicit choice from the toggle turns it dark. A superadmin's
+      // plan preview draws its frame (src/ui/preview.css) from its cookie, corrected once the
+      // account is known (src/ui/preview.ts paintPreview).
       try {
         for (const old of Object.keys(localStorage).filter((k) => k.startsWith('arcade:'))) {
           const key = 'bouncereel:' + old.slice('arcade:'.length);
@@ -26,6 +28,8 @@
           const bar = document.querySelector('meta[name="theme-color"]');
           bar.content = bar.dataset.dark;
         }
+        const preview = /(?:^|;\s*)br_preview=\d+\.([a-z]+)/.exec(document.cookie);
+        if (preview) document.documentElement.dataset.preview = preview[1];
       } catch {}
     </script>
     <link rel="stylesheet" href="/src/style.css" />

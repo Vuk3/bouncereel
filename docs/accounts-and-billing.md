@@ -26,6 +26,7 @@ provider.
 | the mails | [worker/mail/templates.ts](../worker/mail/templates.ts) (words), [worker/mail/resend.ts](../worker/mail/resend.ts) (sending, `MAIL_FROM`) |
 | the contact address | `CONTACT_EMAIL` in [shared/site.ts](../shared/site.ts) |
 | making a superadmin | [scripts/admin.mjs](../scripts/admin.mjs) |
+| a superadmin's plan preview: the frame, the tab and its menu, what it changes | [§9](#previewing-a-plan); [src/ui/preview.ts](../src/ui/preview.ts), [src/ui/preview.css](../src/ui/preview.css); `entitlements` in [worker/plans.ts](../worker/plans.ts), `previewCookie` in [worker/auth/session.ts](../worker/auth/session.ts) |
 | payments | [worker/routes/billing.ts](../worker/routes/billing.ts), [section 11](#11-payments-where-a-provider-plugs-in) |
 | the sign-in pages | [docs/website.md](./website.md) |
 
@@ -154,7 +155,7 @@ password mail instead of the form, and deleting it is confirmed by typing its ad
 | Role | Can |
 | --- | --- |
 | `user` | the studio, its own library and account; what its plan includes |
-| `superadmin` | the same with **every feature, whatever its plan** (`EVERYTHING`), and the admin area |
+| `superadmin` | the same with **every feature, whatever its plan** (`EVERYTHING`), and the admin area; it can also look at the site as an account on any plan sees it ([§9](#previewing-a-plan)) |
 
 **A superadmin is made only from the terminal**, so nobody can claim the role first:
 
@@ -198,7 +199,12 @@ Ported from Hoops ([worker/auth/session.ts](../worker/auth/session.ts)):
   the next time the Worker sees it on a page it guards.
 - **While signing in with Google**, a third: the flow's state, PKCE verifier and destination
   for 10 minutes (§1, "Google sign-in").
-- **Signing out** deletes the session row and both cookies. **Sign out everywhere** (the
+- **While a superadmin previews a plan**, `br_preview=<plan id>.<tone>` ([§9](#previewing-a-plan)):
+  readable by the pages, whose heads draw the preview's frame from it before first paint, and with
+  no lifetime of its own, so it ends when the browser closes. The server reads only the id, and
+  only for a superadmin (`currentUser`), whose features it can only take away: set by hand on any
+  other account it does nothing. Every sign-in and sign-out removes it.
+- **Signing out** deletes the session row and the cookies. **Sign out everywhere** (the
   account page) deletes every session of the account. A **password change** keeps the
   current session and deletes the others; a **password reset** deletes them all and starts a
   new one.
@@ -422,11 +428,12 @@ end date to take effect:
 
 `IN_FORCE` in [worker/plans.ts](../worker/plans.ts) is that table as SQL, used by the account's
 plan, the overview's "in force now" and the users list. **A superadmin has every feature
-whatever the row says**: the owner's account always has everything. So in the admin area it is
-on no plan: its Plan reads "Everything", it is active unless suspended, no plan's count or
-filter includes it (`ACCOUNTS` in [worker/admin.ts](../worker/admin.ts), `SUBSCRIBERS` in
+whatever the row says**: the owner's account always has everything, unless it chooses to preview
+a plan ([§9](#previewing-a-plan)), which changes no row. So in the admin area it is on no plan:
+its Plan reads "Everything", it is active unless suspended, no plan's count or filter includes it
+(`ACCOUNTS` in [worker/admin.ts](../worker/admin.ts), `SUBSCRIBERS` in
 [worker/plans.ts](../worker/plans.ts)), its page has no subscription form, and the pricing page
-marks no card as its own. Its row still names a plan (the default, from sign-up), and the
+marks no card as its own (a previewed plan's, during a preview). Its row still names a plan (the default, from sign-up), and the
 foreign key keeps a plan a row names, so deleting that plan moves the row to the default plan
 in the same batch, with its log line.
 
@@ -475,7 +482,8 @@ with a bar of its own instead of the sidebar.
   address typed out, `confirm` on the server), the history from the log, the videos read-only.
 - **Plans** (`/admin/plans`): each plan as the pricing page draws it (its card's tone and
   badge, the price, the line, what it includes), with its tags (Default, Hidden, Archived), its
-  subscriptions, and Edit, earlier and later on the pricing page, Archive / Restore, Delete when
+  subscriptions, and Edit, Preview (the eye: the studio as an account on the plan sees it, below),
+  earlier and later on the pricing page, Archive / Restore, Delete when
   nobody has it; New plan. **Edit and New plan open a drawer**: the plan as the pricing page
   will show it, redrawn on every change (beside the fields on a wide screen, after them on a
   narrow one), then the fields in four groups: the plan (name, description, its card, its
@@ -484,6 +492,42 @@ with a bar of its own instead of the sidebar.
   button, every game). A save the server refuses keeps the drawer open with its reason.
 - **Log** (`/admin/log`): every line, newest first, 50 a page, with only what changed between
   before and after.
+
+### Previewing a plan
+
+A superadmin can look at the studio and the site as an account on any plan sees them, to check
+what the plan includes and how it reads (`PUT /api/admin/preview { planId }`). **The way in is on
+every page behind the sign-in**: a slate tab on the window's top edge, "Preview", opens a menu of
+the plans, each with its colour and a line on what it makes (`summary` in
+[src/ui/preview.ts](../src/ui/preview.ts)), under the superadmin's own account; on the admin's
+Plans page each tile has an eye as well. Any plan can be previewed, a hidden or an archived one
+too, so a plan can be looked at before it is shown.
+
+While a preview lasts:
+
+- **A frame round the window** in the colour of the plan's card tone ([src/ui/preview.css](../src/ui/preview.css)):
+  green for plain (Free), the site's violet for bold (Pro), orange for dark (Champion). Its tab,
+  "Previewing Pro", switches to another plan or exits. On a phone, and on the public site, whose
+  header's links run across the top, the tab hangs from the bottom edge instead. Every page has
+  them, the public ones too; the heads draw the frame from the cookie before first paint, so no
+  page shows without it first.
+- **The server gives the plan's features**, everywhere a plan is checked (`entitlements` in
+  [worker/plans.ts](../worker/plans.ts)): `GET /api/account`, Record's day (`day_used`), a save
+  (`not_in_plan`, `library_full`). The counts are the superadmin's own, today's videos and the
+  library as they stand, against the plan's limits: a library of 40 videos is full on Free.
+- **The pages show what an account on it sees** (`superadminView`): the studio's plan card, its
+  locks and the watermark; Goal Rush's drawn kits, not the real crests and photos; no Copy what it
+  is about and no texts for posting; the account page names the plan; the pricing page marks its
+  card "Your plan". The links to the admin area stay: they are the way back.
+- **The studio keeps its config apart** (`bouncereel:config:v1:<id>:preview`), so the plan's
+  limits (a shorter video, one look, no narrator) never change the superadmin's own. Each preview
+  starts from the superadmin's own config, fitted to the plan (`fitPlan`).
+- **A recording is a real one**: it goes into the superadmin's library like any other.
+
+A choice in the menu recolours the frame at once, then the page loads again as the server now
+answers it: the studio reads its plan once, as it starts. Nothing is logged, since no subscription
+changes. A preview ends with Exit, at any sign-in or sign-out, when the browser closes, or when its
+plan is deleted (the pages then drop the frame and the cookie).
 
 ## 10. The API
 
@@ -504,7 +548,7 @@ The video routes (signed in, each account its own) are in
 | GET | `/api/auth/google/callback` | public | Google's return: signs in and redirects to `next` or `/app`, or to `/login?google=<what>`; 404 while off |
 | GET | `/api/plans` | public | the visible plans that are not archived, and `billing` |
 | POST | `/api/billing/webhook` | public, any origin | 501 until a provider is connected |
-| GET | `/api/account` | signed in | the account, its plan in force, subscription, features, library count and limit, the day (`day`: used, limit, `endsAt`), `billing` |
+| GET | `/api/account` | signed in | the account, its plan in force, subscription, features, library count and limit, the day (`day`: used, limit, `endsAt`), `billing`, and `preview` (the plan a superadmin previews, or null; then `plan`, `features`, `library` and `day` are that plan's) |
 | POST | `/api/account/day` | signed in | takes one of today's videos as a recording starts → `{ day }`; 403 `day_used` |
 | DELETE | `/api/account` | signed in | `{ password }`, or `{ confirm: address }` for an account with no password: the account, everything it made and its picture; 409 `last_superadmin` |
 | POST | `/api/account/password` | signed in | `{ current, password }`; 403 `wrong_password` |
@@ -528,6 +572,8 @@ The video routes (signed in, each account its own) are in
 | POST | `/api/admin/plans/order` | superadmin | `{ ids }`, every plan once |
 | GET | `/api/admin/log?page=` | superadmin | the change log, newest first |
 | PUT | `/api/admin/videos/:id/texts` | superadmin | texts for posting one of the superadmin's own videos ([video-library §6](./video-library.md#6-the-videos-page)); 400 `invalid_texts` |
+| PUT | `/api/admin/preview` | superadmin | `{ planId }`: previews that plan in this browser (the preview cookie, [§9](#previewing-a-plan)) → `{ preview }`; 400 `invalid_plan` |
+| DELETE | `/api/admin/preview` | superadmin | ends the preview → `{ preview: null }` |
 
 | Status | Codes |
 | --- | --- |
@@ -608,3 +654,4 @@ places ([worker/routes/billing.ts](../worker/routes/billing.ts)):
 - 2026-11-11 - `allGames` gates Arena Clash: the studio's game switch, Record and the server on save (`gameAllowed`); the plans' lists say "Every game: ball races, Arena Clash and each new one" or "Ball races; no Arena Clash", the studio's plan card "Arena Clash" or "No Arena Clash".
 - 2026-11-23 - `allGames` gates Goal Rush too: the studio's switch, Record and the server on save; the plans' lists say "Every game: ball races, Arena Clash, Goal Rush and each new one" or "Ball races; no Arena Clash or Goal Rush". Goal Rush's real crests and photos are the superadmin's alone, served under `/api/admin/sides` (docs/goal-rush.md §3).
 - 2026-11-24 - the plans as the owner set them (0013_plan_prices.sql): Free (Rookie renamed), Pro ($9, or $84 a year) and Champion ($19, or $180 a year), in dollars; a yearly price beside the monthly one (`Price.yearly`, `price_year_amount`); games per plan (`games`), picking the winner (`chooseWinner`) and words of your own (`customText`) as features, locked in the studio and checked on save; tags and notes that name the plan that has a feature.
+- 2026-12-05 - a superadmin previews any plan (§9, "Previewing a plan"): `PUT`/`DELETE /api/admin/preview` and the `br_preview` cookie, ended by every sign-in and sign-out; `entitlements` gives the previewed plan's features to every check; a frame round the window in the plan's tone's colour and a tab on it with a menu of the plans, on every page; the studio's own config kept apart; `preview` in `GET /api/account`.

@@ -27,6 +27,7 @@ import { postPrompt, retryPending } from './library.ts';
 import { loadAccount, toLogin } from './session.ts';
 import { SEQUENCES, type SequenceId } from './sim/sequences.ts';
 import { bindAccountChrome, dayLine, upgradeLink } from './ui/plan.ts';
+import { superadminView } from './ui/preview.ts';
 import { bindThemeToggle } from './ui/theme.ts';
 
 // The Videos page (/app/videos): every recording in the account's library and where each went up.
@@ -800,7 +801,8 @@ async function deleteVideo(video: VideoSummary): Promise<void> {
 async function load(account: AccountResponse): Promise<void> {
   limit = account.library.limit;
   day = account.day;
-  admin = account.account.role === 'superadmin';
+  // A plan preview shows the page an account on the plan sees: no texts for posting.
+  admin = superadminView(account);
   $('#paste-texts').hidden = !admin;
   // Recordings whose save failed earlier go in first, so the list has them.
   const added = await retryPending(account);
