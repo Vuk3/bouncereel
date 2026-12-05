@@ -1,5 +1,5 @@
 import type { AccountResponse, DayResponse, MatchSummary, NewVideo, PublicPlan, VideoResponse, VideosResponse } from '../shared/api.ts';
-import { GAME_LABELS, gameAllowed, LOOK_LABELS, soundAllowed, SOUND_LABELS, type Features, type Game, type Sound } from '../shared/features.ts';
+import { GAME_LABELS, gameAllowed, joinWords, LOOK_LABELS, soundAllowed, SOUND_LABELS, type Features, type Game, type Sound } from '../shared/features.ts';
 import { api, ApiError } from './api.ts';
 import { AudioEngine, MATCH_SOUNDS } from './audio/engine.ts';
 import { Music } from './audio/music.ts';
@@ -1326,8 +1326,24 @@ export class App {
     const gate = (after: Element, has: (plan: Features) => boolean, invite: string, plain: string) => after.after(planInvite(invite, onPaid(has), plain));
 
     // The plans that have something, by name ("Champion", "Pro and Champion"): for what only some paid plans have.
-    const having = (has: (plan: Features) => boolean) => paid.filter((p) => has(p.features)).map((p) => p.name).join(' and ');
+    const having = (has: (plan: Features) => boolean) => joinWords(paid.filter((p) => has(p.features)).map((p) => p.name));
     const tag = (has: (plan: Features) => boolean) => paidTag(onPaid(has), having(has));
+    /**
+     * Things the plan lacks, grouped by the plans that have them, for one line under them: "Arena
+     * Clash comes with the paid plans; Goal Rush with Pro and Champion." Every paid plan need not
+     * have the same: a plan between the free one and the top can have some of a kind and not the rest.
+     */
+    const byPlans = (things: { label: string; has: (plan: Features) => boolean }[]) => {
+      const groups: { labels: string[]; where: string; all: boolean }[] = [];
+      for (const thing of things) {
+        const all = onPaid(thing.has);
+        const where = all ? 'the paid plans' : having(thing.has);
+        const same = groups.find((g) => g.where === where);
+        if (same) same.labels.push(thing.label);
+        else groups.push({ labels: [thing.label], where, all });
+      }
+      return { groups, all: groups.every((g) => g.all) };
+    };
 
     const lockedGames = (['arena-clash', 'goal-rush'] as Game[]).filter((game) => !gameAllowed(f, game));
     for (const game of lockedGames) {
@@ -1338,11 +1354,15 @@ export class App {
       label?.querySelector('span')?.append(tag((plan) => gameAllowed(plan, game)));
     }
     if (lockedGames.length) {
-      const hasThem = (plan: Features) => lockedGames.every((game) => gameAllowed(plan, game));
-      const names = lockedGames.map((game) => GAME_LABELS[game]).join(' and ');
-      const one = lockedGames.length === 1;
-      const which = having(hasThem) ? `${names} ${one ? 'comes' : 'come'} with ${having(hasThem)}.` : `${names} ${one ? 'is' : 'are'} not in your plan.`;
-      gate($('.games'), hasThem, which, which);
+      const { groups, all } = byPlans(lockedGames.map((game) => ({ label: GAME_LABELS[game], has: (plan: Features) => gameAllowed(plan, game) })));
+      const which = `${groups
+        .map((g, i) => {
+          const one = g.labels.length === 1;
+          if (!g.where) return `${joinWords(g.labels)} ${one ? 'is' : 'are'} not in your plan`;
+          return `${joinWords(g.labels)} ${i ? '' : one ? 'comes ' : 'come '}with ${g.where}`;
+        })
+        .join('; ')}.`;
+      $('.games').after(planInvite(which, all, which));
     }
 
     if (!f.chooseWinner) {
@@ -1372,23 +1392,29 @@ export class App {
       }
     }
     if (f.maxSeconds < Number($<HTMLInputElement>('#video').max)) {
-      const longest = Math.min(...paid.map((p) => p.features.maxSeconds));
-      const longer = paid.filter((p) => p.features.maxSeconds > f.maxSeconds).sort((a, b) => b.features.maxSeconds - a.features.maxSeconds)[0];
+      // The longest any paid plan makes: every paid plan makes longer ones, the top one up to this.
+      const longest = Math.max(...paid.map((p) => p.features.maxSeconds));
+      // The next plan up names the natural step: on a 45 s plan, Pro's minute rather than Champion's 90 s.
+      const longer = paid.filter((p) => p.features.maxSeconds > f.maxSeconds).sort((a, b) => a.features.maxSeconds - b.features.maxSeconds)[0];
       const plain = longer ? `Your plan makes videos up to ${f.maxSeconds} s; ${longer.name}, up to ${longer.features.maxSeconds} s.` : `Your plan makes videos up to ${f.maxSeconds} s.`;
-      gate($('#video'), (plan) => plan.maxSeconds > f.maxSeconds, `Up to ${longest} s on the paid plans.`, plain);
+      gate($('#video'), (plan) => plan.maxSeconds > f.maxSeconds, `Longer videos on the paid plans, up to ${longest} s.`, plain);
     }
 
     const looks = [...document.querySelectorAll<HTMLInputElement>('.look input')].filter((input) => !f.looks.includes(input.value as Skin));
-    const looksOnPaid = (plan: Features) => looks.every((input) => plan.looks.includes(input.value as Skin));
+    const hasLook = (input: HTMLInputElement) => (plan: Features) => plan.looks.includes(input.value as Skin);
     for (const input of looks) {
       input.disabled = true;
       const tile = input.closest('.look');
       tile?.classList.add('locked');
-      tile?.append(paidTag(onPaid(looksOnPaid)));
+      tile?.append(tag(hasLook(input)));
     }
     if (looks.length) {
-      const names = looks.map((i) => LOOK_LABELS[i.value as Skin]).join(' and ');
-      gate($('.looks'), looksOnPaid, `${names} on the paid plans.`, `${names} ${looks.length === 1 ? 'is' : 'are'} not in your plan.`);
+      // "Night on the paid plans; Cards with Pro and Champion."
+      const { groups, all } = byPlans(looks.map((input) => ({ label: LOOK_LABELS[input.value as Skin], has: hasLook(input) })));
+      const which = `${groups
+        .map((g) => (g.where ? `${joinWords(g.labels)} ${g.all ? 'on' : 'with'} ${g.where}` : `${joinWords(g.labels)} ${g.labels.length === 1 ? 'is' : 'are'} not in your plan`))
+        .join('; ')}.`;
+      $('.looks').after(planInvite(which, all, which));
     }
     if (f.watermark) {
       gate(
@@ -1425,10 +1451,16 @@ export class App {
       const toggle = powers.closest('.switch');
       toggle?.classList.add('locked');
       // In the label's words, so it wraps with them beside Classics.
-      toggle?.querySelector('span')?.append(' ', paidTag(onPaid(powersOnPaid)));
+      toggle?.querySelector('span')?.append(' ', tag(powersOnPaid));
       // What the switch would do is beside the point when it cannot be turned on.
       $('#powers-hint').hidden = true;
-      gate($('.deal-options'), powersOnPaid, 'Powers on the paid plans; the dice gives none on yours.', 'Powers are not in your plan: the dice gives none.');
+      const withPowers = having(powersOnPaid);
+      gate(
+        $('.deal-options'),
+        powersOnPaid,
+        'Powers on the paid plans; the dice gives none on yours.',
+        withPowers ? `Powers come with ${withPowers}; the dice gives none on yours.` : 'Powers are not in your plan: the dice gives none.',
+      );
       for (const option of $<HTMLSelectElement>('#preset').options) {
         const preset = PRESETS.find((p) => p.id === option.value);
         if (preset && [preset.config.a, preset.config.b].some((b) => b.special !== 'none')) {
@@ -1438,7 +1470,7 @@ export class App {
       }
       for (const select of document.querySelectorAll<HTMLSelectElement>('select[name="a.special"], select[name="b.special"]')) {
         select.disabled = true;
-        gate(select.closest('.field')!, powersOnPaid, 'Powers on the paid plans.', 'Powers are not in your plan.');
+        gate(select.closest('.field')!, powersOnPaid, 'Powers on the paid plans.', withPowers ? `Powers come with ${withPowers}.` : 'Powers are not in your plan.');
       }
     }
 

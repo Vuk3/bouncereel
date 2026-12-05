@@ -36,7 +36,7 @@ served by Cloudflare Workers Assets; a small Worker answers `/api/*` and checks 
 before serving the pages behind the sign-in. The only runtime dependency is `kokoro-js`,
 loaded the first time the narrator speaks.
 
-Its second game is **Arena Clash** (`game: 'arena-clash'`, on plans that make it: Pro and Champion), the
+Its second game is **Arena Clash** (`game: 'arena-clash'`, on plans that make it: Rookie, Pro and Champion), the
 format known as the string circle: 2 to 12 balls, each a country's **flag**, in one round
 **arena** on a black stage, each tied to the ring by a fan of **strings**. A ball touching a
 rival's strings **cuts** every one it touches; a bounce off the ring ties a bundle of new ones;
@@ -157,7 +157,7 @@ enough to read whole before the real work starts.
 | **account** | a user who signed up: email, password hash, role, confirmed or not, suspended or not; signed in by a session cookie ([accounts-and-billing](docs/accounts-and-billing.md)) |
 | **superadmin** | the role with every feature and the admin area; made only by `npm run admin` from the terminal, never over HTTP. Everyone else is `user` |
 | **plan preview** | a superadmin looking at the studio and the site as an account on one plan sees them: the server gives that plan's features, the window gets a frame in the plan's colour with a tab to switch or exit ([accounts-and-billing](docs/accounts-and-billing.md#previewing-a-plan)) |
-| **plan** | a set of feature values with a name, an optional price, an order, visibility and a card on the pricing page (a tone and a badge), stored in D1 and edited in the admin area; Free (the default plan), Pro and Champion, priced in dollars by the month and by the year |
+| **plan** | a set of feature values with a name, an optional price, an order, visibility and a card on the pricing page (a tone and a badge), stored in D1 and edited in the admin area; Free (the default plan), Rookie, Pro and Champion, priced in dollars by the month and by the year |
 | **feature** | one thing a plan can unlock, defined in [shared/features.ts](shared/features.ts): the sounds, the narrator, the longest video, the looks, powers, videos a day, the library size, no watermark, the follow button, every game |
 | **day** | the daily allowance's window: the UTC calendar day, so it comes back at midnight UTC; what it has used is kept on the account ([accounts-and-billing](docs/accounts-and-billing.md#6-plans-and-features)) |
 | **subscription** | an account's one row naming its plan, status (`active`, `canceled`), source (`manual` or a provider), optional end date; in force or not is worked out on every request, and an ended one falls back to the default plan |

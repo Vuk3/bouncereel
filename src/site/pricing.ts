@@ -30,8 +30,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
 
 /**
  * The drawing at the top of a plan's card, by its tone, so the plans climb as a race does: a ball
- * on its first layer for the free plan, the BounceReel mark itself (the ball breaking through) on
- * a white tile on the violet, the winner's trophy on the top plan. Each gradient gets an id of its
+ * on its first layer for the free plan, the ball cracking that layer for the soft one, the
+ * BounceReel mark itself (the ball breaking through) on a white tile on the violet, the winner's
+ * trophy on the top plan. Each gradient gets an id of its
  * own: the admin area can show one tone twice on a page.
  */
 const EMBLEMS: Record<PlanTone, (id: string) => string> = {
@@ -39,6 +40,13 @@ const EMBLEMS: Record<PlanTone, (id: string) => string> = {
     <circle cx="16" cy="11.8" r="6.6" fill="#7c4dff" />
     <ellipse cx="13.7" cy="9.6" rx="2.2" ry="1.4" transform="rotate(-38 13.7 9.6)" fill="#fff" opacity=".6" />
     <rect x="4.5" y="22" width="23" height="4.6" rx="2.3" fill="#0ea5e9" />
+  </svg>`,
+  soft: () => `<svg viewBox="0 0 32 32" aria-hidden="true">
+    <circle cx="16" cy="10.4" r="6.6" fill="#7c4dff" />
+    <ellipse cx="13.7" cy="8.2" rx="2.2" ry="1.4" transform="rotate(-38 13.7 8.2)" fill="#fff" opacity=".6" />
+    <path d="M4.5 22.6a2.3 2.3 0 0 1 2.3-2.3h7.4l1.4 2.3-1.4 2.3H6.8a2.3 2.3 0 0 1-2.3-2.3Z" fill="#0ea5e9" />
+    <path d="M27.5 22.6a2.3 2.3 0 0 0-2.3-2.3h-7.6l1.2 2.3-1.2 2.3h7.6a2.3 2.3 0 0 0 2.3-2.3Z" fill="#0ea5e9" />
+    <rect x="4.5" y="27.4" width="23" height="3.6" rx="1.8" fill="#0ea5e9" opacity=".4" />
   </svg>`,
   bold: (id) => `<svg viewBox="0 0 32 32" aria-hidden="true">
     <defs><linearGradient id="${id}" x1="4" y1="2.6" x2="18.4" y2="12.4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7c4dff" stop-opacity="0" /><stop offset="1" stop-color="#7c4dff" stop-opacity=".55" /></linearGradient></defs>
@@ -202,15 +210,19 @@ function planCard(
 
 /**
  * Writes which plans make each game into every `[data-game-plans]` on the page, the Games cards on
- * the home page, /games and the game pages: "Every plan", or "Pro and Champion, from $7 a month"
- * (by the year, the least of them). A game no plan makes keeps the words its card was written with.
+ * the home page, /games and the game pages: "Every plan", "Every paid plan, from $4 a month", or
+ * "Pro and Champion, from $7 a month" (by the year, the least of them). A game no plan makes keeps
+ * the words its card was written with.
  */
 export function fillGamePlans(data: PlansResponse): void {
+  const paid = data.plans.filter((p) => !p.isDefault);
   for (const tag of document.querySelectorAll<HTMLElement>('[data-game-plans]')) {
     const game = tag.dataset.gamePlans as Game;
     if (!GAMES.includes(game)) continue;
-    const which = gamePlans(game, data.plans);
+    let which = gamePlans(game, data.plans);
     if (!which) continue;
+    // On every plan but the free one: said so, not as a list of every paid plan's name.
+    if (which !== 'Every plan' && paid.length > 1 && paid.every((p) => gameAllowed(p.features, game))) which = 'Every paid plan';
     // From what a month, paid by the year where a plan is sold so: the least of the plans that make it.
     const monthly = data.plans
       .filter((p) => p.price && gameAllowed(p.features, game))
@@ -239,6 +251,8 @@ export async function renderPlans(): Promise<PlansResponse | null> {
     // A plan's name is one level under the heading above the list: h2 on /pricing, h3 in the home page's section.
     const heading = list.dataset.heading === 'h2' ? 'h2' : 'h3';
     const compare = document.querySelector<HTMLElement>('#plans-compare');
+    // How many cards there are, for the grid: four go two by two, then in one row on a wide screen (site.css).
+    list.dataset.count = String(data.plans.length);
     const draw = (period: Period) => {
       list.replaceChildren(...data.plans.map((plan, i) => planCard(plan, i ? data.plans[i - 1] : null, data, current, account !== null, heading, period)));
       if (compare) compare.replaceChildren(compareTable(data.plans, period));

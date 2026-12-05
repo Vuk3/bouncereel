@@ -6,7 +6,7 @@ each tied to the ring by a fan of strings. A ball that touches a rival's strings
 it touches; a bounce off the ring ties new ones; a ball with no strings left is out; the last
 flag in wins. It is the short-video format known as the "string circle". It is made in the same
 studio as Ball Race (the switch at the top of the panel), recorded the same way and kept in the
-same library, on a plan that makes it (`gameAllowed`: Pro and Champion). This page is the whole game.
+same library, on a plan that makes it (`gameAllowed`: Rookie, Pro and Champion). This page is the whole game.
 
 **The name** is the game's, not its flags': the contestants are countries today and may be
 something else one day, so nothing in its name says flag. Its id is `arena-clash` (the config,
@@ -362,3 +362,4 @@ the thumbnail; Open in studio replays it exactly. The superadmin's text for post
 - 2026-11-14 - the picture 40 px lower (`DROP` 120): a reel on an iPhone had the region just under the top buttons and some 250 px of black under the ring; the title's lines fitted to 920 px, not 960, where the question ran to the screen's edge.
 - 2026-11-23 - a row of every flag under the ring, one out grey with a red cross; the arena drawn at 87 % (from 92 %) and centred at y 1000, the line under it and the watermark 8 px lower, to fit the row; the site's Arena Clash card frame made again.
 - 2026-11-23 - the battle card's flags are typed into to find them ("srb", "hrvatska", "usa"), with local and Serbian names; the third game, Goal Rush, shares the studio (docs/goal-rush.md).
+- 2026-12-05 - Arena Clash is made on Rookie too, the plan between Free and Pro.

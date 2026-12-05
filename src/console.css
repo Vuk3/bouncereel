@@ -744,6 +744,17 @@
     linear-gradient(165deg, #7650ff 0%, #5a35f5 55%, #4a28d8 100%);
   color: var(--ink);
 }
+/* Soft: the white tile under a violet wash, as the pricing page's card. */
+.plan-tile.tone-soft {
+  border-color: rgb(106 70 255 / 0.28);
+  background:
+    radial-gradient(120% 60% at 100% 0%, rgb(124 77 255 / 0.14), transparent 65%),
+    linear-gradient(180deg, rgb(124 77 255 / 0.07), rgb(124 77 255 / 0.02)),
+    var(--surface);
+}
+.plan-tile.tone-soft .plan-emblem {
+  background: rgb(124 77 255 / 0.1);
+}
 .plan-tile.tone-dark {
   --ink: #f2f4f8;
   --muted: #a6adbb;

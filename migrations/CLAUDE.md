@@ -22,6 +22,7 @@ throttling, plans, subscriptions and the change log in
 | [0011_flag_battle.sql](./0011_flag_battle.sql) | `battle` on `videos`: what an Arena Clash came to, as JSON; NULL for a race |
 | [0012_goal_rush.sql](./0012_goal_rush.sql) | `match_result` on `videos`: what a Goal Rush came to, as JSON; NULL for the other games |
 | [0013_plan_prices.sql](./0013_plan_prices.sql) | `price_year_amount` on `plans` (a monthly plan's price for a year); `games`, `chooseWinner` and `customText` on every plan's features; the plans set as the owner decided: Free (Rookie renamed), Pro at $9 or $84 a year, Champion at $19 or $180 a year |
+| [0014_rookie_plan.sql](./0014_rookie_plan.sql) | Rookie between Free and Pro ($5, or $48 a year): Ball Race and Arena Clash without the watermark; the plans' order; Pro's line |
 
 ## Rules
 

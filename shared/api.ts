@@ -280,7 +280,7 @@ export interface Price {
  * How a plan's card looks on the pricing page: `plain` (white), `bold` (the violet, the plan
  * the page points at), `dark` (the ink stage, the top plan).
  */
-export const PLAN_TONES = ['plain', 'bold', 'dark'] as const;
+export const PLAN_TONES = ['plain', 'soft', 'bold', 'dark'] as const;
 export type PlanTone = (typeof PLAN_TONES)[number];
 
 /** A plan as the pricing page shows it. */

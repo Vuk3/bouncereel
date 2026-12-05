@@ -52,7 +52,7 @@ made from the terminal (below).
 | the footer | "Start free" under Product | nothing |
 | `/login` | "New here? Start free" | "New here? Sign-ups open soon." |
 | `/signup` | the form, titled "Start free", with src/site/auth.ts | "Coming soon", a link to sign in, titled "Coming soon", with only src/site/chrome.ts |
-| the plan cards, to a guest ([src/site/pricing.ts](../src/site/pricing.ts)) | Free "Start free"; Pro and Champion "Upgrades open soon" (or "Choose …" once `BILLING` is on) | "Coming soon" on all three, and under them "BounceReel opens soon. These are the plans it will open with." |
+| the plan cards, to a guest ([src/site/pricing.ts](../src/site/pricing.ts)) | Free "Start free"; Rookie, Pro and Champion "Upgrades open soon" (or "Choose …" once `BILLING` is on) | "Coming soon" on all three, and under them "BounceReel opens soon. These are the plans it will open with." |
 
 Each place in the HTML is written twice, once marked `data-signups="open"` and once
 `"closed"`, and the build keeps the side the flag names (`signups()` in
@@ -384,29 +384,36 @@ The admin's form is checked strictly (`featuresProblem`).
 `month`/`year`/one-off; all optional: no price shows "Coming soon"; and, with a monthly price,
 `yearly`, the price for a year paid at once, `price_year_amount`), sort order, visible on the
 pricing page, archived, the features, and how its card looks on the pricing page: **`tone`**
-(`plain`, white, for the free plan; `bold`, violet, the plan the page points at; `dark`, the
-ink stage, for the top plan) and an optional **`badge`** on the card's corner (up to 24
+(`plain`, white, for the free plan; `soft`, white under a violet wash, a step up from it;
+`bold`, violet, the plan the page points at; `dark`, the ink stage, for the top plan) and an optional **`badge`** on the card's corner (up to 24
 characters, such as "Recommended"). A tone the code no longer knows reads as plain. **The default plan** (`is_default`, one at most) is
 the one every new account gets and every ended subscription falls back to; it cannot be
 hidden, archived or deleted. **A plan with subscribers can only be archived**: off the pricing
 page and out of reach for new subscriptions, kept by those who have it. Only a plan nobody has
 can be deleted (409 `plan_has_subscribers` otherwise).
 
-The three plans as the owner set them on 2026-11-24
+The four plans: Free, Pro and Champion as the owner set them on 2026-11-24
 ([0013_plan_prices.sql](../migrations/0013_plan_prices.sql); seeded before by 0003, 0004, 0005
-and 0006), in dollars:
+and 0006), and Rookie between Free and Pro, added on 2026-12-05 at the owner's ask for a plan
+of four or five dollars ([0014_rookie_plan.sql](../migrations/0014_rookie_plan.sql)), in dollars:
 
 | Plan | Card | By the month | By the year | Games | A day | Longest | Looks | Powers | Sounds | Narrator | Follow | Pick who wins | Own words | Library | Watermark |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Free** (default) | plain | $0 | | Ball Race | 1 | 30 s | paper | no | music, silent | no | no | no | no | 5 | yes |
+| **Rookie** | soft | $5 | $48 ($4 a month, 20% off) | Ball Race, Arena Clash | 2 | 45 s | paper, night | no | music, silent | no | no | no | no | 30 | no |
 | **Pro** | bold | $9 | $84 ($7 a month, 22% off) | Ball Race, Arena Clash, Goal Rush | 5 | 60 s | all three | yes | music, silent | no | no | no | no | 100 | no |
 | **Champion** | dark, "Everything" | $19 | $180 ($15 a month, 21% off) | every game, and each new one the day it comes out (`allGames`) | no limit | 90 s | all three | yes | all three | yes | yes | yes | yes | no limit | no |
 
 The yearly prices are whole dollars a month (the owner's ask: $90 a year read as $7.50). The
 pricing page shows them by the year first, with a switch to the month (§ in
-[website](./website.md#4-the-home-page)). Free tries the format; Pro makes the three games
-without the watermark; Champion makes everything, and gets every new game first: a new game is
-on Champion the day it ships, and on Pro when the owner adds it to Pro's `games`.
+[website](./website.md#4-the-home-page)). Free tries the format; Rookie is the first payment, for
+those who will not pay $9: clean videos (no watermark) of Ball Race and Arena Clash, the
+channel's best game; Pro makes the three games, with powers, the cards look, five a day and a
+minute; Champion makes everything, and gets every new game first: a new game is on Champion the
+day it ships, and on Rookie or Pro when the owner adds it to their `games`. Rookie is fenced so it
+does not take Pro's buyers: Goal Rush, powers, the cards look, more videos and longer ones are
+Pro's. Its card's line says so, and Pro's line ("All three games, five videos a day.") says what
+Pro adds, the watermark no longer being its alone.
 
 ## 7. Subscriptions
 
@@ -506,7 +513,7 @@ too, so a plan can be looked at before it is shown.
 While a preview lasts:
 
 - **A frame round the window** in the colour of the plan's card tone ([src/ui/preview.css](../src/ui/preview.css)):
-  green for plain (Free), the site's violet for bold (Pro), orange for dark (Champion). Its tab,
+  green for plain (Free), sky blue for soft (Rookie), the site's violet for bold (Pro), orange for dark (Champion). Its tab,
   "Previewing Pro", switches to another plan or exits. On a phone, and on the public site, whose
   header's links run across the top, the tab hangs from the bottom edge instead. Every page has
   them, the public ones too; the heads draw the frame from the cookie before first paint, so no
@@ -655,3 +662,4 @@ places ([worker/routes/billing.ts](../worker/routes/billing.ts)):
 - 2026-11-23 - `allGames` gates Goal Rush too: the studio's switch, Record and the server on save; the plans' lists say "Every game: ball races, Arena Clash, Goal Rush and each new one" or "Ball races; no Arena Clash or Goal Rush". Goal Rush's real crests and photos are the superadmin's alone, served under `/api/admin/sides` (docs/goal-rush.md §3).
 - 2026-11-24 - the plans as the owner set them (0013_plan_prices.sql): Free (Rookie renamed), Pro ($9, or $84 a year) and Champion ($19, or $180 a year), in dollars; a yearly price beside the monthly one (`Price.yearly`, `price_year_amount`); games per plan (`games`), picking the winner (`chooseWinner`) and words of your own (`customText`) as features, locked in the studio and checked on save; tags and notes that name the plan that has a feature.
 - 2026-12-05 - a superadmin previews any plan (§9, "Previewing a plan"): `PUT`/`DELETE /api/admin/preview` and the `br_preview` cookie, ended by every sign-in and sign-out; `entitlements` gives the previewed plan's features to every check; a frame round the window in the plan's tone's colour and a tab on it with a menu of the plans, on every page; the studio's own config kept apart; `preview` in `GET /api/account`.
+- 2026-12-05 - Rookie, a fourth plan between Free and Pro (0014_rookie_plan.sql): $5 a month or $48 a year, Ball Race and Arena Clash without the watermark, two a day up to 45 s, paper and night, thirty kept; the `soft` card tone; Pro's line "All three games, five videos a day."; the studio's lines group what the plan lacks by the plans that have it ("Arena Clash comes with the paid plans; Goal Rush with Pro and Champion.") and name the next plan up for a longer video.

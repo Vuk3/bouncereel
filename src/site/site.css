@@ -3158,6 +3158,38 @@ input:focus-visible {
     /* Room for the violet card, which stands taller than its row (below). */
     row-gap: 40px;
   }
+  /* Four plans (src/site/pricing.ts sets the count): two by two, never three and one alone. */
+  .plans[data-count='4'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  /* Then all four in one row, a little closer, so each card keeps room for its price. */
+  .plans[data-count='4'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+  .plans[data-count='4'] .plan {
+    --plan-pad: 24px;
+    position: relative;
+  }
+  /* The badge sits on the card's top edge, so a long name and it never share a narrow row. */
+  .plans[data-count='4'] .plan-badge {
+    position: absolute;
+    top: 0;
+    right: 20px;
+    transform: translateY(-50%);
+  }
+  .plans[data-count='4'] .tone-dark .plan-badge {
+    background: linear-gradient(135deg, #5b3fd6, #0e7fb5);
+    color: #ffffff;
+  }
+}
+@media (min-width: 1300px) {
+  /* Wide screens lend the four cards some of the gutter, so a year's price and its saving share a line. */
+  .plans[data-count='4'] {
+    margin-inline: -40px;
+  }
 }
 .plan {
   --plan-pad: clamp(24px, 3vw, 32px);
@@ -3198,6 +3230,17 @@ input:focus-visible {
     margin-block: -14px;
     padding-block: calc(var(--plan-pad) + 14px);
   }
+}
+/* Soft: white under a violet wash, a step up from the free plan's white and below the violet. */
+.plan.tone-soft {
+  border-color: rgb(106 70 255 / 0.28);
+  background:
+    radial-gradient(120% 60% at 100% 0%, rgb(124 77 255 / 0.14), transparent 65%),
+    linear-gradient(180deg, rgb(124 77 255 / 0.07), rgb(124 77 255 / 0.02)),
+    var(--surface);
+}
+.tone-soft .plan-emblem {
+  background: rgb(124 77 255 / 0.1);
 }
 .plan.tone-dark {
   --ink: var(--stage-ink);

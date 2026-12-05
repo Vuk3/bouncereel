@@ -566,7 +566,12 @@ interface Face {
 }
 
 /** The pricing page's tones, as the editor offers them. */
-const TONE_LABELS: Record<PlanTone, string> = { plain: 'Plain: white, for the free plan', bold: 'Bold: violet, the plan to point at', dark: 'Dark: the top plan' };
+const TONE_LABELS: Record<PlanTone, string> = {
+  plain: 'Plain: white, for the free plan',
+  soft: 'Soft: a violet wash, a step up from free',
+  bold: 'Bold: violet, the plan to point at',
+  dark: 'Dark: the top plan',
+};
 
 /** A plan tile's classes: its tone, as src/site/pricing.ts gives the pricing page's card. */
 function toneClass(tone: PlanTone): string {

@@ -229,8 +229,9 @@ markup in a script shows the same file in an `<img>`. Which plans make a game is
 page ("Every plan", "Paid plans") and filled in from `GET /api/plans` once it answers
 (`fillGamePlans` in [pricing.ts](../src/site/pricing.ts), `gamePlans` in
 [shared/features.ts](../shared/features.ts)): "Every plan", or the plans and the least they cost
-a month paid by the year ("Pro and Champion, from $7 a month"), so it follows what the admin
-area sets. A new game is a card on the home page, a section on /games, a phone in the hero, its icon,
+a month paid by the year ("Pro and Champion, from $7 a month"; "Every paid plan, from $4 a month"
+when every plan but the free one makes it), so it follows what the admin area sets. Four plans
+sit two by two, and in one row from 1100 px (`data-count` on the list). A new game is a card on the home page, a section on /games, a phone in the hero, its icon,
 its frame (§5) and its line in `GAMES`.
 
 **A feature card** (`.fcard` in [site.css](../src/site/site.css)) sits on the stage in the balls'
@@ -647,3 +648,4 @@ used for.
 - 2026-11-24 - the plans in dollars, by the year first: the Yearly | Monthly switch over the cards (`#plans-period`), the year as a month with what it is billed and saves, the month with what the year would make it; the games' plan lines say from what a month; the pricing page's questions on Pro against Champion, the year, and every new game first; the site's words on the narrator, the follow button and picking the winner say Champion.
 - 2026-11-24 - the plan cards strike the month's price through by the year and say what the year saves in money; each lists what it adds to the plan under it ("Everything in Free, plus"); Compare the plans, a table of every plan, on /pricing and linked from the home page.
 - 2026-12-05 - a superadmin's plan preview on the public site: the head draws its frame from `br_preview`, chrome.ts adds its tab (at the bottom edge, clear of the header's links), the pricing page marks the previewed plan "Your plan"; "Your plan" on the violet card reads again (it was white on the light inset).
+- 2026-12-05 - Rookie on the site: four plan cards (two by two, one row from 1100 px), its `soft` card and drawing (the ball cracking its layer), "Every paid plan" for a game on every paid plan, the pricing page's questions and description, the home page's and Ball Race's words on the plans.

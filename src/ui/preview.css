@@ -9,10 +9,11 @@
  * public site), so its rules come before theirs: they are written under :root to outweigh the
  * sheets' own buttons and paragraphs.
  *
- * Green for the plain card (the free plan), the site's violet for the bold one (the plan the
- * pricing page points at), orange for the dark one (the top plan): three plans told apart at a
- * glance, and none of them a colour the pages use round anything. The tab's text is the darkest
- * that reads on each, 4.5:1 or more: white on the violet, near-black on the green and the orange.
+ * Green for the plain card (the free plan), sky blue for the soft one (the step up), the site's
+ * violet for the bold one (the plan the pricing page points at), orange for the dark one (the top
+ * plan): the plans told apart at a glance, and none of them a colour the pages use round anything.
+ * The tab's text is the darkest that reads on each, 4.5:1 or more: white on the violet, a deep
+ * shade of its own on the others.
  */
 
 :root {
@@ -23,6 +24,7 @@
   --preview: #464f63;
   --preview-ink: #ffffff;
   --preview-free: #22c55e;
+  --preview-step: #0ea5e9;
   --preview-pro: #6a46ff;
   --preview-top: #f97316;
   /* The tab's shoulders: how far its foot flares into the edge it hangs from. */
@@ -35,6 +37,10 @@
 :root[data-preview='plain'] {
   --preview: var(--preview-free);
   --preview-ink: #052e16;
+}
+:root[data-preview='soft'] {
+  --preview: var(--preview-step);
+  --preview-ink: #082f49;
 }
 :root[data-preview='dark'] {
   --preview: var(--preview-top);
@@ -261,6 +267,9 @@
 }
 :root .preview-item[data-tone='plain'] {
   --swatch: var(--preview-free);
+}
+:root .preview-item[data-tone='soft'] {
+  --swatch: var(--preview-step);
 }
 :root .preview-item[data-tone='bold'] {
   --swatch: var(--preview-pro);

@@ -48,7 +48,7 @@ anything else.
 
 - **[Accounts and billing](./accounts-and-billing.md)** - who can sign in and what each
   account may do: roles and the terminal-made superadmin, sessions and cookies, passwords and
-  one-time links, throttling, the session check for the API and the pages, the three plans
+  one-time links, throttling, the session check for the API and the pages, the four plans
   and their features (the daily allowance, the watermark), subscriptions without a cron, the
   change log, the admin area, and where a payment provider plugs in.
 
