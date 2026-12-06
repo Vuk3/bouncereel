@@ -24,7 +24,7 @@ import {
   unsuspendUser,
 } from './routes/admin.ts';
 import { forgot, googleCallback, googleStart, login, logout, reset, resetInfo, signup, verify } from './routes/auth.ts';
-import { checkout, client, portal, webhook } from './routes/billing.ts';
+import { checkout, client, portal, switchPlan, switchPreview, webhook } from './routes/billing.ts';
 import type { RouteHandler } from './routes/context.ts';
 import { listPlans } from './routes/plans.ts';
 import { getSide, listSides } from './routes/sides.ts';
@@ -68,6 +68,8 @@ const ROUTES: Route[] = [
   { method: 'GET', pattern: /^\/api\/avatars\/(?<id>\d+)\/(?<name>[A-Za-z0-9_-]{8,64}\.(?:webp|jpg|png))$/, handler: getAvatar },
   { method: 'POST', pattern: /^\/api\/billing\/checkout$/, handler: checkout },
   { method: 'POST', pattern: /^\/api\/billing\/portal$/, handler: portal },
+  { method: 'POST', pattern: /^\/api\/billing\/switch\/preview$/, handler: switchPreview },
+  { method: 'POST', pattern: /^\/api\/billing\/switch$/, handler: switchPlan },
 
   { method: 'GET', pattern: /^\/api\/videos$/, handler: listVideos },
   { method: 'POST', pattern: /^\/api\/videos$/, handler: createVideo },

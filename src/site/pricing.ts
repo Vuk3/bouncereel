@@ -1,4 +1,4 @@
-import type { AccountResponse, BillingRedirect, PlanTone, PlansResponse, Price, PublicPlan } from '../../shared/api.ts';
+import type { AccountResponse, BillingRedirect, PlanTone, PlansResponse, Price, PublicPlan, SwitchPreview } from '../../shared/api.ts';
 import { GAME_LABELS, GAMES, LOOK_LABELS, LOOKS, gameAllowed, gamePlans, soundAllowed, type Features, type Game } from '../../shared/features.ts';
 import { SIGNUPS_OPEN } from '../../shared/site.ts';
 import { api } from '../api.ts';
@@ -230,6 +230,12 @@ function planCard(
     const start = el('a', plan.tone === 'bold' ? 'button button-primary button-wide' : 'button button-wide', member ? 'Open studio' : 'Start free');
     start.href = member ? '/app' : '/signup';
     action = start;
+  } else if (data.billing && paying) {
+    // Already paying through Paddle: the same subscription moves to this plan (openSwitch), never a second one.
+    const move = el('button', plan.tone === 'bold' ? 'button button-primary button-wide' : 'button button-wide', `Switch to ${plan.name}`);
+    move.type = 'button';
+    move.addEventListener('click', () => void openSwitch(move, plan, period));
+    action = move;
   } else if (data.billing) {
     // The recommended plan's button is the one way forward on the cards; the others are outlined.
     const upgrade = el('button', plan.tone === 'bold' ? 'button button-primary button-wide' : 'button button-wide', `Choose ${plan.name}`);
@@ -264,6 +270,95 @@ function planCard(
  * cards show the year and the plan is sold so. A visitor not signed in signs in first and comes
  * back to the plans. The button says it is working, since Paddle takes a moment to answer.
  */
+/** The period a card sells a plan by: the year when the cards show the year and the plan is sold so. */
+function periodOf(plan: PublicPlan, period: Period): 'month' | 'year' {
+  return plan.price?.interval === 'year' || (period === 'year' && plan.price?.yearly != null) ? 'year' : 'month';
+}
+
+function sayUnderCards(message: string): void {
+  const note = document.querySelector<HTMLElement>('#plans-note');
+  if (note) {
+    note.textContent = message;
+    note.hidden = false;
+  }
+}
+
+const money = (amount: number, currency: string) =>
+  new Intl.NumberFormat('en', { style: 'currency', currency, minimumFractionDigits: amount % 100 ? 2 : 0 }).format(amount / 100);
+const longDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/**
+ * Another plan for a subscription Paddle already charges: Paddle's price for the move first
+ * (POST /api/billing/switch/preview), said in a dialog, and only on its Switch the move itself
+ * (POST /api/billing/switch). The account page then waits for Paddle's word (?switched=<plan>).
+ */
+async function openSwitch(button: HTMLButtonElement, plan: PublicPlan, period: Period): Promise<void> {
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Checking the price…';
+  const body = { planId: plan.id, period: periodOf(plan, period) };
+  let quote: SwitchPreview;
+  try {
+    quote = await api<SwitchPreview>('POST', '/api/billing/switch/preview', body);
+  } catch (err) {
+    sayUnderCards(err instanceof Error ? err.message : String(err));
+    return;
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
+  }
+
+  const dialog = el('dialog', 'switch-dialog');
+  dialog.setAttribute('aria-labelledby', 'switch-title');
+  const title = el('h2', 'switch-title', `Switch to ${quote.plan}`);
+  title.id = 'switch-title';
+  const per = quote.period === 'year' ? 'a year' : 'a month';
+  const lines: HTMLElement[] = [];
+  if (quote.now && quote.now.amount > 0) {
+    const sum = el('p', 'switch-now');
+    sum.append(el('strong', '', money(quote.now.amount, quote.now.currency)));
+    sum.append(quote.now.action === 'charge' ? ' now, for what is left of this billing period.' : ' you have not used comes off your next payments.');
+    lines.push(sum);
+  }
+  if (quote.recurring) {
+    const next = quote.nextBilledAt ? `, from ${longDate.format(new Date(quote.nextBilledAt))}` : '';
+    lines.push(el('p', 'switch-then', `Then ${money(quote.recurring.amount, quote.recurring.currency)} ${per}${next}.`));
+  }
+  lines.push(el('p', 'switch-note', `${quote.plan} starts at once, on the card you pay with. Paddle sends the receipt.`));
+  const error = el('p', 'switch-error');
+  error.setAttribute('role', 'alert');
+  error.hidden = true;
+  const cancel = el('button', 'button', 'Keep my plan');
+  cancel.type = 'button';
+  const go = el('button', 'button button-primary', `Switch to ${quote.plan}`);
+  go.type = 'button';
+  const actions = el('div', 'switch-actions');
+  actions.append(cancel, go);
+  dialog.append(title, ...lines, error, actions);
+
+  cancel.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog) dialog.close();
+  });
+  dialog.addEventListener('close', () => dialog.remove());
+  go.addEventListener('click', async () => {
+    go.disabled = cancel.disabled = true;
+    go.textContent = 'Switching…';
+    try {
+      await api('POST', '/api/billing/switch', body);
+      location.assign(`/account?switched=${quote.planId}`);
+    } catch (err) {
+      go.disabled = cancel.disabled = false;
+      go.textContent = `Switch to ${quote.plan}`;
+      error.textContent = err instanceof Error ? err.message : String(err);
+      error.hidden = false;
+    }
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+  go.focus();
+}
+
 /** Paddle's page for the account's subscription (POST /api/billing/portal); a failure is said under the cards. */
 async function openPortal(button: HTMLButtonElement): Promise<void> {
   button.disabled = true;
@@ -272,11 +367,7 @@ async function openPortal(button: HTMLButtonElement): Promise<void> {
     location.assign(url);
   } catch (err) {
     button.disabled = false;
-    const note = document.querySelector<HTMLElement>('#plans-note');
-    if (note) {
-      note.textContent = err instanceof Error ? err.message : String(err);
-      note.hidden = false;
-    }
+    sayUnderCards(err instanceof Error ? err.message : String(err));
   }
 }
 
@@ -285,21 +376,16 @@ async function choosePlan(button: HTMLButtonElement, plan: PublicPlan, period: P
     location.assign(`/login?next=${encodeURIComponent('/pricing')}`);
     return;
   }
-  const byYear = plan.price?.interval === 'year' || (period === 'year' && plan.price?.yearly != null);
   const label = button.textContent;
   button.disabled = true;
   button.textContent = 'Opening checkout…';
   try {
-    const { url } = await api<BillingRedirect>('POST', '/api/billing/checkout', { planId: plan.id, period: byYear ? 'year' : 'month' });
+    const { url } = await api<BillingRedirect>('POST', '/api/billing/checkout', { planId: plan.id, period: periodOf(plan, period) });
     location.assign(url);
   } catch (err) {
     button.disabled = false;
     button.textContent = label;
-    const note = document.querySelector<HTMLElement>('#plans-note');
-    if (note) {
-      note.textContent = err instanceof Error ? err.message : String(err);
-      note.hidden = false;
-    }
+    sayUnderCards(err instanceof Error ? err.message : String(err));
   }
 }
 

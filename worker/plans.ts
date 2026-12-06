@@ -34,6 +34,8 @@ interface SubscriptionRow {
   source: string;
   ends_at: string | null;
   updated_at: string;
+  credit_amount: number;
+  credit_currency: string | null;
 }
 
 const PLAN_COLUMNS = 'id, name, description, price_amount, price_currency, price_interval, price_year_amount, sort_order, visible, is_default, archived_at, features, tone, badge, updated_at, paddle_price_month, paddle_price_year';
@@ -78,7 +80,8 @@ function toAdminPlan(row: PlanRow & { subscribers: number }): AdminPlan {
 }
 
 function toSubscription(row: SubscriptionRow): Subscription {
-  return { planId: row.plan_id, planName: row.plan_name, status: row.status, source: row.source, endsAt: row.ends_at, updatedAt: row.updated_at };
+  const credit = row.credit_amount > 0 && row.credit_currency ? { amount: row.credit_amount, currency: row.credit_currency } : null;
+  return { planId: row.plan_id, planName: row.plan_name, status: row.status, source: row.source, endsAt: row.ends_at, updatedAt: row.updated_at, credit };
 }
 
 // ── Plans ─────────────────────────────────────────────────────────────────
@@ -161,7 +164,7 @@ export function planSnapshot(plan: PublicPlan & { visible?: boolean; archivedAt?
 
 // ── Subscriptions ─────────────────────────────────────────────────────────
 
-const SUBSCRIPTION_SELECT = `SELECT s.user_id, s.plan_id, p.name AS plan_name, s.status, s.source, s.ends_at, s.updated_at
+const SUBSCRIPTION_SELECT = `SELECT s.user_id, s.plan_id, p.name AS plan_name, s.status, s.source, s.ends_at, s.updated_at, s.credit_amount, s.credit_currency
   FROM subscriptions s JOIN plans p ON p.id = s.plan_id`;
 
 export async function selectSubscription(db: D1Database, userId: number): Promise<Subscription | null> {
@@ -259,6 +262,11 @@ export function setProviderSubscription(
         WHERE user_id = ?1`,
     )
     .bind(userId, next.planId, next.status, next.endsAt, next.customerId, next.subscriptionId, at);
+}
+
+/** Paddle's credit on the account's customer, as Paddle last said (paddle.ts creditBalance); 0 and NULL for none. */
+export function setCredit(db: D1Database, userId: number, credit: { amount: number; currency: string } | null): D1PreparedStatement {
+  return db.prepare('UPDATE subscriptions SET credit_amount = ?2, credit_currency = ?3 WHERE user_id = ?1').bind(userId, credit?.amount ?? 0, credit?.currency ?? null);
 }
 
 export interface Entitlements {

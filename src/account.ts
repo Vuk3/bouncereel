@@ -118,6 +118,15 @@ function renderPlan(a: AccountResponse): void {
   else line = plan?.description ?? '';
   $('#plan-line').textContent = line;
 
+  // Credit at Paddle (left by a smaller plan), as the webhook last wrote it: what comes off the next payment.
+  const credit = $('#plan-credit');
+  const left = !superadmin && !a.preview && sub?.source === 'paddle' ? sub.credit : null;
+  credit.hidden = !left;
+  if (left) {
+    const next = el('strong', '', money(left.amount, left.currency));
+    credit.replaceChildren(next, ' of credit with Paddle: it comes off your next payment.');
+  }
+
   // The limits the plan has, as bars; one without a limit is a line under them.
   const parts: HTMLElement[] = [];
   const meters = el('div', 'meters');
@@ -183,36 +192,38 @@ function bindBilling(): void {
 }
 
 /**
- * Back from Paddle's checkout (`?paid=1`, successUrl in src/site/checkout.ts): the plan switches
- * on when Paddle's event reaches the Worker, often before this page loads, sometimes seconds
- * after. The banner says the payment is in and asks the server every two seconds, for up to
- * ninety, then welcomes the plan; if Paddle is slower than that, it says so.
+ * Back from Paddle's checkout (`?paid=1`, successUrl in src/site/checkout.ts) or from switching
+ * plans (`?switched=<plan id>`, src/site/pricing.ts openSwitch): the plan moves when Paddle's event
+ * reaches the Worker, often before this page loads, sometimes seconds after. The banner says so
+ * and asks the server every two seconds, for up to ninety, then welcomes the plan; if Paddle is
+ * slower than that, it says so.
  */
-async function followPayment(first: AccountResponse): Promise<void> {
+async function followPayment(first: AccountResponse, target: number | null): Promise<void> {
   const banner = $('#plan-banner');
   const say = (state: 'waiting' | 'done' | 'slow', text: string) => {
     banner.dataset.state = state;
     banner.textContent = text;
     banner.hidden = false;
   };
+  const arrived = (a: AccountResponse) => paying(a) && (target === null || a.plan.id === target);
   const welcome = (a: AccountResponse) => {
     renderPlan(a);
     say('done', `You’re on ${a.plan.name}. Thank you for backing BounceReel.`);
     $('#plan-card').classList.add('arrived');
     flash('Everything it includes is open in the studio now.', 'ok', `${a.plan.name} is on`);
   };
-  if (paying(first)) return welcome(first);
-  say('waiting', 'Payment received. Switching your new plan on…');
+  if (arrived(first)) return welcome(first);
+  say('waiting', target === null ? 'Payment received. Switching your new plan on…' : 'Switching your plan…');
   for (let tries = 0; tries < 45; tries++) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
     try {
       const a = await api<AccountResponse>('GET', '/api/account');
-      if (paying(a)) return welcome(a);
+      if (arrived(a)) return welcome(a);
     } catch {
       // A dropped request: the next try asks again.
     }
   }
-  say('slow', 'Paddle has the payment but has not told us yet. It can take a few minutes: reload this page in a while.');
+  say('slow', 'Paddle has the change but has not told us yet. It can take a few minutes: reload this page in a while.');
 }
 
 // ── The profile ───────────────────────────────────────────────────────────
@@ -436,7 +447,7 @@ function bind(a: AccountResponse): void {
   bindProfile(a);
   renderPlan(a);
   bindBilling();
-  if (cameFromCheckout) void followPayment(a);
+  if (cameFromCheckout || switchedTo) void followPayment(a, switchedTo);
 
   // An account made with Google has no password: the mail that sets one, instead of the form.
   if (!a.account.hasPassword) {
@@ -504,9 +515,11 @@ function bind(a: AccountResponse): void {
 
 bindThemeToggle($('#theme'));
 
-// Back from Paddle's checkout: read once, and taken out of the address so a reload does not ask again.
-const cameFromCheckout = new URLSearchParams(location.search).has('paid');
-if (cameFromCheckout) history.replaceState(null, '', location.pathname);
+// Back from Paddle's checkout, or from switching plans: read once, and taken out of the address so a reload does not ask again.
+const returning = new URLSearchParams(location.search);
+const cameFromCheckout = returning.has('paid');
+const switchedTo = Number(returning.get('switched')) || null;
+if (cameFromCheckout || switchedTo) history.replaceState(null, '', location.pathname);
 
 // The plans load beside the account (public, small): without them the section still draws, plainer.
 const plansLoaded = api<PlansResponse>('GET', '/api/plans').then(

@@ -2203,6 +2203,17 @@
 .plan-hero-line:empty {
   display: none;
 }
+.plan-credit {
+  justify-self: start;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--sunken);
+  font-size: 14.5px;
+}
+.plan-credit strong {
+  font-weight: 750;
+}
 .plan-hero-actions {
   display: flex;
   flex-wrap: wrap;

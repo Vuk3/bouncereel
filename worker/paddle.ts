@@ -38,8 +38,12 @@ function apiBase(env: Env): string {
   return env.PADDLE_ENVIRONMENT === 'sandbox' ? 'https://sandbox-api.paddle.com' : 'https://api.paddle.com';
 }
 
-/** One call to Paddle's API; anything but a 2xx is logged (without the key) and answered as payments being unavailable. */
-async function call<T>(env: Env, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+/**
+ * One call to Paddle's API. Anything but a 2xx is logged (without the key) and answered as payments
+ * being unavailable; with `refusal`, a 4xx (Paddle saying no: a past-due subscription, a declined
+ * card, a renewal minutes away) is answered 409 with Paddle's own reason, which the page shows.
+ */
+async function call<T>(env: Env, method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown, refusal = false): Promise<T> {
   const response = await fetch(apiBase(env) + path, {
     method,
     headers: { Authorization: `Bearer ${env.PADDLE_API_KEY}`, 'Content-Type': 'application/json' },
@@ -48,6 +52,15 @@ async function call<T>(env: Env, method: 'GET' | 'POST', path: string, body?: un
   const text = await response.text();
   if (!response.ok) {
     log('error', 'paddle request failed', { path: path.split('?')[0], method, status: response.status, body: text.slice(0, 400) });
+    if (refusal && response.status >= 400 && response.status < 500 && response.status !== 401 && response.status !== 403) {
+      let detail = '';
+      try {
+        detail = String((JSON.parse(text) as { error?: { detail?: string } }).error?.detail ?? '');
+      } catch {
+        // Not JSON: the plain refusal below.
+      }
+      throw new HttpError(409, 'billing_refused', `Paddle could not make this change${detail ? `: ${detail.replace(/\.$/, '')}` : ''}.`);
+    }
     throw new HttpError(502, 'billing_unavailable', 'Payments are not answering right now. Try again in a minute.');
   }
   return (JSON.parse(text) as { data: T }).data;
@@ -73,6 +86,58 @@ export async function checkoutUrl(env: Env, origin: string, priceId: string, cus
     custom_data: { account_id: String(accountId) },
   });
   return `${origin}/checkout?_ptxn=${encodeURIComponent(transaction.id)}`;
+}
+
+/**
+ * A subscription moved to another price: the whole items list is replaced (Paddle removes what is
+ * left out), billed at once for the difference (`prorated_immediately`: a bigger plan charges what
+ * the rest of the period costs more; a smaller one leaves the unused part as credit on the
+ * customer's next bills). Paddle cannot schedule a price for the next period, so the change is
+ * always now; and if the charge fails, nothing changes (`prevent_change`). Its event
+ * (subscription.updated) then moves the account's plan, as for any other change.
+ */
+function switchBody(priceId: string) {
+  return { items: [{ price_id: priceId, quantity: 1 }], proration_billing_mode: 'prorated_immediately', on_payment_failure: 'prevent_change' };
+}
+
+/** What a switch would cost, from Paddle's preview: charged or credited now, then each period, and when that is next billed. */
+export interface SwitchQuote {
+  now: { action: 'charge' | 'credit'; amount: number; currency: string } | null;
+  recurring: { amount: number; currency: string } | null;
+  nextBilledAt: string | null;
+}
+
+interface PreviewData {
+  currency_code?: string;
+  next_billed_at?: string | null;
+  update_summary?: { result?: { action?: string; amount?: string; currency_code?: string } } | null;
+  recurring_transaction_details?: { totals?: { grand_total?: string } } | null;
+}
+
+export async function previewSwitch(env: Env, subscriptionId: string, priceId: string): Promise<SwitchQuote> {
+  const data = await call<PreviewData>(env, 'PATCH', `/subscriptions/${encodeURIComponent(subscriptionId)}/preview`, switchBody(priceId), true);
+  const result = data.update_summary?.result;
+  const currency = data.currency_code ?? result?.currency_code ?? 'USD';
+  const recurring = data.recurring_transaction_details?.totals?.grand_total;
+  return {
+    now: result?.amount !== undefined && (result.action === 'charge' || result.action === 'credit') ? { action: result.action, amount: Number(result.amount), currency: result.currency_code ?? currency } : null,
+    recurring: recurring !== undefined ? { amount: Number(recurring), currency } : null,
+    nextBilledAt: data.next_billed_at ?? null,
+  };
+}
+
+export async function applySwitch(env: Env, subscriptionId: string, priceId: string): Promise<void> {
+  await call<unknown>(env, 'PATCH', `/subscriptions/${encodeURIComponent(subscriptionId)}`, switchBody(priceId), true);
+}
+
+/**
+ * The customer's credit at Paddle that its next payments can use (GET /customers/{id}/credit-balances:
+ * one balance per currency, amounts as strings in the minor unit); null for none.
+ */
+export async function creditBalance(env: Env, customerId: string): Promise<{ amount: number; currency: string } | null> {
+  const balances = await call<{ currency_code: string; balance: { available: string } }[]>(env, 'GET', `/customers/${encodeURIComponent(customerId)}/credit-balances`);
+  const found = balances.find((b) => Number(b.balance.available) > 0);
+  return found ? { amount: Number(found.balance.available), currency: found.currency_code } : null;
 }
 
 /** Paddle's page where the customer cancels or changes the card; a session is temporary, never kept. */

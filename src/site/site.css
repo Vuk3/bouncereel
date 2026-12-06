@@ -1671,6 +1671,66 @@ main {
 .plan-bold .plan-badge-mine::before {
   filter: invert(1);
 }
+/* Switching plans (src/site/pricing.ts openSwitch): Paddle's price for the move, then Switch. */
+.switch-dialog {
+  width: min(460px, calc(100% - 32px));
+  margin: auto;
+  padding: 28px;
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+}
+.switch-dialog::backdrop {
+  background: rgb(13 11 38 / 0.55);
+}
+.switch-dialog[open] {
+  animation: switch-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes switch-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+.switch-title {
+  margin: 0 0 16px;
+  color: var(--ink);
+  font-size: 1.75rem;
+  font-weight: 820;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.switch-dialog p {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+.switch-now strong {
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.switch-note {
+  color: var(--muted);
+  font-size: var(--small);
+}
+.switch-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+.switch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch-dialog[open] {
+    animation: none;
+  }
+}
 /* What cannot be pressed yet (sign-ups closed, no payments yet, the plan you have): a state, not a dead button. */
 .plan-status {
   display: flex;

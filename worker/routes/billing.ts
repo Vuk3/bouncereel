@@ -1,7 +1,7 @@
-import { PRICE_INTERVALS, type BillingRedirect, type PaddleClient } from '../../shared/api.ts';
+import { PRICE_INTERVALS, type BillingRedirect, type PaddleClient, type PriceInterval, type SwitchPreview } from '../../shared/api.ts';
 import { HttpError, json, readJsonObject } from '../lib/http.ts';
 import { log } from '../lib/log.ts';
-import { checkoutUrl, customerFor, paddleClient, paddleReady, portalUrl, signatureValid, standing, type PaddleEvent, type PaddleSubscription } from '../paddle.ts';
+import { applySwitch, checkoutUrl, creditBalance, customerFor, paddleClient, paddleReady, portalUrl, previewSwitch, signatureValid, standing, type PaddleEvent, type PaddleSubscription } from '../paddle.ts';
 import {
   billingEventSeen,
   logChange,
@@ -10,6 +10,7 @@ import {
   selectPlan,
   selectPlanByPaddlePrice,
   selectUserByProviderSubscription,
+  setCredit,
   setProviderSubscription,
 } from '../plans.ts';
 import { siteOrigin } from '../site.ts';
@@ -40,29 +41,91 @@ export async function client({ env }: RouteContext): Promise<Response> {
   return json(body);
 }
 
+/** The plan and period a body asks for, and its Paddle price: one that is for sale, or 400. */
+async function priceFor(context: RouteContext): Promise<{ plan: NonNullable<Awaited<ReturnType<typeof selectPlan>>>; period: PriceInterval; priceId: string }> {
+  const body = await readJsonObject(context.request);
+  const planId = Number(body.planId);
+  const period = PRICE_INTERVALS.find((p) => p === body.period);
+  if (!Number.isInteger(planId) || planId < 1) throw new HttpError(400, 'invalid_planId', 'planId must be a plan id.');
+  if (!period) throw new HttpError(400, 'invalid_period', 'period must be month or year.');
+  const plan = await selectPlan(context.env.DB, planId);
+  const priceId = plan && !plan.archivedAt && plan.visible && !plan.isDefault ? plan.paddle[period] : null;
+  if (!plan || !priceId) throw new HttpError(400, 'plan_not_for_sale', `That plan cannot be bought ${period === 'year' ? 'by the year' : 'by the month'} yet.`);
+  return { plan, period, priceId };
+}
+
 /**
  * POST /api/billing/checkout { planId, period }: the site's checkout page for that plan, by the
  * month or by the year, for the signed-in account. An account already paying through Paddle changes its
  * plan or cancels in the portal instead, so two subscriptions never charge one account.
  */
 export async function checkout(context: RouteContext): Promise<Response> {
-  const { env, request, url, now } = context;
+  const { env, url, now } = context;
   if (!paddleReady(env)) throw notConfigured();
   const user = signedIn(context);
-  const body = await readJsonObject(request);
-  const planId = Number(body.planId);
-  const period = PRICE_INTERVALS.find((p) => p === body.period);
-  if (!Number.isInteger(planId) || planId < 1) throw new HttpError(400, 'invalid_planId', 'planId must be a plan id.');
-  if (!period) throw new HttpError(400, 'invalid_period', 'period must be month or year.');
-  const plan = await selectPlan(env.DB, planId);
-  const priceId = plan && !plan.archivedAt && plan.visible && !plan.isDefault ? plan.paddle[period] : null;
-  if (!plan || !priceId) throw new HttpError(400, 'plan_not_for_sale', `That plan cannot be bought ${period === 'year' ? 'by the year' : 'by the month'} yet.`);
+  const { priceId } = await priceFor(context);
   const current = await selectBilling(env.DB, user.id);
   const paying = current?.source === 'paddle' && current.provider_subscription_id && (current.status === 'active' || (current.ends_at !== null && current.ends_at > now.toISOString()));
-  if (paying) throw new HttpError(409, 'subscription_exists', 'You already have a subscription: change or cancel it from your account page.');
+  if (paying) throw new HttpError(409, 'subscription_exists', 'You already have a subscription: switch plans from the pricing page, or cancel it in Manage billing.');
   const customerId = current?.provider_customer_id ?? (await customerFor(env, user.email));
   const redirect: BillingRedirect = { url: await checkoutUrl(env, siteOrigin(env, url), priceId, customerId, user.id) };
   return json(redirect);
+}
+
+/**
+ * Paddle's credit on the account's customer, written to its subscription row for the account page.
+ * After the change it follows, never in its way: Paddle not answering leaves the last amount and a
+ * warning in the log.
+ */
+async function refreshCredit(env: Env, userId: number, customerId: string): Promise<void> {
+  try {
+    await setCredit(env.DB, userId, await creditBalance(env, customerId)).run();
+  } catch (err) {
+    log('warn', 'paddle credit not refreshed', { userId, error: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+/**
+ * The account's Paddle subscription, if a switch can move it: in force and renewing (one that ends
+ * is resumed in Manage billing first, so a switch never quietly undoes a cancellation), on another
+ * plan than the one asked for.
+ */
+async function switchable(context: RouteContext, planId: number): Promise<{ subscriptionId: string; customerId: string | null }> {
+  const user = signedIn(context);
+  const current = await selectBilling(context.env.DB, user.id);
+  if (current?.source !== 'paddle' || !current.provider_subscription_id || current.status !== 'active') {
+    throw new HttpError(409, 'no_subscription', 'There is no subscription to switch: choose a plan to start one.');
+  }
+  if (current.ends_at !== null) throw new HttpError(409, 'subscription_ending', 'Your subscription is set to end: resume it in Manage billing, then switch.');
+  if (current.plan_id === planId) throw new HttpError(409, 'same_plan', 'You are already on that plan.');
+  return { subscriptionId: current.provider_subscription_id, customerId: current.provider_customer_id };
+}
+
+/** POST /api/billing/switch/preview { planId, period }: what moving the subscription to that plan costs, now and after. */
+export async function switchPreview(context: RouteContext): Promise<Response> {
+  if (!paddleReady(context.env)) throw notConfigured();
+  const { plan, period, priceId } = await priceFor(context);
+  const { subscriptionId } = await switchable(context, plan.id);
+  const quote = await previewSwitch(context.env, subscriptionId, priceId);
+  const body: SwitchPreview = { planId: plan.id, plan: plan.name, period, ...quote };
+  return json(body);
+}
+
+/**
+ * POST /api/billing/switch { planId, period }: the subscription moved to that plan at Paddle. The
+ * account's plan follows when Paddle's subscription.updated arrives (the webhook), as for every
+ * change, so the account page waits for it (src/account.ts followPayment).
+ */
+export async function switchPlan(context: RouteContext): Promise<Response> {
+  if (!paddleReady(context.env)) throw notConfigured();
+  const { plan, priceId } = await priceFor(context);
+  const { subscriptionId, customerId } = await switchable(context, plan.id);
+  await applySwitch(context.env, subscriptionId, priceId);
+  const userId = signedIn(context).id;
+  log('info', 'paddle subscription switched', { userId, planId: plan.id });
+  // A smaller plan leaves credit: on the account page at once, before Paddle's event refreshes it again.
+  if (customerId) await refreshCredit(context.env, userId, customerId);
+  return json({ planId: plan.id });
 }
 
 /** POST /api/billing/portal: Paddle's page for the account's subscription (cancel, change the card, see the bills). */
@@ -134,5 +197,7 @@ export async function webhook({ env, request, now }: RouteContext): Promise<Resp
     if (await billingEventSeen(env.DB, event.event_id)) return json({ ok: true });
     throw err;
   }
+  // A switch leaves credit and a renewal spends it: what is left, for the account page.
+  await refreshCredit(env, userId, sub.customer_id);
   return json({ ok: true });
 }

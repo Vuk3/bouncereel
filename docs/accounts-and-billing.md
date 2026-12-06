@@ -586,6 +586,7 @@ The video routes (signed in, each account its own) are in
 | DELETE | `/api/account/avatar` | signed in | removes the picture → `{ avatarUrl: null }` |
 | GET | `/api/avatars/:account/:name` | signed in | a picture, to its account or a superadmin; else 404 |
 | POST | `/api/billing/checkout` `{ planId, period }`, `/api/billing/portal` | signed in | `{ url }` of Paddle's checkout or portal (section 11); 501 `billing_not_configured` while billing is off |
+| POST | `/api/billing/switch/preview`, `/api/billing/switch` `{ planId, period }` | signed in | another plan for a subscription Paddle charges: its price (`SwitchPreview`), then the move (`{ planId }`); 409 `no_subscription`, `subscription_ending`, `same_plan`, or `billing_refused` with Paddle's reason (section 11) |
 | GET | `/api/admin/overview` | superadmin | the overview's numbers |
 | GET | `/api/admin/users?q=&plan=&status=&sort=&dir=&page=` | superadmin | one page of accounts and the total |
 | GET | `/api/admin/users/:id` | superadmin | the account, subscription, history, videos |
@@ -630,7 +631,7 @@ Serbia; Paddle does.
 | --- | --- | --- |
 | `PADDLE_ENVIRONMENT` | wrangler.jsonc `vars` ("live"); `.env` locally ("sandbox") | which Paddle: its test environment (test cards) or the real one |
 | `PADDLE_CLIENT_TOKEN` | wrangler.jsonc `vars`; `.env` locally | the client-side token Paddle.js opens the checkout with (Authentication → Client-side tokens): public by design; `test_…` in the sandbox, `live_…` live, and one that does not match `PADDLE_ENVIRONMENT` keeps billing off |
-| `PADDLE_API_KEY` | a Worker secret (`npx wrangler secret put`); `.env` locally | a server API key, `pdl_live_apikey_…` or `pdl_sdbx_apikey_…` |
+| `PADDLE_API_KEY` | a Worker secret (`npx wrangler secret put`); `.env` locally | a server API key, `pdl_live_apikey_…` or `pdl_sdbx_apikey_…`, with these permissions and no others: Customers read and write, Transactions read and write, Customer portal sessions write, Subscriptions read and write |
 | `PADDLE_WEBHOOK_SECRET` | a Worker secret; `.env` locally | the secret of the notification destination pointing at `https://bouncereel.com/api/billing/webhook` (`pdl_ntfset_…`) |
 
 `billing` in `GET /api/plans` and `GET /api/account` is `paddleReady`; while it is false every
@@ -661,6 +662,28 @@ The prices themselves live at Paddle and must match the plan's on the site.
   (public/_headers detaches the two, vite.config.ts drops them in dev and preview): Paddle's frame
   would not load under COEP, nor its card checks' windows open under COOP. Paddle's hosted
   checkout page is not used: on live accounts Paddle offers it to mobile and desktop apps only.
+- **Switching plans** (`POST /api/billing/switch/preview`, then `POST /api/billing/switch`, signed
+  in; `previewSwitch` and `applySwitch` in paddle.ts): an account Paddle already charges sees
+  "Switch to <plan>" on the pricing page's other paid cards. Paddle's preview gives the price of
+  the move, said in a dialog (charged now, or credited against the next bills, then each period
+  and from when); its Switch moves **the same subscription** to the new price (`PATCH
+  /subscriptions/{id}`, the whole items list, `prorated_immediately`, `on_payment_failure:
+  prevent_change`). **The change is always at once**: Paddle cannot schedule a price for the next
+  period. A bigger plan charges what the rest of the period costs more; a smaller one leaves the
+  unused part as credit on the customer's next bills. Paddle's subscription.updated then moves the
+  account's plan through the webhook, and the account page (`?switched=<plan>`) waits for it as
+  after a payment. Refused: no Paddle subscription in force, one set to end (resumed in Manage
+  billing first, so a switch never undoes a cancellation), the plan it is already on; Paddle's own
+  refusals (past due, a declined card, a renewal under 30 minutes away) come back as 409
+  `billing_refused` with its reason.
+- **Credit** (`subscriptions.credit_amount`, `credit_currency`, migration 0016): what a smaller
+  plan left at Paddle, taken off the customer's next payments. Kept in the row, not asked of Paddle
+  on every page load: **the webhook refreshes it after each subscription event** (a switch leaves
+  it, a renewal spends it; `creditBalance` in paddle.ts, `GET /customers/{id}/credit-balances`),
+  and a switch refreshes it at once too. Paddle not answering leaves the last amount and a warning.
+  The account page says it under the plan ("$2.00 of credit with Paddle: it comes off your next
+  payment"); `Subscription.credit` in `GET /api/account`. A credit made by hand in Paddle's
+  dashboard shows after the subscription's next event.
 - **Portal** (`POST /api/billing/portal`): a session of Paddle's customer portal (cancel, the card,
   the bills) for the account's customer; the account page's "Manage billing" opens it once the
   subscription is Paddle's ("Upgrade" goes to the plans otherwise).
@@ -719,3 +742,5 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-06 - the checkout on the site's own `/checkout` (Paddle.js's overlay for the transaction, the default payment link too, without cross-origin isolation) instead of Paddle's hosted checkout, which live accounts get only for apps; `PADDLE_CLIENT_TOKEN` replaces `PADDLE_CHECKOUT_URL`; `GET /api/billing/client`; the account page's note after paying.
 - 2026-12-06 - the account page opens on its plan in the plan's colour (standing, Manage billing or Upgrade, bars, what it includes, what the next plan adds) and follows a payment until the plan is on; the pricing page rings the account's plan; the log as sentences by day with icons and chips (the overview and a user's history too); toasts on the night with a mark for their kind.
 - 2026-12-06 - the overview's plans end with a Superadmin bar (`users.superadmins` in `GET /api/admin/overview`), so the bars add up to every account.
+- 2026-12-06 - switching plans for a Paddle subscription: the pricing page's Switch to <plan>, Paddle's price in a dialog, the move at once (a bigger plan charges the rest of the period, a smaller one credits it), the account page waiting for it; the API key needs Subscriptions read and write.
+- 2026-12-06 - Paddle's credit on a customer kept on the subscription row (0016_paddle_credit.sql), refreshed by the webhook and a switch, said on the account page.

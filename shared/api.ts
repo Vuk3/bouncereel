@@ -313,6 +313,8 @@ export interface Subscription {
   source: string;
   endsAt: string | null;
   updatedAt: string;
+  /** Paddle's credit on the customer (left by switching to a smaller plan), taken off the next payments; null for none. */
+  credit: { amount: number; currency: string } | null;
 }
 
 /** GET /api/account: the account, its plan and what it may do now. */
@@ -489,6 +491,20 @@ export interface CheckoutBody {
 /** POST /api/billing/checkout, POST /api/billing/portal: where to send the browser (the site's /checkout for a transaction, Paddle's portal). */
 export interface BillingRedirect {
   url: string;
+}
+
+/**
+ * POST /api/billing/switch/preview (body CheckoutBody): what moving a Paddle subscription to that
+ * plan costs. `now` is charged (a bigger plan, for the rest of the period) or credited (a smaller
+ * one, against the next bills), in the currency's minor unit; `recurring` is each period after.
+ */
+export interface SwitchPreview {
+  planId: number;
+  plan: string;
+  period: PriceInterval;
+  now: { action: 'charge' | 'credit'; amount: number; currency: string } | null;
+  recurring: { amount: number; currency: string } | null;
+  nextBilledAt: string | null;
 }
 
 /** GET /api/billing/client: what the checkout page starts Paddle.js with (a client-side token is public by design). */
