@@ -37,6 +37,8 @@ interface VideoRow {
   has_texts: number;
   a_color: unknown;
   b_color: unknown;
+  clip_at: string | null;
+  clip_bytes: number | null;
 }
 
 interface PostRow {
@@ -55,14 +57,14 @@ interface PostRow {
  */
 const SUMMARY_COLUMNS = `id, game, recorded_at, title, file_name, format, seconds, stopped_early, video_length, seed,
   app_version, a_name, a_sequence, a_special, b_name, b_sequence, b_special, winner, margin, lead_changes, battle, match_result,
-  texts IS NOT NULL AS has_texts, json_extract(config, '$.a.color') AS a_color, json_extract(config, '$.b.color') AS b_color`;
+  texts IS NOT NULL AS has_texts, json_extract(config, '$.a.color') AS a_color, json_extract(config, '$.b.color') AS b_color, clip_at, clip_bytes`;
 const POST_COLUMNS = 'video_id, platform, url, external_id, added_at';
 
 function toPost(row: PostRow): Post {
   return { platform: row.platform, url: row.url, externalId: row.external_id, addedAt: row.added_at };
 }
 
-function toSummary(row: VideoRow, posts: Post[]): VideoSummary {
+function toSummary(row: VideoRow, posts: Post[], now: Date): VideoSummary {
   return {
     id: row.id,
     game: row.game,
@@ -91,11 +93,12 @@ function toSummary(row: VideoRow, posts: Post[]): VideoSummary {
     colors: row.game === 'ball-race' && typeof row.a_color === 'string' && typeof row.b_color === 'string' ? { a: row.a_color, b: row.b_color } : null,
     posts,
     hasTexts: row.has_texts === 1,
+    clip: toClip(row.clip_at, row.clip_bytes, now),
   };
 }
 
 /** An account's videos, newest first, each with its posts. Two queries, whatever the count. */
-export async function selectVideos(db: D1Database, userId: number): Promise<VideoSummary[]> {
+export async function selectVideos(db: D1Database, userId: number, now: Date): Promise<VideoSummary[]> {
   const [videos, posts] = await Promise.all([
     db.prepare(`SELECT ${SUMMARY_COLUMNS} FROM videos WHERE user_id = ?1 ORDER BY recorded_at DESC, id DESC`).bind(userId).all<VideoRow>(),
     db.prepare(`SELECT ${POST_COLUMNS} FROM posts WHERE user_id = ?1 ORDER BY platform`).bind(userId).all<PostRow>(),
@@ -106,7 +109,7 @@ export async function selectVideos(db: D1Database, userId: number): Promise<Vide
     list.push(toPost(row));
     byVideo.set(row.video_id, list);
   }
-  return videos.results.map((row) => toSummary(row, byVideo.get(row.id) ?? []));
+  return videos.results.map((row) => toSummary(row, byVideo.get(row.id) ?? [], now));
 }
 
 /** A video's file on the server, while its week lasts: after that it is gone, whatever the bucket still holds until the next sweep (files.ts). */
@@ -119,17 +122,16 @@ function toClip(at: string | null, bytes: number | null, now: Date): VideoClip |
 export async function selectVideo(db: D1Database, id: number, userId: number, now: Date): Promise<VideoDetail | null> {
   const [video, posts] = await Promise.all([
     db
-      .prepare(`SELECT ${SUMMARY_COLUMNS}, config, texts, clip_at, clip_bytes FROM videos WHERE id = ?1 AND user_id = ?2`)
+      .prepare(`SELECT ${SUMMARY_COLUMNS}, config, texts FROM videos WHERE id = ?1 AND user_id = ?2`)
       .bind(id, userId)
-      .first<VideoRow & { config: string; texts: string | null; clip_at: string | null; clip_bytes: number | null }>(),
+      .first<VideoRow & { config: string; texts: string | null }>(),
     db.prepare(`SELECT ${POST_COLUMNS} FROM posts WHERE video_id = ?1 AND user_id = ?2 ORDER BY platform`).bind(id, userId).all<PostRow>(),
   ]);
   if (!video) return null;
   return {
-    ...toSummary(video, posts.results.map(toPost)),
+    ...toSummary(video, posts.results.map(toPost), now),
     config: JSON.parse(video.config),
     texts: video.texts ? (JSON.parse(video.texts) as VideoTexts) : null,
-    clip: toClip(video.clip_at, video.clip_bytes, now),
   };
 }
 
@@ -145,16 +147,17 @@ export async function clearClip(db: D1Database, id: number, userId: number): Pro
   await db.prepare('UPDATE videos SET clip_at = NULL, clip_bytes = NULL WHERE id = ?1 AND user_id = ?2').bind(id, userId).run();
 }
 
-/** What publishing a video to Instagram needs to know: its texts, its file while its week lasts, and its Instagram post if it has one. */
-export async function selectForReel(
+/** What publishing a video to a platform needs to know: its texts, its file while its week lasts, and its post there if it has one. */
+export async function selectForPublish(
   db: D1Database,
   id: number,
   userId: number,
+  platform: Platform,
   now: Date,
 ): Promise<{ texts: VideoTexts | null; clip: VideoClip | null; posted: Post | null } | null> {
   const [video, post] = await Promise.all([
     db.prepare('SELECT texts, clip_at, clip_bytes FROM videos WHERE id = ?1 AND user_id = ?2').bind(id, userId).first<{ texts: string | null; clip_at: string | null; clip_bytes: number | null }>(),
-    db.prepare(`SELECT ${POST_COLUMNS} FROM posts WHERE video_id = ?1 AND user_id = ?2 AND platform = 'instagram'`).bind(id, userId).first<PostRow>(),
+    db.prepare(`SELECT ${POST_COLUMNS} FROM posts WHERE video_id = ?1 AND user_id = ?2 AND platform = ?3`).bind(id, userId, platform).first<PostRow>(),
   ]);
   if (!video) return null;
   return {

@@ -39,6 +39,7 @@ import {
   listVideos,
   putClipUploadPart,
   putPost,
+  publishYoutube,
   putTexts,
   removePost,
   removeVideo,
@@ -121,6 +122,7 @@ const ROUTES: Route[] = [
   { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/clip\/complete$/, handler: completeClipUpload },
   { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/instagram$/, handler: startInstagram },
   { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/instagram\/check$/, handler: checkInstagram },
+  { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/youtube$/, handler: publishYoutube },
   { method: 'GET', pattern: /^\/api\/admin\/sides$/, handler: listSides },
   { method: 'GET', pattern: /^\/api\/admin\/sides\/(?<file>[a-z0-9-]{1,60}\.[0-9a-f]{8}\.(?:png|jpg|webp))$/, handler: getSide },
 ];

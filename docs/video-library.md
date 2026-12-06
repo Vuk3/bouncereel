@@ -3,7 +3,7 @@
 The database of recorded videos, each account its own: what Record writes when a file is
 saved, why a config is enough to make a video again, the schema, the `/api` routes, links to
 YouTube, TikTok and Instagram, the Videos page (`/app/videos`), publishing a superadmin's video to
-Instagram from it, and how statistics or another game would be added.
+Instagram and YouTube from it, and how statistics or another game would be added.
 
 | I need to change... | Touch |
 | --- | --- |
@@ -16,7 +16,7 @@ Instagram from it, and how statistics or another game would be added.
 | saving after Record, the retry queue | [src/library.ts](../src/library.ts) |
 | loading a video back into BounceReel | [src/app.ts](../src/app.ts) `openFromLibrary` |
 | the Videos page | [app/videos.html](../app/videos.html), [src/dashboard.ts](../src/dashboard.ts), the "Videos page" part of [src/style.css](../src/style.css) |
-| publishing to Instagram: the file going up, the Reel, the token | [src/clip.ts](../src/clip.ts) (the upload), `keepClip` in [src/app.ts](../src/app.ts), `publishBox` in [src/dashboard.ts](../src/dashboard.ts), [worker/files.ts](../worker/files.ts) (the clip in R2), [worker/instagram.ts](../worker/instagram.ts) (Meta's API), their routes in [worker/routes/videos.ts](../worker/routes/videos.ts) (section 7) |
+| publishing to Instagram and YouTube: the file going up, the buttons, the Reel and the Short, the tokens | [src/clip.ts](../src/clip.ts) (the upload), `keepClip` in [src/app.ts](../src/app.ts), the "Publishing" part of [src/dashboard.ts](../src/dashboard.ts), [worker/files.ts](../worker/files.ts) (the clip in R2), [worker/instagram.ts](../worker/instagram.ts) (Meta's API), [worker/youtube.ts](../worker/youtube.ts) (Google's), their routes in [worker/routes/videos.ts](../worker/routes/videos.ts) (section 7) |
 | how the page talks to the API | [src/api.ts](../src/api.ts) |
 | who is signed in, sessions | [accounts-and-billing.md](./accounts-and-billing.md) |
 | deploy, limits | [build-and-deploy.md](./build-and-deploy.md) |
@@ -24,7 +24,7 @@ Instagram from it, and how statistics or another game would be added.
 ## 1. A video is its config
 
 The MP4 is not kept: only a superadmin's goes to the server, for a week, to be published to
-Instagram (section 7). A video's row holds its whole `Config`
+Instagram and YouTube (section 7). A video's row holds its whole `Config`
 ([config.ts](../src/config.ts)), and the simulation is deterministic
 ([simulation](./simulation.md)): the same config replays the same race, the same
 narration lines and the same notes. Loading it back makes the same video, ready to record
@@ -86,7 +86,7 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 
 | Method | Route | Does |
 | --- | --- | --- |
-| GET | `/api/videos` | the account's videos, newest first, each with its posts, the balls' colours (`colors`, read from the config by D1's `json_extract`) and whether it has texts (`hasTexts`); no configs, no texts. Two queries, whatever the count |
+| GET | `/api/videos` | the account's videos, newest first, each with its posts, the balls' colours (`colors`, read from the config by D1's `json_extract`) and whether it has texts (`hasTexts`), and its file on the server (`clip`, a superadmin's, section 7); no configs, no texts. Two queries, whatever the count |
 | POST | `/api/videos` | a recording (`NewVideo`) → `201 { id }`, if the plan allows it (below) |
 | GET | `/api/videos/:id` | one video with its config, posts and texts (null without) |
 | DELETE | `/api/videos/:id` | the video and its posts → 204 |
@@ -97,7 +97,8 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 | PUT | `/api/admin/videos/:id/clip/parts/:part?upload=…` | one part, its bytes as the body (with their length, `partBytes` at most) → `{ etag }` |
 | POST | `/api/admin/videos/:id/clip/complete` | `{ uploadId, parts: [{ part, etag }] }`: the file put together, checked (an MP4, Instagram's 300 MB) and kept a week → `{ clip }` |
 | POST | `/api/admin/videos/:id/instagram` | hands the file to Instagram as a Reel with its Instagram caption → `{ container }` |
-| POST | `/api/admin/videos/:id/instagram/check` | `{ container }` → `{ state: 'processing' }`, `{ state: 'published', post, commented }` once ready (published, the post stored with its link, the pinned comment posted), or `{ state: 'failed', message }` |
+| POST | `/api/admin/videos/:id/instagram/check` | `{ container }` → `{ state: 'processing' }`, `{ state: 'published', post, commented }` once ready (published, the post stored with its link, the pinned comment posted; `commented` null when there is none), or `{ state: 'failed', message }` |
+| POST | `/api/admin/videos/:id/youtube` | publishes the file as a Short with its YouTube title, description and tags → `{ post, privacy, commented }` (`privacy` `private` until the project's audit is approved) |
 
 | Code | When |
 | --- | --- |
@@ -112,6 +113,7 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 | `upload_gone` (409) | a part or the end of an upload R2 no longer has open (finished, or started again) |
 | `invalid_clip` (415), `clip_too_large` (413), `part_too_large` (413), `length_required` (411) | the file is not an MP4, is over 300 MB, a part is over `partBytes`, or came without its length |
 | `instagram_off` (503), `instagram_error`, `instagram_unreachable` (502) | the Worker has no `INSTAGRAM_TOKEN`; Instagram refused a call (its words in the message), or could not be reached |
+| `youtube_off` (503), `youtube_error`, `youtube_unreachable`, `youtube_grant` (502), `youtube_quota` (429) | the Worker lacks the YouTube secrets; YouTube refused (its words), could not be reached, no longer takes the refresh token (get a new one, section 7), or today's quota is used |
 | `unauthenticated` (401) | no session ([accounts-and-billing](./accounts-and-billing.md#5-the-session-check)) |
 | `method_not_allowed` (405), `cross_origin` (403), `unsupported_media_type` (415) | as named |
 
@@ -226,6 +228,12 @@ address, redirects here. It shows the signed-in account's videos only.
   and **All**, **Open in studio**, and the arrow to the drawer. Narrower, the ticks go under the
   title; on a phone the three platforms share one line and All starts the next, before the
   actions.
+- **Publish**, a superadmin's, under each tick of a row and **Publish all** under All (section 7):
+  each puts the video up there with its texts, saying in the button where it stands ("Sending 42%",
+  "Publishing…", "Preparing…") and in the toast how it ended, then its tick follows; where it is
+  posted already there is a gap instead. Off without texts, and TikTok's until its publishing is
+  built. On a phone the three Publish sit under the three ticks, and All with Publish all on a line
+  of their own.
 - **A tick** marks the video posted on that platform: `PUT …/posts/:platform` with no link.
   Unticking removes the post, asking first when it has a link, which goes with it. A save
   redraws only its row and the totals and gives the focus back to the tick, so the list does
@@ -276,22 +284,25 @@ address, redirects here. It shows the signed-in account's videos only.
     that video, replacing any before; an answer naming another video is refused.
   - **Paste texts** opens the drawer on a paste alone: the video is the one the answer names, by
     library id, else by file name (the newest with it), and must be in the library.
-  - **Publish to Instagram**, under the Instagram texts of a video not posted there yet (section 7):
-    where its file stands ("Its file is on the server until 13 Dec 2026.", or that it is not and
-    Publish asks for it), the button, and once pressed and confirmed each step in its place
-    (sending the file, handing it to Instagram, Instagram preparing it), then "Published" with the
-    post's link; its tick and link in **Where it went up** follow at once. A refusal is said there
-    in red, in Instagram's words, and the button stays for another try.
+  - **Publish to YouTube Shorts** and **Publish to Instagram Reels**, under that platform's texts of
+    a video not posted there yet (section 7): where its file stands ("Its file is on the server until
+    13 Dec 2026.", or that it is not and Publish asks for it), the button, each step in its place
+    while it goes up (the same as the row's button, which it is kept in step with), then how it
+    ended with the way to the post; its tick and link in **Where it went up** follow at once. A
+    refusal is said there in red, in the platform's words, and the button stays for another try.
   - The paste is read in the page (the first fenced block, or without a fence the first brace to
     the last, so the thumbnail's path after it is left out; the fields and each platform's limits
     checked by [shared/texts.ts](../shared/texts.ts), which the Worker runs again before storing),
     then sent with `PUT /api/admin/videos/:id/texts`; what is wrong is said under the box.
 
-## 7. Publishing to Instagram
+## 7. Publishing to Instagram and YouTube
 
-A superadmin's video goes up as a Reel on BounceReel's Instagram account (bounce.reel) from its
-drawer on the Videos page, with the caption and the pinned comment of its pasted texts, without
-opening Instagram. YouTube and TikTok are still posted by hand.
+A superadmin's video goes up as a Reel on BounceReel's Instagram account (bounce.reel) and as a Short
+on its YouTube channel (@bounce_reel) from the Videos page, with its pasted texts, without opening
+either: **Publish** under each tick of its row, **Publish all** under All (both at once, side by side),
+or the button under that platform's texts in its drawer. One question first ("Publish … to YouTube
+Shorts and Instagram Reels now?"), and the file first when it is not on the server. TikTok is still
+posted by hand: its button is there, off, until its publishing is built.
 
 **The file.** The studio sends each take of a superadmin's to the server as soon as the library has
 it (section 4); [src/clip.ts](../src/clip.ts) sends it in parts the server sizes (`CLIP_PART_BYTES`,
@@ -303,7 +314,12 @@ for a week (`CLIP_DAYS`), `clip_at` and `clip_bytes` on its row. Nothing runs on
 file's week ends when it is read: the drawer and Publish treat an older one as gone, and each
 finished upload deletes the account's files older than a week from the bucket. Deleting a video
 deletes its file; deleting the account, all of them. The bucket is private: a file leaves only for
-Instagram, sent by the Worker itself.
+Instagram or YouTube, sent by the Worker itself.
+
+**Where a publish stands** lives in the page (`publishing` and `outcomes` in
+[dashboard.ts](../src/dashboard.ts)), by video and platform: the row's button and the drawer's line
+are drawn from it, so they say the same and a redraw of either keeps it. Publish all's two endings,
+a few seconds apart, share one toast.
 
 **The Reel** ([worker/instagram.ts](../worker/instagram.ts), Meta's Graph API `v27.0`):
 
@@ -319,9 +335,21 @@ Instagram, sent by the Worker itself.
    one), and comments the video's pinned comment under it from the account. Instagram lets no app
    pin a comment: it waits for a tap in the app, and the drawer says so.
 
-**Never twice.** Publish refuses a video already marked posted on Instagram, by hand or by an
-earlier Publish (`already_posted`: untick it first), and a check that finds the post stored answers
-it again instead of publishing. Instagram allows an account 100 published posts a day.
+**The Short** ([worker/youtube.ts](../worker/youtube.ts), the YouTube Data API): one request. A
+token for the hour from the channel's refresh token, a resumable upload started with the title,
+description and tags, Entertainment, not made for kids, no altered content (a vertical video under
+three minutes is a Short by itself), then the bytes streamed from the bucket into it; YouTube
+answers with the video and prepares it on its own. The post is stored as `youtube.com/shorts/<id>`
+and the pinned comment commented under it (YouTube lets no app pin one either). ⚠️ Until Google
+approves the project's audit (the "YouTube API Services Audit and Quota Extension" form), YouTube
+keeps every upload private whatever it asks for: the answer says `private`, and the page says to
+make it public in YouTube Studio; a private video may take no comment, which it says too. The
+quota is 10,000 units a day: an upload is 1,600 and a comment 50, about six Shorts a day
+(`youtube_quota` past it).
+
+**Never twice.** Publish refuses a video already marked posted there, by hand or by an earlier
+Publish (`already_posted`: untick it first), and an Instagram check that finds the post stored
+answers it again instead of publishing. Instagram allows an account 100 published posts a day.
 
 **The Meta side**, set up once (December 2026): a Meta app *BounceReel*, its use case "Manage
 messaging & content on Instagram" with **API setup with Unified login** (Meta no longer offers the
@@ -334,6 +362,19 @@ secret, `INSTAGRAM_TOKEN`, and nothing to refresh; `INSTAGRAM_ACCOUNT_ID` in
 wrangler.jsonc; without the token Publish answers `instagram_off`
 ([build-and-deploy](./build-and-deploy.md#3-settings-headers-and-indexing)). The token travels in
 a header, never in an address or a log.
+
+**The Google side**, set up once (December 2026): a Google Cloud project of its own, *BounceReel
+Publishing*, apart from Google sign-in's (adding YouTube's scopes to that one would have Google
+review the sign-in the customers use), with the YouTube Data API v3 on; its Google Auth Platform
+External and **In production**, unverified (only the owner ever grants it, past Google's "not
+verified" screen once; in Testing a refresh token would die in a week), with the scopes
+`youtube.upload` and `youtube.force-ssl` (the comment); a Web client whose only redirect is
+`https://developers.google.com/oauthplayground`. The channel granted it once in Google's OAuth
+Playground (its own credentials ticked, both scopes, the channel's Google account), and the refresh
+token from there is the secret `YOUTUBE_REFRESH_TOKEN`, with `YOUTUBE_CLIENT_SECRET`;
+`YOUTUBE_CLIENT_ID` is in wrangler.jsonc. Google keeps a refresh token until it is revoked, the
+client's secret changes, or it goes six months unused; `youtube_grant` says to get a new one the
+same way.
 
 ## 8. Adding statistics later
 
@@ -401,3 +442,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-06 - Arena Clash's and Goal Rush's statistics redone for a hundred flags or sides: the game's numbers beside its name, who has won as yellow chips, every one that has played as a sortable leaderboard (Played, Won, Win rate) with a search and the first ten before Show all; a long name ends in an ellipsis inside its column instead of running out of it.
 - 2026-12-06 - Ball Race's statistics in the same layout as the other two: its numbers beside its name, who has won, and every sequence as a leaderboard, each on a ball wearing its mark, the ones not raced yet at its end.
 - 2026-12-06 - publishing to Instagram (section 7): a superadmin's take goes to the server after the take (`clip_at`, `clip_bytes`, 0018) for a week; Publish to Instagram in the drawer puts it up as a Reel with its caption and comments its pinned comment.
+- 2026-12-06 - publishing to YouTube (`POST /api/admin/videos/:id/youtube`, its own Google Cloud project and refresh token); Publish under each tick of a superadmin's row and Publish all under All, on phones too; the file's state in the list (`clip` on every video); section 7 is Publishing to Instagram and YouTube.

@@ -115,6 +115,8 @@ export interface VideoSummary {
   posts: Post[];
   /** Whether texts for posting it were pasted (a superadmin's, PUT /api/admin/videos/:id/texts). */
   hasTexts: boolean;
+  /** Its file on the server, a superadmin's for a week after it went up; null without one, or once the week is over. */
+  clip: VideoClip | null;
 }
 
 /** What to post with a video on each platform: the bouncereel-post skill's answer, pasted on the Videos page. */
@@ -139,8 +141,6 @@ export interface VideoDetail extends VideoSummary {
   config: unknown;
   /** What to post with it on each platform; null until pasted. */
   texts: VideoTexts | null;
-  /** Its file on the server, a superadmin's for a week after it went up; null without one, or once the week is over. */
-  clip: VideoClip | null;
 }
 
 /** How long a superadmin's recording stays on the server to be published: long enough to write its texts and post it. */
@@ -178,13 +178,25 @@ export interface ReelResponse {
 }
 
 /**
+ * POST /api/admin/videos/:id/youtube: the clip published as a Short, with its post and what YouTube
+ * made of it: `public`, or `private` until the project's audit is approved; and whether the pinned
+ * comment went up under it (null when there is none).
+ */
+export interface YoutubeResponse {
+  post: Post;
+  privacy: string;
+  /** null: its texts have no pinned comment to post. */
+  commented: boolean | null;
+}
+
+/**
  * POST /api/admin/videos/:id/instagram/check `{ container }`: still being prepared; published, with
  * its post (the link Instagram gave it) and whether the pinned comment went up under it; or
  * refused, in Instagram's words.
  */
 export type ReelCheckResponse =
   | { state: 'processing' }
-  | { state: 'published'; post: Post; commented: boolean }
+  | { state: 'published'; post: Post; commented: boolean | null }
   | { state: 'failed'; message: string };
 
 /** GET /api/videos, newest first. */

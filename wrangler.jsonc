@@ -50,7 +50,12 @@
 		// The Instagram account a superadmin's videos are published to (worker/instagram.ts): its id
 		// at Meta (bounce.reel), shown beside it in the Meta app's Instagram setup. Not a secret; its
 		// token is the Worker secret INSTAGRAM_TOKEN, and publishing stays off until it is set.
-		"INSTAGRAM_ACCOUNT_ID": "17841473633277887"
+		"INSTAGRAM_ACCOUNT_ID": "17841473633277887",
+		// The Google client a superadmin's videos are published to YouTube with (worker/youtube.ts):
+		// its own Google Cloud project, BounceReel Publishing, apart from Google sign-in's, so the
+		// customers' sign-in never asks for YouTube. Public, like GOOGLE_CLIENT_ID. Its secret and the
+		// channel's refresh token are the Worker secrets YOUTUBE_CLIENT_SECRET and YOUTUBE_REFRESH_TOKEN.
+		"YOUTUBE_CLIENT_ID": "539751046202-75ngf31lmmkiek31trm8qf9cahtgg8k4.apps.googleusercontent.com"
 	},
 
 	// Files that are not rows: profile pictures under avatars/ (worker/files.ts), and whatever comes

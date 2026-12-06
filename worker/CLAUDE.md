@@ -22,7 +22,7 @@ API, payments) · [video-library](../docs/video-library.md) (schema, routes, lin
 | password hashing, tokens | [auth/crypto.ts](./auth/crypto.ts) |
 | Google sign-in's exchange with Google | [auth/google.ts](./auth/google.ts); its two routes in [routes/auth.ts](./routes/auth.ts) |
 | a stored file (profile pictures, a superadmin's recordings, in R2) | [files.ts](./files.ts): the `FILES` bucket, private, served by a route behind the sign-in; a recording leaves only for Instagram |
-| publishing to Instagram | [instagram.ts](./instagram.ts): Meta's Graph API with the system-user token `INSTAGRAM_TOKEN`; its routes under `/api/admin/videos/:id/` ([video-library §7](../docs/video-library.md#7-publishing-to-instagram)) |
+| publishing to Instagram and YouTube | [instagram.ts](./instagram.ts) (Meta's Graph API, the system-user token `INSTAGRAM_TOKEN`), [youtube.ts](./youtube.ts) (the YouTube Data API, a refresh token); their routes under `/api/admin/videos/:id/` ([video-library §7](../docs/video-library.md#7-publishing-to-instagram-and-youtube)) |
 | a mail | [mail/templates.ts](./mail/templates.ts) (words), [mail/resend.ts](./mail/resend.ts) (sending) |
 | a notice to the superadmins | its kind in `MAIL_KINDS` ([shared/api.ts](../shared/api.ts)), off until a superadmin turns it on ([admin.ts](./admin.ts) `mailEnabled`), its words in `noticeMail` ([mail/templates.ts](./mail/templates.ts)), sent with `notify` ([mail/notices.ts](./mail/notices.ts)), never with a name or an address; its row on the Emails page (`MAIL_COPY` in [src/admin/main.ts](../src/admin/main.ts)) |
 | an API shape | [shared/api.ts](../shared/api.ts), imported by the pages too |

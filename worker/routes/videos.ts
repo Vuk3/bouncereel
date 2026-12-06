@@ -5,6 +5,7 @@ import {
   type ClipUploadResponse,
   type CreatedResponse,
   type NewVideo,
+  type Platform,
   type PostResponse,
   type PostTexts,
   type ReelCheckResponse,
@@ -12,6 +13,7 @@ import {
   type TextsResponse,
   type VideoResponse,
   type VideosResponse,
+  type YoutubeResponse,
 } from '../../shared/api.ts';
 import { GAME_LABELS, gameAllowed, SOUNDS, soundAllowed, type Features, type Look, type Sound } from '../../shared/features.ts';
 import { parsePostLink } from '../../shared/links.ts';
@@ -22,7 +24,8 @@ import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
 import { errorFields, log } from '../lib/log.ts';
 import { entitlements } from '../plans.ts';
 import { clipPart, clipParts, containerValue, parseNewVideo, platformParam, videoId } from '../validate.ts';
-import { clearClip, deletePost, deleteVideo, insertVideo, postOwner, selectForReel, selectVideo, selectVideos, updateClip, updateTexts, upsertPost, videoExists } from '../videos.ts';
+import { clearClip, deletePost, deleteVideo, insertVideo, postOwner, selectForPublish, selectVideo, selectVideos, updateClip, updateTexts, upsertPost, videoExists } from '../videos.ts';
+import { publishShort } from '../youtube.ts';
 import { signedIn, type RouteContext } from './context.ts';
 
 // The video library, each account its own: every handler passes the signed-in account to the
@@ -90,7 +93,7 @@ interface Ball {
 }
 
 export async function listVideos(context: RouteContext): Promise<Response> {
-  const body: VideosResponse = { videos: await selectVideos(context.env.DB, signedIn(context).id) };
+  const body: VideosResponse = { videos: await selectVideos(context.env.DB, signedIn(context).id, context.now) };
   return json(body);
 }
 
@@ -178,7 +181,20 @@ export async function putTexts(context: RouteContext): Promise<Response> {
   return json(response);
 }
 
-// ── A superadmin's file and Instagram ───────────────────────────────────────
+// ── A superadmin's file, Instagram and YouTube ──────────────────────────────
+
+/** Publishing refuses a video already marked posted there, by Publish or by hand: untick it first, so one take never goes up twice by a slip. */
+function alreadyPosted(platform: Platform): HttpError {
+  return new HttpError(409, 'already_posted', `This video is already marked as posted on ${PLATFORM_LABELS[platform]}: untick it first to publish it again.`);
+}
+
+function noTexts(): HttpError {
+  return new HttpError(409, 'no_texts', 'Paste its texts first: what is posted with it comes from them.');
+}
+
+function noClip(): HttpError {
+  return new HttpError(409, 'no_clip', 'Its file is not on the server: choose it to send it again.');
+}
 //
 // Under /api/admin like the texts: the router has required the role, and each query still names
 // the account. The studio sends a superadmin's take up as soon as it is saved (src/clip.ts), in
@@ -244,12 +260,11 @@ export async function startInstagram(context: RouteContext): Promise<Response> {
   const { env, params, now } = context;
   const id = videoId(params);
   instagramAccount(env);
-  const video = await selectForReel(env.DB, id, user.id, now);
+  const video = await selectForPublish(env.DB, id, user.id, 'instagram', now);
   if (!video) throw noVideo(id);
-  if (video.posted) throw new HttpError(409, 'already_posted', 'This video is already marked as posted on Instagram: untick it first to publish it again.');
+  if (video.posted) throw alreadyPosted('instagram');
   const caption = video.texts?.instagram.caption;
-  if (!caption) throw new HttpError(409, 'no_texts', 'Paste its texts first: the caption comes from them.');
-  const noClip = () => new HttpError(409, 'no_clip', 'Its file is not on the server: choose it to send it again.');
+  if (!caption) throw noTexts();
   if (!video.clip) throw noClip();
   const open = async () => (await env.FILES.get(clipKey(user.id, id))) ?? Promise.reject(noClip());
   const body: ReelResponse = { container: await startReel(env, caption, open) };
@@ -266,10 +281,10 @@ export async function checkInstagram(context: RouteContext): Promise<Response> {
   const { env, params, request, now } = context;
   const id = videoId(params);
   const container = containerValue((await readJsonObject(request)).container);
-  const video = await selectForReel(env.DB, id, user.id, now);
+  const video = await selectForPublish(env.DB, id, user.id, 'instagram', now);
   if (!video) throw noVideo(id);
   // Published by an earlier check whose answer did not arrive: said again, never published twice.
-  if (video.posted) return json({ state: 'published', post: video.posted, commented: false } satisfies ReelCheckResponse);
+  if (video.posted) return json({ state: 'published', post: video.posted, commented: null } satisfies ReelCheckResponse);
   const state = await reelState(env, container);
   if (state.state === 'processing') return json({ state: 'processing' } satisfies ReelCheckResponse);
   if (state.state === 'failed') return json({ state: 'failed', message: `Instagram did not take it: ${state.message}` } satisfies ReelCheckResponse);
@@ -281,6 +296,27 @@ export async function checkInstagram(context: RouteContext): Promise<Response> {
   const post = await upsertPost(env.DB, id, user.id, 'instagram', link, now);
   log('info', 'Published to Instagram', { videoId: id, mediaId: media.id });
   const pinned = video.texts?.instagram.pinnedComment;
-  const commented = pinned ? await commentOn(env, media.id, pinned) : false;
+  const commented = pinned ? await commentOn(env, media.id, pinned) : null;
   return json({ state: 'published', post, commented } satisfies ReelCheckResponse);
+}
+
+/**
+ * POST /api/admin/videos/:id/youtube: publishes the video's file as a Short with its YouTube title,
+ * description and tags, stores the post with its link, and comments its pinned comment under it.
+ * One request: YouTube answers with the video once the bytes are in, and prepares it on its own.
+ */
+export async function publishYoutube(context: RouteContext): Promise<Response> {
+  const user = signedIn(context);
+  const { env, params, now } = context;
+  const id = videoId(params);
+  const video = await selectForPublish(env.DB, id, user.id, 'youtube', now);
+  if (!video) throw noVideo(id);
+  if (video.posted) throw alreadyPosted('youtube');
+  const texts = video.texts?.youtube;
+  if (!texts) throw noTexts();
+  const file = video.clip ? await env.FILES.get(clipKey(user.id, id)) : null;
+  if (!file) throw noClip();
+  const short = await publishShort(env, { title: texts.title, description: texts.description, tags: texts.tags }, file, texts.pinnedComment);
+  const post = await upsertPost(env.DB, id, user.id, 'youtube', parsePostLink('youtube', `https://www.youtube.com/shorts/${short.id}`), now);
+  return json({ post, privacy: short.privacy, commented: short.commented } satisfies YoutubeResponse);
 }

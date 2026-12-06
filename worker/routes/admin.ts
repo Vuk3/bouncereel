@@ -107,7 +107,7 @@ export async function getUser({ env, params, now }: RouteContext): Promise<Respo
     selectAdminUser(env.DB, id, now.toISOString()),
     selectSubscription(env.DB, id),
     selectLog(env.DB, 1, 100, id),
-    selectVideos(env.DB, id),
+    selectVideos(env.DB, id, now),
   ]);
   if (!user) throw noUser(id);
   const body: AdminUserResponse = { user, subscription, history: history.entries, videos };

@@ -29,4 +29,11 @@ interface Env {
    * setup (Unified login), which never expires. Unset, publishing answers that it is not set up.
    */
   INSTAGRAM_TOKEN?: string;
+  /**
+   * Publishing a superadmin's videos to YouTube (worker/youtube.ts), with YOUTUBE_CLIENT_ID in
+   * wrangler.jsonc: the Google client's secret, and the refresh token the channel (@bounce_reel)
+   * gave it once, through Google's OAuth Playground. Unset, publishing answers that it is not set up.
+   */
+  YOUTUBE_CLIENT_SECRET?: string;
+  YOUTUBE_REFRESH_TOKEN?: string;
 }

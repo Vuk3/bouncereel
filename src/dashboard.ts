@@ -10,12 +10,12 @@ import {
   type ReelCheckResponse,
   type ReelResponse,
   type TextsResponse,
-  type VideoClip,
   type VideoDetail,
   type VideoResponse,
   type VideoSummary,
   type VideosResponse,
   type VideoTexts,
+  type YoutubeResponse,
 } from '../shared/api.ts';
 import { GAMES, type Game } from '../shared/features.ts';
 import { parsePostLink } from '../shared/links.ts';
@@ -98,6 +98,7 @@ let toastTimer = 0;
 function flash(message: string, kind: 'ok' | 'error' | 'info' = 'info'): void {
   const toast = $('#toast');
   toast.dataset.kind = kind;
+  delete toast.dataset.publish;
   toast.textContent = message;
   toast.hidden = false;
   window.clearTimeout(toastTimer);
@@ -524,10 +525,14 @@ function row(video: VideoSummary): HTMLLIElement {
   if (admin && video.hasTexts) meta.append(el('span', 'tag accent', 'Texts ready'));
   main.append(title, el('p', 'video-sub', matchupLine(video)), meta);
 
-  const posted = el('div', 'posted');
+  const posted = el('div', admin ? 'posted with-publish' : 'posted');
   posted.setAttribute('role', 'group');
   posted.setAttribute('aria-label', `Where ${video.title} is posted`);
-  posted.append(...PLATFORMS.map((p) => postCheck(video, p)), allCheck(video));
+  // A superadmin's row has Publish under each tick and under All: a gap where it is posted already.
+  const under = (platform: Platform) => (postOn(video, platform) ? el('span', 'publish-gap') : publishButton(video, platform, 'Publish'));
+  for (const p of PLATFORMS) posted.append(postCheck(video, p), ...(admin ? [under(p)] : []));
+  posted.append(allCheck(video));
+  if (admin) posted.append(PUBLISHES.some((p) => !postOn(video, p)) ? publishButton(video, 'all', 'Publish all', 'publish-button publish-all') : el('span', 'publish-gap publish-all'));
 
   const actions = el('div', 'video-actions');
   const open = el('a', 'button small ghost', 'Open in studio');
@@ -815,15 +820,10 @@ function textsSection(video: VideoSummary | null, texts: VideoTexts | null, deta
         ['Caption', texts.tiktok.caption],
         ['Pinned comment', texts.tiktok.pinnedComment],
       ]),
-      textsGroup(
-        video,
-        'instagram',
-        [
-          ['Caption', texts.instagram.caption],
-          ['Pinned comment', texts.instagram.pinnedComment],
-        ],
-        postOn(video, 'instagram') ? null : publishBox(video, detail?.clip ?? null),
-      ),
+      textsGroup(video, 'instagram', [
+        ['Caption', texts.instagram.caption],
+        ['Pinned comment', texts.instagram.pinnedComment],
+      ]),
     );
     const saved = new Date(texts.savedAt);
     section.append(el('p', 'drawer-note', `Saved ${dateFormat.format(saved)}, ${timeFormat.format(saved)}`));
@@ -840,7 +840,7 @@ function textsSection(video: VideoSummary | null, texts: VideoTexts | null, deta
   return section;
 }
 
-function textsGroup(video: VideoSummary, platform: Platform, fields: [string, string][], publish: HTMLElement | null = null): HTMLElement {
+function textsGroup(video: VideoSummary, platform: Platform, fields: [string, string][]): HTMLElement {
   // The platform's class gives the group its colours (console.css), so the three read apart at a glance.
   const group = el('div', `text-group ${platform}`);
   const head = el('div', 'text-group-head');
@@ -862,107 +862,246 @@ function textsGroup(video: VideoSummary, platform: Platform, fields: [string, st
     group.append(field);
   }
   group.append(el('p', 'text-settings', SETTINGS[platform]));
-  if (publish) group.append(publish);
+  const box = publishBox(video, platform);
+  if (box) group.append(box);
   return group;
 }
 
-// ── Publishing to Instagram (a superadmin's) ────────────────────────────
+// ── Publishing (a superadmin's) ─────────────────────────────────────────
+//
+// Publish puts a video up on YouTube or Instagram with its pasted texts (docs/video-library.md §7):
+// a button under each tick of a row and under All (Publish all), and one under each platform's texts
+// in the drawer. Its file is the one the studio sent up after the take while its week lasts; after
+// that, or when it never went up, Publish asks for it first and sends it. Where a publish stands is
+// kept here by video and platform, so the row's button and the drawer's line say the same, and a
+// redraw of either keeps it.
 
-/**
- * Under the Instagram texts of a video not posted there yet: Publish, which puts it up as a Reel
- * with the caption above, its pinned comment under it (docs/video-library.md §7). Its file is the
- * one the studio sent up after the take while its week lasts; after that, or when it never went up,
- * Publish asks for the file and sends it first.
- */
-function publishBox(video: VideoSummary, clip: VideoClip | null): HTMLElement {
-  const box = el('div', 'publish');
-  const line = el('p', 'publish-line');
-  line.setAttribute('aria-live', 'polite');
-  const button = el('button', 'button small', clip ? 'Publish to Instagram' : 'Choose the file and publish');
+/** What Publish puts a video up on. TikTok's button stays off until its own publishing is built. */
+const PUBLISHES: Platform[] = ['youtube', 'instagram'];
+
+/** Where each publish under way stands, by `<video id>:<platform>`: a few words for a button. */
+const publishing = new Map<string, string>();
+/** How the last publish of a video to a platform ended, for the drawer's line. */
+const outcomes = new Map<string, { text: string; failed: boolean }>();
+
+function keyOf(video: VideoSummary, platform: Platform): string {
+  return `${video.id}:${platform}`;
+}
+
+/** Why a video cannot be published there now, or null when it can. */
+function notPublishable(video: VideoSummary, platform: Platform): string | null {
+  if (!PUBLISHES.includes(platform)) return `Publishing to ${SHOWN_AS[platform]} comes next`;
+  if (!video.hasTexts) return 'Paste its texts first: what is posted with it comes from them';
+  return null;
+}
+
+/** The drawer's line when nothing is under way: where the video's file is. */
+function fileLine(video: VideoSummary): string {
+  return video.clip
+    ? `Its file is on the server until ${dateFormat.format(new Date(video.clip.expiresAt))}.`
+    : 'Its file is not on the server: Publish asks for it, the one in your Downloads.';
+}
+
+/** Draws a Publish button or a drawer's line as things stand. */
+function paintPublish(node: HTMLElement, video: VideoSummary): void {
+  const platform = node.dataset.platform as Platform | 'all';
+  if (platform === 'all') {
+    const todo = PUBLISHES.filter((p) => !postOn(video, p));
+    const busy = todo.some((p) => publishing.has(keyOf(video, p)));
+    const button = node as HTMLButtonElement;
+    button.disabled = busy || !video.hasTexts || todo.length === 0;
+    button.textContent = busy ? 'Publishing…' : 'Publish all';
+    button.title = !video.hasTexts
+      ? 'Paste its texts first'
+      : `Publish it to ${todo.map((p) => SHOWN_AS[p]).join(' and ')} now${video.clip ? '' : ': it asks for the file first'}`;
+    return;
+  }
+  const key = keyOf(video, platform);
+  const state = publishing.get(key);
+  if (node.dataset.kind === 'line') {
+    const outcome = outcomes.get(key);
+    node.textContent = state ?? outcome?.text ?? fileLine(video);
+    node.classList.toggle('failed', !state && Boolean(outcome?.failed));
+    return;
+  }
+  const button = node as HTMLButtonElement;
+  const why = notPublishable(video, platform);
+  button.disabled = state !== undefined || why !== null;
+  button.textContent = state ?? button.dataset.label ?? 'Publish';
+  button.title = why ?? `Publish it to ${SHOWN_AS[platform]} now${video.clip ? '' : ': it asks for the file first'}`;
+}
+
+/** Says where a publish stands wherever it shows; null when it is over. */
+function say(video: VideoSummary, platform: Platform, text: string | null): void {
+  const key = keyOf(video, platform);
+  if (text === null) publishing.delete(key);
+  else publishing.set(key, text);
+  for (const node of document.querySelectorAll<HTMLElement>(`[data-publish="${key}"], [data-publish="${video.id}:all"]`)) paintPublish(node, video);
+}
+
+/** A Publish button: under a row's tick (`label` "Publish") or All ("Publish all"), or in the drawer. */
+function publishButton(video: VideoSummary, platform: Platform | 'all', label: string, className = 'publish-button'): HTMLButtonElement {
+  const button = el('button', className);
   button.type = 'button';
-  const picker = el('input');
-  picker.type = 'file';
-  picker.accept = 'video/mp4';
-  picker.hidden = true;
-  const foot = el('div', 'publish-foot');
-  foot.append(line, button);
-  box.append(foot, picker);
-  const idle = () => {
-    line.classList.remove('failed');
-    line.textContent = clip
-      ? `Its file is on the server until ${dateFormat.format(new Date(clip.expiresAt))}.`
-      : 'Its file is not on the server: Publish asks for it, the one in your Downloads.';
-  };
-  idle();
-
-  const publish = async (file: File | null) => {
-    if (!confirm(`Publish “${video.title}” to Instagram now? It goes up as a Reel at once, with the caption above.`)) return;
-    button.disabled = true;
-    line.classList.remove('failed');
-    try {
-      if (file) {
-        clip = await uploadClip(video.id, file, (f) => (line.textContent = `Sending the file to the server… ${Math.round(f * 100)}%`));
-        button.textContent = 'Publish to Instagram';
-      }
-      line.textContent = 'Handing it to Instagram…';
-      const { container } = await api<ReelResponse>('POST', `/api/admin/videos/${video.id}/instagram`);
-      line.textContent = 'Instagram is preparing the video: usually under a minute.';
-      const { post, commented } = await publishedReel(video.id, container);
-      video.posts = [...video.posts.filter((p) => p.platform !== 'instagram'), post];
-      refresh(video, 'instagram');
-      box.closest('.text-group')?.querySelector('.text-group-head')?.append(el('span', 'tag accent', 'Posted'));
-      line.textContent = commented ? 'Published, with its comment under it: pin the comment in the Instagram app (apps cannot pin).' : 'Published.';
-      if (post.url) {
-        const open = el('a', 'button small ghost', 'Open on Instagram');
-        open.href = post.url;
-        open.target = '_blank';
-        open.rel = 'noopener noreferrer';
-        button.replaceWith(open);
-      } else button.remove();
-    } catch (err) {
-      line.textContent = `Not published: ${errorText(err)}.`;
-      line.classList.add('failed');
-      button.disabled = false;
-      // A file the server turned away, or one whose week ran out: the next try asks for it again.
-      if (err instanceof ApiError && err.code === 'no_clip') {
-        clip = null;
-        button.textContent = 'Choose the file and publish';
-      }
-    }
-  };
-
-  button.addEventListener('click', () => {
-    if (clip) void publish(null);
-    else picker.click();
-  });
-  picker.addEventListener('change', () => {
-    const file = picker.files?.[0];
-    picker.value = '';
-    if (!file) return;
-    if (file.name !== video.fileName && !confirm(`This file is “${file.name}”, not “${video.fileName}”. Use it anyway?`)) return;
-    void publish(file);
-  });
-  return box;
+  button.dataset.label = label;
+  button.dataset.platform = platform;
+  button.dataset.publish = `${video.id}:${platform}`;
+  button.setAttribute('aria-label', platform === 'all' ? `Publish “${video.title}” everywhere it is not yet` : `Publish “${video.title}” to ${SHOWN_AS[platform]}`);
+  paintPublish(button, video);
+  button.addEventListener('click', () => void publish(video, platform === 'all' ? PUBLISHES : [platform]));
+  return button;
 }
 
 /**
- * Asks every few seconds whether Instagram has prepared the Reel; the server publishes it the
- * moment it has. Ten minutes at most: a Reel not ready by then was never published, and Publish
- * again starts over.
+ * Under a platform's texts in the drawer: where its file is and Publish, or once it is up there,
+ * how its publish ended and the way to the post. Null when there is nothing to say.
  */
-async function publishedReel(id: number, container: string): Promise<Extract<ReelCheckResponse, { state: 'published' }>> {
+function publishBox(video: VideoSummary, platform: Platform): HTMLElement | null {
+  const posted = postOn(video, platform);
+  const outcome = outcomes.get(keyOf(video, platform));
+  if (!PUBLISHES.includes(platform) || (posted && !outcome)) return null;
+  const box = el('div', 'publish');
+  box.dataset.box = keyOf(video, platform);
+  const foot = el('div', 'publish-foot');
+  const line = el('p', 'publish-line');
+  line.dataset.kind = 'line';
+  line.dataset.platform = platform;
+  line.dataset.publish = keyOf(video, platform);
+  line.setAttribute('aria-live', 'polite');
+  paintPublish(line, video);
+  foot.append(line);
+  if (!posted) foot.append(publishButton(video, platform, `Publish to ${SHOWN_AS[platform]}`, 'button small'));
+  else if (posted.url) {
+    const open = el('a', 'button small ghost', `Open on ${PLATFORM_LABELS[platform]}`);
+    open.href = posted.url;
+    open.target = '_blank';
+    open.rel = 'noopener noreferrer';
+    foot.append(open);
+  }
+  box.append(foot);
+  return box;
+}
+
+/** The drawer's box for a platform, drawn again once its publish has ended, when the drawer shows that video. */
+function redrawBox(video: VideoSummary, platform: Platform): void {
+  if (!drawer.open || current !== video) return;
+  const old = document.querySelector(`[data-box="${keyOf(video, platform)}"]`);
+  const fresh = publishBox(video, platform);
+  if (old && fresh) old.replaceWith(fresh);
+  const head = fresh?.closest('.text-group')?.querySelector('.text-group-head');
+  if (head && postOn(video, platform) && !head.querySelector('.tag')) head.append(el('span', 'tag accent', 'Posted'));
+}
+
+/** The video's file from the disk; asked for inside the click, where a file picker may open. */
+function chooseFile(video: VideoSummary): Promise<File | null> {
+  return new Promise((resolve) => {
+    const input = el('input');
+    input.type = 'file';
+    input.accept = 'video/mp4';
+    input.addEventListener('cancel', () => resolve(null), { once: true });
+    input.addEventListener(
+      'change',
+      () => {
+        const file = input.files?.[0] ?? null;
+        const other = file && file.name !== video.fileName;
+        resolve(other && !confirm(`This file is “${file.name}”, not “${video.fileName}”. Use it anyway?`) ? null : file);
+      },
+      { once: true },
+    );
+    input.click();
+  });
+}
+
+/**
+ * Publishes a video to each of `platforms` it is not on yet, asked once: its file first when it is
+ * not on the server, then each platform side by side. One that fails says so and leaves the others.
+ */
+async function publish(video: VideoSummary, platforms: Platform[]): Promise<void> {
+  const todo = platforms.filter((p) => notPublishable(video, p) === null && !postOn(video, p) && !publishing.has(keyOf(video, p)));
+  if (!todo.length) return;
+  const file = video.clip ? null : await chooseFile(video);
+  if (!video.clip && !file) return;
+  if (!confirm(`Publish “${video.title}” to ${todo.map((p) => SHOWN_AS[p]).join(' and ')} now? It goes up at once, with its texts.`)) return;
+  for (const p of todo) {
+    outcomes.delete(keyOf(video, p));
+    say(video, p, file ? 'Sending…' : 'Starting…');
+  }
+  if (file) {
+    try {
+      video.clip = await uploadClip(video.id, file, (f) => {
+        for (const p of todo) say(video, p, `Sending ${Math.round(f * 100)}%`);
+      });
+    } catch (err) {
+      for (const p of todo) ended(video, p, `Not published: the file did not go up (${errorText(err)}).`, true);
+      return;
+    }
+  }
+  await Promise.all(todo.map((p) => publishOne(video, p)));
+}
+
+/** How a publish ended: said in the drawer's line (and its box drawn again), or in the toast when the drawer is elsewhere. */
+function ended(video: VideoSummary, platform: Platform, text: string, failed: boolean): void {
+  outcomes.set(keyOf(video, platform), { text, failed });
+  say(video, platform, null);
+  redrawBox(video, platform);
+  if (drawer.open && current === video) return;
+  // Publish all ends twice, a few seconds apart: the second joins the first while it shows.
+  const toast = $('#toast');
+  const showing = !toast.hidden && toast.dataset.publish === String(video.id);
+  const kind = failed || (showing && toast.dataset.kind === 'error') ? 'error' : 'ok';
+  flash(`${showing ? `${toast.textContent} ` : ''}${SHOWN_AS[platform]}: ${text}`, kind);
+  toast.dataset.publish = String(video.id);
+}
+
+async function publishOne(video: VideoSummary, platform: Platform): Promise<void> {
+  try {
+    const { post, note } = platform === 'youtube' ? await toYoutube(video) : await toInstagram(video);
+    video.posts = [...video.posts.filter((p) => p.platform !== platform), post];
+    refresh(video, platform);
+    ended(video, platform, note, false);
+  } catch (err) {
+    // A file whose week ran out since the page loaded: the next Publish asks for it.
+    if (err instanceof ApiError && err.code === 'no_clip') video.clip = null;
+    ended(video, platform, `Not published: ${errorText(err)}.`, true);
+  }
+}
+
+/** What happened to the pinned comment, after "Published.": apps cannot pin one. */
+function commentNote(commented: boolean | null, where: string): string {
+  if (commented === null) return '';
+  return commented ? ` Its comment is under it: pin it in ${where}.` : ' Its comment did not go up: post it by hand.';
+}
+
+/** One request: YouTube answers with the video once its bytes are in. */
+async function toYoutube(video: VideoSummary): Promise<{ post: Post; note: string }> {
+  say(video, 'youtube', 'Publishing…');
+  const answer = await api<YoutubeResponse>('POST', `/api/admin/videos/${video.id}/youtube`);
+  const first =
+    answer.privacy === 'public' ? 'Published.' : 'Uploaded as private: until Google approves the audit, make it public in YouTube Studio.';
+  return { post: answer.post, note: first + commentNote(answer.commented, 'YouTube Studio') };
+}
+
+/**
+ * Handed over, then asked every few seconds whether Instagram has prepared it; the server publishes
+ * it the moment it has. Ten minutes at most: a Reel not ready by then was never published, and
+ * Publish starts over.
+ */
+async function toInstagram(video: VideoSummary): Promise<{ post: Post; note: string }> {
+  say(video, 'instagram', 'Handing over…');
+  const { container } = await api<ReelResponse>('POST', `/api/admin/videos/${video.id}/instagram`);
+  say(video, 'instagram', 'Preparing…');
   const until = Date.now() + 10 * 60_000;
   while (Date.now() < until) {
     await new Promise((resolve) => setTimeout(resolve, 4000));
     let answer: ReelCheckResponse;
     try {
-      answer = await api<ReelCheckResponse>('POST', `/api/admin/videos/${id}/instagram/check`, { container });
+      answer = await api<ReelCheckResponse>('POST', `/api/admin/videos/${video.id}/instagram/check`, { container });
     } catch (err) {
       // A dropped connection is asked again; anything the server says is the answer.
       if (err instanceof ApiError && err.status === 0) continue;
       throw err;
     }
-    if (answer.state === 'published') return answer;
+    if (answer.state === 'published') return { post: answer.post, note: 'Published.' + commentNote(answer.commented, 'the Instagram app') };
     if (answer.state === 'failed') throw new Error(answer.message.replace(/\.$/, ''));
   }
   throw new Error('Instagram took more than ten minutes to prepare it, so it was not published. Try again');
