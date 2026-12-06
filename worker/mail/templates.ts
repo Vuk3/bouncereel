@@ -172,14 +172,15 @@ const STEPS: [string, string][] = [
  * confirms the address (`confirm`), so nobody gets a welcome and a confirmation at once; made with
  * Google, whose address is confirmed already, its button opens the studio.
  */
-export function welcomeMail(email: string, links: { confirm: string | null; studio: string }) {
+export function welcomeMail(email: string, name: string | null, links: { confirm: string | null; studio: string }) {
+  const hi = name ? `Hi ${name}, your` : 'Your';
   if (links.confirm) {
     return render(
       {
         subject: 'Welcome to BounceReel: confirm your email',
         preview: 'Your account is ready. One click confirms your address.',
         heading: 'Welcome to BounceReel',
-        body: ['Your account is ready. Making a video takes three steps:'],
+        body: [`${hi} account is ready. Making a video takes three steps:`],
         steps: STEPS,
         button: 'Confirm my email',
         also: { text: 'Your studio, any time:', href: links.studio },
@@ -194,7 +195,7 @@ export function welcomeMail(email: string, links: { confirm: string | null; stud
       subject: 'Welcome to BounceReel',
       preview: 'Your account is ready.',
       heading: 'Welcome to BounceReel',
-      body: [`You signed up with Google as ${email}: your account is ready. Making a video takes three steps:`],
+      body: [`${hi} account is ready: you signed up with Google as ${email}. Making a video takes three steps:`],
       steps: STEPS,
       button: 'Open the studio',
       footer: 'You get this mail once, when an account is made.',

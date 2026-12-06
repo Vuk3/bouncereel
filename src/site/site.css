@@ -3210,6 +3210,23 @@ main {
   gap: 18px;
   margin-top: 4px;
 }
+/* Two fields side by side (the sign-up's first and last name), one above the other on a narrow phone. */
+.form-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 380px) {
+  .form-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* A field that may stay empty says so beside its label, quieter than the label. */
+.label-optional {
+  margin-left: 4px;
+  color: var(--muted);
+  font-weight: 450;
+}
 .form-error,
 .form-ok {
   padding: 12px 14px;

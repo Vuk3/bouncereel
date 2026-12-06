@@ -739,3 +739,4 @@ used for.
 - 2026-12-06 - "Chrome, Edge or Brave" where the site says which browsers record the MP4: the hero's note, the browser question (all three built on Chrome) and the terms' section on the service.
 - 2026-12-06 - the browser question adds that the studio asks before recording in any other browser.
 - 2026-12-06 - the privacy page names the welcome mail among the mails an account gets and among what Resend sends.
+- 2026-12-06 - /signup asks for the first name and offers the last, side by side (one above the other under 380 px), the last marked "optional" (`.form-pair`, `.label-optional`); the privacy page says the first name is asked at sign-up.

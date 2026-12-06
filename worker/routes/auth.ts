@@ -36,7 +36,7 @@ import { deliver } from '../mail/resend.ts';
 import { resetMail, verifyMail, welcomeMail } from '../mail/templates.ts';
 import { defaultPlan, insertSubscription, logChange } from '../plans.ts';
 import { isLocal, siteOrigin } from '../site.ts';
-import { emailValue, linkInvalid, passwordValue, tokenValue } from '../validate.ts';
+import { emailValue, linkInvalid, nameValue, passwordValue, tokenValue } from '../validate.ts';
 import type { RouteContext } from './context.ts';
 
 // Everything that happens before there is a session: signing up, in and out, a forgotten
@@ -107,7 +107,7 @@ async function oneTimeLink(env: Env, url: URL, path: string): Promise<{ link: st
  */
 async function sendLink(
   context: RouteContext,
-  user: { id: number; email: string },
+  user: { id: number; email: string; first_name?: string | null },
   purpose: 'verify' | 'reset',
   wait: boolean,
   welcome = false,
@@ -117,7 +117,7 @@ async function sendLink(
   const expiresAt = new Date(now.getTime() + (purpose === 'verify' ? VERIFY_DAYS * 86_400_000 : RESET_MS)).toISOString();
   await env.DB.batch(insertToken(env.DB, { hash, purpose, email: user.email, userId: user.id, now: now.toISOString(), expiresAt }));
   const mail =
-    purpose === 'reset' ? resetMail(user.email, link) : welcome ? welcomeMail(user.email, { confirm: link, studio: `${siteOrigin(env, url)}/app` }) : verifyMail(user.email, link);
+    purpose === 'reset' ? resetMail(user.email, link) : welcome ? welcomeMail(user.email, user.first_name ?? null, { confirm: link, studio: `${siteOrigin(env, url)}/app` }) : verifyMail(user.email, link);
   const sending = deliver(env, url, { to: user.email, ref: `${purpose}-${hash.slice(0, 16)}`, link, ...mail });
   if (wait) return sending;
   ctx.waitUntil(sending);
@@ -125,15 +125,15 @@ async function sendLink(
 }
 
 /** The confirmation link (7 days): inside the welcome after a sign-up (`welcome`), alone from the banner. */
-export async function sendVerification(context: RouteContext, user: { id: number; email: string }, welcome = false): Promise<void> {
+export async function sendVerification(context: RouteContext, user: { id: number; email: string; first_name?: string | null }, welcome = false): Promise<void> {
   await sendLink(context, user, 'verify', false, welcome);
 }
 
 /** The welcome of an account made with Google: no link to confirm (Google has), the studio instead. After the answer, as the others. */
-function sendGoogleWelcome(context: RouteContext, user: { id: number; email: string }): void {
+function sendGoogleWelcome(context: RouteContext, user: { id: number; email: string; first_name: string | null }): void {
   const { env, url, ctx } = context;
   const studio = `${siteOrigin(env, url)}/app`;
-  ctx.waitUntil(deliver(env, url, { to: user.email, ref: `welcome-${user.id}`, link: studio, ...welcomeMail(user.email, { confirm: null, studio }) }));
+  ctx.waitUntil(deliver(env, url, { to: user.email, ref: `welcome-${user.id}`, link: studio, ...welcomeMail(user.email, user.first_name, { confirm: null, studio }) }));
 }
 
 /** A one-hour password link: the forgot form, or the admin's button (`wait`, to say whether it went). */
@@ -149,13 +149,17 @@ function signedIn(row: UserRow, cookies: [string, string][]): Response {
   return json(body, 200, cookies);
 }
 
-/** POST /api/auth/signup { email, password }: a new account on the default plan, signed in at once. */
+/** POST /api/auth/signup { firstName, lastName?, email, password }: a new account on the default plan, signed in at once. */
 export async function signup(context: RouteContext): Promise<Response> {
   // Closed before anything is read or counted: the pages offer no form then, so a request here
   // came from outside them.
   if (!SIGNUPS_OPEN) throw new HttpError(403, 'signups_closed', 'Sign-ups are closed for now: BounceReel opens soon.');
   const { request, env, url, now } = context;
   const body = await readJsonObject(request);
+  // The first name is asked for, the last one is not (the owner's choice: many creators go by a first name or a handle).
+  const firstName = nameValue(body.firstName, 'firstName');
+  if (!firstName) throw new HttpError(400, 'invalid_firstName', 'Enter your first name.');
+  const lastName = nameValue(body.lastName, 'lastName');
   const email = emailValue(body.email);
   const password = passwordValue(body.password);
   const nowIso = now.toISOString();
@@ -169,7 +173,7 @@ export async function signup(context: RouteContext): Promise<Response> {
     throw new HttpError(409, 'email_taken', 'There is already an account with this email. Sign in, or reset the password.');
   }
   const passwordHash = await hashPassword(password);
-  const user = await insertUser(env.DB, email, passwordHash, nowIso).first<UserRow>();
+  const user = await insertUser(env.DB, { email, passwordHash, firstName, lastName }, nowIso).first<UserRow>();
   if (!user) throw new Error('INSERT … RETURNING returned no account');
   const plan = await startOnDefaultPlan(env.DB, user, nowIso);
   // The one mail a new account gets: the welcome, with the button that confirms the address.

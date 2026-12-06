@@ -23,6 +23,17 @@
           <p class="oauth-or"><span>or with your email</span></p>
         </div>
         <form class="form" id="form" data-action="signup" novalidate>
+          <!-- The first name is asked for, the last one is not, and says so beside its label. -->
+          <div class="form-pair">
+            <div class="form-field">
+              <label for="first-name">First name</label>
+              <input class="input" id="first-name" name="first-name" type="text" autocomplete="given-name" maxlength="60" required />
+            </div>
+            <div class="form-field">
+              <label for="last-name">Last name <span class="label-optional">optional</span></label>
+              <input class="input" id="last-name" name="last-name" type="text" autocomplete="family-name" maxlength="60" />
+            </div>
+          </div>
           <div class="form-field">
             <label for="email">Email</label>
             <input class="input" id="email" name="email" type="email" autocomplete="email" inputmode="email" required />

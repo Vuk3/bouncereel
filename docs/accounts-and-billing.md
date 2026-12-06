@@ -71,6 +71,12 @@ releases, and `https://bouncereel.com/signup` shows what was chosen.
 
 Every account has a **profile** on its account page: a first and a last name and a **picture**
 (`users.first_name`, `last_name`, `avatar_key`; [0010_profiles.sql](../migrations/0010_profiles.sql)).
+**Sign-up asks for the first name** (required, "Enter your first name." on the page and from the
+Worker) **and offers the last** (marked "optional" beside its label): many creators go by a first
+name or a handle. Both are checked as the account page checks them (`nameValue` in
+[worker/validate.ts](../worker/validate.ts): trimmed, spaces single, no control characters, 60
+characters at most), and the welcome mail greets by the first. An account made with Google takes
+Google's names.
 The picture is cut in the browser: the photo opens in a dialog over a circle, is dragged and
 zoomed into place, and the page draws that view at 256 px and sends it as WebP (JPEG where the
 browser cannot write WebP; [src/account.ts](../src/account.ts) `cropPhoto`). The Worker does no
@@ -631,7 +637,7 @@ The video routes (signed in, each account its own) are in
 
 | Method | Route | Access | Does |
 | --- | --- | --- | --- |
-| POST | `/api/auth/signup` | public | `{ email, password }` → the account, signed in; 409 `email_taken`; 403 `signups_closed` while sign-ups are closed (§1) |
+| POST | `/api/auth/signup` | public | `{ firstName, lastName?, email, password }` → the account, signed in; 400 `invalid_firstName` without a first name; 409 `email_taken`; 403 `signups_closed` while sign-ups are closed (§1) |
 | POST | `/api/auth/login` | public | `{ email, password }` → the account, signed in; 401 `invalid_credentials`, 403 `account_suspended` |
 | POST | `/api/auth/logout` | public | ends this browser's session |
 | POST | `/api/auth/forgot` | public | `{ email }` → `{ ok }` whatever the address; 503 `mail_unavailable` in production without a mail key |
@@ -850,3 +856,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-06 - the hint cookie also shows the account's picture and menu in the public header, which asks for the account once a page and clears a hint whose session has ended.
 - 2026-12-06 - the Emails page (`/admin/emails`, migration 0017): notices mailed to every superadmin by themselves (a new member, a new subscription, a plan changed, a cancellation, a refund or chargeback), each a switch for all, every one off until turned on; none names anyone (the plan, the account's number, a link to it in admin); a plain mail with a line in the kind's colour; Send me a test.
 - 2026-12-06 - one mail per new account, its welcome (with the button that confirms the address for one made with a password; Open the studio for one made with Google); every mail in one plain look with the logo, no paper look; the banner's Send it again keeps the plain confirmation.
+- 2026-12-06 - sign-up asks for the first name and offers the last ("optional" beside its label), checked as the account page checks them; the welcome mail greets by the first name.

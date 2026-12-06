@@ -68,9 +68,17 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Checks the fields before anything is sent; marks the first that is wrong. */
 function check(): boolean {
+  const first = $<HTMLInputElement>('#first-name');
   const email = $<HTMLInputElement>('#email');
   const password = $<HTMLInputElement>('#password');
-  for (const input of [email, password]) input?.setAttribute('aria-invalid', 'false');
+  for (const input of [first, email, password]) input?.setAttribute('aria-invalid', 'false');
+  // Sign-up asks for a first name; the last name may stay empty.
+  if (first && !first.value.trim()) {
+    first.setAttribute('aria-invalid', 'true');
+    first.focus();
+    show(errorBox, 'Enter your first name.');
+    return false;
+  }
   if (email && !EMAIL.test(email.value.trim())) {
     email.setAttribute('aria-invalid', 'true');
     email.focus();
@@ -107,7 +115,8 @@ form?.addEventListener('submit', async (e) => {
   const password = $<HTMLInputElement>('#password')?.value ?? '';
   try {
     if (action === 'signup' || action === 'login') {
-      await api('POST', `/api/auth/${action}`, { email, password });
+      const names = action === 'signup' ? { firstName: $<HTMLInputElement>('#first-name')?.value ?? '', lastName: $<HTMLInputElement>('#last-name')?.value ?? '' } : {};
+      await api('POST', `/api/auth/${action}`, { ...names, email, password });
       location.assign(next ?? '/app');
       return;
     }

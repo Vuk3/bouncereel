@@ -94,13 +94,14 @@ export function setAvatarKey(db: D1Database, id: number, key: string | null): D1
 }
 
 /**
- * A new account from sign-up. The role is written here, not passed in: nothing that reaches
- * the API can create a superadmin.
+ * A new account from sign-up, with the names its form asks for (the first one required, the last
+ * one not). The role is written here, not passed in: nothing that reaches the API can create a
+ * superadmin.
  */
-export function insertUser(db: D1Database, email: string, passwordHash: string, now: string): D1PreparedStatement {
+export function insertUser(db: D1Database, user: { email: string; passwordHash: string; firstName: string; lastName: string | null }, now: string): D1PreparedStatement {
   return db
-    .prepare(`INSERT INTO users (email, password_hash, role, created_at) VALUES (?1, ?2, 'user', ?3) RETURNING ${USER_COLUMNS}`)
-    .bind(email, passwordHash, now);
+    .prepare(`INSERT INTO users (email, password_hash, role, created_at, first_name, last_name) VALUES (?1, ?2, 'user', ?3, ?4, ?5) RETURNING ${USER_COLUMNS}`)
+    .bind(user.email, user.passwordHash, now, user.firstName, user.lastName);
 }
 
 /**

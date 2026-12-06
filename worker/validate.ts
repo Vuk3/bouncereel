@@ -176,3 +176,13 @@ export function mailKindParam(params: Record<string, string | undefined>): MailK
   if (!kind) throw new HttpError(404, 'not_found', `No notice called ${params.kind}: use ${MAIL_KINDS.join(', ')}.`);
   return kind;
 }
+
+/** A name for a profile (sign-up, the account page): trimmed, its spaces single, 60 characters at most; empty is none. */
+export function nameValue(value: unknown, field: string): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'string') throw new HttpError(400, `invalid_${field}`, `${field} must be text.`);
+  // No control characters: a name is shown in pages and the admin area, never anything else.
+  const name = value.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim();
+  if (name.length > 60) throw new HttpError(400, `invalid_${field}`, 'A name can be 60 characters long at most.');
+  return name || null;
+}

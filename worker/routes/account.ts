@@ -7,7 +7,7 @@ import { billingOn } from './billing.ts';
 import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
 import { claimDay, entitlements, logChange, renewsAtPaddle, selectDay } from '../plans.ts';
 import { countVideos } from '../videos.ts';
-import { passwordValue } from '../validate.ts';
+import { nameValue, passwordValue } from '../validate.ts';
 import { accountRow, sendVerification } from './auth.ts';
 import { signedIn, type RouteContext } from './context.ts';
 
@@ -110,16 +110,6 @@ export async function logoutEverywhere(context: RouteContext): Promise<Response>
   const user = signedIn(context);
   await deleteUserSessions(context.env.DB, user.id).run();
   return json({ ok: true }, 200, clearSessionCookies(context.url));
-}
-
-/** A name for the profile: trimmed, its spaces single, 60 characters at most; empty is none. */
-function nameValue(value: unknown, field: string): string | null {
-  if (value === null || value === undefined) return null;
-  if (typeof value !== 'string') throw new HttpError(400, `invalid_${field}`, `${field} must be text.`);
-  // No control characters: a name is shown in pages and the admin area, never anything else.
-  const name = value.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim();
-  if (name.length > 60) throw new HttpError(400, `invalid_${field}`, 'A name can be 60 characters long at most.');
-  return name || null;
 }
 
 /** PUT /api/account/profile { firstName, lastName } */
