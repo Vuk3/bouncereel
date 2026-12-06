@@ -1,4 +1,4 @@
-import type { AccountResponse, AvatarResponse, ProfileBody } from '../shared/api.ts';
+import type { AccountResponse, AvatarResponse, PlansResponse, ProfileBody, PublicPlan } from '../shared/api.ts';
 import { describeFeatures } from '../shared/features.ts';
 import { api, ApiError } from './api.ts';
 import { forgetAccount, loadAccount, logout } from './session.ts';
@@ -23,9 +23,13 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
 }
 
 let toastTimer = 0;
-function flash(message: string): void {
+function flash(message: string, kind: 'ok' | 'error' | 'info' = 'info', title = ''): void {
   const toast = $('#toast');
-  toast.textContent = message;
+  toast.dataset.kind = kind;
+  const body = el('span');
+  if (title) body.append(el('strong', '', title));
+  body.append(message);
+  toast.replaceChildren(body);
   toast.hidden = false;
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => (toast.hidden = true), 6000);
@@ -49,53 +53,166 @@ function meter(label: string, used: number, limit: number, note: string | null):
   return box;
 }
 
-function renderPlan(a: AccountResponse): void {
-  const box = $('#plan');
-  // A plan preview shows the plan as an account on it sees it; its own subscription is not that plan's.
-  const superadmin = superadminView(a);
-  const name = el('p', 'plan-name', superadmin ? 'Everything (superadmin)' : a.plan.name);
-  const lines: string[] = [];
-  const sub = a.subscription;
-  if (superadmin) lines.push('A superadmin account has every feature, whatever its plan.');
-  else if (a.preview) lines.push(`A preview of ${a.plan.name}: what an account on it gets, with your own videos and today’s. Your account keeps every feature.`);
-  else if (sub && sub.planId !== a.plan.id) lines.push(`Your ${sub.planName} plan has ended; you are on ${a.plan.name}.`);
-  else if (sub?.endsAt) lines.push(`${sub.status === 'canceled' ? 'Canceled: it ends' : 'It runs until'} ${dateFormat.format(new Date(sub.endsAt))}, then your account moves to the free plan.`);
+/** The public plans, for the plan's tone and price and what the next one adds; null if they did not load. */
+let plans: PublicPlan[] | null = null;
+/** The account as last drawn: the billing button reads it, so a redraw never binds it twice. */
+let shown: AccountResponse | null = null;
 
-  // The limits the plan has, as bars; one without a limit is a line.
+const money = (amount: number, currency: string) =>
+  new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: amount % 100 ? 2 : 0 }).format(amount / 100);
+
+/** Whether the plan in force is a subscription Paddle charges: what "Manage billing" opens. */
+function paying(a: AccountResponse): boolean {
+  return a.subscription?.source === 'paddle' && a.subscription.planId === a.plan.id;
+}
+
+/** The plan's price in a line: "$5 a month or $48 a year", "$9 a month"; null for a free plan or none. */
+function priceLine(plan: PublicPlan | undefined): string | null {
+  const p = plan?.price;
+  if (!p || p.amount === 0) return null;
+  const per = p.interval === 'year' ? 'a year' : p.interval === 'month' ? 'a month' : 'once';
+  const yearly = p.yearly !== null && p.interval === 'month' ? ` or ${money(p.yearly, p.currency)} a year` : '';
+  return `${money(p.amount, p.currency)} ${per}${yearly}`;
+}
+
+/**
+ * The plan section: its name large on its card tone's colour (as on the pricing page; the
+ * superadmin's on the night), a word on its standing, the day's videos and the library as bars,
+ * what it includes, and what the next plan up adds, with the way to it.
+ */
+function renderPlan(a: AccountResponse): void {
+  shown = a;
+  const card = $('#plan-card');
+  const box = $('#plan');
+  const superadmin = superadminView(a);
+  const sub = a.subscription;
+  const plan = plans?.find((p) => p.id === a.plan.id);
+  const tone = superadmin ? 'dark' : (a.preview?.tone ?? plan?.tone ?? 'plain');
+  card.className = `plan-hero tone-${tone}`;
+
+  $('#plan-name').textContent = superadmin ? 'Everything' : a.plan.name;
+  const state = $('#plan-state');
+  const ended = sub && sub.planId !== a.plan.id;
+  const word = superadmin
+    ? 'Superadmin'
+    : a.preview
+      ? 'Preview'
+      : sub?.endsAt && !ended
+        ? `Ends ${dateFormat.format(new Date(sub.endsAt))}`
+        : paying(a)
+          ? 'Active'
+          : plan?.isDefault
+            ? 'Free'
+            : sub && !ended
+              ? 'Active'
+              : '';
+  state.textContent = word;
+  state.hidden = !word;
+
+  let line: string;
+  if (superadmin) line = 'A superadmin account has every feature, whatever its plan.';
+  else if (a.preview) line = `A preview of ${a.plan.name}: what an account on it gets, with your own videos and today’s. Your account keeps every feature.`;
+  else if (ended) line = `Your ${sub.planName} plan has ended; you are on ${a.plan.name}.`;
+  else if (sub?.endsAt) line = `${sub.status === 'canceled' ? 'Canceled: it runs' : 'It runs'} until ${dateFormat.format(new Date(sub.endsAt))}, then your account moves to the free plan.`;
+  else if (paying(a)) line = 'Paid through Paddle. The card, the bills and cancelling are in Manage billing.';
+  else line = plan?.description ?? '';
+  $('#plan-line').textContent = line;
+
+  // The limits the plan has, as bars; one without a limit is a line under them.
+  const parts: HTMLElement[] = [];
   const meters = el('div', 'meters');
   const { day, library } = a;
   if (day.limit !== null) meters.append(meter('Videos today', Math.min(day.used, day.limit), day.limit, day.used >= day.limit ? `${dayLine(day)}.` : null));
   if (library.limit !== null) {
-    meters.append(meter('Videos kept in your library', library.count, library.limit, library.count >= library.limit ? 'Full: delete one on the Videos page to keep the next recording.' : null));
-  } else {
-    lines.push(`${library.count} video${library.count === 1 ? '' : 's'} in your library.`);
+    meters.append(meter('Videos in your library', library.count, library.limit, library.count >= library.limit ? 'Full: delete one on the Videos page to keep the next recording.' : null));
   }
+  if (meters.childElementCount) parts.push(meters);
+
   const features = el('ul', 'ticks');
   features.setAttribute('aria-label', 'What your plan includes');
-  for (const f of describeFeatures(a.features)) features.append(el('li', f.included ? '' : 'no', f.text));
-  box.replaceChildren(name, ...lines.map((line) => el('p', 'card-text', line)), ...(meters.childElementCount ? [meters] : []), features);
-  box.removeAttribute('aria-busy');
+  const described = describeFeatures(a.features);
+  for (const f of described.filter((f) => f.included)) features.append(el('li', '', f.text));
+  if (library.limit === null) features.append(el('li', 'count', `${library.count} video${library.count === 1 ? '' : 's'} in your library now`));
+  parts.push(features);
 
-  // Billing: until Paddle is connected (billing false), the button waits. Paying through Paddle,
-  // it opens Paddle's page for the subscription (cancel, the card, the bills); otherwise it goes to
-  // the plans, where one is chosen.
-  const billing = $<HTMLButtonElement>('#billing');
-  if (a.billing && !superadmin && !a.preview) {
-    const paying = sub?.source === 'paddle';
-    billing.disabled = false;
-    billing.textContent = paying ? 'Manage billing' : 'Upgrade';
-    billing.addEventListener('click', async () => {
-      if (!paying) return location.assign('/pricing');
-      try {
-        const { url } = await api<{ url: string }>('POST', '/api/billing/portal', {});
-        location.assign(url);
-      } catch (err) {
-        flash(errorText(err));
-      }
-    });
-  } else if (superadmin) {
-    billing.hidden = true;
+  // The next plan up, by the pricing page's order: what it adds, as the same lines.
+  const next = !superadmin && !a.preview && plans ? plans[plans.findIndex((p) => p.id === a.plan.id) + 1] : undefined;
+  if (next && plans!.some((p) => p.id === a.plan.id)) {
+    const theirs = describeFeatures(next.features);
+    const gains = theirs.filter((f, i) => f.included && (!described[i]?.included || described[i].text !== f.text));
+    if (gains.length) {
+      const up = el('div', 'plan-next');
+      const head = el('p', 'plan-next-head');
+      head.append(el('strong', '', `${next.name} adds`));
+      const cost = priceLine(next);
+      if (cost) head.append(el('span', '', cost));
+      const list = el('ul', 'plan-next-list');
+      for (const g of gains.slice(0, 5)) list.append(el('li', '', g.text));
+      const go = el('a', 'card-link', `See ${next.name}`);
+      go.href = '/pricing';
+      up.append(head, list, go);
+      parts.push(up);
+    }
   }
+  box.replaceChildren(...parts);
+  card.removeAttribute('aria-busy');
+
+  // Billing: until Paddle is connected (billing false), the button waits. Paying through Paddle, it
+  // opens Paddle's page for the subscription (cancel, the card, the bills); otherwise the plans.
+  const billing = $<HTMLButtonElement>('#billing');
+  billing.hidden = superadmin;
+  billing.disabled = !a.billing || Boolean(a.preview);
+  billing.textContent = !a.billing ? 'Upgrades open soon' : paying(a) ? 'Manage billing' : next ? `Upgrade to ${next.name}` : 'See the plans';
+}
+
+/** Billing's button, bound once: what it does follows the account last drawn. */
+function bindBilling(): void {
+  const billing = $<HTMLButtonElement>('#billing');
+  billing.addEventListener('click', async () => {
+    if (!shown) return;
+    if (!paying(shown)) return location.assign('/pricing');
+    billing.disabled = true;
+    try {
+      const { url } = await api<{ url: string }>('POST', '/api/billing/portal', {});
+      location.assign(url);
+    } catch (err) {
+      billing.disabled = false;
+      flash(errorText(err), 'error');
+    }
+  });
+}
+
+/**
+ * Back from Paddle's checkout (`?paid=1`, successUrl in src/site/checkout.ts): the plan switches
+ * on when Paddle's event reaches the Worker, often before this page loads, sometimes seconds
+ * after. The banner says the payment is in and asks the server every two seconds, for up to
+ * ninety, then welcomes the plan; if Paddle is slower than that, it says so.
+ */
+async function followPayment(first: AccountResponse): Promise<void> {
+  const banner = $('#plan-banner');
+  const say = (state: 'waiting' | 'done' | 'slow', text: string) => {
+    banner.dataset.state = state;
+    banner.textContent = text;
+    banner.hidden = false;
+  };
+  const welcome = (a: AccountResponse) => {
+    renderPlan(a);
+    say('done', `You’re on ${a.plan.name}. Thank you for backing BounceReel.`);
+    $('#plan-card').classList.add('arrived');
+    flash('Everything it includes is open in the studio now.', 'ok', `${a.plan.name} is on`);
+  };
+  if (paying(first)) return welcome(first);
+  say('waiting', 'Payment received. Switching your new plan on…');
+  for (let tries = 0; tries < 45; tries++) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    try {
+      const a = await api<AccountResponse>('GET', '/api/account');
+      if (paying(a)) return welcome(a);
+    } catch {
+      // A dropped request: the next try asks again.
+    }
+  }
+  say('slow', 'Paddle has the payment but has not told us yet. It can take a few minutes: reload this page in a while.');
 }
 
 // ── The profile ───────────────────────────────────────────────────────────
@@ -247,7 +364,7 @@ function cropPhoto(image: ImageBitmap): Promise<Blob | null> {
         try {
           finish(await encode(out));
         } catch (err) {
-          flash(errorText(err));
+          flash(errorText(err), 'error');
         }
       },
       { signal },
@@ -270,9 +387,9 @@ function bindProfile(a: AccountResponse): void {
       a.account.lastName = saved.lastName;
       renderProfile(a);
       paintAccountLinks(a);
-      flash('Profile saved.');
+      flash('Profile saved.', 'ok');
     } catch (err) {
-      flash(errorText(err));
+      flash(errorText(err), 'error');
     }
   });
 
@@ -282,9 +399,9 @@ function bindProfile(a: AccountResponse): void {
     const chosen = file.files?.[0];
     file.value = '';
     if (!chosen) return;
-    if (chosen.size > MAX_FILE_BYTES) return flash('That photo is too large to open here: 25 MB at most.');
+    if (chosen.size > MAX_FILE_BYTES) return flash('That photo is too large to open here: 25 MB at most.', 'error');
     const image = await createImageBitmap(chosen).catch(() => null);
-    if (!image) return flash('That file could not be opened as a picture. Try a JPEG, PNG or WebP.');
+    if (!image) return flash('That file could not be opened as a picture. Try a JPEG, PNG or WebP.', 'error');
     const picture = await cropPhoto(image);
     if (!picture) return;
     try {
@@ -292,9 +409,9 @@ function bindProfile(a: AccountResponse): void {
       a.account.avatarUrl = avatarUrl;
       renderProfile(a);
       paintAccountLinks(a);
-      flash('Photo saved.');
+      flash('Photo saved.', 'ok');
     } catch (err) {
-      flash(errorText(err));
+      flash(errorText(err), 'error');
     }
   });
   $('#photo-remove').addEventListener('click', async () => {
@@ -304,9 +421,9 @@ function bindProfile(a: AccountResponse): void {
       a.account.avatarUrl = avatarUrl;
       renderProfile(a);
       paintAccountLinks(a);
-      flash('Photo removed.');
+      flash('Photo removed.', 'ok');
     } catch (err) {
-      flash(errorText(err));
+      flash(errorText(err), 'error');
     }
   });
 }
@@ -318,6 +435,8 @@ function bind(a: AccountResponse): void {
   bindAccountChrome(a);
   bindProfile(a);
   renderPlan(a);
+  bindBilling();
+  if (cameFromCheckout) void followPayment(a);
 
   // An account made with Google has no password: the mail that sets one, instead of the form.
   if (!a.account.hasPassword) {
@@ -326,9 +445,9 @@ function bind(a: AccountResponse): void {
     $('#password-mail').addEventListener('click', async () => {
       try {
         await api('POST', '/api/auth/forgot', { email: a.account.email });
-        flash(`A link to set a password is on its way to ${a.account.email}. It works for one hour.`);
+        flash(`A link to set a password is on its way to ${a.account.email}. It works for one hour.`, 'ok');
       } catch (err) {
-        flash(errorText(err));
+        flash(errorText(err), 'error');
       }
     });
   }
@@ -338,13 +457,13 @@ function bind(a: AccountResponse): void {
     e.preventDefault();
     const data = new FormData(passwordForm);
     const password = String(data.get('password') ?? '');
-    if (password.length < 8) return flash('The new password needs at least 8 characters.');
+    if (password.length < 8) return flash('The new password needs at least 8 characters.', 'error');
     try {
       await api('POST', '/api/account/password', { current: data.get('current'), password });
       passwordForm.reset();
-      flash('Password changed. Every other browser is signed out.');
+      flash('Password changed. Every other browser is signed out.', 'ok');
     } catch (err) {
-      flash(errorText(err));
+      flash(errorText(err), 'error');
     }
   });
 
@@ -356,7 +475,7 @@ function bind(a: AccountResponse): void {
       forgetAccount(id);
       location.assign('/login');
     } catch (err) {
-      flash(errorText(err));
+      flash(errorText(err), 'error');
     }
   });
 
@@ -371,24 +490,27 @@ function bind(a: AccountResponse): void {
     e.preventDefault();
     const data = new FormData(deleteForm);
     const body = a.account.hasPassword ? { password: String(data.get('password') ?? '') } : { confirm: String(data.get('confirm') ?? '') };
-    if (!(body.password ?? body.confirm)) return flash(a.account.hasPassword ? 'Enter your password to confirm.' : 'Type your email address to confirm.');
+    if (!(body.password ?? body.confirm)) return flash(a.account.hasPassword ? 'Enter your password to confirm.' : 'Type your email address to confirm.', 'error');
     if (!confirm(`Delete ${a.account.email} and every video in its library? This cannot be undone.`)) return;
     try {
       await api('DELETE', '/api/account', body);
       forgetAccount(id);
       location.assign('/');
     } catch (err) {
-      flash(err instanceof ApiError && err.code === 'last_superadmin' ? 'The last superadmin cannot delete the account: make another superadmin first (npm run admin).' : errorText(err));
+      flash(err instanceof ApiError && err.code === 'last_superadmin' ? 'The last superadmin cannot delete the account: make another superadmin first (npm run admin).' : errorText(err), 'error');
     }
   });
 }
 
 bindThemeToggle($('#theme'));
-void loadAccount().then(bind);
 
-// Back from Paddle's checkout (successUrl in src/site/checkout.ts): the plan switches on when
-// Paddle's event reaches the Worker, which can be a few seconds after the page loads.
-if (new URLSearchParams(location.search).has('paid')) {
-  history.replaceState(null, '', location.pathname);
-  flash('Payment received. Your plan switches on as soon as Paddle confirms it, usually within a minute: reload this page to see it.');
-}
+// Back from Paddle's checkout: read once, and taken out of the address so a reload does not ask again.
+const cameFromCheckout = new URLSearchParams(location.search).has('paid');
+if (cameFromCheckout) history.replaceState(null, '', location.pathname);
+
+// The plans load beside the account (public, small): without them the section still draws, plainer.
+const plansLoaded = api<PlansResponse>('GET', '/api/plans').then(
+  (r) => (plans = r.plans),
+  () => null,
+);
+void Promise.all([loadAccount(), plansLoaded]).then(([a]) => bind(a));

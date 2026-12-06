@@ -71,6 +71,11 @@ const ICONS = {
   pause: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM10 9v6M14 9v6',
   play: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM10 8.5l5 3.5-5 3.5Z',
   eye: 'M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
+  card: 'M3 6h18v12H3ZM3 10h18M7 15h4',
+  shield: 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z',
+  layers: 'M12 3 2 8l10 5 10-5ZM2 13l10 5 10-5',
+  alert: 'M12 3 2 20h20ZM12 10v4M12 17h.01',
+  user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z',
 } as const;
 
 function icon(name: keyof typeof ICONS): SVGSVGElement {
@@ -106,8 +111,9 @@ function link(href: string, text: Child | Child[], className = ''): HTMLAnchorEl
 }
 
 let toastTimer = 0;
-function flash(message: string): void {
+function flash(message: string, kind: 'ok' | 'error' | 'info' = 'info'): void {
   const toast = $('#toast');
+  toast.dataset.kind = kind;
   toast.textContent = message;
   toast.hidden = false;
   window.clearTimeout(toastTimer);
@@ -122,10 +128,10 @@ function errorText(err: unknown): string {
 async function act(work: () => Promise<unknown>, done: string): Promise<boolean> {
   try {
     await work();
-    flash(done);
+    flash(done, 'ok');
     return true;
   } catch (err) {
-    flash(errorText(err));
+    flash(errorText(err), 'error');
     return false;
   }
 }
@@ -222,6 +228,7 @@ async function overview(): Promise<void> {
     api<AdminOverview>('GET', '/api/admin/overview'),
     api<LogResponse>('GET', '/api/admin/log?page=1'),
     api<AdminUsersResponse>('GET', '/api/admin/users?sort=joined&dir=desc'),
+    loadPlanNames(),
   ]);
   const kpi = (label: string, value: number, alert = false) => el('div', alert && value > 0 ? 'kpi alert' : 'kpi', el('span', '', label), el('strong', '', value.toLocaleString('en-US')));
 
@@ -241,6 +248,8 @@ async function overview(): Promise<void> {
           p.subscribers === p.inForce ? null : `${count(p.subscribers, 'subscription')} name it, ended ones included`,
         ),
       ),
+      // Superadmins have every feature and are on no plan: their own bar, last, so the bars add up to every account.
+      o.users.superadmins ? meter(['Superadmin ', tag('every feature')], `${count(o.users.superadmins, 'account')} now`, o.users.superadmins, o.users.total, null) : null,
     ),
     el('p', 'card-text', 'A subscription stops being in force when its end date passes, or at once when it is canceled without one; the account is then on the default plan.'),
   );
@@ -249,7 +258,7 @@ async function overview(): Promise<void> {
     'section',
     'card flush',
     cardHead('Latest changes', link('/admin/log', 'The whole log', 'card-link')),
-    table(['When', 'What'], recent.entries.slice(0, 6).map((e) => row(cell('quiet', when(e.at)), what(e))), 'Nothing has changed yet.'),
+    recent.entries.length ? el('ol', 'log-list compact', ...recent.entries.slice(0, 6).map((e) => logItem(e, true))) : el('p', 'empty', 'Nothing has changed yet.'),
   );
 
   const accounts = el(
@@ -395,6 +404,7 @@ async function user(): Promise<void> {
     return;
   }
   const [data, { plans }] = await Promise.all([api<AdminUserResponse>('GET', `/api/admin/users/${id}`), api<AdminPlansResponse>('GET', '/api/admin/plans')]);
+  planNames = new Map(plans.map((p) => [p.id, p.name]));
   const u = data.user;
   const sub = data.subscription;
   document.title = `${u.email} · Admin · BounceReel`;
@@ -488,9 +498,9 @@ async function user(): Promise<void> {
       button([icon('mail'), 'Send a password reset'], 'ghost', async () => {
         try {
           const { mail } = await api<{ mail: MailResult }>('POST', `/api/admin/users/${id}/reset`);
-          flash(mail === 'sent' ? `A password link is on its way to ${u.email}` : mail === 'off' ? 'Mail is off (no RESEND_API_KEY): locally, the link is in the server log' : 'The mail could not be sent: see the log');
+          flash(mail === 'sent' ? `A password link is on its way to ${u.email}` : mail === 'off' ? 'Mail is off (no RESEND_API_KEY): locally, the link is in the server log' : 'The mail could not be sent: see the log', mail === 'sent' ? 'ok' : mail === 'off' ? 'info' : 'error');
         } catch (err) {
-          flash(errorText(err));
+          flash(errorText(err), 'error');
         }
       }),
     ),
@@ -516,7 +526,7 @@ async function user(): Promise<void> {
     'section',
     'card flush',
     cardHead('History'),
-    table(['When', 'Who', 'What', 'Change'], data.history.map((e) => row(cell('quiet', when(e.at)), who(e), what(e), change(e))), 'No changes yet.'),
+    data.history.length ? el('ol', 'log-list compact', ...data.history.map((e) => logItem(e, true))) : el('p', 'empty', 'No changes yet.'),
   );
   const videos = el(
     'section',
@@ -807,7 +817,7 @@ function openEditor(plan: AdminPlan | null, saved: () => void): void {
     error.textContent = '';
     try {
       await (plan ? api('PUT', `/api/admin/plans/${plan.id}`, read()) : api('POST', '/api/admin/plans', read()));
-      flash(plan ? `${read().name} saved` : 'Plan created');
+      flash(plan ? `${read().name} saved` : 'Plan created', 'ok');
       close();
       saved();
     } catch (err) {
@@ -859,7 +869,7 @@ async function plansView(): Promise<void> {
       'plan-actions',
       button([icon('edit'), 'Edit'], '', () => openEditor(plan, reload)),
       // The studio as an account on the plan sees it, framed in the plan's colour (src/ui/preview.ts).
-      iconButton('eye', `Preview ${plan.name}: the studio as an account on it sees it`, () => void startPreview(me.account.id, plan.id, '/app').catch((err) => flash(errorText(err)))),
+      iconButton('eye', `Preview ${plan.name}: the studio as an account on it sees it`, () => void startPreview(me.account.id, plan.id, '/app').catch((err) => flash(errorText(err), 'error'))),
       earlier,
       later,
       el('span', 'spacer'),
@@ -904,40 +914,159 @@ async function plansView(): Promise<void> {
 
 // ── The log ───────────────────────────────────────────────────────────────
 
-function who(e: LogEntry): string {
-  if (!e.actor) return 'the server';
-  if (e.user && e.actor.id === e.user.id) return 'the account itself';
-  return e.actor.email ?? `account ${e.actor.id} (deleted)`;
+/** Plans' names by id, archived ones too: a subscription's line keeps only the id it had before. */
+let planNames = new Map<number, string>();
+
+async function loadPlanNames(): Promise<void> {
+  const { plans } = await api<AdminPlansResponse>('GET', '/api/admin/plans');
+  planNames = new Map(plans.map((p) => [p.id, p.name]));
 }
 
-function what(e: LogEntry): HTMLElement {
-  // The order of the plans is about all of them: "plans reordered".
-  if (!e.user && !e.plan) return el('td', '', `${e.subject}s ${e.action}`);
-  const subject = e.user ? (e.user.email ? link(`/admin/user?id=${e.user.id}`, e.user.email) : `account ${e.user.id} (deleted)`) : `plan ${e.plan!.name ?? `${e.plan!.id} (deleted)`}`;
-  return el('td', '', `${e.subject} ${e.action}: `, subject);
+/** What kind of change a line is: its icon's colour (console.css .log-item.tone-*). */
+type LogTone = 'pay' | 'sub' | 'account' | 'plan' | 'danger' | 'warn';
+
+interface LogLine {
+  tone: LogTone;
+  icon: keyof typeof ICONS;
+  text: Child[];
+  /** Who made it, in a word under the line; null when the line already says. */
+  by: string | null;
 }
 
-/** Before and after, only what changed: "plan Rookie → Pro, endsAt — → 31 Dec 2026". */
-function change(e: LogEntry): string {
-  const show = (v: unknown) => (v === null || v === undefined ? '—' : typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) ? day(v) : typeof v === 'object' ? JSON.stringify(v) : String(v));
-  const before = (e.before ?? {}) as Record<string, unknown>;
-  const after = (e.after ?? {}) as Record<string, unknown>;
-  if (Array.isArray(e.before) || Array.isArray(e.after)) return `${show(e.before)} → ${show(e.after)}`;
-  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
-  return keys.map((k) => `${k} ${show(before[k])} → ${show(after[k])}`).join(', ') || '—';
+const fields = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const planOfFields = (f: Record<string, unknown>) => (typeof f.plan === 'string' ? f.plan : typeof f.planId === 'number' ? (planNames.get(f.planId) ?? `plan ${f.planId}`) : null);
+
+/** A log line as a sentence: who did what to whom, in the words of the admin area. */
+function describe(e: LogEntry): LogLine {
+  const user: Child = e.user ? (e.user.email ? link(`/admin/user?id=${e.user.id}`, e.user.email) : `account ${e.user.id} (deleted)`) : 'an account';
+  const self = Boolean(e.actor && e.user && e.actor.id === e.user.id);
+  const actor = e.actor ? (self ? 'The account itself' : (e.actor.email ?? `Account ${e.actor.id} (deleted)`)) : 'The server';
+  const plan = el('strong', '', planOfFields(fields(e.after)) ?? e.plan?.name ?? planOfFields(fields(e.before)) ?? 'a plan');
+  const by = self ? 'by the account itself' : e.actor ? `by ${actor}` : 'by the server';
+  if (e.action.startsWith('paddle ')) {
+    const lines: Record<string, Omit<LogLine, 'by'>> = {
+      created: { tone: 'pay', icon: 'card', text: [user, ' subscribed to ', plan, ' through Paddle'] },
+      activated: { tone: 'pay', icon: 'card', text: [user, '’s ', plan, ' subscription is active'] },
+      updated: { tone: 'sub', icon: 'card', text: ['Paddle updated ', user, '’s ', plan, ' subscription'] },
+      canceled: { tone: 'danger', icon: 'card', text: [user, '’s ', plan, ' subscription was canceled'] },
+      'past due': { tone: 'warn', icon: 'alert', text: [user, '’s payment for ', plan, ' failed; Paddle is retrying'] },
+      paused: { tone: 'warn', icon: 'pause', text: [user, '’s ', plan, ' subscription is paused'] },
+      resumed: { tone: 'pay', icon: 'play', text: [user, '’s ', plan, ' subscription resumed'] },
+      trialing: { tone: 'pay', icon: 'card', text: [user, ' started a ', plan, ' trial'] },
+    };
+    const line = lines[e.action.slice('paddle '.length)];
+    if (line) return { ...line, by: 'by Paddle' };
+  }
+  const key = `${e.subject} ${e.action}`;
+  switch (key) {
+    case 'subscription created':
+      return { tone: 'account', icon: 'user', text: [user, ' signed up, on ', plan], by: null };
+    case 'subscription changed':
+      return { tone: 'sub', icon: 'edit', text: [actor, ' changed ', user, '’s subscription'], by: null };
+    case 'account superadmin created':
+    case 'account promoted to superadmin':
+      return { tone: 'account', icon: 'shield', text: [user, ' was made a superadmin'], by: e.actor ? by : 'from the terminal' };
+    case 'account suspended':
+      return { tone: 'danger', icon: 'pause', text: [actor, ' suspended ', user], by: null };
+    case 'account unsuspended':
+      return { tone: 'account', icon: 'play', text: [actor, ' let ', user, ' back in'], by: null };
+    case 'account deleted by its owner':
+      return { tone: 'danger', icon: 'trash', text: [user, ' deleted their account'], by: null };
+    case 'account deleted by a superadmin':
+      return { tone: 'danger', icon: 'trash', text: [actor, ' deleted ', user], by: null };
+    case 'plan created':
+      return { tone: 'plan', icon: 'plus', text: [actor, ' created the ', plan, ' plan'], by: null };
+    case 'plan edited':
+      return { tone: 'plan', icon: 'edit', text: [actor, ' edited the ', plan, ' plan'], by: null };
+    case 'plan archived':
+      return { tone: 'plan', icon: 'archive', text: [actor, ' archived the ', plan, ' plan'], by: null };
+    case 'plan restored':
+      return { tone: 'plan', icon: 'restore', text: [actor, ' restored the ', plan, ' plan'], by: null };
+    case 'plan deleted':
+      return { tone: 'danger', icon: 'trash', text: [actor, ' deleted the ', plan, ' plan'], by: null };
+    case 'plan reordered':
+      return { tone: 'plan', icon: 'layers', text: [actor, ' reordered the plans'], by: null };
+  }
+  return { tone: e.subject === 'plan' ? 'plan' : e.subject === 'account' ? 'account' : 'sub', icon: 'edit', text: [`${e.subject} ${e.action}: `, e.user ? user : plan], by };
+}
+
+const FIELD_LABELS: Record<string, string> = { plan: 'Plan', status: 'Status', endsAt: 'Ends', role: 'Role', source: 'Billing' };
+
+/**
+ * What changed, as chips: "Plan Free → Rookie", "Ends — → 31 Dec 2026". The plan's id is read as
+ * its name; a plan edit names the parts that changed (its full snapshot is long).
+ */
+function chips(e: LogEntry): HTMLElement[] {
+  if (Array.isArray(e.before) || Array.isArray(e.after)) return [];
+  const before = fields(e.before);
+  const after = fields(e.after);
+  const show = (k: string, v: unknown) =>
+    v === null || v === undefined ? '—' : k === 'source' ? (v === 'paddle' ? 'Paddle' : 'by hand') : typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) ? day(v) : typeof v === 'object' ? '…' : String(v);
+  const chip = (label: string, from: string | null, to: string) => el('span', 'log-chip', el('b', '', label), from === null ? '' : `${from} `, from === null ? '' : el('i', '', '→'), ` ${to}`);
+  if (e.subject === 'plan') {
+    const changed = Object.keys({ ...before, ...after }).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+    return e.action === 'edited' && changed.length ? [chip('Changed', null, changed.join(', '))] : [];
+  }
+  const out: HTMLElement[] = [];
+  const fromPlan = planOfFields(before);
+  const toPlan = planOfFields(after);
+  if (toPlan && fromPlan !== toPlan) out.push(chip('Plan', fromPlan, toPlan));
+  for (const k of ['status', 'endsAt', 'role', 'source']) {
+    if (!(k in before) && !(k in after)) continue;
+    if (JSON.stringify(before[k]) === JSON.stringify(after[k])) continue;
+    out.push(chip(FIELD_LABELS[k], k in before ? show(k, before[k]) : null, show(k, after[k])));
+  }
+  return out;
+}
+
+const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+const longDay = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+/** One line of the log: its icon in the kind's colour, the sentence, the chips, who and when. */
+function logItem(e: LogEntry, withDate: boolean): HTMLLIElement {
+  const line = describe(e);
+  const at = new Date(e.at);
+  const time = el('time', 'log-time', withDate ? when(e.at) : clock.format(at));
+  time.dateTime = e.at;
+  time.title = when(e.at);
+  const meta = el('p', 'log-meta', time, line.by ? el('span', '', line.by) : null);
+  const changes = chips(e);
+  return el(
+    'li',
+    `log-item tone-${line.tone}`,
+    el('span', 'log-icon', icon(line.icon)),
+    el('div', 'log-body', el('p', 'log-text', ...line.text), changes.length ? el('div', 'log-chips', ...changes) : null, meta),
+  );
+}
+
+/** The log by day, newest first: "Today", "Yesterday", then the date in full. */
+function logFeed(entries: LogEntry[]): HTMLElement {
+  if (!entries.length) return el('p', 'empty', 'Nothing has changed yet.');
+  const feed = el('div', 'log-feed');
+  const today = new Date();
+  const yesterday = new Date(today.getTime() - 86_400_000);
+  const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+  let group: HTMLOListElement | null = null;
+  let label = '';
+  for (const e of entries) {
+    const at = new Date(e.at);
+    const name = sameDay(at, today) ? 'Today' : sameDay(at, yesterday) ? 'Yesterday' : longDay.format(at);
+    if (name !== label || !group) {
+      label = name;
+      group = el('ol', 'log-list');
+      feed.append(el('section', 'log-group', el('h3', 'log-day', name), group));
+    }
+    group.append(logItem(e, false));
+  }
+  return feed;
 }
 
 async function log(page = Math.max(1, Number(new URLSearchParams(location.search).get('page')) || 1)): Promise<void> {
-  const data = await api<LogResponse>('GET', `/api/admin/log?page=${page}`);
+  const [data] = await Promise.all([api<LogResponse>('GET', `/api/admin/log?page=${page}`), loadPlanNames()]);
   history.replaceState(null, '', page > 1 ? `?page=${page}` : location.pathname);
   root.replaceChildren(
     viewHead('Log', 'Every change to a subscription, a plan or an account’s standing, newest first. Lines are never edited or removed.'),
-    el(
-      'section',
-      'card flush',
-      table(['When', 'Who', 'What', 'Change'], data.entries.map((e) => row(cell('quiet', when(e.at)), who(e), what(e), change(e))), 'Nothing has changed yet.'),
-      data.total ? pager(data.page, data.pageSize, data.total, (p) => void log(p)) : null,
-    ),
+    el('section', 'card log-card', logFeed(data.entries), data.total ? pager(data.page, data.pageSize, data.total, (p) => void log(p)) : null),
   );
 }
 

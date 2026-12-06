@@ -167,7 +167,7 @@ writes WebM the format warning above the screen adds its height, and then it doe
 (900 px and less) the stage comes first and the width sets the size. ⚠️ The light behind the
 preview spreads sideways only, and the stage clips its sides alone (`overflow-x`): light above or
 below made the page taller than the screen, and a clip on all sides would hide whatever ran past
-the bottom. A message (`#toast`) shows over the video's foot, above the timeline. The column is
+the bottom. A message (`#toast`, on the night with a mark for its kind, style.css) shows over the video's foot, above the timeline. The column is
 `.stage-preview`, not `.preview`: the admin area's plan drawer already has a `.preview`, and
 both load style.css.
 
@@ -362,3 +362,4 @@ browser's Cache Storage. The videos themselves live in D1, locally in `.wrangler
 - 2026-12-05 - a plan preview's own studio config (`…:<id>:preview`) and its cookie, `br_preview`.
 - 2026-12-06 - the studio in the redesign's design system: the system's values under the studio's token names, BounceReel Sans for the panel (Rubik only for the names the video writes), ink for the way forward and the camera's red for Record, the preview on a black field without the balls' light, square icon buttons, sentence-case section titles; theme-color #ffffff / #000000 behind the sign-in.
 - 2026-12-06 - colour in the studio: the stage in the game's own night and the panel on its tint (the owner's colour pass); the sequence numbers in the matchup card in the muted grey (the faint one was under AA).
+- 2026-12-06 - the studio's toast as every page's: on the night, with a round mark for its kind.

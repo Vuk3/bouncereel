@@ -165,14 +165,18 @@ function planCard(
   member: boolean,
   heading: 'h2' | 'h3',
   period: Period,
+  paying = false,
 ): HTMLLIElement {
   const f = plan.features;
-  const li = el('li', `plan plan-${plan.tone}`);
+  const mine = current === plan.id;
+  const li = el('li', `plan plan-${plan.tone}${mine ? ' plan-current' : ''}`);
 
   const head = el('div', 'plan-head');
   head.append(el(heading, 'plan-name', plan.name));
   const badges = el('div', 'plan-badges');
-  if (plan.tone === 'bold') badges.append(el('span', 'plan-badge', 'Recommended'));
+  // The plan the account is on says so on its corner, before anything else it is.
+  if (mine) badges.append(el('span', 'plan-badge plan-badge-mine', 'Your plan'));
+  else if (plan.tone === 'bold') badges.append(el('span', 'plan-badge', 'Recommended'));
   if (plan.badge) badges.append(el('span', 'plan-badge', plan.badge));
   if (badges.childElementCount) head.append(badges);
 
@@ -206,7 +210,17 @@ function planCard(
   cost.append(price, deal, billed);
 
   let action: HTMLElement;
-  if (current === plan.id) {
+  if (mine && paying && data.billing) {
+    // Paid through Paddle: its page for the subscription (the card, the bills, cancelling).
+    const manage = el('button', 'button button-wide', 'Manage billing');
+    manage.type = 'button';
+    manage.addEventListener('click', () => void openPortal(manage));
+    action = manage;
+  } else if (mine && plan.isDefault) {
+    const open = el('a', 'button button-wide', 'Open studio');
+    open.href = '/app';
+    action = open;
+  } else if (mine) {
     action = el('p', 'plan-status', 'Your plan');
   } else if (!member && !SIGNUPS_OPEN) {
     // Sign-ups closed (shared/site.ts): no plan can be had yet, the free one neither, so every
@@ -250,6 +264,22 @@ function planCard(
  * cards show the year and the plan is sold so. A visitor not signed in signs in first and comes
  * back to the plans. The button says it is working, since Paddle takes a moment to answer.
  */
+/** Paddle's page for the account's subscription (POST /api/billing/portal); a failure is said under the cards. */
+async function openPortal(button: HTMLButtonElement): Promise<void> {
+  button.disabled = true;
+  try {
+    const { url } = await api<BillingRedirect>('POST', '/api/billing/portal', {});
+    location.assign(url);
+  } catch (err) {
+    button.disabled = false;
+    const note = document.querySelector<HTMLElement>('#plans-note');
+    if (note) {
+      note.textContent = err instanceof Error ? err.message : String(err);
+      note.hidden = false;
+    }
+  }
+}
+
 async function choosePlan(button: HTMLButtonElement, plan: PublicPlan, period: Period, member: boolean): Promise<void> {
   if (!member) {
     location.assign(`/login?next=${encodeURIComponent('/pricing')}`);
@@ -400,11 +430,12 @@ export async function renderPlans(): Promise<PlansResponse | null> {
     ]);
     // A superadmin has every feature whatever its plan, so no card is its own; previewing a plan, that plan's is.
     const current = account && !superadminView(account) ? account.plan.id : null;
+    const paying = Boolean(account && account.subscription?.source === 'paddle' && account.subscription.planId === current);
     // A plan's name is one level under the heading above the list: h2 on /pricing, h3 in the home page's section.
     const heading = list.dataset.heading === 'h2' ? 'h2' : 'h3';
     const compare = document.querySelector<HTMLElement>('#plans-compare');
     const draw = (period: Period) => {
-      list.replaceChildren(...data.plans.map((plan, i) => planCard(plan, data.plans[i - 1] ?? null, data, current, account !== null, heading, period)));
+      list.replaceChildren(...data.plans.map((plan, i) => planCard(plan, data.plans[i - 1] ?? null, data, current, account !== null, heading, period, paying)));
       if (compare) compare.replaceChildren(compareTable(data.plans, period));
     };
     draw('year');

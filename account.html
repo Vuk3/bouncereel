@@ -30,6 +30,24 @@
 
       <p id="verify" class="verify-banner" role="status" hidden></p>
 
+      <!-- The plan (src/account.ts renderPlan), first: in its card tone's colour, as on the pricing
+           page, with the way to billing in it. Back from Paddle's checkout, the banner follows the
+           payment until the plan is on. -->
+      <section id="plan-card" class="plan-hero" aria-labelledby="plan-title" aria-busy="true">
+        <p id="plan-banner" class="plan-banner" role="status" hidden></p>
+        <div class="plan-hero-head">
+          <h2 id="plan-title" class="plan-hero-label">Your plan</h2>
+          <span id="plan-state" class="plan-state" hidden></span>
+        </div>
+        <p id="plan-name" class="plan-hero-name">&nbsp;</p>
+        <p id="plan-line" class="plan-hero-line"></p>
+        <div class="plan-hero-actions">
+          <button id="billing" type="button" class="button" disabled>Upgrades open soon</button>
+          <a href="/pricing" class="button ghost">Compare the plans</a>
+        </div>
+        <div id="plan" class="plan-hero-body"></div>
+      </section>
+
       <!-- The profile (src/account.ts): a picture cut to a square in the browser, and two names. -->
       <section class="card" aria-labelledby="profile-title">
         <div class="card-head"><h2 id="profile-title">Profile</h2></div>
@@ -50,15 +68,6 @@
             <p id="profile-google" class="card-text" hidden>You can also sign in with Google.</p>
             <div><button type="submit" class="button">Save</button></div>
           </form>
-        </div>
-      </section>
-
-      <section class="card" aria-labelledby="plan-title">
-        <div class="card-head"><h2 id="plan-title">Your plan</h2></div>
-        <div id="plan" class="plan-summary" aria-busy="true"></div>
-        <div class="row-actions">
-          <a href="/pricing" class="button ghost">Compare the plans</a>
-          <button id="billing" type="button" class="button" disabled>Upgrades open soon</button>
         </div>
       </section>
 

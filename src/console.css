@@ -1256,8 +1256,6 @@
 .console .toast {
   position: fixed;
   z-index: 20;
-  border-radius: 14px;
-  font-size: 14px;
 }
 
 /* ── Videos (app/videos.html, src/dashboard.ts): the totals, a row per video, its drawer ── */
@@ -2105,4 +2103,389 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
+}
+
+/* ── The account page's plan (account.html #plan-card, src/account.ts renderPlan) ──
+ * The plan on its card tone's colour, the pricing page's language: Free on the race's tint; the
+ * paid plans each on a deep field of their own (Rookie the arena's blue, Pro the race's violet as
+ * its card, Champion the night), the way forward yellow on them. Lanes faintly across it, as the
+ * races' track (the 404's texture).
+ */
+.plan-hero {
+  --hero-ground: var(--race-tint);
+  position: relative;
+  display: grid;
+  gap: 14px;
+  overflow: hidden;
+  padding: 28px;
+  border-radius: var(--tile);
+  background: var(--hero-ground);
+  background-image: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.04) 0 2px, transparent 2px 58px);
+  color: var(--ink);
+}
+.plan-hero[aria-busy='true'] > * {
+  visibility: hidden;
+}
+.plan-hero.tone-soft,
+.plan-hero.tone-bold,
+.plan-hero.tone-dark {
+  color-scheme: dark;
+  --ink: #ffffff;
+  --text: #f2f0fa;
+  --muted: rgb(255 255 255 / 0.74);
+  --line: rgb(255 255 255 / 0.18);
+  --line-strong: rgb(255 255 255 / 0.5);
+  --sunken: rgb(255 255 255 / 0.14);
+  --accent: var(--sun);
+  --accent-text: var(--sun);
+  --ink-inverse: #15120a;
+  --focus: var(--sun);
+  color: var(--ink);
+}
+.plan-hero.tone-soft {
+  --hero-ground: var(--arena-deep);
+}
+.plan-hero.tone-bold {
+  --hero-ground: var(--race-deep);
+}
+.plan-hero.tone-dark {
+  --hero-ground: var(--night);
+}
+.plan-hero-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.plan-hero .plan-hero-label {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.plan-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--sunken);
+  font-size: 13px;
+  font-weight: 650;
+}
+.plan-state::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.tone-soft .plan-state::before,
+.tone-bold .plan-state::before,
+.tone-dark .plan-state::before {
+  background: #4ade80;
+}
+.plan-hero-name {
+  margin: 0;
+  font-size: clamp(44px, 9vw, 76px);
+  font-weight: 860;
+  line-height: 0.92;
+  letter-spacing: -0.035em;
+}
+.plan-hero-line {
+  max-width: 56ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 15.5px;
+  line-height: 1.5;
+}
+.plan-hero-line:empty {
+  display: none;
+}
+.plan-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+.plan-hero .button.ghost {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.plan-hero .button.ghost:hover {
+  background: var(--sunken);
+}
+.plan-hero-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 24px 32px;
+  margin-top: 10px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+.plan-hero-body .meters {
+  align-content: start;
+}
+.plan-hero-body .meter-label {
+  font-size: 14.5px;
+}
+.plan-hero-body .meter-label strong {
+  font-weight: 700;
+}
+.plan-hero-body .meter-bar {
+  height: 10px;
+  box-shadow: none;
+}
+.plan-hero-body .ticks {
+  padding: 0;
+  border-top: 0;
+}
+.plan-hero-body .ticks li.count::before {
+  background: var(--sunken);
+}
+/* On a deep field a tick is the way forward's yellow, its check in ink. */
+.tone-soft .ticks li:not(.no, .count)::before,
+.tone-bold .ticks li:not(.no, .count)::before,
+.tone-dark .ticks li:not(.no, .count)::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 10.5 2.6 2.5L14 7.5' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+/* What the next plan up adds: a panel inside, the full width under the rest. */
+.plan-next {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 10px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.tone-soft .plan-next,
+.tone-bold .plan-next,
+.tone-dark .plan-next {
+  background: rgb(255 255 255 / 0.08);
+}
+.plan-next-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 0;
+}
+.plan-next-head strong {
+  font-size: 16px;
+}
+.plan-next-head span {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.plan-next-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-next-list li {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--sunken);
+  font-size: 13.5px;
+}
+.plan-next .card-link {
+  justify-self: start;
+}
+/* After paying: the banner follows the payment, then welcomes the plan (followPayment). */
+.plan-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -4px 0 4px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.tone-soft .plan-banner,
+.tone-bold .plan-banner,
+.tone-dark .plan-banner {
+  background: rgb(255 255 255 / 0.1);
+}
+.plan-banner::before {
+  content: '';
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+.plan-banner[data-state='waiting']::before {
+  border: 2.5px solid var(--line-strong);
+  border-top-color: var(--ink);
+  animation: plan-spin 0.8s linear infinite;
+}
+.plan-banner[data-state='done']::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 10.5 2.6 2.5L14 7.5' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / 18px no-repeat,
+    #4ade80;
+}
+.plan-banner[data-state='slow']::before {
+  background: var(--warn);
+}
+@keyframes plan-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+/* The one moment: the plan's name comes up into place once Paddle's word is in. */
+.plan-hero.arrived .plan-hero-name {
+  animation: plan-arrive 0.7s var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
+}
+@keyframes plan-arrive {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-banner[data-state='waiting']::before {
+    animation-duration: 2.4s;
+  }
+  .plan-hero.arrived .plan-hero-name {
+    animation: none;
+  }
+}
+
+/* ── The change log (src/admin/main.ts logFeed): a day at a time, a sentence a line ── */
+.log-card {
+  gap: 0;
+  padding: 8px 24px 16px;
+}
+.log-group + .log-group {
+  border-top: 1px solid var(--line);
+}
+.log-day {
+  margin: 0;
+  padding: 18px 0 6px;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.log-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.log-list.compact {
+  padding: 4px 24px 12px;
+}
+.log-item {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 14px;
+  padding: 12px 0;
+}
+.log-item + .log-item {
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+.log-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--log-tint);
+  color: var(--log-ink);
+}
+.log-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.log-item.tone-pay {
+  --log-tint: var(--rush-tint);
+  --log-ink: var(--rush-text);
+}
+.log-item.tone-sub {
+  --log-tint: var(--race-tint);
+  --log-ink: var(--race-text);
+}
+.log-item.tone-account {
+  --log-tint: var(--arena-tint);
+  --log-ink: var(--arena-text);
+}
+.log-item.tone-plan {
+  --log-tint: var(--sun-tint);
+  --log-ink: light-dark(#7a5a00, var(--sun));
+}
+.log-item.tone-warn {
+  --log-tint: var(--sun-tint);
+  --log-ink: var(--warn);
+}
+.log-item.tone-danger {
+  --log-tint: color-mix(in srgb, var(--rec) 14%, transparent);
+  --log-ink: var(--rec);
+}
+.log-body {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 7px;
+}
+.log-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.log-text a {
+  color: inherit;
+  font-weight: 650;
+  text-decoration: none;
+}
+.log-text a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.log-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.log-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--sunken);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.log-chip b {
+  margin-right: 5px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.log-chip i {
+  color: var(--muted);
+  font-style: normal;
+}
+.log-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
 }

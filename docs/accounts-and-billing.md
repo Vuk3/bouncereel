@@ -477,7 +477,17 @@ across the top on a narrow screen), the page on a whisper of the race's violet, 
 bar in one of the games' colours,
 tiles with a hairline edge and 18 px corners, ink for the action that matters, numbers on their
 own set wide and heavy, tabular figures only in table columns. The account page uses the same
-sheet, with a bar of its own instead of the side nav.
+sheet, with a bar of its own instead of the side nav. **A note that comes and goes** (each page's
+`flash()`, `#toast` in style.css) is on the night in either theme, with a round mark for its kind
+(`data-kind`: `ok` green, `error` red, `info` violet) and a bold title when it has one.
+
+**The account page** opens on **its plan** (`#plan-card`, `renderPlan` in
+[src/account.ts](../src/account.ts)): the plan's name large on its card tone's colour (Free on the
+race's tint; Rookie the arena's deep blue, Pro the race's deep violet, Champion the night, the way
+forward yellow on them), a word on its standing (Active, Free, Ends <date>), Manage billing or
+Upgrade to <next plan>, the day's videos and the library as bars, what it includes, and what the
+next plan up adds (from `GET /api/plans`, loaded beside the account). Then the profile, the
+password, signing out and deleting.
 
 - **Overview**: accounts, new in the last 7 and 30 days, suspended; each plan's accounts in
   force as a bar against every account; videos saved; the latest changes and the newest
@@ -491,6 +501,13 @@ sheet, with a bar of its own instead of the side nav.
   page says it has everything instead, section 7), Suspend /
   Unsuspend, Send a password reset (the mail only; the link is never shown), Delete (the
   address typed out, `confirm` on the server), the history from the log, the videos read-only.
+- **Log** (`/admin/log`): every line, newest first, 50 a page, by day ("Today", "Yesterday", then the date), **a
+  sentence a line** (`describe` in [src/admin/main.ts](../src/admin/main.ts): "x subscribed to
+  Rookie through Paddle", "y deleted their account") under an icon in its kind's colour (a payment
+  green, a subscription violet, an account blue, a plan yellow, a failed payment amber, a deletion
+  or suspension red), what changed as chips ("Plan Free → Rookie", "Billing by hand → Paddle"; a
+  plan's id read as its name), and when and by whom (Paddle, the terminal, the server). The
+  overview's latest changes and a user's history are the same lines.
 - **Plans** (`/admin/plans`): each plan as the pricing page draws it (its card's tone and
   badge, the price, the line, what it includes), with its tags (Default, Hidden, Archived), its
   subscriptions, and Edit, Preview (the eye: the studio as an account on the plan sees it, below),
@@ -501,8 +518,6 @@ sheet, with a bar of its own instead of the side nav.
   badge, on the pricing page), the price, the limits (videos a day, longest video, videos
   kept) and what it includes (sounds, looks, the narrator, powers, the watermark, the follow
   button, every game). A save the server refuses keeps the drawer open with its reason.
-- **Log** (`/admin/log`): every line, newest first, 50 a page, with only what changed between
-  before and after.
 
 ### Previewing a plan
 
@@ -635,8 +650,11 @@ The prices themselves live at Paddle and must match the plan's on the site.
   it reads `GET /api/billing/client` (public: the environment and the client-side token), loads
   Paddle.js from Paddle (`cdn.paddle.com/paddle/v2/paddle.js`, not on npm) and opens the
   transaction in Paddle's overlay: Paddle's card form, no card number on the site. Paid, Paddle
-  goes to `/account?paid=1`, which says the plan switches on once Paddle's event arrives; closed
-  unpaid, back to the plans. It is also **Paddle's default payment link**
+  goes to `/account?paid=1`: the plan section's banner says the payment is in and asks
+  `GET /api/account` every two seconds (up to ninety) until the Paddle subscription is in force,
+  then welcomes the plan ("You're on Rookie") with a toast; slower than that, it says so. Closed
+  unpaid, back to the plans. On the pricing page the account's own plan has a ring and "Your plan"
+  on its corner, and Manage billing when Paddle charges it. It is also **Paddle's default payment link**
   (`https://bouncereel.com/checkout`, Checkout → Checkout settings), so the links in Paddle's mails
   (`?_ptxn=`) open the same way. **It is the one page without cross-origin isolation**
   (public/_headers detaches the two, vite.config.ts drops them in dev and preview): Paddle's frame
@@ -698,3 +716,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-06 - the console's colour pass: the side nav on the night, the page on a whisper of violet, the figures under the games' colours.
 - 2026-12-06 - Paddle as the payment provider (§11): checkout on its hosted page, its customer portal, the signed webhook writing the subscription (`source` paddle, out-of-order and repeated events handled), each plan's Paddle price ids in the admin area (0015_paddle.sql), billing on once its four settings are; the account page's Upgrade goes to the plans.
 - 2026-12-06 - the checkout on the site's own `/checkout` (Paddle.js's overlay for the transaction, the default payment link too, without cross-origin isolation) instead of Paddle's hosted checkout, which live accounts get only for apps; `PADDLE_CLIENT_TOKEN` replaces `PADDLE_CHECKOUT_URL`; `GET /api/billing/client`; the account page's note after paying.
+- 2026-12-06 - the account page opens on its plan in the plan's colour (standing, Manage billing or Upgrade, bars, what it includes, what the next plan adds) and follows a payment until the plan is on; the pricing page rings the account's plan; the log as sentences by day with icons and chips (the overview and a user's history too); toasts on the night with a mark for their kind.

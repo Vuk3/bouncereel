@@ -114,14 +114,14 @@ export async function selectAdminUser(db: D1Database, id: number, now: string): 
   return row ? toAdminUser(row) : null;
 }
 
-/** The overview's numbers: accounts (new in 7 and 30 days), subscriptions per plan (a superadmin's in none), videos. */
+/** The overview's numbers: accounts (new in 7 and 30 days, superadmins), subscriptions per plan (a superadmin's in none), videos. */
 export async function selectOverview(db: D1Database, now: Date): Promise<AdminOverview> {
   const days = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString();
   const [users, plans, videos] = await db.batch<Record<string, number | string | null>>([
     db
       .prepare(
         `SELECT COUNT(*) AS total, COALESCE(SUM(created_at > ?1), 0) AS last7, COALESCE(SUM(created_at > ?2), 0) AS last30,
-                COALESCE(SUM(suspended_at IS NOT NULL), 0) AS suspended
+                COALESCE(SUM(suspended_at IS NOT NULL), 0) AS suspended, COALESCE(SUM(role = 'superadmin'), 0) AS superadmins
            FROM users`,
       )
       .bind(days(7), days(30)),
@@ -136,7 +136,7 @@ export async function selectOverview(db: D1Database, now: Date): Promise<AdminOv
   ]);
   const u = users.results[0];
   return {
-    users: { total: Number(u.total), last7: Number(u.last7), last30: Number(u.last30), suspended: Number(u.suspended) },
+    users: { total: Number(u.total), last7: Number(u.last7), last30: Number(u.last30), suspended: Number(u.suspended), superadmins: Number(u.superadmins) },
     plans: plans.results.map((p) => ({
       id: Number(p.id),
       name: String(p.name),

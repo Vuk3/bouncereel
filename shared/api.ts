@@ -377,7 +377,8 @@ export interface PasswordBody {
 export type UserStatus = SubscriptionStatus | 'expired' | 'suspended';
 
 export interface AdminOverview {
-  users: { total: number; last7: number; last30: number; suspended: number };
+  /** Superadmins are on no plan (they have everything), so the plans' bars and theirs add up to the total. */
+  users: { total: number; last7: number; last30: number; suspended: number; superadmins: number };
   /** Subscriptions naming each plan, and how many of them are in force now. */
   plans: { id: number; name: string; archived: boolean; subscribers: number; inForce: number }[];
   videos: number;

@@ -91,8 +91,9 @@ function errorText(err: unknown): string {
 }
 
 let toastTimer = 0;
-function flash(message: string): void {
+function flash(message: string, kind: 'ok' | 'error' | 'info' = 'info'): void {
   const toast = $('#toast');
+  toast.dataset.kind = kind;
   toast.textContent = message;
   toast.hidden = false;
   window.clearTimeout(toastTimer);
@@ -102,7 +103,7 @@ function flash(message: string): void {
 /** What went wrong, where it is seen: the open drawer covers the page's toast, so it says it in its foot. */
 function report(message: string): void {
   if (drawer.open && !$('#video-foot').hidden) $('#video-error').textContent = message;
-  else flash(message);
+  else flash(message, 'error');
 }
 
 function sequenceLabel(id: string): string {
@@ -790,7 +791,7 @@ async function deleteVideo(video: VideoSummary): Promise<void> {
     drawer.close();
     renderSummary();
     renderList();
-    flash(`Deleted “${video.title}”.`);
+    flash(`Deleted “${video.title}”.`, 'ok');
   } catch (err) {
     report(`Not deleted: ${errorText(err)}`);
   }
@@ -806,7 +807,7 @@ async function load(account: AccountResponse): Promise<void> {
   $('#paste-texts').hidden = !admin;
   // Recordings whose save failed earlier go in first, so the list has them.
   const added = await retryPending(account);
-  if (added) flash(`${added} earlier recording${added === 1 ? '' : 's'} added to Videos`);
+  if (added) flash(`${added} earlier recording${added === 1 ? '' : 's'} added to Videos`, 'ok');
   try {
     videos = (await api<VideosResponse>('GET', '/api/videos')).videos;
   } catch (err) {
