@@ -601,7 +601,13 @@ and a lawyer's reading before taking payments.
 - **Terms**: who may use it (16 and over), the account, the plans and the UTC day, **payments
   through Paddle.com Market Limited, the reseller and merchant of record** (Paddle's buyer terms
   linked; renewing, cancelling in Manage billing, switching plans at once with the difference
-  charged or credited, price changes with 30 days' notice, paddle.net for charges), the videos and what is typed into them, the licence to use BounceReel's parts
+  charged or credited, price changes with 30 days' notice, paddle.net for charges; the terms are
+  the "Supplier Agreement" Paddle's buyer terms name, and Paddle's three companies are named),
+  **reviewed against Serbian, EU, UK and US consumer law**: a change that takes from a paid plan is
+  emailed first, with 30 days to end the plan and get the unused part back; liability for
+  foreseeable loss to consumers, the cap only for business users; consumers keep their own law and
+  courts, Niš only for business users, and Serbian consumers get out-of-court resolution; a
+  transfer of the agreement comes with the right to leave and a refund; the videos and what is typed into them, the licence to use BounceReel's parts
   of a video anywhere and to earn with it, **the free plan's watermark, which must stay on**,
   acceptable use, the platforms' trademarks, suspension and leaving, warranty and liability
   within what consumer law allows, changes with 30 days' notice.
@@ -617,9 +623,15 @@ and a lawyer's reading before taking payments.
   (Paddle in the UK, under the EU's adequacy decision); how long each is kept; the rights, and the
   Commissioner (Poverenik) and EU authorities to complain to. No tracking cookies, no analytics,
   no ads, nothing sold.
-- **Refunds**: Paddle makes them; in full within 14 days of a plan's first payment, asked of us or
-  of Paddle (paddle.net), on top of the consumer's legal right; cancelling keeps the period paid
-  for; switching down leaves credit, never paid out; the videos stay.
+- **Refunds**: Paddle makes them; in full within 14 days of a plan's first payment, for any reason
+  (a switch is not a first payment), asked of us or of Paddle (paddle.net), and in the EU through
+  Paddle's "Request withdrawal" button; on top of the consumer's legal right (in the UK, 14 days
+  after a yearly renewal); cancelling keeps the period paid for; switching down leaves credit,
+  never paid out; what does not work is put right or paid back in part; the videos stay.
+- **Under the plan cards** (/pricing and the home page, `.plans-terms`): paid plans renew until
+  cancelled, and choosing one accepts the terms and the refund policy; the plans' questions say a
+  plan renews by itself and how to get the money back. /signup's line: agreeing to the terms (with
+  the refund policy) and having read the privacy policy.
 
 ⚠️ **Update them when the code changes what they describe**: something new stored, a new
 company the browser or the Worker talks to, a plan feature that changes what a video may be
@@ -682,3 +694,4 @@ used for.
 - 2026-12-06 - the legal pages for paid plans: Paddle as reseller and merchant of record in the terms (section 6, switching plans, paddle.net), the refund policy rewritten for it, the privacy policy naming Paddle (what it receives, its script on /checkout, the subscription kept, the UK transfer); the plans' questions say Manage billing, switching and who takes the payment.
 - 2026-12-06 - sign-ups open: every "Start free" is back, /signup has the form; the closed sides stay in the HTML for closing them again.
 - 2026-12-06 - Google sign-in on: the "Continue with Google" buttons on /login and /signup and the privacy page's Google lines are built in.
+- 2026-12-06 - the legal pages reviewed against Serbian (ZET, ZZP 2026), EU, UK and US law: the terms' change, liability, courts, out-of-court and transfer clauses, Paddle's three companies and the Supplier Agreement; refunds' EU withdrawal and UK renewal; the privacy page's processors and transfers; the renewal note under the plan cards, two more plan questions, /signup's line.

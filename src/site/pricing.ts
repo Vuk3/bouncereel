@@ -212,7 +212,7 @@ function planCard(
     if (lines.per) price.append(el('span', 'plan-per', lines.per));
     if (lines.was) {
       const was = el('s', 'plan-was', lines.was);
-      was.setAttribute('aria-label', `was ${lines.was}`);
+      was.setAttribute('aria-label', `${lines.was} billed monthly`);
       deal.append(was);
     }
     if (lines.save) deal.append(el('span', 'plan-save', lines.save));

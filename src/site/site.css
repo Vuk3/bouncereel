@@ -1955,6 +1955,14 @@ main {
 .plans-note {
   margin-top: 20px;
 }
+/* Under the cards, before any is chosen: that paid plans renew, and what choosing one accepts. */
+.plans-terms {
+  max-width: 62ch;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: var(--small);
+  line-height: 1.5;
+}
 .plans-more {
   margin-top: 28px;
 }
