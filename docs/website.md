@@ -681,3 +681,4 @@ used for.
 - 2026-12-06 - the yearly saving said as free months ("2 months free", rounded down) on the cards, as a green pill, and on the period switch; the billed line keeps the dollars saved.
 - 2026-12-06 - the legal pages for paid plans: Paddle as reseller and merchant of record in the terms (section 6, switching plans, paddle.net), the refund policy rewritten for it, the privacy policy naming Paddle (what it receives, its script on /checkout, the subscription kept, the UK transfer); the plans' questions say Manage billing, switching and who takes the payment.
 - 2026-12-06 - sign-ups open: every "Start free" is back, /signup has the form; the closed sides stay in the HTML for closing them again.
+- 2026-12-06 - Google sign-in on: the "Continue with Google" buttons on /login and /signup and the privacy page's Google lines are built in.

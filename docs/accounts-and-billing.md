@@ -87,10 +87,10 @@ users' list shows the name over the address and its search takes names too.
 
 ### Google sign-in
 
-**Google sign-in is built and switched off**: `GOOGLE_LOGIN` in [shared/site.ts](../shared/site.ts).
-Off, the build drops every `data-google="on"` element (the "Continue with Google" buttons on
-/login and on the open side of /signup, the privacy page's lines on Google) and keeps the
-"off" ones, and `/api/auth/google` answers 404 like any missing route.
+**Google sign-in is on**: `GOOGLE_LOGIN` in [shared/site.ts](../shared/site.ts). Off, the build
+drops every `data-google="on"` element (the "Continue with Google" buttons on /login and on the
+open side of /signup, the privacy page's lines on Google) and keeps the "off" ones, and
+`/api/auth/google` answers 404 like any missing route.
 
 On, it is the authorization code flow with PKCE, with no library ([worker/auth/google.ts](../worker/auth/google.ts),
 `googleStart` and `googleCallback` in [worker/routes/auth.ts](../worker/routes/auth.ts)):
@@ -122,7 +122,7 @@ On, it is the authorization code flow with PKCE, with no library ([worker/auth/g
 An account made with Google has **no password** until it sets one: its account page offers the
 password mail instead of the form, and deleting it is confirmed by typing its address.
 
-**Turning it on**, when the owner says so:
+**Turning it on** (as it was), or back on after it is turned off:
 
 1. Google Cloud (project BounceReel, Google Auth Platform): the app published, its branding
    verified, the scopes `openid`, `userinfo.email`, `userinfo.profile`, and the web client's
@@ -748,3 +748,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-06 - an account Paddle still charges cannot be deleted until its subscription is cancelled (409 `subscription_renews`); a refund is paired with cancelling in Paddle's dashboard.
 - 2026-12-06 - sign-ups open (`SIGNUPS_OPEN` on); the subsection says how to close them again.
 - 2026-12-06 - a full refund or a chargeback ends the subscription it paid back: the webhook takes `adjustment.created` and `adjustment.updated` and cancels it at Paddle at once (`endsSubscription`, `cancelNow` in paddle.ts); the notification destination needs the Adjustment events.
+- 2026-12-06 - Google sign-in on (`GOOGLE_LOGIN`): "Continue with Google" on /login and /signup, the privacy page's lines on Google and its cookie.
