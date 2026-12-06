@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- site:head /checkout noindex -->
+    <title>Checkout · BounceReel</title>
+    <meta name="description" content="Pay for a BounceReel plan through Paddle." />
+  </head>
+  <body class="rd">
+    <!-- site:header -->
+
+    <!-- Paddle.js draws its checkout over this page (src/site/checkout.ts); what is here is what
+         shows while it loads, if it cannot, and once it is closed. -->
+    <main id="main" class="band band-first lost deep">
+      <div class="band-inner">
+        <h1 id="checkout-title">Opening the checkout…</h1>
+        <p id="checkout-text" role="status">Paddle, who sells BounceReel’s plans, takes the payment in a secure window over this page.</p>
+        <div class="hero-actions">
+          <a class="button button-primary button-large" href="/pricing">Back to the plans</a>
+          <a class="text-link" href="/account">Your account</a>
+        </div>
+      </div>
+    </main>
+
+    <!-- site:footer -->
+    <script type="module" src="/src/site/checkout.ts"></script>
+  </body>
+</html>

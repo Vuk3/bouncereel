@@ -24,7 +24,7 @@ import {
   unsuspendUser,
 } from './routes/admin.ts';
 import { forgot, googleCallback, googleStart, login, logout, reset, resetInfo, signup, verify } from './routes/auth.ts';
-import { checkout, portal, webhook } from './routes/billing.ts';
+import { checkout, client, portal, webhook } from './routes/billing.ts';
 import type { RouteHandler } from './routes/context.ts';
 import { listPlans } from './routes/plans.ts';
 import { getSide, listSides } from './routes/sides.ts';
@@ -39,7 +39,7 @@ interface Route {
 // Which routes need what is decided by the path, before any route is matched (handleApi), so a
 // caller who is not allowed cannot learn which routes exist:
 //
-//   public      PUBLIC below: signing up and in (Google too), the links in mails, the plans, the webhook
+//   public      PUBLIC below: signing up and in (Google too), the links in mails, the plans, the webhook, the checkout's Paddle settings
 //   signed in   everything else
 //   superadmin  /api/admin/*
 const ROUTES: Route[] = [
@@ -54,6 +54,7 @@ const ROUTES: Route[] = [
   { method: 'GET', pattern: /^\/api\/auth\/google\/callback$/, handler: googleCallback },
   { method: 'GET', pattern: /^\/api\/plans$/, handler: listPlans },
   { method: 'POST', pattern: /^\/api\/billing\/webhook$/, handler: webhook },
+  { method: 'GET', pattern: /^\/api\/billing\/client$/, handler: client },
 
   { method: 'GET', pattern: /^\/api\/account$/, handler: getAccount },
   { method: 'DELETE', pattern: /^\/api\/account$/, handler: deleteAccount },
@@ -101,9 +102,11 @@ const ROUTES: Route[] = [
 /**
  * The whole public API, as an explicit list: anything not on it needs a session. Google's return
  * (/api/auth/google/callback) is on it because it is how a session starts; its state cookie and
- * PKCE are what it trusts (routes/auth.ts googleCallback).
+ * PKCE are what it trusts (routes/auth.ts googleCallback). The checkout page's Paddle settings
+ * (/api/billing/client) are on it because Paddle's mails link to that page for readers who may not
+ * be signed in, and what it answers (a client-side token) is meant to be seen.
  */
-const PUBLIC = [/^\/api\/auth\/[a-z-]+$/, /^\/api\/auth\/google\/callback$/, /^\/api\/plans$/, /^\/api\/billing\/webhook$/];
+const PUBLIC = [/^\/api\/auth\/[a-z-]+$/, /^\/api\/auth\/google\/callback$/, /^\/api\/plans$/, /^\/api\/billing\/webhook$/, /^\/api\/billing\/client$/];
 /** The payment provider's events come from its servers: no session, not this origin. Its signature is checked instead. */
 const WEBHOOK = '/api/billing/webhook';
 

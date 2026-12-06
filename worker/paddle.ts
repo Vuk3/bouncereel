@@ -6,13 +6,32 @@ import { log } from './lib/log.ts';
 // API over fetch and its webhook signature with WebCrypto: no SDK, the Worker has no dependencies.
 //
 // Four settings, and billing is off until all four are set (fail closed):
-//   PADDLE_ENVIRONMENT   'sandbox' (Paddle's test environment, test cards) or 'live'   wrangler.jsonc, .env
-//   PADDLE_CHECKOUT_URL  the hosted checkout made in Paddle's dashboard (Checkout → Hosted checkouts) wrangler.jsonc, .env
-//   PADDLE_API_KEY       a server API key (pdl_live_apikey_… or pdl_sdbx_apikey_…)       a Worker secret, .env
-//   PADDLE_WEBHOOK_SECRET the notification destination's secret (pdl_ntfset_…)          a Worker secret, .env
+//   PADDLE_ENVIRONMENT    'sandbox' (Paddle's test environment, test cards) or 'live'     wrangler.jsonc, .env
+//   PADDLE_CLIENT_TOKEN   the client-side token Paddle.js opens the checkout with: public by design,
+//                         test_… in the sandbox, live_… live (Authentication → Client-side tokens) wrangler.jsonc, .env
+//   PADDLE_API_KEY        a server API key (pdl_live_apikey_… or pdl_sdbx_apikey_…)        a Worker secret, .env
+//   PADDLE_WEBHOOK_SECRET the notification destination's secret (pdl_ntfset_…)            a Worker secret, .env
 
 export function paddleReady(env: Env): boolean {
-  return Boolean(env.PADDLE_API_KEY && env.PADDLE_WEBHOOK_SECRET && env.PADDLE_CHECKOUT_URL && (env.PADDLE_ENVIRONMENT === 'sandbox' || env.PADDLE_ENVIRONMENT === 'live'));
+  return Boolean(env.PADDLE_API_KEY && env.PADDLE_WEBHOOK_SECRET && clientToken(env));
+}
+
+/**
+ * The client-side token, only if it belongs to the environment: Paddle's sandbox tokens start
+ * test_, live ones live_, and one from the other side would open a checkout that cannot find the
+ * transaction. A mix-up turns billing off rather than half on.
+ */
+function clientToken(env: Env): string | null {
+  const token = env.PADDLE_CLIENT_TOKEN?.trim() ?? '';
+  if (env.PADDLE_ENVIRONMENT === 'sandbox') return token.startsWith('test_') ? token : null;
+  if (env.PADDLE_ENVIRONMENT === 'live') return token.startsWith('live_') ? token : null;
+  return null;
+}
+
+/** What the checkout page hands Paddle.js (GET /api/billing/client); null while billing is off. */
+export function paddleClient(env: Env): { environment: 'sandbox' | 'live'; token: string } | null {
+  const token = paddleReady(env) ? clientToken(env) : null;
+  return token ? { environment: env.PADDLE_ENVIRONMENT as 'sandbox' | 'live', token } : null;
 }
 
 function apiBase(env: Env): string {
@@ -42,20 +61,18 @@ export async function customerFor(env: Env, email: string): Promise<string> {
 }
 
 /**
- * A checkout for one price, on Paddle's own page: a transaction made here carries the account's
- * id (custom_data, which Paddle copies onto the subscription it creates and every event of it),
- * and the hosted checkout opens it. Paddle's page, not one of ours: the site's cross-origin
- * isolation (public/_headers) would block its checkout in a frame.
+ * A checkout for one price: a transaction made here carries the account's id (custom_data, which
+ * Paddle copies onto the subscription it creates and every event of it), and the site's /checkout
+ * page opens it in Paddle.js's overlay (src/site/checkout.ts). `?_ptxn=` is the form Paddle itself
+ * uses for the links in its mails, which go to the default payment link, the same page.
  */
-export async function checkoutUrl(env: Env, priceId: string, customerId: string, accountId: number): Promise<string> {
+export async function checkoutUrl(env: Env, origin: string, priceId: string, customerId: string, accountId: number): Promise<string> {
   const transaction = await call<{ id: string }>(env, 'POST', '/transactions', {
     items: [{ price_id: priceId, quantity: 1 }],
     customer_id: customerId,
     custom_data: { account_id: String(accountId) },
   });
-  const url = new URL(env.PADDLE_CHECKOUT_URL);
-  url.searchParams.set('transaction_id', transaction.id);
-  return url.href;
+  return `${origin}/checkout?_ptxn=${encodeURIComponent(transaction.id)}`;
 }
 
 /** Paddle's page where the customer cancels or changes the card; a session is temporary, never kept. */

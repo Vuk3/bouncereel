@@ -7,7 +7,7 @@ the legal pages. Accounts, plans and the admin area are in
 
 | I need to change... | Touch |
 | --- | --- |
-| a page's words | its HTML file at the root: [index.html](../index.html), [pricing.html](../pricing.html), [games.html](../games.html), [signup.html](../signup.html), [login.html](../login.html), [forgot.html](../forgot.html), [reset.html](../reset.html), [verify.html](../verify.html), [terms.html](../terms.html), [privacy.html](../privacy.html), [refunds.html](../refunds.html), [404.html](../404.html) |
+| a page's words | its HTML file at the root: [index.html](../index.html), [pricing.html](../pricing.html), [games.html](../games.html), [signup.html](../signup.html), [login.html](../login.html), [forgot.html](../forgot.html), [reset.html](../reset.html), [verify.html](../verify.html), [terms.html](../terms.html), [privacy.html](../privacy.html), [refunds.html](../refunds.html), [checkout.html](../checkout.html), [404.html](../404.html) |
 | the header, the footer, the shared head | [src/site/partials/](../src/site/partials/) (`header.html`, `footer.html`, `head.html`) |
 | a new page | its HTML file, its line in `PAGES` in [vite.config.ts](../vite.config.ts), and its address in [public/sitemap.xml](../public/sitemap.xml) if search engines should list it (§7) |
 | the look: colours, type, components | the design system: [src/ui/tokens.css](../src/ui/tokens.css) (every token, both themes, the faces) and [src/ui/base.css](../src/ui/base.css) (the parts), shown on `scripts/system.html` (§5); the sections not converted yet: [src/site/site.css](../src/site/site.css) (their tokens at the top, `--old-*` where a name is the system's) |
@@ -41,6 +41,7 @@ Vite, and its address is the file's path without `.html` (Workers Assets'
 | `/signup`, `/login` | signed out (the Worker sends a signed-in visitor on) | [signup.html](../signup.html), [login.html](../login.html) |
 | `/forgot`, `/reset?token=`, `/verify?token=` | everyone | [forgot.html](../forgot.html), [reset.html](../reset.html), [verify.html](../verify.html) |
 | `/terms`, `/privacy`, `/refunds` | everyone | the three legal pages |
+| `/checkout?_ptxn=` | everyone (not listed: noindex) | [checkout.html](../checkout.html): Paddle's checkout over the page, for a payment begun on the plans or linked from Paddle's mails; the one page without cross-origin isolation ([accounts-and-billing §11](./accounts-and-billing.md#11-payments-paddle)) |
 | `/app` | signed in | [app.html](../app.html), the studio |
 | `/app/videos` | signed in | [app/videos.html](../app/videos.html), the Videos page |
 | `/account` | signed in | [account.html](../account.html) |
@@ -661,3 +662,4 @@ used for.
 - 2026-12-06 - the sign-in pages in the redesign's look (a band each, the form beside a frame of a game on a laptop, both sides of the sign-ups and Google switches); the older look's tokens, pill buttons and forms deleted from site.css; Rubik no longer preloaded on the public pages (only the canvases use it, and load it themselves).
 - 2026-12-06 - the share image (og.png) redrawn in the design system: black, BounceReel Sans, the hero's headline, the three games as screens with their channels' bars; the look's reasons and values written into §3, so they no longer depend on docs/redesign/.
 - 2026-12-06 - colour in planes, at the owner's asking ("too white, too monotonous"): the hero in the deep field of the game on air (changing with the cut, a texture each), the game rows and quiet bands on the games' tints, the mini studio and recordings on the night, "Made for the first second" on the videos' yellow, the plans on the race's tint with the recommended card deep violet, the end card deep violet with the three channels' colours, the footer on the night; the way forward yellow on deep fields; Goal Rush's text green darkened to #12703a for AA on its tint; the share image on the deep violet.
+- 2026-12-06 - `/checkout`, the page Paddle's checkout opens over (noindex, without cross-origin isolation).

@@ -8,7 +8,7 @@ import { superadminView } from './ui/preview.ts';
 import { bindThemeToggle } from './ui/theme.ts';
 
 // The account page (/account): the profile (names and a picture), the plan, how much of its day
-// and its library is used, what it includes, the way to billing (waiting for a payment provider),
+// and its library is used, what it includes, the way to billing (Paddle's portal, or the plans),
 // the password, signing out (here or everywhere), deleting the account. The look is
 // src/console.css (and the crop dialog's, src/style.css).
 
@@ -385,3 +385,10 @@ function bind(a: AccountResponse): void {
 
 bindThemeToggle($('#theme'));
 void loadAccount().then(bind);
+
+// Back from Paddle's checkout (successUrl in src/site/checkout.ts): the plan switches on when
+// Paddle's event reaches the Worker, which can be a few seconds after the page loads.
+if (new URLSearchParams(location.search).has('paid')) {
+  history.replaceState(null, '', location.pathname);
+  flash('Payment received. Your plan switches on as soon as Paddle confirms it, usually within a minute: reload this page to see it.');
+}

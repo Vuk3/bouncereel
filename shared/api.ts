@@ -485,9 +485,15 @@ export interface CheckoutBody {
   period: PriceInterval;
 }
 
-/** POST /api/billing/checkout, POST /api/billing/portal: where to send the browser (Paddle's own page). */
+/** POST /api/billing/checkout, POST /api/billing/portal: where to send the browser (the site's /checkout for a transaction, Paddle's portal). */
 export interface BillingRedirect {
   url: string;
+}
+
+/** GET /api/billing/client: what the checkout page starts Paddle.js with (a client-side token is public by design). */
+export interface PaddleClient {
+  environment: 'sandbox' | 'live';
+  token: string;
 }
 
 /** Mail a link was sent by: `off` is no RESEND_API_KEY (the link is in the log, local dev only). */

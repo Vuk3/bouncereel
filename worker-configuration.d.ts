@@ -8,7 +8,7 @@ interface __BaseEnv_Env {
 	SITE_URL: string;
 	GOOGLE_CLIENT_ID: string;
 	PADDLE_ENVIRONMENT: string;
-	PADDLE_CHECKOUT_URL: string;
+	PADDLE_CLIENT_TOKEN: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
@@ -21,7 +21,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "SITE_URL" | "GOOGLE_CLIENT_ID" | "PADDLE_ENVIRONMENT" | "PADDLE_CHECKOUT_URL">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "SITE_URL" | "GOOGLE_CLIENT_ID" | "PADDLE_ENVIRONMENT" | "PADDLE_CLIENT_TOKEN">> {}
 }
 declare module "*.txt" {
 	const value: string;

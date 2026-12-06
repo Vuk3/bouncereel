@@ -18,7 +18,7 @@ interface Env {
   /**
    * Paddle's server API key (pdl_live_apikey_… or, in its test environment, pdl_sdbx_apikey_…), and
    * the secret its notification destination signs the webhook with (pdl_ntfset_…): worker/paddle.ts.
-   * With PADDLE_ENVIRONMENT and PADDLE_CHECKOUT_URL (wrangler.jsonc); billing is off until all four
+   * With PADDLE_ENVIRONMENT and PADDLE_CLIENT_TOKEN (wrangler.jsonc); billing is off until all four
    * are set.
    */
   PADDLE_API_KEY?: string;

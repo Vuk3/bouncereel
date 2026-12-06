@@ -613,7 +613,7 @@ Serbia; Paddle does.
 | Setting | Where | What |
 | --- | --- | --- |
 | `PADDLE_ENVIRONMENT` | wrangler.jsonc `vars` ("live"); `.env` locally ("sandbox") | which Paddle: its test environment (test cards) or the real one |
-| `PADDLE_CHECKOUT_URL` | wrangler.jsonc `vars`; `.env` locally | the hosted checkout made in Paddle's dashboard (Checkout → Hosted checkouts), its return address the account page |
+| `PADDLE_CLIENT_TOKEN` | wrangler.jsonc `vars`; `.env` locally | the client-side token Paddle.js opens the checkout with (Authentication → Client-side tokens): public by design; `test_…` in the sandbox, `live_…` live, and one that does not match `PADDLE_ENVIRONMENT` keeps billing off |
 | `PADDLE_API_KEY` | a Worker secret (`npx wrangler secret put`); `.env` locally | a server API key, `pdl_live_apikey_…` or `pdl_sdbx_apikey_…` |
 | `PADDLE_WEBHOOK_SECRET` | a Worker secret; `.env` locally | the secret of the notification destination pointing at `https://bouncereel.com/api/billing/webhook` (`pdl_ntfset_…`) |
 
@@ -628,10 +628,20 @@ The prices themselves live at Paddle and must match the plan's on the site.
   already paying through Paddle (source `paddle`, in force) gets 409 `subscription_exists` and
   changes or cancels in the portal, so one account is never charged twice. The account's Paddle
   customer is reused, else found by its address, else made; a transaction is made for the price
-  with `custom_data.account_id`, and the answer is the hosted checkout with `?transaction_id=…`.
+  with `custom_data.account_id`, and the answer is the site's own `/checkout?_ptxn=txn_…`.
   The pricing page's "Choose <plan>" posts it (a visitor not signed in signs in first and comes
-  back to the plans) and goes there. **Paddle's own page, never ours**: the site's cross-origin
-  isolation (public/_headers, needed by the narrator) would block Paddle's checkout in a frame.
+  back to the plans) and goes there.
+- **The checkout page** ([checkout.html](../checkout.html), [src/site/checkout.ts](../src/site/checkout.ts)):
+  it reads `GET /api/billing/client` (public: the environment and the client-side token), loads
+  Paddle.js from Paddle (`cdn.paddle.com/paddle/v2/paddle.js`, not on npm) and opens the
+  transaction in Paddle's overlay: Paddle's card form, no card number on the site. Paid, Paddle
+  goes to `/account?paid=1`, which says the plan switches on once Paddle's event arrives; closed
+  unpaid, back to the plans. It is also **Paddle's default payment link**
+  (`https://bouncereel.com/checkout`, Checkout → Checkout settings), so the links in Paddle's mails
+  (`?_ptxn=`) open the same way. **It is the one page without cross-origin isolation**
+  (public/_headers detaches the two, vite.config.ts drops them in dev and preview): Paddle's frame
+  would not load under COEP, nor its card checks' windows open under COOP. Paddle's hosted
+  checkout page is not used: on live accounts Paddle offers it to mobile and desktop apps only.
 - **Portal** (`POST /api/billing/portal`): a session of Paddle's customer portal (cancel, the card,
   the bills) for the account's customer; the account page's "Manage billing" opens it once the
   subscription is Paddle's ("Upgrade" goes to the plans otherwise).
@@ -655,8 +665,9 @@ The prices themselves live at Paddle and must match the plan's on the site.
   Paddle's dashboard. An admin change sets the source back to `manual`.
 
 **To go live**: in Paddle's sandbox first (a sandbox account, its keys in `.env`, a test card),
-then the live account once Paddle has verified the seller and approved the site; the live key
-and webhook secret as Worker secrets and the two vars in wrangler.jsonc, then a deploy (all
+then the live account once Paddle has verified the seller and approved the site (its default
+payment link `https://bouncereel.com/checkout`); the live key and webhook secret as Worker
+secrets and the two vars in wrangler.jsonc, then a deploy (all
 with the owner, never without). The terms of use name Paddle as the seller before payments open
 (`TODO(owner)` in terms.html, section 6).
 
@@ -686,3 +697,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-06 - the console in the redesign's design system (§9): the side nav on the page's paper, the plan tiles as the pricing cards (bold in ink, the rest alike), ticks readable at night, numbers on their own in the wide face.
 - 2026-12-06 - the console's colour pass: the side nav on the night, the page on a whisper of violet, the figures under the games' colours.
 - 2026-12-06 - Paddle as the payment provider (§11): checkout on its hosted page, its customer portal, the signed webhook writing the subscription (`source` paddle, out-of-order and repeated events handled), each plan's Paddle price ids in the admin area (0015_paddle.sql), billing on once its four settings are; the account page's Upgrade goes to the plans.
+- 2026-12-06 - the checkout on the site's own `/checkout` (Paddle.js's overlay for the transaction, the default payment link too, without cross-origin isolation) instead of Paddle's hosted checkout, which live accounts get only for apps; `PADDLE_CLIENT_TOKEN` replaces `PADDLE_CHECKOUT_URL`; `GET /api/billing/client`; the account page's note after paying.

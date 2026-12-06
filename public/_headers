@@ -6,7 +6,12 @@
 # SharedArrayBuffer, and on one without it (minutes for an opening instead of seconds).
 # "credentialless" keeps the CORS fetch of the voice model from Hugging Face working.
 # vite.config.ts sends the same two in dev and preview. Every page has them, the public ones
-# too: a page without them could not be reached from the studio without a full reload.
+# too: a page without them could not be reached from the studio without a full reload. The one
+# exception is the checkout page, below.
+#
+# The checkout page (/checkout, src/site/checkout.ts) goes without the two: Paddle's checkout is a
+# frame from Paddle that COEP would not load, and its card checks open windows COOP would cut off.
+# It needs no SharedArrayBuffer, and the studio is a full page load away either way.
 #
 # Search engines may list the public pages and their images (INDEXED in shared/site.ts); the
 # rules after these keep the private pages out. To hide the whole site again, put
@@ -35,6 +40,10 @@
 /reset
   X-Robots-Tag: noindex
 /verify
+  X-Robots-Tag: noindex
+/checkout
+  ! Cross-Origin-Opener-Policy
+  ! Cross-Origin-Embedder-Policy
   X-Robots-Tag: noindex
 
 # Vite puts a content hash in every file name under /assets: a changed file is a new name.

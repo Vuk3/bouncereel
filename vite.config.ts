@@ -14,6 +14,32 @@ const isolation = {
   'Cross-Origin-Embedder-Policy': 'credentialless',
 };
 
+/**
+ * The checkout page goes without the two (public/_headers says why): a plugin drops them from its
+ * responses, whichever middleware sets them, the Vite servers' or the Worker's assets.
+ */
+function checkoutWithoutIsolation(): Plugin {
+  const drop = (req: { url?: string }, res: import('node:http').ServerResponse, next: () => void) => {
+    if (/^\/checkout(?:\.html)?(?:[?#]|$)/.test(req.url ?? '')) {
+      const isolating = (name: string) => name.toLowerCase() in { 'cross-origin-opener-policy': 1, 'cross-origin-embedder-policy': 1 };
+      const setHeader = res.setHeader.bind(res);
+      res.setHeader = (name, value) => (isolating(name) ? res : setHeader(name, value));
+      const writeHead = res.writeHead.bind(res) as (...args: unknown[]) => typeof res;
+      res.writeHead = ((...args: unknown[]) => {
+        for (const a of args) if (a && typeof a === 'object' && !Array.isArray(a)) for (const k of Object.keys(a)) if (isolating(k)) delete (a as Record<string, unknown>)[k];
+        for (const name of ['Cross-Origin-Opener-Policy', 'Cross-Origin-Embedder-Policy']) res.removeHeader(name);
+        return writeHead(...args);
+      }) as typeof res.writeHead;
+    }
+    next();
+  };
+  return {
+    name: 'checkout-without-isolation',
+    configureServer: (server) => void server.middlewares.use(drop),
+    configurePreviewServer: (server) => void server.middlewares.use(drop),
+  };
+}
+
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
 /** Every page, one HTML file each: the file's path is its URL without `.html` (Workers Assets). */
@@ -33,6 +59,7 @@ const PAGES = {
   terms: 'terms.html',
   privacy: 'privacy.html',
   refunds: 'refunds.html',
+  checkout: 'checkout.html',
   notFound: '404.html',
   // Behind the sign-in (worker/pages.ts checks it before serving them).
   studio: 'app.html',
@@ -178,7 +205,7 @@ export default defineConfig({
   // Many pages and no SPA fallback, as in production: /pricing is pricing.html.
   appType: 'mpa',
   // The Worker (/api, the pages behind the sign-in) and its local D1 run inside the dev and preview servers.
-  plugins: [sitePartials(), cloudflare()],
+  plugins: [checkoutWithoutIsolation(), sitePartials(), cloudflare()],
   server: { headers: isolation },
   preview: { headers: isolation },
   // Stored with every recorded video (src/library.ts).

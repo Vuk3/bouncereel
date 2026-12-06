@@ -1,7 +1,7 @@
-import { PRICE_INTERVALS, type BillingRedirect } from '../../shared/api.ts';
+import { PRICE_INTERVALS, type BillingRedirect, type PaddleClient } from '../../shared/api.ts';
 import { HttpError, json, readJsonObject } from '../lib/http.ts';
 import { log } from '../lib/log.ts';
-import { checkoutUrl, customerFor, paddleReady, portalUrl, signatureValid, standing, type PaddleEvent, type PaddleSubscription } from '../paddle.ts';
+import { checkoutUrl, customerFor, paddleClient, paddleReady, portalUrl, signatureValid, standing, type PaddleEvent, type PaddleSubscription } from '../paddle.ts';
 import {
   billingEventSeen,
   logChange,
@@ -12,6 +12,7 @@ import {
   selectUserByProviderSubscription,
   setProviderSubscription,
 } from '../plans.ts';
+import { siteOrigin } from '../site.ts';
 import { signedIn, type RouteContext } from './context.ts';
 
 // Payments, through Paddle (worker/paddle.ts; docs/accounts-and-billing.md §11). Billing is on
@@ -29,12 +30,23 @@ function notConfigured(): HttpError {
 }
 
 /**
- * POST /api/billing/checkout { planId, period }: Paddle's checkout page for that plan, by the month
- * or by the year, for the signed-in account. An account already paying through Paddle changes its
+ * GET /api/billing/client: the environment and the client-side token the checkout page starts
+ * Paddle.js with. Public (router.ts): the page also opens for the links in Paddle's mails, whose
+ * reader may not be signed in, and a client-side token is made to be seen in a page.
+ */
+export async function client({ env }: RouteContext): Promise<Response> {
+  const body: PaddleClient | null = paddleClient(env);
+  if (!body) throw notConfigured();
+  return json(body);
+}
+
+/**
+ * POST /api/billing/checkout { planId, period }: the site's checkout page for that plan, by the
+ * month or by the year, for the signed-in account. An account already paying through Paddle changes its
  * plan or cancels in the portal instead, so two subscriptions never charge one account.
  */
 export async function checkout(context: RouteContext): Promise<Response> {
-  const { env, request, now } = context;
+  const { env, request, url, now } = context;
   if (!paddleReady(env)) throw notConfigured();
   const user = signedIn(context);
   const body = await readJsonObject(request);
@@ -49,7 +61,7 @@ export async function checkout(context: RouteContext): Promise<Response> {
   const paying = current?.source === 'paddle' && current.provider_subscription_id && (current.status === 'active' || (current.ends_at !== null && current.ends_at > now.toISOString()));
   if (paying) throw new HttpError(409, 'subscription_exists', 'You already have a subscription: change or cancel it from your account page.');
   const customerId = current?.provider_customer_id ?? (await customerFor(env, user.email));
-  const redirect: BillingRedirect = { url: await checkoutUrl(env, priceId, customerId, user.id) };
+  const redirect: BillingRedirect = { url: await checkoutUrl(env, siteOrigin(env, url), priceId, customerId, user.id) };
   return json(redirect);
 }
 
