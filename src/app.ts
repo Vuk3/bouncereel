@@ -35,7 +35,7 @@ import { kitIcon, sideColors } from './football/kits.ts';
 import { loadSideIndex, loadSidePictures, sideKind, sideSrc } from './football/pictures.ts';
 import { MATCH_POOLS, groupLabel, side, sideName, sidesOf } from './football/teams.ts';
 import { addToLibrary, APP_VERSION, postPrompt, retryPending, type Saved } from './library.ts';
-import { download, describeType, pickType, Recorder } from './record/recorder.ts';
+import { download, describeType, pickType, Recorder, testedBrowser } from './record/recorder.ts';
 import { BattleRenderer, battleFollowAt, type BattleOverlay } from './render/battle.ts';
 import type { Overlay } from './render/draw.ts';
 import { MatchRenderer, matchFollowAt } from './render/match.ts';
@@ -198,6 +198,8 @@ export class App {
   private audio: AudioEngine | null = null;
   private sonifier: Sonifier | null = null;
   private recorder: Recorder | null = null;
+  /** Record anyway, said once in a browser recording is not known to work in (confirmBrowser): not asked again this visit. */
+  private browserAccepted = false;
 
   private phase: Phase = 'intro';
   private phaseAge = 0;
@@ -684,9 +686,15 @@ export class App {
       return;
     }
     // Said before a video of the day is taken, not after.
-    if (!pickType(this.cfg.sound.track !== 'silent')) {
+    const type = pickType(this.cfg.sound.track !== 'silent');
+    if (!type) {
       this.flash('This browser cannot record video. Open the studio in Chrome, Edge or Brave on a computer.');
       return;
+    }
+    // A browser recording is not known to work in: asked once a visit, before the day's video is taken.
+    if (!testedBrowser(type) && !this.browserAccepted) {
+      if (!(await this.confirmBrowser(type))) return;
+      this.browserAccepted = true;
     }
     const { count, limit } = this.account.library;
     if (limit !== null && count >= limit) {
@@ -941,6 +949,23 @@ export class App {
   }
 
   /** Asks before the day's last video is recorded; true to record. */
+  /**
+   * Before a take in a browser recording is not known to work in (testedBrowser): it works for sure
+   * in Chrome, Edge or Brave on a computer; here it may come out badly or not at all. Record anyway,
+   * or not.
+   */
+  private confirmBrowser(type: string): Promise<boolean> {
+    const dialog = $<HTMLDialogElement>('#browser-confirm');
+    const why = type.startsWith('video/mp4')
+      ? 'In this browser it is not tested: the video may come out badly, or not at all.'
+      : 'This browser writes WebM, not the MP4 Shorts, TikTok and Reels take, and is not tested: the video may come out badly, or not at all.';
+    const day = this.account.day.limit === null ? '' : ' Either way it uses one of today\'s videos.';
+    $('#browser-confirm-text').textContent = `Recording works for sure in Chrome, Edge or Brave on a computer. ${why}${day}`;
+    dialog.returnValue = '';
+    dialog.showModal();
+    return new Promise((resolve) => dialog.addEventListener('close', () => resolve(dialog.returnValue === 'record'), { once: true }));
+  }
+
   private confirmRecord(limit: number): Promise<boolean> {
     const dialog = $<HTMLDialogElement>('#record-confirm');
     $('#record-confirm-text').textContent =

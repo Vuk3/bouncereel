@@ -29,6 +29,18 @@ export function pickType(audio = true): string | null {
   return TYPES.map((t) => (audio ? t : videoOnly(t))).find((t) => MediaRecorder.isTypeSupported(t)) ?? null;
 }
 
+/**
+ * Whether this is a browser recording is known to work in: Chrome or one built on it (Edge, Brave:
+ * each names Chromium among its brands in navigator.userAgentData, which Firefox and Safari do not
+ * have), on a computer, writing MP4. Anywhere else a take may come out badly or not at all
+ * (Firefox writes WebM; Safari and phones are not tested), so the studio asks first (app.ts
+ * confirmBrowser). Brave cannot be told from Chrome by its user agent, which is why the brands.
+ */
+export function testedBrowser(type: string | null): boolean {
+  const data = (navigator as Navigator & { userAgentData?: { brands: { brand: string }[]; mobile: boolean } }).userAgentData;
+  return Boolean(type?.startsWith('video/mp4') && data && !data.mobile && data.brands.some((b) => b.brand === 'Chromium'));
+}
+
 export function describeType(type: string | null): string {
   if (!type) return 'recording not supported in this browser';
   const mp4 = type.startsWith('video/mp4');

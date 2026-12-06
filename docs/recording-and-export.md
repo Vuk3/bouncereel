@@ -116,7 +116,13 @@ toolbar shows which format this browser writes.
 ⚠️ **The studio says so before a recording, not after**: when the first type it can encode
 is not MP4, `#format-warning` appears under the toolbar ("This browser records WebM, not
 MP4: TikTok and Instagram want it converted first…"), and when it can encode nothing, that
-it cannot record at all.
+it cannot record at all, and Record does nothing. **In any browser but Chrome or one built on it
+on a computer, Record asks first** (`#browser-confirm`, `confirmBrowser` in src/app.ts, decided
+by `testedBrowser` in src/record/recorder.ts: MP4, and Chromium among
+`navigator.userAgentData`'s brands, which Edge and Brave name and Firefox and Safari do not
+have, and not a phone): "Recording works for sure in Chrome, Edge or Brave on a computer", then
+why not here (WebM, or not tested), and that it uses one of today's videos where the plan counts
+them; **Cancel** or **Record anyway**, asked once a visit and before the day's video is taken.
 
 The file downloads as `<top>-vs-<bottom>-seed-<seed>.mp4`, for example
 `fibonacci-ball-vs-slow-factorial-ball-seed-1.mp4`. Then the video goes into the library
@@ -209,3 +215,4 @@ falls.
 - 2026-11-07 - the preview marks go as Record is pressed, a frame drawn without them before the recorder starts, so no take opens on one.
 - 2026-11-12 - an Arena Clash's winner line starts at the win, over the slow motion, so its card ends 1.2 s sooner after it (`lineLead`).
 - 2026-12-06 - Brave among the browsers that record the MP4 (built on Chrome, the owner's everyday one): the studio's format warnings and the site's words say "Chrome, Edge or Brave".
+- 2026-12-06 - Record asks first in a browser recording is not known to work in (Firefox, Safari, a phone): it works for sure in Chrome, Edge or Brave on a computer; Cancel or Record anyway, once a visit, before the day's video is taken.

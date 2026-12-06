@@ -370,6 +370,20 @@
       </div>
     </dialog>
 
+    <!-- Asked once a visit before a take in a browser recording is not known to work in (app.ts confirmBrowser): Firefox, Safari, a phone. -->
+    <dialog id="browser-confirm" class="confirm" aria-labelledby="browser-confirm-title">
+      <form method="dialog">
+        <h2 id="browser-confirm-title">Record in this browser?</h2>
+        <p id="browser-confirm-text"></p>
+        <div class="confirm-actions">
+          <button type="submit" value="cancel" class="button ghost">Cancel</button>
+          <button type="submit" value="record" class="button">
+            <svg class="solid" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" /></svg>
+            Record anyway
+          </button>
+        </div>
+      </form>
+    </dialog>
     <!-- Asked before the day's last video (app.ts confirmRecord): it cannot be had back until tomorrow. -->
     <dialog id="record-confirm" class="confirm" aria-labelledby="record-confirm-title">
       <form method="dialog">
