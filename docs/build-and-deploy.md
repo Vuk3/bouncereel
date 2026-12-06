@@ -28,7 +28,7 @@ Accounts and the session check themselves: [accounts-and-billing](./accounts-and
 | `npm run deploy` | build, **apply pending migrations to production D1**, `wrangler deploy` |
 | `npm run db:migrate:local` / `:remote` | apply migrations only |
 | `npm run admin -- <email> [--remote]` | make a superadmin: prints a one-time link to set the password ([accounts-and-billing](./accounts-and-billing.md#1-accounts-and-roles)) |
-| `npm run cf-typegen` | regenerate [worker-configuration.d.ts](../worker-configuration.d.ts) after changing `wrangler.jsonc` |
+| `npm run cf-typegen` | regenerate [worker-configuration.d.ts](../worker-configuration.d.ts) after changing `wrangler.jsonc`. It reads no `.env` (`--env-file=/dev/null`): otherwise `wrangler types` types every local secret as a required string, which clashes with their optional declarations in [worker/env.d.ts](../worker/env.d.ts) |
 | `npm run release -- patch\|minor\|major` | release `develop` to `main` (section 6) |
 | `npm run tune` | the balance check ([development](./development.md#2-the-balance-check)) |
 
@@ -81,8 +81,10 @@ npm run admin -- you@example.com     # a local superadmin: open the printed link
 | `GOOGLE_CLIENT_ID` | var, Google sign-in's public client id | Google sign-in cannot start (it is only used while `GOOGLE_LOGIN` is on) |
 | `GOOGLE_CLIENT_SECRET` | secret | Google sign-in answers that it is unavailable (only asked for while `GOOGLE_LOGIN` is on) |
 | `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET` | secrets | billing stays off (with `PADDLE_ENVIRONMENT` and `PADDLE_CLIENT_TOKEN` in `vars`, all four needed; [accounts-and-billing §11](./accounts-and-billing.md#11-payments-paddle)) |
+| `INSTAGRAM_ACCOUNT_ID` | var, the Instagram account a superadmin's videos are published to (bounce.reel's id at Meta) | publishing to Instagram answers that it is not set up |
+| `INSTAGRAM_TOKEN` | secret, the Meta app's system-user token (never expires) | publishing to Instagram answers 503 `instagram_off`; the rest of the site is unaffected ([video-library §7](./video-library.md#7-publishing-to-instagram)) |
 | `DB` | D1 binding | nothing works |
-| `FILES` | R2 binding, the bucket `bouncereel` (profile pictures under `avatars/`) | the deploy fails while the bucket does not exist; locally Wrangler keeps its own |
+| `FILES` | R2 binding, the bucket `bouncereel` (profile pictures under `avatars/`, a superadmin's recordings for a week under `clips/`) | the deploy fails while the bucket does not exist; locally Wrangler keeps its own |
 | `ASSETS` | assets binding | the pages behind the sign-in cannot be served |
 
 **Cross-origin isolation on every page.** Kokoro runs ONNX on every CPU core only with
@@ -254,6 +256,8 @@ Workers Free plan:
 | 25 MiB per file, 20,000 files a version | Kokoro's wasm is 20.6 MiB, the largest file |
 | 5 cron triggers per account | **all five are Hoops'**. BounceReel has no cron, on purpose: an end date takes effect when it is read, and old throttle counters are cleared by the next write |
 | D1: 5 M rows read, 100,000 written a day, 500 MB a database | a video is one row, a link one more; the Videos page reads the account's videos and links once a load; a sign-in reads and writes a handful |
+| 100 MB per request body | a superadmin's recording goes up in parts of 32 MiB (a 90 s take is over 200 MB); each streams into R2 and on to Instagram without passing through the Worker's code, so it costs no CPU time ([video-library §7](./video-library.md#7-publishing-to-instagram)) |
+| R2: 10 GB stored, 1 M writes, 10 M reads a month free | a superadmin's recordings stay a week: five takes a day is some 8 GB at most; each part is one write |
 | Resend free plan: 100 mails a day, 3,000 a month | a sign-up sends one (its welcome, with Google too), and one notice per superadmin once New member is turned on (the Emails page); a purchase one per superadmin once its notice is; forgot and the banner are throttled per address |
 
 ## Changelog
@@ -271,6 +275,7 @@ Workers Free plan:
 - 2026-11-07 - the R2 bucket `bouncereel` (`FILES`, profile pictures) made before the deploy; `GOOGLE_CLIENT_ID` and the secret `GOOGLE_CLIENT_SECRET` for Google sign-in, unused while it is off.
 - 2026-11-24 - .npmrc skips onnxruntime-node's CUDA download: its 404 failed Workers Builds' `npm clean-install`, so release 1.2.8 never deployed.
 - 2026-12-06 - Paddle's settings: `PADDLE_ENVIRONMENT` and `PADDLE_CHECKOUT_URL` in `vars`, the secrets `PADDLE_API_KEY` and `PADDLE_WEBHOOK_SECRET`; billing off until all four are set.
+- 2026-12-06 - Instagram publishing's settings: `INSTAGRAM_ACCOUNT_ID` in `vars` and the secret `INSTAGRAM_TOKEN`; a superadmin's recordings under `clips/` in the bucket; `npm run cf-typegen` reads no `.env`.
 - 2026-12-06 - `PADDLE_CLIENT_TOKEN` (the client-side token for the checkout page) in `vars` instead of `PADDLE_CHECKOUT_URL`; /checkout goes without cross-origin isolation (public/_headers).
 - 2026-12-06 - a Content-Security-Policy on every page that limits nothing the site loads (`object-src 'none'; base-uri 'self'; frame-ancestors 'none'`), checked in the preview; the stricter policy to try as report-only first.
 - 2026-12-06 - `tar` 7.5.24 (`npm update tar`); why `npm audit` stays red (Node-only code from kokoro-js) and why not `npm audit fix`.

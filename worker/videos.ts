@@ -1,8 +1,9 @@
-import type { BattleSummary, MatchSummary, NewVideo, Platform, Post, VideoDetail, VideoSummary, VideoTexts } from '../shared/api.ts';
+import { CLIP_DAYS, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type Post, type VideoClip, type VideoDetail, type VideoSummary, type VideoTexts } from '../shared/api.ts';
 import type { PostLink } from '../shared/links.ts';
 
 // Every D1 query of the video library, and the mappers from rows (migrations/0001_initial.sql,
-// 0002_accounts.sql, 0007_video_texts.sql, 0011_flag_battle.sql, 0012_goal_rush.sql) to the API's shapes (shared/api.ts).
+// 0002_accounts.sql, 0007_video_texts.sql, 0011_flag_battle.sql, 0012_goal_rush.sql, 0018_video_clips.sql) to the API's shapes
+// (shared/api.ts).
 // Handlers never write SQL themselves.
 //
 // Every query names the account (`user_id`): a video or link of another account is not found,
@@ -108,12 +109,19 @@ export async function selectVideos(db: D1Database, userId: number): Promise<Vide
   return videos.results.map((row) => toSummary(row, byVideo.get(row.id) ?? []));
 }
 
-export async function selectVideo(db: D1Database, id: number, userId: number): Promise<VideoDetail | null> {
+/** A video's file on the server, while its week lasts: after that it is gone, whatever the bucket still holds until the next sweep (files.ts). */
+function toClip(at: string | null, bytes: number | null, now: Date): VideoClip | null {
+  if (!at || bytes === null) return null;
+  const expires = Date.parse(at) + CLIP_DAYS * 86_400_000;
+  return expires > now.getTime() ? { uploadedAt: at, expiresAt: new Date(expires).toISOString(), bytes } : null;
+}
+
+export async function selectVideo(db: D1Database, id: number, userId: number, now: Date): Promise<VideoDetail | null> {
   const [video, posts] = await Promise.all([
     db
-      .prepare(`SELECT ${SUMMARY_COLUMNS}, config, texts FROM videos WHERE id = ?1 AND user_id = ?2`)
+      .prepare(`SELECT ${SUMMARY_COLUMNS}, config, texts, clip_at, clip_bytes FROM videos WHERE id = ?1 AND user_id = ?2`)
       .bind(id, userId)
-      .first<VideoRow & { config: string; texts: string | null }>(),
+      .first<VideoRow & { config: string; texts: string | null; clip_at: string | null; clip_bytes: number | null }>(),
     db.prepare(`SELECT ${POST_COLUMNS} FROM posts WHERE video_id = ?1 AND user_id = ?2 ORDER BY platform`).bind(id, userId).all<PostRow>(),
   ]);
   if (!video) return null;
@@ -121,6 +129,38 @@ export async function selectVideo(db: D1Database, id: number, userId: number): P
     ...toSummary(video, posts.results.map(toPost)),
     config: JSON.parse(video.config),
     texts: video.texts ? (JSON.parse(video.texts) as VideoTexts) : null,
+    clip: toClip(video.clip_at, video.clip_bytes, now),
+  };
+}
+
+/** Records that a video's file is on the server; false when the account has no such video (deleted while it went up). */
+export async function updateClip(db: D1Database, id: number, userId: number, now: Date, bytes: number): Promise<VideoClip | null> {
+  const at = now.toISOString();
+  const result = await db.prepare('UPDATE videos SET clip_at = ?1, clip_bytes = ?2 WHERE id = ?3 AND user_id = ?4').bind(at, bytes, id, userId).run();
+  return result.meta.changes > 0 ? toClip(at, bytes, now) : null;
+}
+
+/** Forgets a video's file: one that replaced it was refused and deleted (files.ts finishClip), taking the old one's place in the bucket with it. */
+export async function clearClip(db: D1Database, id: number, userId: number): Promise<void> {
+  await db.prepare('UPDATE videos SET clip_at = NULL, clip_bytes = NULL WHERE id = ?1 AND user_id = ?2').bind(id, userId).run();
+}
+
+/** What publishing a video to Instagram needs to know: its texts, its file while its week lasts, and its Instagram post if it has one. */
+export async function selectForReel(
+  db: D1Database,
+  id: number,
+  userId: number,
+  now: Date,
+): Promise<{ texts: VideoTexts | null; clip: VideoClip | null; posted: Post | null } | null> {
+  const [video, post] = await Promise.all([
+    db.prepare('SELECT texts, clip_at, clip_bytes FROM videos WHERE id = ?1 AND user_id = ?2').bind(id, userId).first<{ texts: string | null; clip_at: string | null; clip_bytes: number | null }>(),
+    db.prepare(`SELECT ${POST_COLUMNS} FROM posts WHERE video_id = ?1 AND user_id = ?2 AND platform = 'instagram'`).bind(id, userId).first<PostRow>(),
+  ]);
+  if (!video) return null;
+  return {
+    texts: video.texts ? (JSON.parse(video.texts) as VideoTexts) : null,
+    clip: toClip(video.clip_at, video.clip_bytes, now),
+    posted: post ? toPost(post) : null,
   };
 }
 
@@ -185,10 +225,13 @@ export async function insertVideo(db: D1Database, video: NewVideo, userId: numbe
   return row?.id ?? null;
 }
 
-/** Removes a video with its posts (ON DELETE CASCADE); false when the account has no such video. */
-export async function deleteVideo(db: D1Database, id: number, userId: number): Promise<boolean> {
-  const result = await db.prepare('DELETE FROM videos WHERE id = ?1 AND user_id = ?2').bind(id, userId).run();
-  return result.meta.changes > 0;
+/**
+ * Removes a video with its posts (ON DELETE CASCADE); null when the account has no such video,
+ * else whether it had a file on the server, for the caller to delete.
+ */
+export async function deleteVideo(db: D1Database, id: number, userId: number): Promise<{ clip: boolean } | null> {
+  const row = await db.prepare('DELETE FROM videos WHERE id = ?1 AND user_id = ?2 RETURNING clip_at').bind(id, userId).first<{ clip_at: string | null }>();
+  return row ? { clip: row.clip_at !== null } : null;
 }
 
 /** The account's video that already has this post, if any: one published video belongs to one recording. */

@@ -7,7 +7,10 @@ import {
   type Post,
   type PostResponse,
   type PostTexts,
+  type ReelCheckResponse,
+  type ReelResponse,
   type TextsResponse,
+  type VideoClip,
   type VideoDetail,
   type VideoResponse,
   type VideoSummary,
@@ -19,6 +22,7 @@ import { parsePostLink } from '../shared/links.ts';
 import { parseTexts, readPasted, textsTarget } from '../shared/texts.ts';
 import { api, ApiError } from './api.ts';
 import { COUNTRIES, flagName } from './battle/countries.ts';
+import { uploadClip } from './clip.ts';
 import { flagSrc } from './battle/flags.ts';
 import { savedConfig } from './config.ts';
 import { kitIcon } from './football/kits.ts';
@@ -811,10 +815,15 @@ function textsSection(video: VideoSummary | null, texts: VideoTexts | null, deta
         ['Caption', texts.tiktok.caption],
         ['Pinned comment', texts.tiktok.pinnedComment],
       ]),
-      textsGroup(video, 'instagram', [
-        ['Caption', texts.instagram.caption],
-        ['Pinned comment', texts.instagram.pinnedComment],
-      ]),
+      textsGroup(
+        video,
+        'instagram',
+        [
+          ['Caption', texts.instagram.caption],
+          ['Pinned comment', texts.instagram.pinnedComment],
+        ],
+        postOn(video, 'instagram') ? null : publishBox(video, detail?.clip ?? null),
+      ),
     );
     const saved = new Date(texts.savedAt);
     section.append(el('p', 'drawer-note', `Saved ${dateFormat.format(saved)}, ${timeFormat.format(saved)}`));
@@ -831,7 +840,7 @@ function textsSection(video: VideoSummary | null, texts: VideoTexts | null, deta
   return section;
 }
 
-function textsGroup(video: VideoSummary, platform: Platform, fields: [string, string][]): HTMLElement {
+function textsGroup(video: VideoSummary, platform: Platform, fields: [string, string][], publish: HTMLElement | null = null): HTMLElement {
   // The platform's class gives the group its colours (console.css), so the three read apart at a glance.
   const group = el('div', `text-group ${platform}`);
   const head = el('div', 'text-group-head');
@@ -853,7 +862,110 @@ function textsGroup(video: VideoSummary, platform: Platform, fields: [string, st
     group.append(field);
   }
   group.append(el('p', 'text-settings', SETTINGS[platform]));
+  if (publish) group.append(publish);
   return group;
+}
+
+// ── Publishing to Instagram (a superadmin's) ────────────────────────────
+
+/**
+ * Under the Instagram texts of a video not posted there yet: Publish, which puts it up as a Reel
+ * with the caption above, its pinned comment under it (docs/video-library.md §7). Its file is the
+ * one the studio sent up after the take while its week lasts; after that, or when it never went up,
+ * Publish asks for the file and sends it first.
+ */
+function publishBox(video: VideoSummary, clip: VideoClip | null): HTMLElement {
+  const box = el('div', 'publish');
+  const line = el('p', 'publish-line');
+  line.setAttribute('aria-live', 'polite');
+  const button = el('button', 'button small', clip ? 'Publish to Instagram' : 'Choose the file and publish');
+  button.type = 'button';
+  const picker = el('input');
+  picker.type = 'file';
+  picker.accept = 'video/mp4';
+  picker.hidden = true;
+  const foot = el('div', 'publish-foot');
+  foot.append(line, button);
+  box.append(foot, picker);
+  const idle = () => {
+    line.classList.remove('failed');
+    line.textContent = clip
+      ? `Its file is on the server until ${dateFormat.format(new Date(clip.expiresAt))}.`
+      : 'Its file is not on the server: Publish asks for it, the one in your Downloads.';
+  };
+  idle();
+
+  const publish = async (file: File | null) => {
+    if (!confirm(`Publish “${video.title}” to Instagram now? It goes up as a Reel at once, with the caption above.`)) return;
+    button.disabled = true;
+    line.classList.remove('failed');
+    try {
+      if (file) {
+        clip = await uploadClip(video.id, file, (f) => (line.textContent = `Sending the file to the server… ${Math.round(f * 100)}%`));
+        button.textContent = 'Publish to Instagram';
+      }
+      line.textContent = 'Handing it to Instagram…';
+      const { container } = await api<ReelResponse>('POST', `/api/admin/videos/${video.id}/instagram`);
+      line.textContent = 'Instagram is preparing the video: usually under a minute.';
+      const { post, commented } = await publishedReel(video.id, container);
+      video.posts = [...video.posts.filter((p) => p.platform !== 'instagram'), post];
+      refresh(video, 'instagram');
+      box.closest('.text-group')?.querySelector('.text-group-head')?.append(el('span', 'tag accent', 'Posted'));
+      line.textContent = commented ? 'Published, with its comment under it: pin the comment in the Instagram app (apps cannot pin).' : 'Published.';
+      if (post.url) {
+        const open = el('a', 'button small ghost', 'Open on Instagram');
+        open.href = post.url;
+        open.target = '_blank';
+        open.rel = 'noopener noreferrer';
+        button.replaceWith(open);
+      } else button.remove();
+    } catch (err) {
+      line.textContent = `Not published: ${errorText(err)}.`;
+      line.classList.add('failed');
+      button.disabled = false;
+      // A file the server turned away, or one whose week ran out: the next try asks for it again.
+      if (err instanceof ApiError && err.code === 'no_clip') {
+        clip = null;
+        button.textContent = 'Choose the file and publish';
+      }
+    }
+  };
+
+  button.addEventListener('click', () => {
+    if (clip) void publish(null);
+    else picker.click();
+  });
+  picker.addEventListener('change', () => {
+    const file = picker.files?.[0];
+    picker.value = '';
+    if (!file) return;
+    if (file.name !== video.fileName && !confirm(`This file is “${file.name}”, not “${video.fileName}”. Use it anyway?`)) return;
+    void publish(file);
+  });
+  return box;
+}
+
+/**
+ * Asks every few seconds whether Instagram has prepared the Reel; the server publishes it the
+ * moment it has. Ten minutes at most: a Reel not ready by then was never published, and Publish
+ * again starts over.
+ */
+async function publishedReel(id: number, container: string): Promise<Extract<ReelCheckResponse, { state: 'published' }>> {
+  const until = Date.now() + 10 * 60_000;
+  while (Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    let answer: ReelCheckResponse;
+    try {
+      answer = await api<ReelCheckResponse>('POST', `/api/admin/videos/${id}/instagram/check`, { container });
+    } catch (err) {
+      // A dropped connection is asked again; anything the server says is the answer.
+      if (err instanceof ApiError && err.status === 0) continue;
+      throw err;
+    }
+    if (answer.state === 'published') return answer;
+    if (answer.state === 'failed') throw new Error(answer.message.replace(/\.$/, ''));
+  }
+  throw new Error('Instagram took more than ten minutes to prepare it, so it was not published. Try again');
 }
 
 /** Onto the clipboard, the button saying so: the drawer covers the page's toast. */

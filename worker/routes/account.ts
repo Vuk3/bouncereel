@@ -2,7 +2,7 @@ import type { AccountResponse, AvatarResponse, DayResponse } from '../../shared/
 import { hashPassword, verifyPassword } from '../auth/crypto.ts';
 import { clearSessionCookies, sessionTokenHash } from '../auth/session.ts';
 import { countActiveSuperadmins, deleteUser, deleteUserSessions, setAvatarKey, setPassword, setProfile, throttleCount, throttleHit } from '../auth/store.ts';
-import { AVATAR_MAX_BYTES, avatarUrl, deleteFile, serveFile, storeAvatar } from '../files.ts';
+import { AVATAR_MAX_BYTES, avatarUrl, deleteClips, deleteFile, serveFile, storeAvatar } from '../files.ts';
 import { billingOn } from './billing.ts';
 import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
 import { claimDay, entitlements, logChange, renewsAtPaddle, selectDay } from '../plans.ts';
@@ -190,6 +190,8 @@ export async function deleteAccount(context: RouteContext): Promise<Response> {
     deleteUser(env.DB, user.id),
   ]);
   await deleteFile(env, user.avatarKey);
+  // A superadmin's recordings kept for Instagram (files.ts) go with the account.
+  if (user.role === 'superadmin') await deleteClips(env, user.id);
   const response = noContent();
   for (const [name, value] of clearSessionCookies(context.url)) response.headers.append(name, value);
   return response;

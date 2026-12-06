@@ -26,6 +26,7 @@ throttling, plans, subscriptions and the change log in
 | [0015_paddle.sql](./0015_paddle.sql) | `paddle_price_month` and `paddle_price_year` on `plans` (the plan's prices at Paddle, entered in the admin area); `billing_events`, the Paddle events applied, by id |
 | [0016_paddle_credit.sql](./0016_paddle_credit.sql) | `credit_amount` and `credit_currency` on `subscriptions`: Paddle's credit on the customer (from switching to a smaller plan), refreshed by the webhook |
 | [0017_mail_settings.sql](./0017_mail_settings.sql) | `mail_settings`: which notices to the superadmins go out (a new member, a new subscription, a plan changed, a cancellation, a refund), one row per kind once turned on the admin area's Emails page |
+| [0018_video_clips.sql](./0018_video_clips.sql) | `clip_at` and `clip_bytes` on `videos`: a superadmin's MP4 kept in R2 for a week, to publish to Instagram from the Videos page |
 
 ## Rules
 

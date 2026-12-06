@@ -34,6 +34,7 @@ import { classicsOf, pairKey } from './football/classics.ts';
 import { kitIcon, sideColors } from './football/kits.ts';
 import { loadSideIndex, loadSidePictures, sideKind, sideSrc } from './football/pictures.ts';
 import { MATCH_POOLS, groupLabel, side, sideName, sidesOf } from './football/teams.ts';
+import { uploadClip } from './clip.ts';
 import { addToLibrary, APP_VERSION, postPrompt, retryPending, type Saved } from './library.ts';
 import { download, describeType, pickType, Recorder, testedBrowser } from './record/recorder.ts';
 import { BattleRenderer, battleFollowAt, type BattleOverlay } from './render/battle.ts';
@@ -200,6 +201,10 @@ export class App {
   private recorder: Recorder | null = null;
   /** Record anyway, said once in a browser recording is not known to work in (confirmBrowser): not asked again this visit. */
   private browserAccepted = false;
+  /** A superadmin's takes still going up for Instagram (keepClip): leaving the page meanwhile is asked first. */
+  private uploads = 0;
+  /** The video the sheet after a take shows, whose upload alone may write on it. */
+  private clipFor: number | null = null;
 
   private phase: Phase = 'intro';
   private phaseAge = 0;
@@ -853,7 +858,37 @@ export class App {
       about.textContent = postPrompt({ ...entry, id: saved.id }, this.cfg);
       about.scrollTop = 0;
     }
+    this.clipFor = saved.id;
+    $('#finished-clip').hidden = true;
     this.showFinished(name, seconds, blob.size, stoppedEarly, saved);
+    // Only an MP4: Instagram takes no WebM, and a take that is not in the library has nowhere to go.
+    if (admin && saved.id !== null && rec.type.startsWith('video/mp4')) void this.keepClip(saved.id, blob);
+  }
+
+  /**
+   * A superadmin's take up to the server, where it waits a week to be published to Instagram from
+   * the Videos page (src/clip.ts, docs/video-library.md §7). In the background, said on the sheet
+   * while it shows this take. One that does not go up is sent from the disk on the Videos page.
+   */
+  private async keepClip(videoId: number, blob: Blob): Promise<void> {
+    const line = $('#finished-clip');
+    const say = (text: string, failed = false) => {
+      if (this.clipFor !== videoId) return;
+      line.hidden = false;
+      line.textContent = text;
+      line.classList.toggle('failed', failed);
+    };
+    this.uploads++;
+    try {
+      say('Sending it to the server for Instagram…');
+      const clip = await uploadClip(videoId, blob, (f) => say(`Sending it to the server for Instagram… ${Math.round(f * 100)}%`));
+      const until = new Date(clip.expiresAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+      say(`On the server until ${until}: publish it to Instagram from Videos once its texts are pasted.`);
+    } catch (err) {
+      say(`Not sent to the server (${err instanceof Error ? err.message : String(err)}). Publish in Videos asks for the file instead.`, true);
+    } finally {
+      this.uploads--;
+    }
   }
 
   /**
@@ -2529,6 +2564,10 @@ export class App {
       }
     });
     $('#rec-save').addEventListener('click', () => void this.finishRecording(true));
+    // Leaving stops a take going up for Instagram (keepClip): the browser asks first.
+    window.addEventListener('beforeunload', (event) => {
+      if (this.uploads > 0) event.preventDefault();
+    });
     $('#rec-again').addEventListener('click', () => void this.recordAgain());
 
     const finished = $<HTMLDialogElement>('#finished');

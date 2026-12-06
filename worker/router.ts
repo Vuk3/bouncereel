@@ -31,7 +31,20 @@ import { checkout, client, portal, switchPlan, switchPreview, webhook } from './
 import type { RouteHandler } from './routes/context.ts';
 import { listPlans } from './routes/plans.ts';
 import { getSide, listSides } from './routes/sides.ts';
-import { createVideo, getVideo, listVideos, putPost, putTexts, removePost, removeVideo } from './routes/videos.ts';
+import {
+  checkInstagram,
+  completeClipUpload,
+  createVideo,
+  getVideo,
+  listVideos,
+  putClipUploadPart,
+  putPost,
+  putTexts,
+  removePost,
+  removeVideo,
+  startClipUpload,
+  startInstagram,
+} from './routes/videos.ts';
 
 interface Route {
   method: 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -103,6 +116,11 @@ const ROUTES: Route[] = [
   { method: 'PUT', pattern: /^\/api\/admin\/preview$/, handler: putPreview },
   { method: 'DELETE', pattern: /^\/api\/admin\/preview$/, handler: endPreview },
   { method: 'PUT', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/texts$/, handler: putTexts },
+  { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/clip$/, handler: startClipUpload },
+  { method: 'PUT', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/clip\/parts\/(?<part>\d{1,2})$/, handler: putClipUploadPart },
+  { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/clip\/complete$/, handler: completeClipUpload },
+  { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/instagram$/, handler: startInstagram },
+  { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/instagram\/check$/, handler: checkInstagram },
   { method: 'GET', pattern: /^\/api\/admin\/sides$/, handler: listSides },
   { method: 'GET', pattern: /^\/api\/admin\/sides\/(?<file>[a-z0-9-]{1,60}\.[0-9a-f]{8}\.(?:png|jpg|webp))$/, handler: getSide },
 ];

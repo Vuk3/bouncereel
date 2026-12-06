@@ -1,10 +1,14 @@
+import { CLIP_DAYS, CLIP_MAX_BYTES } from '../shared/api.ts';
 import { randomToken } from './auth/crypto.ts';
 import { HttpError, privateFile } from './lib/http.ts';
 import { errorFields, log } from './lib/log.ts';
 
 // Files that are not rows, in R2 (the FILES bucket, wrangler.jsonc): profile pictures under
-// avatars/<account id>/<random name>. Nothing in the bucket is public: GET /api/avatars/… serves a
-// picture to its own account and to a superadmin (routes/account.ts getAvatar).
+// avatars/<account id>/<random name>, and a superadmin's recordings under
+// clips/<account id>/<video id>.mp4 for a week, to publish to Instagram (worker/instagram.ts).
+// Nothing in the bucket is public: GET /api/avatars/… serves a picture to its own account and to
+// a superadmin (routes/account.ts getAvatar), and a clip leaves only for Instagram, sent by the
+// Worker itself.
 
 /**
  * A picture as the account page makes it is 256 px square, a WebP or JPEG of 10–40 KB; Google's
@@ -43,6 +47,88 @@ export async function storeAvatar(env: Env, userId: number, bytes: Uint8Array): 
   const key = `avatars/${userId}/${randomToken().slice(0, 16)}.${EXTENSIONS[type]}`;
   await env.FILES.put(key, bytes, { httpMetadata: { contentType: type } });
   return key;
+}
+
+// ── A superadmin's recordings (clips) ───────────────────────────────────────
+
+/**
+ * The parts a clip goes up in. A request body may carry 100 MB on the Workers free plan, and a take
+ * is about 2.5 MB a second (16 Mbit/s of picture, src/record/recorder.ts, and what Chrome adds: a
+ * 38 s take was 94 MB), over 200 MB at the longest, 90 s; parts of 32 MiB carry that in seven.
+ * R2 wants every part but the last the same size, and 5 MiB at least.
+ */
+export const CLIP_PART_BYTES = 32 * 1024 * 1024;
+/** Parts in the largest clip (CLIP_MAX_BYTES): the most an upload may have. */
+export const CLIP_MAX_PARTS = Math.ceil(CLIP_MAX_BYTES / CLIP_PART_BYTES);
+
+/** Where a video's clip is: one per video, a new upload replacing the last. */
+export function clipKey(userId: number, videoId: number): string {
+  return `clips/${userId}/${videoId}.mp4`;
+}
+
+/** Starts a clip's upload in parts; answers R2's id for it, which each part names. */
+export async function startClip(env: Env, key: string): Promise<string> {
+  const upload = await env.FILES.createMultipartUpload(key, { httpMetadata: { contentType: 'video/mp4' } });
+  return upload.uploadId;
+}
+
+/** R2 refuses a part or the end of an upload it does not have open: started under another key, finished, or too old. */
+function uploadGone(): HttpError {
+  return new HttpError(409, 'upload_gone', 'That upload is no longer open: start it again.');
+}
+
+/** Stores one part of a clip (its body streams straight into R2); answers its etag, which the end of the upload names. */
+export async function putClipPart(env: Env, key: string, uploadId: string, part: number, body: ReadableStream): Promise<string> {
+  try {
+    return (await env.FILES.resumeMultipartUpload(key, uploadId).uploadPart(part, body)).etag;
+  } catch (err) {
+    log('warn', 'Clip part refused', { key, part, ...errorFields(err) });
+    throw uploadGone();
+  }
+}
+
+/**
+ * Puts a clip's parts together; answers its size. What arrived is checked before anything uses
+ * it: Instagram's limit, and the bytes of an MP4 (`ftyp` at the fifth byte) rather than what the
+ * page said it sent. A clip that fails either is deleted.
+ */
+export async function finishClip(env: Env, key: string, uploadId: string, parts: R2UploadedPart[]): Promise<number> {
+  let size: number;
+  try {
+    size = (await env.FILES.resumeMultipartUpload(key, uploadId).complete(parts)).size;
+  } catch (err) {
+    log('warn', 'Clip upload not completed', { key, parts: parts.length, ...errorFields(err) });
+    throw uploadGone();
+  }
+  const head = await env.FILES.get(key, { range: { offset: 0, length: 12 } });
+  const b = new Uint8Array(head ? await head.arrayBuffer() : new ArrayBuffer(0));
+  const mp4 = b.length >= 8 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70;
+  if (size > CLIP_MAX_BYTES || !mp4) {
+    await env.FILES.delete(key);
+    throw size > CLIP_MAX_BYTES
+      ? new HttpError(413, 'clip_too_large', `The file is too large: Instagram takes ${CLIP_MAX_BYTES / 1e6} MB at most.`)
+      : new HttpError(415, 'invalid_clip', 'The file must be an MP4.');
+  }
+  return size;
+}
+
+/**
+ * Deletes the account's clips older than a week (CLIP_DAYS). Their time is up whatever the rows
+ * say (videos.ts reads `clip_at` against the request's time); nothing runs on a schedule here
+ * (worker/CLAUDE.md), so each finished upload sweeps the ones before it. A week of takes is a few
+ * dozen objects: one list.
+ */
+export async function sweepClips(env: Env, userId: number, now: Date): Promise<void> {
+  const before = now.getTime() - CLIP_DAYS * 86_400_000;
+  const listed = await env.FILES.list({ prefix: `clips/${userId}/`, limit: 1000 });
+  const old = listed.objects.filter((o) => o.uploaded.getTime() < before).map((o) => o.key);
+  if (old.length) await env.FILES.delete(old);
+}
+
+/** Deletes every clip of an account (one deleting itself). */
+export async function deleteClips(env: Env, userId: number): Promise<void> {
+  const listed = await env.FILES.list({ prefix: `clips/${userId}/`, limit: 1000 });
+  if (listed.objects.length) await env.FILES.delete(listed.objects.map((o) => o.key));
 }
 
 /** Removes a stored file; a key already gone, or none, is fine. */

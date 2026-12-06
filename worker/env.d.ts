@@ -23,4 +23,10 @@ interface Env {
    */
   PADDLE_API_KEY?: string;
   PADDLE_WEBHOOK_SECRET?: string;
+  /**
+   * The token a superadmin's videos are published to Instagram with (worker/instagram.ts), with
+   * INSTAGRAM_ACCOUNT_ID in wrangler.jsonc: a system user's token from the Meta app's Instagram
+   * setup (Unified login), which never expires. Unset, publishing answers that it is not set up.
+   */
+  INSTAGRAM_TOKEN?: string;
 }

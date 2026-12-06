@@ -2281,6 +2281,16 @@ a.button {
   border: 1px solid var(--warn-line);
   font-size: 12.5px;
 }
+/* A superadmin's take going up for Instagram (app.ts keepClip), under the library's line. */
+.finished .finished-clip {
+  margin: -4px 0 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.finished .finished-clip.failed {
+  color: var(--rec);
+}
 /* What the video is, as text to copy (library.ts postPrompt): small, scrolling past seven lines. */
 .finished-prompt {
   display: grid;

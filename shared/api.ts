@@ -139,7 +139,53 @@ export interface VideoDetail extends VideoSummary {
   config: unknown;
   /** What to post with it on each platform; null until pasted. */
   texts: VideoTexts | null;
+  /** Its file on the server, a superadmin's for a week after it went up; null without one, or once the week is over. */
+  clip: VideoClip | null;
 }
+
+/** How long a superadmin's recording stays on the server to be published: long enough to write its texts and post it. */
+export const CLIP_DAYS = 7;
+/** The largest file Instagram takes as a Reel; a BounceReel take is about 2.5 MB a second, some 225 MB at the longest (90 s). */
+export const CLIP_MAX_BYTES = 300_000_000;
+
+/** A video's file on the server (worker/files.ts), there to be published to Instagram. */
+export interface VideoClip {
+  /** When it went up, and when its week is over: ISO 8601, UTC. */
+  uploadedAt: string;
+  expiresAt: string;
+  bytes: number;
+}
+
+/** POST /api/admin/videos/:id/clip: an upload in parts started. Each part but the last is `partBytes` long. */
+export interface ClipUploadResponse {
+  uploadId: string;
+  partBytes: number;
+}
+
+/** PUT /api/admin/videos/:id/clip/parts/:part?upload=…: the part stored, with the etag the end of the upload names. */
+export interface ClipPartResponse {
+  etag: string;
+}
+
+/** POST /api/admin/videos/:id/clip/complete: `{ uploadId, parts: [{ part, etag }] }` → the clip stored. */
+export interface ClipResponse {
+  clip: VideoClip;
+}
+
+/** POST /api/admin/videos/:id/instagram: the clip handed to Instagram, which prepares it under this id. */
+export interface ReelResponse {
+  container: string;
+}
+
+/**
+ * POST /api/admin/videos/:id/instagram/check `{ container }`: still being prepared; published, with
+ * its post (the link Instagram gave it) and whether the pinned comment went up under it; or
+ * refused, in Instagram's words.
+ */
+export type ReelCheckResponse =
+  | { state: 'processing' }
+  | { state: 'published'; post: Post; commented: boolean }
+  | { state: 'failed'; message: string };
 
 /** GET /api/videos, newest first. */
 export interface VideosResponse {

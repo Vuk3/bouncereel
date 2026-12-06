@@ -133,6 +133,39 @@ export function platformParam(params: Record<string, string | undefined>): Platf
   return platform;
 }
 
+// ── A video's file, and Instagram ───────────────────────────────────────────
+
+/** R2's id for an upload in parts: an opaque token, a few hundred characters at most. */
+function uploadIdValue(value: unknown): string {
+  if (typeof value !== 'string' || value.length < 1 || value.length > 1024 || /[\u0000-\u001f\s]/.test(value)) throw invalid('uploadId', 'must be the id the upload started with');
+  return value;
+}
+
+/** The `:part` of a clip's upload, and the `upload` in its address. */
+export function clipPart(params: Record<string, string | undefined>, url: URL, maxParts: number): { part: number; uploadId: string } {
+  const part = Number(params.part);
+  if (!Number.isInteger(part) || part < 1 || part > maxParts) throw invalid('part', `must be 1 to ${maxParts}`);
+  return { part, uploadId: uploadIdValue(url.searchParams.get('upload')) };
+}
+
+/** The end of a clip's upload: `{ uploadId, parts: [{ part, etag }] }`, the parts in order. */
+export function clipParts(body: Record<string, unknown>, maxParts: number): { uploadId: string; parts: R2UploadedPart[] } {
+  const list = body.parts;
+  if (!Array.isArray(list) || list.length < 1 || list.length > maxParts) throw invalid('parts', `must list 1 to ${maxParts} parts`);
+  const parts = list.map((item: unknown, i) => {
+    const p = item as { part?: unknown; etag?: unknown } | null;
+    if (!p || p.part !== i + 1 || typeof p.etag !== 'string' || !p.etag || p.etag.length > 200) throw invalid('parts', 'must be { part, etag }, numbered from 1');
+    return { partNumber: p.part, etag: p.etag };
+  });
+  return { uploadId: uploadIdValue(body.uploadId), parts };
+}
+
+/** An Instagram container's id, as POST …/instagram gave it: digits. */
+export function containerValue(value: unknown): string {
+  if (typeof value !== 'string' || !/^\d{1,30}$/.test(value)) throw invalid('container', 'must be the id Instagram gave');
+  return value;
+}
+
 // ── Accounts ────────────────────────────────────────────────────────────────
 
 /** Something@something.something: the mail itself is the real check. */

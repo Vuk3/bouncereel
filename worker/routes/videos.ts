@@ -1,11 +1,28 @@
-import { PLATFORM_LABELS, type CreatedResponse, type NewVideo, type PostResponse, type PostTexts, type TextsResponse, type VideoResponse, type VideosResponse } from '../../shared/api.ts';
+import {
+  PLATFORM_LABELS,
+  type ClipPartResponse,
+  type ClipResponse,
+  type ClipUploadResponse,
+  type CreatedResponse,
+  type NewVideo,
+  type PostResponse,
+  type PostTexts,
+  type ReelCheckResponse,
+  type ReelResponse,
+  type TextsResponse,
+  type VideoResponse,
+  type VideosResponse,
+} from '../../shared/api.ts';
 import { GAME_LABELS, gameAllowed, SOUNDS, soundAllowed, type Features, type Look, type Sound } from '../../shared/features.ts';
 import { parsePostLink } from '../../shared/links.ts';
 import { parseTexts } from '../../shared/texts.ts';
+import { CLIP_MAX_PARTS, CLIP_PART_BYTES, clipKey, deleteFile, finishClip, putClipPart, startClip, sweepClips } from '../files.ts';
+import { commentOn, instagramAccount, publishReel, reelState, startReel } from '../instagram.ts';
 import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
+import { errorFields, log } from '../lib/log.ts';
 import { entitlements } from '../plans.ts';
-import { parseNewVideo, platformParam, videoId } from '../validate.ts';
-import { deletePost, deleteVideo, insertVideo, postOwner, selectVideo, selectVideos, updateTexts, upsertPost, videoExists } from '../videos.ts';
+import { clipPart, clipParts, containerValue, parseNewVideo, platformParam, videoId } from '../validate.ts';
+import { clearClip, deletePost, deleteVideo, insertVideo, postOwner, selectForReel, selectVideo, selectVideos, updateClip, updateTexts, upsertPost, videoExists } from '../videos.ts';
 import { signedIn, type RouteContext } from './context.ts';
 
 // The video library, each account its own: every handler passes the signed-in account to the
@@ -95,15 +112,19 @@ export async function createVideo(context: RouteContext): Promise<Response> {
 
 export async function getVideo(context: RouteContext): Promise<Response> {
   const id = videoId(context.params);
-  const video = await selectVideo(context.env.DB, id, signedIn(context).id);
+  const video = await selectVideo(context.env.DB, id, signedIn(context).id, context.now);
   if (!video) throw noVideo(id);
   const body: VideoResponse = { video };
   return json(body);
 }
 
 export async function removeVideo(context: RouteContext): Promise<Response> {
+  const user = signedIn(context);
   const id = videoId(context.params);
-  if (!(await deleteVideo(context.env.DB, id, signedIn(context).id))) throw noVideo(id);
+  const deleted = await deleteVideo(context.env.DB, id, user.id);
+  if (!deleted) throw noVideo(id);
+  // Its file goes with it, past a week or not: a key already swept is fine.
+  if (deleted.clip) context.ctx.waitUntil(deleteFile(context.env, clipKey(user.id, id)));
   return noContent();
 }
 
@@ -155,4 +176,111 @@ export async function putTexts(context: RouteContext): Promise<Response> {
   if (!(await updateTexts(env.DB, id, signedIn(context).id, stored))) throw noVideo(id);
   const response: TextsResponse = { texts: stored };
   return json(response);
+}
+
+// ── A superadmin's file and Instagram ───────────────────────────────────────
+//
+// Under /api/admin like the texts: the router has required the role, and each query still names
+// the account. The studio sends a superadmin's take up as soon as it is saved (src/clip.ts), in
+// parts that each fit a request (files.ts CLIP_PART_BYTES); the Videos page publishes it.
+
+/** POST /api/admin/videos/:id/clip: starts the upload of the video's file, replacing any before. */
+export async function startClipUpload(context: RouteContext): Promise<Response> {
+  const user = signedIn(context);
+  const { env, params } = context;
+  const id = videoId(params);
+  if (!(await videoExists(env.DB, id, user.id))) throw noVideo(id);
+  const body: ClipUploadResponse = { uploadId: await startClip(env, clipKey(user.id, id)), partBytes: CLIP_PART_BYTES };
+  return json(body);
+}
+
+/** PUT /api/admin/videos/:id/clip/parts/:part?upload=…: one part, its bytes as the body. */
+export async function putClipUploadPart(context: RouteContext): Promise<Response> {
+  const user = signedIn(context);
+  const { env, params, request, url } = context;
+  const id = videoId(params);
+  const { part, uploadId } = clipPart(params, url, CLIP_MAX_PARTS);
+  // R2 stores a stream only of known length: the browser sends a Blob's, always.
+  const length = Number(request.headers.get('Content-Length'));
+  if (!Number.isInteger(length) || length < 1 || !request.body) throw new HttpError(411, 'length_required', 'Send the part with its length.');
+  if (length > CLIP_PART_BYTES) throw new HttpError(413, 'part_too_large', `A part is ${CLIP_PART_BYTES / 1024 / 1024} MiB at most.`);
+  if (!(await videoExists(env.DB, id, user.id))) throw noVideo(id);
+  const body: ClipPartResponse = { etag: await putClipPart(env, clipKey(user.id, id), uploadId, part, request.body) };
+  return json(body);
+}
+
+/** POST /api/admin/videos/:id/clip/complete: puts the parts together, checks the file, and keeps it a week. */
+export async function completeClipUpload(context: RouteContext): Promise<Response> {
+  const user = signedIn(context);
+  const { env, params, request, now, ctx } = context;
+  const id = videoId(params);
+  const { uploadId, parts } = clipParts(await readJsonObject(request), CLIP_MAX_PARTS);
+  const key = clipKey(user.id, id);
+  let bytes: number;
+  try {
+    bytes = await finishClip(env, key, uploadId, parts);
+  } catch (err) {
+    // A file refused once it was whole was deleted, and it had replaced the one before under the same key.
+    if (err instanceof HttpError && err.code !== 'upload_gone') await clearClip(env.DB, id, user.id);
+    throw err;
+  }
+  const clip = await updateClip(env.DB, id, user.id, now, bytes);
+  if (!clip) {
+    await deleteFile(env, key);
+    throw noVideo(id);
+  }
+  ctx.waitUntil(sweepClips(env, user.id, now).catch((err: unknown) => log('warn', 'Old clips not swept', { userId: user.id, ...errorFields(err) })));
+  const body: ClipResponse = { clip };
+  return json(body);
+}
+
+/**
+ * POST /api/admin/videos/:id/instagram: hands the video's file to Instagram as a Reel with its
+ * Instagram caption. Not for a video already marked posted there, by this or by hand: untick it
+ * first, so one take is never published twice by a slip.
+ */
+export async function startInstagram(context: RouteContext): Promise<Response> {
+  const user = signedIn(context);
+  const { env, params, now } = context;
+  const id = videoId(params);
+  instagramAccount(env);
+  const video = await selectForReel(env.DB, id, user.id, now);
+  if (!video) throw noVideo(id);
+  if (video.posted) throw new HttpError(409, 'already_posted', 'This video is already marked as posted on Instagram: untick it first to publish it again.');
+  const caption = video.texts?.instagram.caption;
+  if (!caption) throw new HttpError(409, 'no_texts', 'Paste its texts first: the caption comes from them.');
+  const noClip = () => new HttpError(409, 'no_clip', 'Its file is not on the server: choose it to send it again.');
+  if (!video.clip) throw noClip();
+  const open = async () => (await env.FILES.get(clipKey(user.id, id))) ?? Promise.reject(noClip());
+  const body: ReelResponse = { container: await startReel(env, caption, open) };
+  return json(body);
+}
+
+/**
+ * POST /api/admin/videos/:id/instagram/check `{ container }`: asked every few seconds by the Videos
+ * page while Instagram prepares the Reel. Once it is ready, publishes it, stores the post with its
+ * link, and comments the video's pinned comment under it.
+ */
+export async function checkInstagram(context: RouteContext): Promise<Response> {
+  const user = signedIn(context);
+  const { env, params, request, now } = context;
+  const id = videoId(params);
+  const container = containerValue((await readJsonObject(request)).container);
+  const video = await selectForReel(env.DB, id, user.id, now);
+  if (!video) throw noVideo(id);
+  // Published by an earlier check whose answer did not arrive: said again, never published twice.
+  if (video.posted) return json({ state: 'published', post: video.posted, commented: false } satisfies ReelCheckResponse);
+  const state = await reelState(env, container);
+  if (state.state === 'processing') return json({ state: 'processing' } satisfies ReelCheckResponse);
+  if (state.state === 'failed') return json({ state: 'failed', message: `Instagram did not take it: ${state.message}` } satisfies ReelCheckResponse);
+  if (state.state === 'published') {
+    return json({ state: 'failed', message: 'It is already published on Instagram: paste its link under Where it went up.' } satisfies ReelCheckResponse);
+  }
+  const media = await publishReel(env, container);
+  const link = media.permalink ? parsePostLink('instagram', media.permalink) : null;
+  const post = await upsertPost(env.DB, id, user.id, 'instagram', link, now);
+  log('info', 'Published to Instagram', { videoId: id, mediaId: media.id });
+  const pinned = video.texts?.instagram.pinnedComment;
+  const commented = pinned ? await commentOn(env, media.id, pinned) : false;
+  return json({ state: 'published', post, commented } satisfies ReelCheckResponse);
 }

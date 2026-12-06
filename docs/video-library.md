@@ -2,8 +2,8 @@
 
 The database of recorded videos, each account its own: what Record writes when a file is
 saved, why a config is enough to make a video again, the schema, the `/api` routes, links to
-YouTube, TikTok and Instagram, the Videos page (`/app/videos`), and how statistics or another
-game would be added.
+YouTube, TikTok and Instagram, the Videos page (`/app/videos`), publishing a superadmin's video to
+Instagram from it, and how statistics or another game would be added.
 
 | I need to change... | Touch |
 | --- | --- |
@@ -16,13 +16,15 @@ game would be added.
 | saving after Record, the retry queue | [src/library.ts](../src/library.ts) |
 | loading a video back into BounceReel | [src/app.ts](../src/app.ts) `openFromLibrary` |
 | the Videos page | [app/videos.html](../app/videos.html), [src/dashboard.ts](../src/dashboard.ts), the "Videos page" part of [src/style.css](../src/style.css) |
+| publishing to Instagram: the file going up, the Reel, the token | [src/clip.ts](../src/clip.ts) (the upload), `keepClip` in [src/app.ts](../src/app.ts), `publishBox` in [src/dashboard.ts](../src/dashboard.ts), [worker/files.ts](../worker/files.ts) (the clip in R2), [worker/instagram.ts](../worker/instagram.ts) (Meta's API), their routes in [worker/routes/videos.ts](../worker/routes/videos.ts) (section 7) |
 | how the page talks to the API | [src/api.ts](../src/api.ts) |
 | who is signed in, sessions | [accounts-and-billing.md](./accounts-and-billing.md) |
 | deploy, limits | [build-and-deploy.md](./build-and-deploy.md) |
 
 ## 1. A video is its config
 
-The MP4 is never stored. A video's row holds its whole `Config`
+The MP4 is not kept: only a superadmin's goes to the server, for a week, to be published to
+Instagram (section 7). A video's row holds its whole `Config`
 ([config.ts](../src/config.ts)), and the simulation is deterministic
 ([simulation](./simulation.md)): the same config replays the same race, the same
 narration lines and the same notes. Loading it back makes the same video, ready to record
@@ -43,7 +45,8 @@ or with the browser's voice, opens as Music only (`savedConfig`,
 [migrations/0001_initial.sql](../migrations/0001_initial.sql),
 [0002_accounts.sql](../migrations/0002_accounts.sql),
 [0007_video_texts.sql](../migrations/0007_video_texts.sql),
-[0008_posts_without_link.sql](../migrations/0008_posts_without_link.sql):
+[0008_posts_without_link.sql](../migrations/0008_posts_without_link.sql),
+[0018_video_clips.sql](../migrations/0018_video_clips.sql):
 
 **`videos`**, one row per finished recording.
 
@@ -63,6 +66,7 @@ or with the browser's voice, opens as Music only (`savedConfig`,
 | `a_*`, `b_*` | name, sequence and special of the top (`a`) and bottom (`b`) ball, copied out of the config so sorting and grouping never parse JSON |
 | `winner`, `margin`, `lead_changes` | `'a'`/`'b'` (NULL only if nobody finished), seconds between the two at the line, how often the lead changed: from the prediction, which is the race |
 | `texts` | a superadmin's texts for posting it (`VideoTexts` as JSON: YouTube's title, description, tags and pinned comment, the TikTok and Instagram captions and pinned comments, when they were saved); NULL until pasted (section 6). Read and replaced whole, never queried by field |
+| `clip_at`, `clip_bytes` | when its file went up to the server (`clips/<account id>/<video id>.mp4` in the R2 bucket) and how big it is; NULL without one (section 7). Past a week the file counts as gone whatever these say, and the next upload sweeps it from the bucket |
 
 **`posts`**, where a video went up: at most one per platform (`UNIQUE (video_id, platform)`).
 `platform` is `youtube`, `tiktok` or `instagram`; `url` is the link as given, made absolute,
@@ -89,6 +93,11 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 | PUT | `/api/videos/:id/posts/:platform` | mark it posted there, replacing what it had: `{ url }` with a link, `{}` (or `url` null or empty) without → `{ post }` |
 | DELETE | `/api/videos/:id/posts/:platform` | not posted there: the post and its link go → 204 |
 | PUT | `/api/admin/videos/:id/texts` | superadmin only (the router checks the role for `/api/admin/*`), and only the superadmin's own video: set or replace its texts, `PostTexts` → `{ texts }` with `savedAt` |
+| POST | `/api/admin/videos/:id/clip` | starts the upload of the video's file in parts, replacing any before → `{ uploadId, partBytes }` (section 7) |
+| PUT | `/api/admin/videos/:id/clip/parts/:part?upload=…` | one part, its bytes as the body (with their length, `partBytes` at most) → `{ etag }` |
+| POST | `/api/admin/videos/:id/clip/complete` | `{ uploadId, parts: [{ part, etag }] }`: the file put together, checked (an MP4, Instagram's 300 MB) and kept a week → `{ clip }` |
+| POST | `/api/admin/videos/:id/instagram` | hands the file to Instagram as a Reel with its Instagram caption → `{ container }` |
+| POST | `/api/admin/videos/:id/instagram/check` | `{ container }` → `{ state: 'processing' }`, `{ state: 'published', post, commented }` once ready (published, the post stored with its link, the pinned comment posted), or `{ state: 'failed', message }` |
 
 | Code | When |
 | --- | --- |
@@ -99,6 +108,10 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 | `post_taken` (409) | that post is already linked to another of the account's videos |
 | `not_in_plan` (403) | the video is a game the plan does not make (Arena Clash or Goal Rush on a plan that does not make it, `gameAllowed`), with a winner picked or the narrator's opening written without `chooseWinner` or `customText`, longer than the plan's longest, or made with a sound, a look, a power or the follow button the plan does not include |
 | `library_full` (403) | the account's library holds as many videos as its plan keeps |
+| `no_texts`, `no_clip`, `already_posted` (409) | publishing a video with no texts pasted, with no file on the server (never sent, or its week over), or already marked posted on Instagram (by hand or by Publish): untick it first |
+| `upload_gone` (409) | a part or the end of an upload R2 no longer has open (finished, or started again) |
+| `invalid_clip` (415), `clip_too_large` (413), `part_too_large` (413), `length_required` (411) | the file is not an MP4, is over 300 MB, a part is over `partBytes`, or came without its length |
+| `instagram_off` (503), `instagram_error`, `instagram_unreachable` (502) | the Worker has no `INSTAGRAM_TOKEN`; Instagram refused a call (its words in the message), or could not be reached |
 | `unauthenticated` (401) | no session ([accounts-and-billing](./accounts-and-billing.md#5-the-session-check)) |
 | `method_not_allowed` (405), `cross_origin` (403), `unsupported_media_type` (415) | as named |
 
@@ -143,6 +156,14 @@ site data, loses it.
 
 The entry is built from a copy of the config taken as the file is saved: the panel edits
 the live config in place, and a save that has to wait is sent later.
+
+**A superadmin's take also goes to the server** once the library has it (`keepClip` in
+[app.ts](../src/app.ts)), so it can be published to Instagram from the Videos page (section 7):
+an MP4 only, not in a plan preview. It goes in the background, said under the library's line on
+the sheet ("Sending it to the server for Instagram… 42%", then "On the server until 13 Dec: publish
+it to Instagram from Videos once its texts are pasted."), and leaving the page meanwhile is asked
+first, since it stops the upload. One that does not go up is said in red; Publish on the Videos page
+then asks for the file.
 
 ## 5. Links
 
@@ -255,12 +276,66 @@ address, redirects here. It shows the signed-in account's videos only.
     that video, replacing any before; an answer naming another video is refused.
   - **Paste texts** opens the drawer on a paste alone: the video is the one the answer names, by
     library id, else by file name (the newest with it), and must be in the library.
+  - **Publish to Instagram**, under the Instagram texts of a video not posted there yet (section 7):
+    where its file stands ("Its file is on the server until 13 Dec 2026.", or that it is not and
+    Publish asks for it), the button, and once pressed and confirmed each step in its place
+    (sending the file, handing it to Instagram, Instagram preparing it), then "Published" with the
+    post's link; its tick and link in **Where it went up** follow at once. A refusal is said there
+    in red, in Instagram's words, and the button stays for another try.
   - The paste is read in the page (the first fenced block, or without a fence the first brace to
     the last, so the thumbnail's path after it is left out; the fields and each platform's limits
     checked by [shared/texts.ts](../shared/texts.ts), which the Worker runs again before storing),
     then sent with `PUT /api/admin/videos/:id/texts`; what is wrong is said under the box.
 
-## 7. Adding statistics later
+## 7. Publishing to Instagram
+
+A superadmin's video goes up as a Reel on BounceReel's Instagram account (bounce.reel) from its
+drawer on the Videos page, with the caption and the pinned comment of its pasted texts, without
+opening Instagram. YouTube and TikTok are still posted by hand.
+
+**The file.** The studio sends each take of a superadmin's to the server as soon as the library has
+it (section 4); [src/clip.ts](../src/clip.ts) sends it in parts the server sizes (`CLIP_PART_BYTES`,
+32 MiB: a request body may carry 100 MB on the Workers free plan and a 90 s take is over 200 MB),
+one after another, each tried again on a dropped connection or a server error. Each part streams
+into an R2 multipart upload ([worker/files.ts](../worker/files.ts)); the end of it checks the bytes
+(an MP4's `ftyp`) and Instagram's 300 MB, and keeps the file under `clips/<account id>/<video id>.mp4`
+for a week (`CLIP_DAYS`), `clip_at` and `clip_bytes` on its row. Nothing runs on a schedule, so a
+file's week ends when it is read: the drawer and Publish treat an older one as gone, and each
+finished upload deletes the account's files older than a week from the bucket. Deleting a video
+deletes its file; deleting the account, all of them. The bucket is private: a file leaves only for
+Instagram, sent by the Worker itself.
+
+**The Reel** ([worker/instagram.ts](../worker/instagram.ts), Meta's Graph API `v27.0`):
+
+1. `POST …/instagram`: a container (`media_type` REELS, the caption, shared to the profile's grid
+   too, the first frame as the cover), then the file's bytes streamed from the bucket into it
+   (`rupload.facebook.com`, with `offset` and `file_size`). Instagram's upload host now and then
+   turns down a good file once (a 400 with nothing said): it is tried once more in a fresh
+   container. A container never published expires within a day, unseen.
+2. The page asks `…/instagram/check` every 4 s while Instagram prepares it (usually under a
+   minute; ten at most, then it says so and Publish starts again).
+3. Once it is ready, the same check publishes it (`media_publish`), stores the post with the link
+   Instagram gives it (`permalink`, read by [shared/links.ts](../shared/links.ts) like a pasted
+   one), and comments the video's pinned comment under it from the account. Instagram lets no app
+   pin a comment: it waits for a tap in the app, and the drawer says so.
+
+**Never twice.** Publish refuses a video already marked posted on Instagram, by hand or by an
+earlier Publish (`already_posted`: untick it first), and a check that finds the post stored answers
+it again instead of publishing. Instagram allows an account 100 published posts a day.
+
+**The Meta side**, set up once (December 2026): a Meta app *BounceReel*, its use case "Manage
+messaging & content on Instagram" with **API setup with Unified login** (Meta no longer offers the
+older Instagram login to new apps), owned by a business portfolio *BounceReel* (free; verification
+is not needed to publish to one's own account) that holds bounce.reel. The app stays unpublished,
+in development: bounce.reel has the Instagram Tester role, which is enough for its own posts. Its
+configuration's default token is a system user's that never expires, so the Worker keeps one
+secret, `INSTAGRAM_TOKEN`, and nothing to refresh; `INSTAGRAM_ACCOUNT_ID` in
+[wrangler.jsonc](../wrangler.jsonc) is bounce.reel's id there. Locally both come from `.env` and
+wrangler.jsonc; without the token Publish answers `instagram_off`
+([build-and-deploy](./build-and-deploy.md#3-settings-headers-and-indexing)). The token travels in
+a header, never in an address or a log.
+
+## 8. Adding statistics later
 
 Nothing fetches numbers yet: links only. The schema leaves room without a change to what
 exists. Statistics hang off `posts.id` in a table of their own, a row each time numbers are
@@ -282,7 +357,7 @@ so the page does not read the whole history on every load (D1's 5 M rows read a 
 an API on a schedule, note that the account's five cron triggers are all Hoops'
 ([limits](./build-and-deploy.md#limits)).
 
-## 8. Another game
+## 9. Another game
 
 `videos.game` names the game. Arena Clash shows the way: its config is in `config`, the race's
 `a_*`/`b_*`/`winner`/`margin`/`lead_changes` stay NULL, and what it came to is one JSON column of
@@ -325,3 +400,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-06 - the Videos page in the redesign's design system with the rest of the console (docs/accounts-and-billing.md §9): ink and paper, BounceReel Sans, the thumbnails on black; its parts and what they do are unchanged.
 - 2026-12-06 - Arena Clash's and Goal Rush's statistics redone for a hundred flags or sides: the game's numbers beside its name, who has won as yellow chips, every one that has played as a sortable leaderboard (Played, Won, Win rate) with a search and the first ten before Show all; a long name ends in an ellipsis inside its column instead of running out of it.
 - 2026-12-06 - Ball Race's statistics in the same layout as the other two: its numbers beside its name, who has won, and every sequence as a leaderboard, each on a ball wearing its mark, the ones not raced yet at its end.
+- 2026-12-06 - publishing to Instagram (section 7): a superadmin's take goes to the server after the take (`clip_at`, `clip_bytes`, 0018) for a week; Publish to Instagram in the drawer puts it up as a Reel with its caption and comments its pinned comment.

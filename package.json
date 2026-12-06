@@ -10,7 +10,7 @@
     "build": "npm run check && vite build",
     "preview": "npm run build && vite preview",
     "deploy": "npm run build && CI=true wrangler d1 migrations apply bouncereel --remote && wrangler deploy",
-    "cf-typegen": "wrangler types --strict-vars=false",
+    "cf-typegen": "wrangler types --strict-vars=false --env-file=/dev/null",
     "db:migrate:local": "wrangler d1 migrations apply bouncereel --local",
     "db:migrate:remote": "wrangler d1 migrations apply bouncereel --remote",
     "tune": "node scripts/tune.ts",

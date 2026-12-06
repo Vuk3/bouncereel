@@ -46,7 +46,11 @@
 		// Worker secrets PADDLE_API_KEY and PADDLE_WEBHOOK_SECRET; locally all four go in .env.
 		// Billing stays off until all four are set.
 		"PADDLE_ENVIRONMENT": "live",
-		"PADDLE_CLIENT_TOKEN": "live_33162be431f524e1e1225a7327a"
+		"PADDLE_CLIENT_TOKEN": "live_33162be431f524e1e1225a7327a",
+		// The Instagram account a superadmin's videos are published to (worker/instagram.ts): its id
+		// at Meta (bounce.reel), shown beside it in the Meta app's Instagram setup. Not a secret; its
+		// token is the Worker secret INSTAGRAM_TOKEN, and publishing stays off until it is set.
+		"INSTAGRAM_ACCOUNT_ID": "17841473633277887"
 	},
 
 	// Files that are not rows: profile pictures under avatars/ (worker/files.ts), and whatever comes
