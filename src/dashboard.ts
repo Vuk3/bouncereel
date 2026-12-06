@@ -66,6 +66,7 @@ const $ = <T extends HTMLElement>(selector: string) => document.querySelector(se
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const timeFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+const dayFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 
 let videos: VideoSummary[] = [];
 /** The plan's library size; null is no limit. */
@@ -524,6 +525,7 @@ function row(video: VideoSummary): HTMLLIElement {
   }
   if (video.stoppedEarly) meta.append(el('span', 'tag', 'Stopped early'));
   if (admin && video.hasTexts) meta.append(el('span', 'tag accent', 'Texts ready'));
+  if (admin && video.clip) meta.append(clipTag(video.clip));
   main.append(title, el('p', 'video-sub', matchupLine(video)), meta);
 
   const posted = el('div', admin ? 'posted with-publish' : 'posted');
@@ -549,6 +551,20 @@ function row(video: VideoSummary): HTMLLIElement {
 
   li.append(thumb(video), main, posted, actions);
   return li;
+}
+
+/**
+ * A superadmin's row: until when its file is on the server to publish, the day it goes, or the hour
+ * on its last day, in the warning's colour then.
+ */
+function clipTag(clip: NonNullable<VideoSummary['clip']>): HTMLElement {
+  const ends = new Date(clip.expiresAt);
+  const lastDay = ends.getTime() - Date.now() < 86_400_000;
+  const today = ends.toDateString() === new Date().toDateString();
+  const when = lastDay ? `${today ? 'today' : 'tomorrow'}, ${timeFormat.format(ends)}` : dayFormat.format(ends);
+  const tag = el('span', lastDay ? 'tag warn' : 'tag', `On the server until ${when}`);
+  tag.title = 'Its file stays on the server a week after it went up, to publish it; after that Publish asks for the file.';
+  return tag;
 }
 
 /**
@@ -1035,6 +1051,7 @@ async function publish(video: VideoSummary, platforms: Platform[]): Promise<void
       video.clip = await uploadClip(video.id, file, (f) => {
         for (const p of todo) say(video, p, `Sending ${Math.round(f * 100)}%`);
       });
+      refresh(video);
     } catch (err) {
       for (const p of todo) ended(video, p, `Not published: the file did not go up (${errorText(err)}).`, true);
       return;

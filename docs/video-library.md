@@ -231,7 +231,9 @@ address, redirects here. It shows the signed-in account's videos only.
   config gave it, from `colors` in the list; an Arena Clash's arena with its winner's flag; the
   game's icon from public/games/ on its corner, so a list of both games reads at a glance), the title (opens the drawer), the sequences with
   their powers, then when it was recorded, its length and the finish (winner and margin), with
-  a tag for **Stopped early** and, for a superadmin, **Texts ready**. Then a **tick per platform**
+  a tag for **Stopped early** and, for a superadmin, **Texts ready** and until when its file is on
+  the server (**On the server until 13 Dec**; on its last day the hour, "today, 18:40", in the
+  warning's colour; section 7). Then a **tick per platform**
   and **All**, **Open in studio**, and the arrow to the drawer. Narrower, the ticks go under the
   title; on a phone the three platforms share one line and All starts the next, before the
   actions.
@@ -462,3 +464,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-06 - publishing to YouTube (`POST /api/admin/videos/:id/youtube`, its own Google Cloud project and refresh token); Publish under each tick of a superadmin's row and Publish all under All, on phones too; the file's state in the list (`clip` on every video); section 7 is Publishing to Instagram and YouTube.
 - 2026-12-06 - each game's statistics fold away and back from its name, remembered in the browser.
 - 2026-12-06 - YouTube's thumbnail: the page draws the file's first frame and sends it beside the clip (`PUT …/clip/cover`); once YouTube has processed the Short, `…/youtube/thumbnail` sets it.
+- 2026-12-06 - a superadmin's row says until when its file is on the server, the hour on its last day.
