@@ -18,7 +18,7 @@ import { GAMES, type Game } from '../shared/features.ts';
 import { parsePostLink } from '../shared/links.ts';
 import { parseTexts, readPasted, textsTarget } from '../shared/texts.ts';
 import { api, ApiError } from './api.ts';
-import { flagName } from './battle/countries.ts';
+import { COUNTRIES, flagName } from './battle/countries.ts';
 import { flagSrc } from './battle/flags.ts';
 import { savedConfig } from './config.ts';
 import { kitIcon } from './football/kits.ts';
@@ -235,11 +235,177 @@ function renderBalls(): void {
   $('#balls').replaceChildren(...order.map(([id, count]) => ballMeter(sequenceLabel(id), count, won.get(id) ?? 0, races.length)));
 }
 
+/** A flag, club or player on a game's leaderboard: what it is, its picture, and how it has done. */
+interface Entry {
+  id: string;
+  name: string;
+  picture: string;
+  played: number;
+  won: number;
+}
+
+type BoardSort = 'name' | 'played' | 'won' | 'rate';
+
+/** Each leaderboard's order, search and length, kept while the page redraws (a tick, a delete). */
+const boards = new Map<string, { sort: BoardSort; desc: boolean; query: string; all: boolean }>();
+
+/** The rows a leaderboard shows before "Show all": a screen's worth beside the cards on its left. */
+const BOARD_ROWS = 10;
+
+/** Case and accents aside, so "cote" finds Côte d'Ivoire. */
+function folded(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+const TROPHY = '<path d="M8 4h8v5a4 4 0 0 1-8 0Z" /><path d="M8 6H5a3 3 0 0 0 3 3.5M16 6h3a3 3 0 0 1-3 3.5M12 13v4M9 20h6M10 17h4" />';
+
 /**
- * An Arena Clash's the same way: how many battles had how many flags, fewest first; then every
- * flag that has played, in how many battles and how many it won, most played first, its bar its
- * share of the battles with the share it won in full colour. Only the flags that have played: the
- * 199 there are would bury them, and unlike a race's sequences no roll is short of one to try.
+ * Who has won, as chips on the videos' question yellow: the picture, the name and how many, most
+ * won first. A dozen at most, then how many more: the leaderboard beside it has every one.
+ */
+function renderChampions(box: HTMLElement, entries: Entry[], none: string): void {
+  const winners = entries.filter((e) => e.won).sort((a, b) => b.won - a.won || a.name.localeCompare(b.name));
+  if (!winners.length) {
+    box.replaceChildren(el('p', 'champs-none', none));
+    return;
+  }
+  const chips = winners.slice(0, 12).map((e) => {
+    const chip = el('span', 'champ');
+    chip.title = `${e.name}: ${e.won} won`;
+    chip.append(Object.assign(document.createElement('img'), { src: e.picture, alt: '', width: 24, height: 24, loading: 'lazy' }), el('span', 'champ-name', e.name), el('b', '', `×${e.won}`));
+    return chip;
+  });
+  const more = winners.length - chips.length;
+  box.replaceChildren(...chips, ...(more ? [el('span', 'champs-more', `and ${more} more`)] : []));
+}
+
+/**
+ * Every flag, club or player that has played, as a leaderboard: a row each with its picture and
+ * name (cut with an ellipsis, never out of its column), how many videos it was in with a bar for
+ * its share of them, how many it won and its win rate. Most played first; a column's head sorts by
+ * it, again the other way. The first ten, then all; a search finds one by name among every one.
+ * Rebuilt with the page, its order, search and length kept (`boards`).
+ */
+function renderBoard(box: HTMLElement, key: string, title: string, noun: { one: string; many: string }, entries: Entry[], games: number): void {
+  const state = boards.get(key) ?? { sort: 'played' as BoardSort, desc: true, query: '', all: false };
+  boards.set(key, state);
+  const heading = el('h2', '', title);
+  heading.id = `${key}-title`;
+  heading.append(el('span', 'board-count', entries.length.toLocaleString('en-US')));
+  const search = el('label', 'search board-search');
+  const input = el('input');
+  Object.assign(input, { type: 'search', placeholder: `Find a ${noun.one}`, spellcheck: false, value: state.query });
+  input.setAttribute('aria-label', `Find a ${noun.one}`);
+  search.append(icon('<circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" />'), input);
+  const head = el('div', 'board-head');
+  head.append(heading, search);
+
+  const table = el('table', 'board-table');
+  const columns: [BoardSort | null, string, string][] = [
+    [null, '#', 'board-rank'],
+    ['name', noun.one[0].toUpperCase() + noun.one.slice(1), 'board-who'],
+    ['played', 'Played', 'board-played'],
+    ['won', 'Won', 'board-won'],
+    ['rate', 'Win rate', 'board-rate'],
+  ];
+  const headRow = el('tr');
+  const heads = new Map<BoardSort, HTMLTableCellElement>();
+  for (const [sort, label, cls] of columns) {
+    const th = el('th', cls);
+    th.scope = 'col';
+    if (sort) {
+      const button = el('button', '', label);
+      button.type = 'button';
+      button.addEventListener('click', () => {
+        // The same column again turns it round; another starts from its natural end (names A to Z, numbers most first).
+        state.desc = state.sort === sort ? !state.desc : sort !== 'name';
+        state.sort = sort;
+        paint();
+      });
+      th.append(button);
+      heads.set(sort, th);
+    } else {
+      th.textContent = label;
+    }
+    headRow.append(th);
+  }
+  const thead = el('thead');
+  thead.append(headRow);
+  const body = el('tbody');
+  table.append(thead, body);
+  const empty = el('p', 'board-empty');
+  const more = el('button', 'button ghost board-more');
+  more.type = 'button';
+  more.addEventListener('click', () => {
+    state.all = !state.all;
+    paint();
+  });
+  input.addEventListener('input', () => {
+    state.query = input.value;
+    paint();
+  });
+
+  const rate = (e: Entry) => e.won / e.played;
+  function paint(): void {
+    const value = (e: Entry): number | string => (state.sort === 'name' ? e.name : state.sort === 'won' ? e.won : state.sort === 'rate' ? rate(e) : e.played);
+    const sorted = [...entries].sort((a, b) => {
+      const [x, y] = [value(a), value(b)];
+      const order = typeof x === 'string' ? x.localeCompare(y as string) : x - (y as number);
+      // Ties: most played, most won, then by name, whichever column leads.
+      return (state.desc ? -order : order) || b.played - a.played || b.won - a.won || a.name.localeCompare(b.name);
+    });
+    const query = folded(state.query.trim());
+    const found = query ? sorted.filter((e) => folded(e.name).includes(query)) : sorted;
+    const rows = query || state.all ? found : found.slice(0, BOARD_ROWS);
+    body.replaceChildren(
+      ...rows.map((e, i) => {
+        const tr = el('tr', e.won ? 'has-won' : '');
+        const who = el('div', 'board-name');
+        who.title = e.name;
+        who.append(Object.assign(document.createElement('img'), { src: e.picture, alt: '', width: 24, height: 24, loading: 'lazy' }), el('span', '', e.name));
+        const bar = el('span', 'board-bar');
+        bar.setAttribute('aria-hidden', 'true');
+        bar.style.setProperty('--fill', `${games ? (e.played / games) * 100 : 0}%`);
+        bar.append(el('i'));
+        const played = el('td', 'board-played');
+        played.append(bar, el('b', '', String(e.played)));
+        const won = el('td', 'board-won');
+        if (e.won) won.append(icon(TROPHY, 'trophy'));
+        won.append(el('b', '', String(e.won)));
+        const whoCell = el('td', 'board-who');
+        whoCell.append(who);
+        tr.append(el('td', 'board-rank', String(i + 1)), whoCell, played, won, el('td', 'board-rate', `${Math.round(rate(e) * 100)}%`));
+        return tr;
+      }),
+    );
+    for (const [sort, th] of heads) {
+      if (sort === state.sort) th.setAttribute('aria-sort', state.desc ? 'descending' : 'ascending');
+      else th.removeAttribute('aria-sort');
+    }
+    empty.hidden = found.length > 0;
+    empty.textContent = `No ${noun.one} called “${state.query.trim()}” has played yet.`;
+    more.hidden = Boolean(query) || entries.length <= BOARD_ROWS;
+    more.textContent = state.all ? 'Show the first ten' : `Show all ${entries.length.toLocaleString('en-US')} ${noun.many}`;
+  }
+  paint();
+  box.replaceChildren(head, table, empty, more);
+}
+
+/** How many times each id played and won, from the games' lists: played once per game however often it appears. */
+function tally(games: { ids: string[]; winner: string | null }[]): { played: Map<string, number>; won: Map<string, number> } {
+  const played = new Map<string, number>();
+  const won = new Map<string, number>();
+  for (const g of games) {
+    for (const id of new Set(g.ids)) played.set(id, (played.get(id) ?? 0) + 1);
+    if (g.winner) won.set(g.winner, (won.get(g.winner) ?? 0) + 1);
+  }
+  return { played, won };
+}
+
+/**
+ * An Arena Clash's: how many battles had how many flags, fewest first; who has won; and every flag
+ * that has played, as a leaderboard. Only the flags that have played: the 199 there are would bury
+ * them, and unlike a race's sequences no roll is short of one to try.
  */
 function renderClash(): void {
   const battles = videos.flatMap((v) => (v.battle ? [v.battle] : []));
@@ -247,21 +413,16 @@ function renderClash(): void {
   const sizes = new Map<number, number>();
   for (const b of battles) sizes.set(b.flags.length, (sizes.get(b.flags.length) ?? 0) + 1);
   $('#sizes').replaceChildren(...[...sizes].sort((a, b) => a[0] - b[0]).map(([n, count]) => winMeter(`${n} flags`, count, battles.length)));
-  const played = new Map<string, number>();
-  const won = new Map<string, number>();
-  for (const b of battles) {
-    for (const code of new Set(b.flags)) played.set(code, (played.get(code) ?? 0) + 1);
-    if (b.winner) won.set(b.winner, (won.get(b.winner) ?? 0) + 1);
-  }
-  // Most played first, then most won, then by name.
-  const order = [...played].sort((a, b) => b[1] - a[1] || (won.get(b[0]) ?? 0) - (won.get(a[0]) ?? 0) || flagName(a[0]).localeCompare(flagName(b[0])));
-  $('#flags').replaceChildren(...order.map(([code, count]) => ballMeter(flagName(code), count, won.get(code) ?? 0, battles.length, flagSrc(code))));
+  const { played, won } = tally(battles.map((b) => ({ ids: b.flags, winner: b.winner })));
+  const entries = [...played].map(([code, count]): Entry => ({ id: code, name: flagName(code), picture: flagSrc(code), played: count, won: won.get(code) ?? 0 }));
+  $('#clash-note').textContent = `${battles.length} ${battles.length === 1 ? 'battle' : 'battles'} · ${entries.length} of ${COUNTRIES.length} flags played`;
+  renderChampions($('#clash-champs'), entries, 'No flag has survived yet: every battle ran out of time.');
+  renderBoard($('#flags'), 'flags', 'Every flag played', { one: 'flag', many: 'flags' }, entries, battles.length);
 }
 
 /**
- * A Goal Rush's the same way: home or away wins, and how many were won by one goal; then every
- * club and player that has played, in how many matches and how many it won, most played first,
- * each with its kit.
+ * A Goal Rush's the same way: home or away wins, and how many were won by one goal; who has won;
+ * and every club and player that has played, as a leaderboard, each with its kit.
  */
 function renderRush(): void {
   const matches = videos.flatMap((v) => (v.match ? [v.match] : []));
@@ -272,15 +433,11 @@ function renderRush(): void {
     winMeter('Away', matches.filter((m) => m.winner === 'away').length, matches.length),
     winMeter('By one goal', close, matches.length),
   );
-  const played = new Map<string, number>();
-  const won = new Map<string, number>();
-  for (const m of matches) {
-    for (const id of [m.home, m.away]) played.set(id, (played.get(id) ?? 0) + 1);
-    const winner = m.winner === 'home' ? m.home : m.winner === 'away' ? m.away : null;
-    if (winner) won.set(winner, (won.get(winner) ?? 0) + 1);
-  }
-  const order = [...played].sort((a, b) => b[1] - a[1] || (won.get(b[0]) ?? 0) - (won.get(a[0]) ?? 0) || sideName(a[0]).localeCompare(sideName(b[0])));
-  $('#sides').replaceChildren(...order.map(([id, count]) => ballMeter(sideName(id), count, won.get(id) ?? 0, matches.length, kitIcon(side(id), 36))));
+  const { played, won } = tally(matches.map((m) => ({ ids: [m.home, m.away], winner: m.winner === 'home' ? m.home : m.winner === 'away' ? m.away : null })));
+  const entries = [...played].map(([id, count]): Entry => ({ id, name: sideName(id), picture: kitIcon(side(id), 48), played: count, won: won.get(id) ?? 0 }));
+  $('#rush-note').textContent = `${matches.length} ${matches.length === 1 ? 'match' : 'matches'} · ${entries.length} ${entries.length === 1 ? 'club or player' : 'clubs and players'} played`;
+  renderChampions($('#rush-champs'), entries, 'Nobody has won yet: every match was a draw.');
+  renderBoard($('#sides'), 'sides', 'Every club and player played', { one: 'club or player', many: 'clubs and players' }, entries, matches.length);
 }
 
 function winMeter(label: string, wins: number, races: number): HTMLElement {
@@ -295,14 +452,11 @@ function winMeter(label: string, wins: number, races: number): HTMLElement {
   return box;
 }
 
-/** A sequence's or a flag's bar: the videos it was in and, over them, the ones it won; a flag has its picture before its name. */
-function ballMeter(label: string, count: number, wins: number, races: number, picture?: string): HTMLElement {
+/** A sequence's bar: the races it was in and, over them, the ones it won. */
+function ballMeter(label: string, count: number, wins: number, races: number): HTMLElement {
   const box = el('div', count ? 'meter' : 'meter unused');
   const head = el('div', 'meter-label');
-  const name = el('span', picture ? 'flag-name' : '');
-  if (picture) name.append(Object.assign(document.createElement('img'), { src: picture, alt: '', width: 18, height: 18, loading: 'lazy' }));
-  name.append(label);
-  head.append(name, el('strong', '', count ? `${count} ${count === 1 ? 'video' : 'videos'} · ${wins} won` : 'not yet'));
+  head.append(el('span', '', label), el('strong', '', count ? `${count} ${count === 1 ? 'video' : 'videos'} · ${wins} won` : 'not yet'));
   const bar = el('div', 'meter-bar');
   bar.append(el('i'), el('i', 'won'));
   bar.style.setProperty('--fill', `${races ? (count / races) * 100 : 0}%`);

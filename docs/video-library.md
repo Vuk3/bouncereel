@@ -174,11 +174,20 @@ address, redirects here. It shows the signed-in account's videos only.
   once the library is full or the day is used); how many are not posted anywhere; and a bar per
   platform, how many of them are posted there.
 - **Each game's statistics** under the totals, under the game's name and icon, a game with no
-  videos yet showing nothing. **Arena Clash** (`renderClash`): **Flags in a battle**, how many
-  battles had how many flags ("3 flags · 2 of 3"), fewest first; and **Flags played, and won**,
-  every flag that has played (its picture and name), in how many battles and how many it won
-  ("2 videos · 1 won"), most played first, the bars as the sequences' below. Only those that
-  have played: the 199 there are would bury them. **Ball Race**:
+  videos yet showing nothing. **Arena Clash** (`renderClash`) and **Goal Rush** (`renderRush`),
+  whose flags, clubs and players run to a hundred and more, beside the game's name its numbers
+  ("26 battles · 103 of 199 flags played", "14 matches · 23 clubs and players played"), then on
+  the left **Flags in a battle** (how many battles had how many flags, fewest first) or **Who
+  won** (home, away, by one goal), and under it **Who has won**: the winners as chips on the
+  videos' question yellow, picture, name and "×3", most won first, a dozen and then "and 8 more";
+  on the right **the leaderboard** (`renderBoard`): every flag, club or player that has played,
+  a row each with its picture and name (cut with an ellipsis inside its fixed column, however
+  long: "Bosnia and Herzegovina"), Played with a bar for its share of the game's videos, Won with
+  a trophy, and Win rate. Most played first; each column's head sorts by it, again the other way;
+  the first ten, then **Show all**; **a search** finds one by name among every one, case and
+  accents aside. Its order, search and length stay while the page redraws. A phone keeps the name
+  and the three numbers. Only those that have played: the 199 flags there are would bury them.
+  **Ball Race**:
 - **Who won** and **Balls raced, and won**, side by side (`renderBalls`).
   Who won: how many races the top ball won and how many the bottom one did, each "3 of 5"
   with a bar, and "Nobody finished" when a race timed out. Balls raced: every sequence, how
@@ -288,7 +297,7 @@ its own (`battle`, 0011); `NewVideo` has a variant per game (`race` or `battle`)
 same: its variant (`match`), its column (`match_result`, 0012), its line in `parseNewVideo`, and on
 the Videos page its line ("Goal Rush, clubs", "Real Madrid wins 3–2"), the winner's kit as the
 thumbnail and its totals under its name (`renderRush`: home and away wins, matches won by one goal,
-every club and player played and won). A fourth game adds its own the same way.
+who has won, and every club and player as a leaderboard). A fourth game adds its own the same way.
 
 ## Changelog
 
@@ -319,3 +328,4 @@ every club and player played and won). A fourth game adds its own the same way.
 - 2026-11-23 - Goal Rush in the library: `game` `goal-rush`, its `match_result` column (0012), `MatchSummary` in the list, checked on save; the Videos page's line, winner, kit thumbnail and totals; its text for posts (`BounceReel goal rush:`).
 - 2026-12-05 - a superadmin previewing a plan sees the Videos page as an account on it: its limits, no texts for posting.
 - 2026-12-06 - the Videos page in the redesign's design system with the rest of the console (docs/accounts-and-billing.md §9): ink and paper, BounceReel Sans, the thumbnails on black; its parts and what they do are unchanged.
+- 2026-12-06 - Arena Clash's and Goal Rush's statistics redone for a hundred flags or sides: the game's numbers beside its name, who has won as yellow chips, every one that has played as a sortable leaderboard (Played, Won, Win rate) with a search and the first ten before Show all; a long name ends in an ellipsis inside its column instead of running out of it.

@@ -72,29 +72,36 @@
         </div>
       </section>
       <section class="game-stats" id="clash-stats" aria-labelledby="clash-stats-name" hidden>
-        <p class="game-stats-name" id="clash-stats-name"><img src="/games/arena-clash.svg" alt="" width="22" height="22" />Arena Clash</p>
-        <div class="race-stats">
-          <section class="card wins" aria-labelledby="sizes-title">
-            <h2 id="sizes-title">Flags in a battle</h2>
-            <div id="sizes" class="meters"></div>
-          </section>
-          <section class="card balls" aria-labelledby="flags-title">
-            <h2 id="flags-title">Flags played, and won</h2>
-            <div id="flags" class="meters"></div>
-          </section>
+        <p class="game-stats-name" id="clash-stats-name"><img src="/games/arena-clash.svg" alt="" width="22" height="22" />Arena Clash <span class="game-stats-note" id="clash-note"></span></p>
+        <!-- The battles' sizes and who has won on the left, every flag that has played as a leaderboard on the right (src/dashboard.ts renderClash). -->
+        <div class="board-stats">
+          <div class="board-side">
+            <section class="card wins" aria-labelledby="sizes-title">
+              <h2 id="sizes-title">Flags in a battle</h2>
+              <div id="sizes" class="meters"></div>
+            </section>
+            <section class="card champs" aria-labelledby="clash-champs-title">
+              <h2 id="clash-champs-title">Who has won</h2>
+              <div id="clash-champs" class="champs-list"></div>
+            </section>
+          </div>
+          <section class="card board" id="flags" aria-labelledby="flags-title"></section>
         </div>
       </section>
       <section class="game-stats" id="rush-stats" aria-labelledby="rush-stats-name" hidden>
-        <p class="game-stats-name" id="rush-stats-name"><img src="/games/goal-rush.svg" alt="" width="22" height="22" />Goal Rush</p>
-        <div class="race-stats">
-          <section class="card wins" aria-labelledby="ends-title">
-            <h2 id="ends-title">Who won</h2>
-            <div id="ends" class="meters"></div>
-          </section>
-          <section class="card balls" aria-labelledby="sides-title">
-            <h2 id="sides-title">Clubs and players played, and won</h2>
-            <div id="sides" class="meters"></div>
-          </section>
+        <p class="game-stats-name" id="rush-stats-name"><img src="/games/goal-rush.svg" alt="" width="22" height="22" />Goal Rush <span class="game-stats-note" id="rush-note"></span></p>
+        <div class="board-stats">
+          <div class="board-side">
+            <section class="card wins" aria-labelledby="ends-title">
+              <h2 id="ends-title">Who won</h2>
+              <div id="ends" class="meters"></div>
+            </section>
+            <section class="card champs" aria-labelledby="rush-champs-title">
+              <h2 id="rush-champs-title">Who has won</h2>
+              <div id="rush-champs" class="champs-list"></div>
+            </section>
+          </div>
+          <section class="card board" id="sides" aria-labelledby="sides-title"></section>
         </div>
       </section>
 
