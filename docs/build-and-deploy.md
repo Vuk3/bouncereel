@@ -236,6 +236,13 @@ fails, and the build stops before anything deploys. The app never runs it in Nod
 the key is unknown to it and still passes it on; if a later npm stops, set
 `ONNXRUNTIME_NODE_INSTALL_CUDA=skip` among the build's variables instead.
 
+**`npm audit --omit=dev` stays red, and that is known**: `tar` (only that same install script
+uses it, to unpack the CUDA download it skips) and `sharp` (transformers.js's image code for Node)
+come in through kokoro-js, and neither runs in the browser build. `tar` is kept at the newest 7.x
+(`npm update tar`); most of its advisories are fixed only in 8.x, which onnxruntime-node 1.21 does
+not take, and `sharp` has no fix yet. ⚠️ Not `npm audit fix`: it also moves wrangler, the Vite
+plugin and workerd to new versions. Both go once kokoro-js takes a newer transformers.js.
+
 ## Limits
 
 Workers Free plan:
@@ -266,3 +273,4 @@ Workers Free plan:
 - 2026-12-06 - Paddle's settings: `PADDLE_ENVIRONMENT` and `PADDLE_CHECKOUT_URL` in `vars`, the secrets `PADDLE_API_KEY` and `PADDLE_WEBHOOK_SECRET`; billing off until all four are set.
 - 2026-12-06 - `PADDLE_CLIENT_TOKEN` (the client-side token for the checkout page) in `vars` instead of `PADDLE_CHECKOUT_URL`; /checkout goes without cross-origin isolation (public/_headers).
 - 2026-12-06 - a Content-Security-Policy on every page that limits nothing the site loads (`object-src 'none'; base-uri 'self'; frame-ancestors 'none'`), checked in the preview; the stricter policy to try as report-only first.
+- 2026-12-06 - `tar` 7.5.24 (`npm update tar`); why `npm audit` stays red (Node-only code from kokoro-js) and why not `npm audit fix`.

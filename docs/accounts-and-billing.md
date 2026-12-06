@@ -255,6 +255,9 @@ Hoops' `login_failures`). Over a limit is a 429 `too_many_attempts` with `Retry-
 | sign-ups | `signup:ip:<ip>` | 5 per IP an hour, every attempt counting (taken addresses too) |
 | password mails | `forgot:email:<address>`, `forgot:ip:<ip>` | 3 per address, 10 per IP, an hour |
 | confirmation mails again | `verify:user:<id>` | 3 an hour |
+| Google sign-ins coming back | `google:ip:<ip>` | 20 per IP in 15 minutes (§1) |
+| calls that reach Paddle | `checkout:user:<id>`, `switch:user:<id>` (a switch's price and the switch together), `portal:user:<id>` | 10, 30 and 20 an hour per account, every attempt counting: each makes a transaction, a quote or a portal session at Paddle, and the site's share of Paddle's rate limit is every buyer's |
+| new profile pictures | `avatar:user:<id>` | 20 an hour per account (each is a write to R2) |
 
 The IP is `CF-Connecting-IP`. Counters older than a day are deleted by every write that counts
 an attempt: there is no cron, so this is what keeps IP addresses from piling up. For more, a
@@ -557,6 +560,9 @@ plan is deleted (the pages then drop the frame and the cookie).
 ## 10. The API
 
 Shapes in [shared/api.ts](../shared/api.ts); errors are `{ "error": { "code", "message" } }`.
+A body read as text (every JSON body, and Paddle's events) is 256 KB at most, refused with 413
+`body_too_large` before it is parsed ([worker/lib/http.ts](../worker/lib/http.ts) `readText`): the
+largest real one, a video's save, is about 70 KB. A profile picture has its own 200 KB.
 The video routes (signed in, each account its own) are in
 [video-library](./video-library.md#3-the-api).
 
@@ -609,6 +615,7 @@ The video routes (signed in, each account its own) are in
 | 404 | `not_found`, `link_invalid`, `user_not_found`, `plan_not_found`, `video_not_found`, `post_not_found` |
 | 405 | `method_not_allowed` |
 | 409 | `email_taken`, `last_superadmin`, `cannot_change_self`, `plan_archived`, `plan_has_subscribers`, `default_plan`, `post_taken` |
+| 413 | `body_too_large`, `avatar_too_large` |
 | 415 | `unsupported_media_type` |
 | 429 | `too_many_attempts` |
 | 500 | `not_configured`, `internal_error` |
@@ -772,3 +779,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-06 - the log by name and picture (`LogPerson`: names and the picture of who changed and of whom), and what changed field by field: a plan's price in words, each Paddle price, each feature; a deleted account keeps the kind's icon.
 - 2026-12-06 - security review: `safeNext` checks the path once resolved (`/.//evil.example` sent a signed-in visitor of /login, and a sign-in, to another site); a checkout's `custom_data` carries `account_sig` and the webhook finds an account by the subscription's id first, else by a signed `account_id` only (a checkout opened through Paddle.js with someone else's id could replace their subscription).
 - 2026-12-06 - Google sign-in tying an account whose address was never confirmed removes its password and ends its sessions (someone who signed up with another person's address kept a way in after the owner arrived with Google), at Vuk's word.
+- 2026-12-06 - per-account limits on the calls that reach Paddle (checkout 10, a switch's price and the switch 30, the portal 20, an hour) and on new profile pictures (20 an hour); every text body 256 KB at most (413 `body_too_large`); §4 lists the Google sign-in's limit too.

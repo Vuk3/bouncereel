@@ -53,15 +53,36 @@ export function errorResponse(status: number, code: string, message: string, hea
   return json(body, status, headers);
 }
 
+/**
+ * The most a body read as text may carry. The largest real one, a video's save with its config
+ * (64 KB at most, validate.ts), is about 70 KB; Paddle's events are a few. Anything bigger is
+ * refused before it is parsed: parsing megabytes would spend the request's 10 ms of CPU for
+ * nothing, and Cloudflare itself stops a body only at 100 MB. A picture has its own limit (files.ts).
+ */
+const MAX_BODY_BYTES = 256 * 1024;
+
+function bodyTooLarge(): HttpError {
+  return new HttpError(413, 'body_too_large', `Request body must be under ${MAX_BODY_BYTES / 1024} KB.`);
+}
+
+/** The body as UTF-8 text, as `request.text()` reads it, refused past MAX_BODY_BYTES: by its Content-Length before reading, by its size after. */
+export async function readText(request: Request): Promise<string> {
+  if (Number(request.headers.get('Content-Length') ?? 0) > MAX_BODY_BYTES) throw bodyTooLarge();
+  const bytes = await request.arrayBuffer();
+  if (bytes.byteLength > MAX_BODY_BYTES) throw bodyTooLarge();
+  return new TextDecoder().decode(bytes);
+}
+
 /** Reads a required JSON object body. */
 export async function readJsonObject(request: Request): Promise<Record<string, unknown>> {
   const type = request.headers.get('Content-Type') ?? '';
   if (type.toLowerCase().split(';')[0].trim() !== 'application/json') {
     throw new HttpError(415, 'unsupported_media_type', 'Request body must be application/json.');
   }
+  const text = await readText(request);
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(text);
   } catch {
     throw new HttpError(400, 'invalid_json', 'Request body is not valid JSON.');
   }

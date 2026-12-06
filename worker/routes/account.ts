@@ -16,6 +16,9 @@ import { signedIn, type RouteContext } from './context.ts';
 /** Confirmation mails from the banner: three an hour, so the button cannot fill an inbox. */
 const VERIFY_WINDOW = 60 * 60_000;
 const VERIFY_PER_HOUR = 3;
+/** New pictures an hour: each is a write to R2, and nobody changes their photo twenty times in one. */
+const AVATAR_WINDOW = 60 * 60_000;
+const AVATAR_PER_HOUR = 20;
 
 /** GET /api/account: the account, its plan, what it may do now, how full its library and its day are. */
 export async function getAccount(context: RouteContext): Promise<Response> {
@@ -136,9 +139,15 @@ export async function putProfile(context: RouteContext): Promise<Response> {
  */
 export async function putAvatar(context: RouteContext): Promise<Response> {
   const user = signedIn(context);
-  const { env, request } = context;
+  const { env, request, now } = context;
   const declared = Number(request.headers.get('Content-Length') ?? 0);
   if (declared > AVATAR_MAX_BYTES) throw new HttpError(413, 'avatar_too_large', 'The picture is too large: 200 KB at most.');
+  const throttleKey = `avatar:user:${user.id}`;
+  const windowStart = new Date(now.getTime() - AVATAR_WINDOW).toISOString();
+  if ((await throttleCount(env.DB, [throttleKey], windowStart)) >= AVATAR_PER_HOUR) {
+    throw new HttpError(429, 'too_many_attempts', 'Twenty new photos an hour at most. Try again later.', { 'Retry-After': '3600' });
+  }
+  await throttleHit(env.DB, throttleKey, now.toISOString(), windowStart).run();
   const key = await storeAvatar(env, user.id, new Uint8Array(await request.arrayBuffer()));
   await setAvatarKey(env.DB, user.id, key).run();
   await deleteFile(env, user.avatarKey);

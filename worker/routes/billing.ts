@@ -1,5 +1,6 @@
 import { PRICE_INTERVALS, type BillingRedirect, type PaddleClient, type PriceInterval, type SwitchPreview } from '../../shared/api.ts';
-import { HttpError, json, readJsonObject } from '../lib/http.ts';
+import { throttleCount, throttleHit } from '../auth/store.ts';
+import { HttpError, json, readJsonObject, readText } from '../lib/http.ts';
 import { log } from '../lib/log.ts';
 import { applySwitch, cancelNow, checkoutUrl, creditBalance, customerFor, endsSubscription, paddleClient, paddleReady, portalUrl, previewSwitch, signatureValid, signedAccount, standing, type PaddleAdjustment, type PaddleEvent, type PaddleSubscription } from '../paddle.ts';
 import {
@@ -28,6 +29,25 @@ export function billingOn(env: Env): boolean {
 
 function notConfigured(): HttpError {
   return new HttpError(501, 'billing_not_configured', 'Payments are not set up yet: upgrades open soon.');
+}
+
+/**
+ * Calls that reach Paddle, per account an hour: each makes a transaction, a quote or a portal
+ * session there, and a script repeating one would fill Paddle with drafts and spend the site's
+ * share of Paddle's rate limit, which real buyers need too. Far above what a person clicks: a
+ * switch is two (its price, then the move). Every attempt counts, a refused one too.
+ */
+const BILLING_WINDOW = 60 * 60_000;
+const BILLING_PER_HOUR = { checkout: 10, switch: 30, portal: 20 } as const;
+
+async function throttle(context: RouteContext, kind: keyof typeof BILLING_PER_HOUR): Promise<void> {
+  const { env, now } = context;
+  const key = `${kind}:user:${signedIn(context).id}`;
+  const windowStart = new Date(now.getTime() - BILLING_WINDOW).toISOString();
+  if ((await throttleCount(env.DB, [key], windowStart)) >= BILLING_PER_HOUR[kind]) {
+    throw new HttpError(429, 'too_many_attempts', 'Too many payment requests from this account. Try again in an hour.', { 'Retry-After': '3600' });
+  }
+  await throttleHit(env.DB, key, now.toISOString(), windowStart).run();
 }
 
 /**
@@ -62,6 +82,7 @@ async function priceFor(context: RouteContext): Promise<{ plan: NonNullable<Awai
 export async function checkout(context: RouteContext): Promise<Response> {
   const { env, url, now } = context;
   if (!paddleReady(env)) throw notConfigured();
+  await throttle(context, 'checkout');
   const user = signedIn(context);
   const { priceId } = await priceFor(context);
   const current = await selectBilling(env.DB, user.id);
@@ -104,6 +125,7 @@ async function switchable(context: RouteContext, planId: number): Promise<{ subs
 /** POST /api/billing/switch/preview { planId, period }: what moving the subscription to that plan costs, now and after. */
 export async function switchPreview(context: RouteContext): Promise<Response> {
   if (!paddleReady(context.env)) throw notConfigured();
+  await throttle(context, 'switch');
   const { plan, period, priceId } = await priceFor(context);
   const { subscriptionId } = await switchable(context, plan.id);
   const quote = await previewSwitch(context.env, subscriptionId, priceId);
@@ -118,6 +140,7 @@ export async function switchPreview(context: RouteContext): Promise<Response> {
  */
 export async function switchPlan(context: RouteContext): Promise<Response> {
   if (!paddleReady(context.env)) throw notConfigured();
+  await throttle(context, 'switch');
   const { plan, priceId } = await priceFor(context);
   const { subscriptionId, customerId } = await switchable(context, plan.id);
   await applySwitch(context.env, subscriptionId, priceId);
@@ -132,6 +155,7 @@ export async function switchPlan(context: RouteContext): Promise<Response> {
 export async function portal(context: RouteContext): Promise<Response> {
   const { env } = context;
   if (!paddleReady(env)) throw notConfigured();
+  await throttle(context, 'portal');
   const user = signedIn(context);
   const current = await selectBilling(env.DB, user.id);
   if (!current?.provider_customer_id) throw new HttpError(404, 'no_subscription', 'There is no subscription to manage yet: pick a plan on the pricing page.');
@@ -153,7 +177,7 @@ const ADJUSTMENT_EVENT = /^adjustment\.(created|updated)$/;
  */
 export async function webhook({ env, request, now }: RouteContext): Promise<Response> {
   if (!paddleReady(env)) throw notConfigured();
-  const raw = await request.text();
+  const raw = await readText(request);
   if (!(await signatureValid(env.PADDLE_WEBHOOK_SECRET!, request.headers.get('Paddle-Signature'), raw, now))) {
     throw new HttpError(400, 'invalid_signature', 'The signature does not match.');
   }
