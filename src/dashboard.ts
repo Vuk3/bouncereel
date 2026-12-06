@@ -211,37 +211,44 @@ function renderSummary(): void {
 }
 
 /**
- * Who won, top ball or bottom; then every sequence, how many of the races it was in and how many
- * it won, most raced first, a bar for its share of the races with the share it won in full
- * colour. A video with the same one on both sides counts once. The ones not used yet stay at the
- * end, as what the next roll could try. Counted from the list the page has: the winner is kept
- * with each video since the first recording.
+ * A Ball Race's, as the other games': who won, top ball or bottom; who has won; and every sequence
+ * as a leaderboard, a video with the same one on both sides counted once. The ones not raced yet
+ * stay at its end, as what the next roll could try. Counted from the list the page has: the
+ * winner is kept with each video since the first recording.
  */
 function renderBalls(): void {
-  const raced = new Map<string, number>(Object.keys(SEQUENCES).map((id) => [id, 0]));
-  const won = new Map<string, number>();
   const races = videos.flatMap((v) => (v.race ? [v.race] : []));
-  for (const race of races) {
-    for (const id of new Set([race.a.sequence, race.b.sequence])) if (id) raced.set(id, (raced.get(id) ?? 0) + 1);
-    const winner = race.winner && race[race.winner].sequence;
-    if (winner) won.set(winner, (won.get(winner) ?? 0) + 1);
-  }
   $('#race-stats').hidden = !races.length;
   const sides = [winMeter('Top ball', races.filter((r) => r.winner === 'a').length, races.length), winMeter('Bottom ball', races.filter((r) => r.winner === 'b').length, races.length)];
   const nobody = races.filter((r) => r.winner === null).length;
   $('#wins').replaceChildren(...sides, ...(nobody ? [winMeter('Nobody finished', nobody, races.length)] : []));
-  // Sorting is stable: a tie keeps SEQUENCES' own order.
-  const order = [...raced].sort((a, b) => b[1] - a[1] || (won.get(b[0]) ?? 0) - (won.get(a[0]) ?? 0));
-  $('#balls').replaceChildren(...order.map(([id, count]) => ballMeter(sequenceLabel(id), count, won.get(id) ?? 0, races.length)));
+  const { played, won } = tally(races.map((r) => ({ ids: [r.a.sequence, r.b.sequence].filter(Boolean), winner: (r.winner && r[r.winner].sequence) || null })));
+  // Every sequence there is, and any a saved race has that the list no longer does.
+  const ids = new Set([...Object.keys(SEQUENCES), ...played.keys()]);
+  const entries = [...ids].map((id): Entry => ({ id, name: sequenceLabel(id), mark: SEQUENCES[id as SequenceId]?.mark ?? '?', played: played.get(id) ?? 0, won: won.get(id) ?? 0 }));
+  const raced = entries.filter((e) => e.played).length;
+  $('#race-note').textContent = `${races.length} ${races.length === 1 ? 'race' : 'races'} · ${raced} of ${Object.keys(SEQUENCES).length} sequences raced`;
+  renderChampions($('#race-champs'), entries, 'No ball has won yet: every race ran out of time.');
+  renderBoard($('#balls'), 'balls', 'Every sequence', { one: 'sequence', many: 'sequences' }, entries, races.length);
 }
 
-/** A flag, club or player on a game's leaderboard: what it is, its picture, and how it has done. */
+/** A sequence, flag, club or player on a game's leaderboard: what it is, its face, and how it has done. */
 interface Entry {
   id: string;
   name: string;
-  picture: string;
+  /** A flag's or a kit's picture; a sequence has none and wears its `mark` on a ball instead. */
+  picture?: string;
+  mark?: string;
   played: number;
   won: number;
+}
+
+/** An entry's face: its flag or kit, or a ball in the race's violet wearing its sequence's mark (F, n!, ×2), as in the paper look. */
+function face(e: Entry): HTMLElement {
+  if (e.picture) return Object.assign(document.createElement('img'), { src: e.picture, alt: '', width: 24, height: 24, loading: 'lazy' });
+  const ball = el('span', 'ball-face', e.mark ?? '');
+  ball.setAttribute('aria-hidden', 'true');
+  return ball;
 }
 
 type BoardSort = 'name' | 'played' | 'won' | 'rate';
@@ -272,7 +279,7 @@ function renderChampions(box: HTMLElement, entries: Entry[], none: string): void
   const chips = winners.slice(0, 12).map((e) => {
     const chip = el('span', 'champ');
     chip.title = `${e.name}: ${e.won} won`;
-    chip.append(Object.assign(document.createElement('img'), { src: e.picture, alt: '', width: 24, height: 24, loading: 'lazy' }), el('span', 'champ-name', e.name), el('b', '', `×${e.won}`));
+    chip.append(face(e), el('span', 'champ-name', e.name), el('b', '', `×${e.won}`));
     return chip;
   });
   const more = winners.length - chips.length;
@@ -345,7 +352,8 @@ function renderBoard(box: HTMLElement, key: string, title: string, noun: { one: 
     paint();
   });
 
-  const rate = (e: Entry) => e.won / e.played;
+  // A sequence not raced yet has no rate: it sorts below every one that has.
+  const rate = (e: Entry) => (e.played ? e.won / e.played : -1);
   function paint(): void {
     const value = (e: Entry): number | string => (state.sort === 'name' ? e.name : state.sort === 'won' ? e.won : state.sort === 'rate' ? rate(e) : e.played);
     const sorted = [...entries].sort((a, b) => {
@@ -359,10 +367,10 @@ function renderBoard(box: HTMLElement, key: string, title: string, noun: { one: 
     const rows = query || state.all ? found : found.slice(0, BOARD_ROWS);
     body.replaceChildren(
       ...rows.map((e, i) => {
-        const tr = el('tr', e.won ? 'has-won' : '');
+        const tr = el('tr', e.won ? 'has-won' : e.played ? '' : 'unplayed');
         const who = el('div', 'board-name');
         who.title = e.name;
-        who.append(Object.assign(document.createElement('img'), { src: e.picture, alt: '', width: 24, height: 24, loading: 'lazy' }), el('span', '', e.name));
+        who.append(face(e), el('span', '', e.name));
         const bar = el('span', 'board-bar');
         bar.setAttribute('aria-hidden', 'true');
         bar.style.setProperty('--fill', `${games ? (e.played / games) * 100 : 0}%`);
@@ -374,7 +382,7 @@ function renderBoard(box: HTMLElement, key: string, title: string, noun: { one: 
         won.append(el('b', '', String(e.won)));
         const whoCell = el('td', 'board-who');
         whoCell.append(who);
-        tr.append(el('td', 'board-rank', String(i + 1)), whoCell, played, won, el('td', 'board-rate', `${Math.round(rate(e) * 100)}%`));
+        tr.append(el('td', 'board-rank', String(i + 1)), whoCell, played, won, el('td', 'board-rate', e.played ? `${Math.round(rate(e) * 100)}%` : '—'));
         return tr;
       }),
     );
@@ -383,7 +391,7 @@ function renderBoard(box: HTMLElement, key: string, title: string, noun: { one: 
       else th.removeAttribute('aria-sort');
     }
     empty.hidden = found.length > 0;
-    empty.textContent = `No ${noun.one} called “${state.query.trim()}” has played yet.`;
+    empty.textContent = `No ${noun.one} called “${state.query.trim()}” on this list.`;
     more.hidden = Boolean(query) || entries.length <= BOARD_ROWS;
     more.textContent = state.all ? 'Show the first ten' : `Show all ${entries.length.toLocaleString('en-US')} ${noun.many}`;
   }
@@ -447,20 +455,6 @@ function winMeter(label: string, wins: number, races: number): HTMLElement {
   const bar = el('div', 'meter-bar');
   bar.append(el('i'));
   bar.style.setProperty('--fill', `${races ? (wins / races) * 100 : 0}%`);
-  bar.setAttribute('aria-hidden', 'true');
-  box.append(head, bar);
-  return box;
-}
-
-/** A sequence's bar: the races it was in and, over them, the ones it won. */
-function ballMeter(label: string, count: number, wins: number, races: number): HTMLElement {
-  const box = el('div', count ? 'meter' : 'meter unused');
-  const head = el('div', 'meter-label');
-  head.append(el('span', '', label), el('strong', '', count ? `${count} ${count === 1 ? 'video' : 'videos'} · ${wins} won` : 'not yet'));
-  const bar = el('div', 'meter-bar');
-  bar.append(el('i'), el('i', 'won'));
-  bar.style.setProperty('--fill', `${races ? (count / races) * 100 : 0}%`);
-  bar.style.setProperty('--won', `${races ? (wins / races) * 100 : 0}%`);
   bar.setAttribute('aria-hidden', 'true');
   box.append(head, bar);
   return box;

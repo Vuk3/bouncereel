@@ -59,21 +59,24 @@
 
       <!-- What each game's videos came to (dashboard.ts renderBalls, renderClash, renderRush), each under its name and icon; a game with no videos yet shows nothing. -->
       <section class="game-stats" id="race-stats" aria-labelledby="race-stats-name" hidden>
-        <p class="game-stats-name" id="race-stats-name"><img src="/games/ball-race.svg" alt="" width="22" height="22" />Ball Race</p>
-        <div class="race-stats">
-          <section class="card wins" aria-labelledby="wins-title">
-            <h2 id="wins-title">Who won</h2>
-            <div id="wins" class="meters"></div>
-          </section>
-          <section class="card balls" aria-labelledby="balls-title">
-            <h2 id="balls-title">Balls raced, and won</h2>
-            <div id="balls" class="meters"></div>
-          </section>
+        <p class="game-stats-name" id="race-stats-name"><img src="/games/ball-race.svg" alt="" width="22" height="22" />Ball Race <span class="game-stats-note" id="race-note"></span></p>
+        <!-- Each game's statistics the same way: what decided the games and who has won on the left, every one that has played as a leaderboard on the right (src/dashboard.ts renderBalls, renderClash, renderRush). -->
+        <div class="board-stats">
+          <div class="board-side">
+            <section class="card wins" aria-labelledby="wins-title">
+              <h2 id="wins-title">Who won</h2>
+              <div id="wins" class="meters"></div>
+            </section>
+            <section class="card champs" aria-labelledby="race-champs-title">
+              <h2 id="race-champs-title">Who has won</h2>
+              <div id="race-champs" class="champs-list"></div>
+            </section>
+          </div>
+          <section class="card board" id="balls" aria-labelledby="balls-title"></section>
         </div>
       </section>
       <section class="game-stats" id="clash-stats" aria-labelledby="clash-stats-name" hidden>
         <p class="game-stats-name" id="clash-stats-name"><img src="/games/arena-clash.svg" alt="" width="22" height="22" />Arena Clash <span class="game-stats-note" id="clash-note"></span></p>
-        <!-- The battles' sizes and who has won on the left, every flag that has played as a leaderboard on the right (src/dashboard.ts renderClash). -->
         <div class="board-stats">
           <div class="board-side">
             <section class="card wins" aria-labelledby="sizes-title">

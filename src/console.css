@@ -1285,7 +1285,6 @@
 /* Worded like a number tile's label: the bars are the content. */
 .coverage h2,
 .wins h2,
-.balls h2,
 .champs h2,
 .board h2 {
   color: var(--muted);
@@ -1299,8 +1298,7 @@
   gap: 22px;
 }
 .coverage .meter-label span,
-.wins .meter-label span,
-.balls .meter-label span {
+.wins .meter-label span {
   color: var(--ink);
 }
 /* Each game's statistics under its name and icon (public/games/). */
@@ -1319,49 +1317,16 @@
 .game-stats-name img {
   border-radius: 6px;
 }
-/* Who won beside the balls: two bars need a narrow column, the sixteen sequences the rest. */
-.race-stats {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
-  gap: 12px;
-}
 .wins {
   gap: 14px;
   padding: 20px 22px;
 }
-/* Every sequence, in as many columns as fit: sixteen bars in one column would be a page of their own. */
-.balls {
-  gap: 14px;
-  padding: 20px 22px;
-}
-/* The races a sequence was in, faint; the ones it won over them in full colour. */
-.balls .meter-bar {
-  position: relative;
-}
-.balls .meter-bar i {
-  opacity: 0.35;
-}
-.balls .meter-bar i.won {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--won, 0%);
-  opacity: 1;
-}
-.balls .meters {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
-  gap: 14px 24px;
-}
-.balls .meter.unused .meter-label span,
-.balls .meter.unused .meter-label strong {
-  color: var(--muted);
-  font-weight: 400;
-}
 
 /*
- * Arena Clash and Goal Rush (dashboard.ts renderClash, renderRush): a hundred flags or sides as
- * bars were a wall, so the battles' sizes (or who won) and who has won sit on the left, and every
- * one that has played is a leaderboard on the right: a row each, its numbers in columns, sorted by
- * any of them, the first ten and then all, a search to find one.
+ * Each game's statistics (dashboard.ts renderBalls, renderClash, renderRush): what decided its
+ * games (who won, the battles' sizes) and who has won on the left, and every sequence, flag or
+ * side on a leaderboard on the right: a row each, its numbers in columns, sorted by any of them,
+ * the first ten and then all, a search to find one. A hundred flags as bars were a wall.
  */
 .game-stats-note {
   margin-left: 4px;
@@ -1408,6 +1373,20 @@
   flex: none;
   border-radius: 50%;
   box-shadow: 0 0 0 1px var(--line);
+}
+/* A sequence's face: a ball in the race's violet wearing its mark, as in the paper look. */
+.ball-face {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--race);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 .champ-name {
   min-width: 0;
@@ -1548,6 +1527,14 @@
 }
 .board-table td b {
   font-weight: 600;
+}
+/* A sequence not raced yet: the whole row quiet, at the list's end, what the next roll could try. */
+.board-table tr.unplayed :is(td, .board-name span) {
+  color: var(--muted);
+  font-weight: 400;
+}
+.board-table tr.unplayed .ball-face {
+  opacity: 0.45;
 }
 /* None won is quiet; a win has the trophy, in the yellow's darker shade by day. */
 .board-table tr:not(.has-won) :is(.board-won, .board-rate) {
@@ -1870,7 +1857,6 @@
   .coverage {
     grid-column: 1 / -1;
   }
-  .race-stats,
   .board-stats {
     grid-template-columns: minmax(0, 1fr);
   }

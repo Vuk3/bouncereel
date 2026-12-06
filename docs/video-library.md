@@ -173,32 +173,27 @@ address, redirects here. It shows the signed-in account's videos only.
   them ("4 more fit on your plan · 1 video left today", Upgrade for more; in the warning colour
   once the library is full or the day is used); how many are not posted anywhere; and a bar per
   platform, how many of them are posted there.
-- **Each game's statistics** under the totals, under the game's name and icon, a game with no
-  videos yet showing nothing. **Arena Clash** (`renderClash`) and **Goal Rush** (`renderRush`),
-  whose flags, clubs and players run to a hundred and more, beside the game's name its numbers
-  ("26 battles · 103 of 199 flags played", "14 matches · 23 clubs and players played"), then on
-  the left **Flags in a battle** (how many battles had how many flags, fewest first) or **Who
-  won** (home, away, by one goal), and under it **Who has won**: the winners as chips on the
-  videos' question yellow, picture, name and "×3", most won first, a dozen and then "and 8 more";
-  on the right **the leaderboard** (`renderBoard`): every flag, club or player that has played,
-  a row each with its picture and name (cut with an ellipsis inside its fixed column, however
-  long: "Bosnia and Herzegovina"), Played with a bar for its share of the game's videos, Won with
-  a trophy, and Win rate. Most played first; each column's head sorts by it, again the other way;
-  the first ten, then **Show all**; **a search** finds one by name among every one, case and
-  accents aside. Its order, search and length stay while the page redraws. A phone keeps the name
-  and the three numbers. Only those that have played: the 199 flags there are would bury them.
-  **Ball Race**:
-- **Who won** and **Balls raced, and won**, side by side (`renderBalls`).
-  Who won: how many races the top ball won and how many the bottom one did, each "3 of 5"
-  with a bar, and "Nobody finished" when a race timed out. Balls raced: every sequence, how
-  many of the races it was in and how many it won ("4 videos · 3 won"), most raced first,
-  with a bar for its share of the races, faint, and the share it won over it in full colour;
-  a video with the same sequence on both sides counts once. Each row is one line: a name too long
-  for the column ends in an ellipsis rather than pushing the numbers under it. The ones not used yet stay at the
-  end as "not yet", to show what the next roll could try. Counted in the page from the list it
-  already has (`winner` has been kept with every video since the first schema), so it needs
-  no request or column of its own; hidden while the library has no race. Narrower than
-  1,100 px the two stack.
+- **Each game's statistics** under the totals, the same way for every game (`renderBalls`,
+  `renderClash`, `renderRush`), a game with no videos yet showing nothing. Beside the game's name
+  and icon its numbers ("12 races · 8 of 17 sequences raced", "26 battles · 103 of 199 flags
+  played", "14 matches · 23 clubs and players played"). On the left what decided its games:
+  **Who won** for a race (the top ball, the bottom one, "Nobody finished" when a race timed out)
+  and a match (home, away, by one goal), **Flags in a battle** for an Arena Clash (how many
+  battles had how many flags, fewest first), each "3 of 5" with a bar; under it **Who has won**:
+  the winners as chips on the videos' question yellow, face, name and "×3", most won first, a
+  dozen and then "and 8 more". On the right **the leaderboard** (`renderBoard`): every sequence,
+  or every flag, club or player that has played, a row each with its face (a flag, a kit, or a
+  ball in the race's violet wearing the sequence's mark, F, n!, ×2) and its name (cut with an
+  ellipsis inside its fixed column, however long: "Bosnia and Herzegovina"), Played with a bar
+  for its share of the game's videos, Won with a trophy, and Win rate. Most played first; each
+  column's head sorts by it, again the other way; the first ten, then **Show all**; **a search**
+  finds one by name among every one, case and accents aside. Its order, search and length stay
+  while the page redraws. A race's every sequence is on it, the ones not raced yet quiet at its
+  end with no rate, to show what the next roll could try, and a video with the same sequence on
+  both sides counts once; an Arena Clash's and a Goal Rush's only those that have played (the 199
+  flags would bury them). Counted in the page from the list it already has (`winner` has been
+  kept with every video since the first schema), so it needs no request or column of its own.
+  Narrower than 1,100 px the two sides stack; a phone keeps the name and the three numbers.
 - **Search** across title, sequences, seed, file name and length; **Show**: all, not posted
   anywhere, not on YouTube / TikTok / Instagram; **sort**: newest or oldest first, title, length
   either way, closest finish. Ties stay newest first.
@@ -329,3 +324,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-05 - a superadmin previewing a plan sees the Videos page as an account on it: its limits, no texts for posting.
 - 2026-12-06 - the Videos page in the redesign's design system with the rest of the console (docs/accounts-and-billing.md §9): ink and paper, BounceReel Sans, the thumbnails on black; its parts and what they do are unchanged.
 - 2026-12-06 - Arena Clash's and Goal Rush's statistics redone for a hundred flags or sides: the game's numbers beside its name, who has won as yellow chips, every one that has played as a sortable leaderboard (Played, Won, Win rate) with a search and the first ten before Show all; a long name ends in an ellipsis inside its column instead of running out of it.
+- 2026-12-06 - Ball Race's statistics in the same layout as the other two: its numbers beside its name, who has won, and every sequence as a leaderboard, each on a ball wearing its mark, the ones not raced yet at its end.
