@@ -1220,7 +1220,46 @@ async function load(account: AccountResponse): Promise<void> {
   renderList();
 }
 
+/** The games whose statistics are folded away, by their section's id: kept in this browser, as the theme is. */
+const FOLDED_KEY = 'bouncereel:stats-folded:v1';
+
+/**
+ * Each game's name folds its statistics away and back. Only its board is hidden, never the
+ * section, which the renderers show or hide by whether the game has videos, so a redraw keeps it.
+ */
+function bindFolds(): void {
+  let folded: string[] = [];
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]');
+    if (Array.isArray(saved)) folded = saved.filter((id): id is string => typeof id === 'string');
+  } catch {
+    // Storage unavailable: every game starts open.
+  }
+  for (const button of document.querySelectorAll<HTMLButtonElement>('.game-stats-toggle')) {
+    const section = button.closest<HTMLElement>('.game-stats');
+    const board = document.getElementById(button.getAttribute('aria-controls') ?? '');
+    if (!section || !board) continue;
+    const show = (open: boolean) => {
+      button.setAttribute('aria-expanded', String(open));
+      board.hidden = !open;
+      section.classList.toggle('folded', !open);
+    };
+    show(!folded.includes(section.id));
+    button.addEventListener('click', () => {
+      const open = button.getAttribute('aria-expanded') !== 'true';
+      show(open);
+      folded = open ? folded.filter((id) => id !== section.id) : [...folded, section.id];
+      try {
+        localStorage.setItem(FOLDED_KEY, JSON.stringify(folded));
+      } catch {
+        // Storage unavailable: it stays as clicked until the page loads again.
+      }
+    });
+  }
+}
+
 bindThemeToggle($('#theme'));
+bindFolds();
 $('#paste-texts').addEventListener('click', () => void openVideo(null));
 $('#video-close').addEventListener('click', () => drawer.close());
 $('#video-delete').addEventListener('click', () => current && void deleteVideo(current));

@@ -57,11 +57,11 @@
         </div>
       </section>
 
-      <!-- What each game's videos came to (dashboard.ts renderBalls, renderClash, renderRush), each under its name and icon; a game with no videos yet shows nothing. -->
+      <!-- What each game's videos came to (dashboard.ts renderBalls, renderClash, renderRush), each under its name and icon; a game with no videos yet shows nothing. The name folds it away and back (dashboard.ts bindFolds). -->
       <section class="game-stats" id="race-stats" aria-labelledby="race-stats-name" hidden>
-        <p class="game-stats-name" id="race-stats-name"><img src="/games/ball-race.svg" alt="" width="22" height="22" />Ball Race <span class="game-stats-note" id="race-note"></span></p>
+        <p class="game-stats-name" id="race-stats-name"><button type="button" class="game-stats-toggle" aria-expanded="true" aria-controls="race-board"><svg class="game-stats-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg><img src="/games/ball-race.svg" alt="" width="22" height="22" />Ball Race <span class="game-stats-note" id="race-note"></span></button></p>
         <!-- Each game's statistics the same way: what decided the games and who has won on the left, every one that has played as a leaderboard on the right (src/dashboard.ts renderBalls, renderClash, renderRush). -->
-        <div class="board-stats">
+        <div class="board-stats" id="race-board">
           <div class="board-side">
             <section class="card wins" aria-labelledby="wins-title">
               <h2 id="wins-title">Who won</h2>
@@ -76,8 +76,8 @@
         </div>
       </section>
       <section class="game-stats" id="clash-stats" aria-labelledby="clash-stats-name" hidden>
-        <p class="game-stats-name" id="clash-stats-name"><img src="/games/arena-clash.svg" alt="" width="22" height="22" />Arena Clash <span class="game-stats-note" id="clash-note"></span></p>
-        <div class="board-stats">
+        <p class="game-stats-name" id="clash-stats-name"><button type="button" class="game-stats-toggle" aria-expanded="true" aria-controls="clash-board"><svg class="game-stats-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg><img src="/games/arena-clash.svg" alt="" width="22" height="22" />Arena Clash <span class="game-stats-note" id="clash-note"></span></button></p>
+        <div class="board-stats" id="clash-board">
           <div class="board-side">
             <section class="card wins" aria-labelledby="sizes-title">
               <h2 id="sizes-title">Flags in a battle</h2>
@@ -92,8 +92,8 @@
         </div>
       </section>
       <section class="game-stats" id="rush-stats" aria-labelledby="rush-stats-name" hidden>
-        <p class="game-stats-name" id="rush-stats-name"><img src="/games/goal-rush.svg" alt="" width="22" height="22" />Goal Rush <span class="game-stats-note" id="rush-note"></span></p>
-        <div class="board-stats">
+        <p class="game-stats-name" id="rush-stats-name"><button type="button" class="game-stats-toggle" aria-expanded="true" aria-controls="rush-board"><svg class="game-stats-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg><img src="/games/goal-rush.svg" alt="" width="22" height="22" />Goal Rush <span class="game-stats-note" id="rush-note"></span></button></p>
+        <div class="board-stats" id="rush-board">
           <div class="board-side">
             <section class="card wins" aria-labelledby="ends-title">
               <h2 id="ends-title">Who won</h2>

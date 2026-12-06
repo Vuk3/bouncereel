@@ -1405,15 +1405,56 @@
   gap: 10px;
 }
 .game-stats-name {
-  display: flex;
-  align-items: center;
-  gap: 9px;
   margin: 0;
   font-size: 15px;
   font-weight: 600;
 }
-.game-stats-name img {
+/* The game's name is the button that folds its statistics away and back (dashboard.ts bindFolds), the chevron before it saying which way. */
+.game-stats-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.game-stats-toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+.game-stats-toggle img {
   border-radius: 6px;
+}
+.game-stats-chevron {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.2s var(--ease);
+}
+.game-stats-toggle:hover .game-stats-chevron {
+  stroke: var(--ink);
+}
+.game-stats.folded .game-stats-chevron {
+  transform: rotate(-90deg);
+}
+.board-stats[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-stats-chevron {
+    transition: none;
+  }
 }
 .wins {
   gap: 14px;
@@ -2073,13 +2114,13 @@
   .board-table .trophy {
     display: none;
   }
-  /* The game's numbers under its name, lined up with the name rather than beside it. */
-  .game-stats-name {
+  /* The game's numbers under its name, lined up with the name (past the chevron and the icon) rather than beside it. */
+  .game-stats-toggle {
     flex-wrap: wrap;
   }
   .game-stats-note {
     width: 100%;
-    margin-left: 31px;
+    margin-left: 58px;
   }
 }
 @media (max-width: 560px) {

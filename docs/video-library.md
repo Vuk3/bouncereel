@@ -217,6 +217,9 @@ address, redirects here. It shows the signed-in account's videos only.
   flags would bury them). Counted in the page from the list it already has (`winner` has been
   kept with every video since the first schema), so it needs no request or column of its own.
   Narrower than 1,100 px the two sides stack; a phone keeps the name and the three numbers.
+  **The game's name folds its statistics away** and back (a chevron before its icon, `bindFolds`),
+  remembered in that browser (`bouncereel:stats-folded:v1`) as the theme is; only the board is
+  hidden, so a redraw keeps it folded.
 - **Search** across title, sequences, seed, file name and length; **Show**: all, not posted
   anywhere, not on YouTube / TikTok / Instagram; **sort**: newest or oldest first, title, length
   either way, closest finish. Ties stay newest first.
@@ -443,3 +446,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-06 - Ball Race's statistics in the same layout as the other two: its numbers beside its name, who has won, and every sequence as a leaderboard, each on a ball wearing its mark, the ones not raced yet at its end.
 - 2026-12-06 - publishing to Instagram (section 7): a superadmin's take goes to the server after the take (`clip_at`, `clip_bytes`, 0018) for a week; Publish to Instagram in the drawer puts it up as a Reel with its caption and comments its pinned comment.
 - 2026-12-06 - publishing to YouTube (`POST /api/admin/videos/:id/youtube`, its own Google Cloud project and refresh token); Publish under each tick of a superadmin's row and Publish all under All, on phones too; the file's state in the list (`clip` on every video); section 7 is Publishing to Instagram and YouTube.
+- 2026-12-06 - each game's statistics fold away and back from its name, remembered in the browser.
