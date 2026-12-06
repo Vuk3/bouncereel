@@ -133,28 +133,46 @@ function planStat(value: string, label: string): HTMLLIElement {
   return stat;
 }
 
+/**
+ * A game as a chip, on the cards: its icon (public/games, a tile in its
+ * colour) and its name, on a tint of its colour (`[data-game]` in base.css). Colour that says which
+ * game, so the cards' colours climb as the plans add games.
+ */
+function gameChip(game: Game): HTMLSpanElement {
+  const chip = el('span', 'game-chip');
+  chip.dataset.game = game;
+  const icon = Object.assign(el('img'), { src: `/games/${game}.svg`, alt: '', width: 22, height: 22, decoding: 'async' });
+  chip.append(icon, GAME_LABELS[game]);
+  return chip;
+}
+
 /** How many games a plan makes, as its figure: "1", "3", or "All" where every new game comes too. */
 function gamesFigure(f: Features): string {
   return f.allGames ? 'All' : String(GAMES.filter((g) => gameAllowed(f, g)).length);
 }
 
 /**
- * What a plan has that the plan before it has not, a line each, so the cards climb as the plans
- * do: its new games, looks, sounds and extras, and the videos it keeps. The first plan lists what
- * it has, its watermark too, marked as a limit rather than a gain (`false`). The limits (a day,
- * the longest, the games) are its figures, not lines.
+ * A line on a card: a gain (a tick), a limit (a dash), a game it brings (the game's chip, in its
+ * colour), or every new game first (a chip on the yellow).
  */
-function planAdds(f: Features, prev: Features | null): [string, boolean][] {
-  const lines: [string, boolean][] = [];
-  const games = GAMES.filter((g) => gameAllowed(f, g) && !(prev && gameAllowed(prev, g)));
-  const add = (text: string) => lines.push([text, true]);
-  if (games.length) add(joinWords(games.map((g) => GAME_LABELS[g])));
-  if (f.allGames && !prev?.allGames) add('Every new game, first');
+type PlanLine = { text: string; kind: 'gain' | 'limit' | 'new' } | { text: string; kind: 'game'; game: Game };
+
+/**
+ * What a plan has that the plan before it has not, a line each, so the cards climb as the plans
+ * do: its new games (one chip each, so the games' colours climb with the plans), looks, sounds and
+ * extras, and the videos it keeps. The first plan lists what it has, its watermark too, marked as
+ * a limit rather than a gain. The limits (a day, the longest, the games) are its figures, not lines.
+ */
+function planAdds(f: Features, prev: Features | null): PlanLine[] {
+  const lines: PlanLine[] = [];
+  const add = (text: string) => lines.push({ text, kind: 'gain' });
+  for (const game of GAMES.filter((g) => gameAllowed(f, g) && !(prev && gameAllowed(prev, g)))) lines.push({ text: GAME_LABELS[game], kind: 'game', game });
+  if (f.allGames && !prev?.allGames) lines.push({ text: 'Every new game, first', kind: 'new' });
   const looks = f.looks.filter((l) => !prev?.looks.includes(l));
   if (looks.length) add(`${joinWords(looks.map((l, i) => (i ? LOOK_LABELS[l].toLowerCase() : LOOK_LABELS[l])))} look${looks.length > 1 ? 's' : ''}`);
   if (!prev) add(soundAllowed(f, 'narrator') ? 'A narrator, music or silent' : 'Music or silent');
   else if (soundAllowed(f, 'narrator') && !soundAllowed(prev, 'narrator')) add('The narrator');
-  if (!prev && f.watermark) lines.push(['A small watermark', false]);
+  if (!prev && f.watermark) lines.push({ text: 'A small watermark', kind: 'limit' });
   if (!f.watermark && (!prev || prev.watermark)) add('No watermark');
   if (f.powers && !prev?.powers) add('Powers');
   if (f.follow && !prev?.follow) add('The follow button');
@@ -270,7 +288,16 @@ function planCard(
   );
 
   const adds = el('ul', 'plan-adds');
-  adds.append(...planAdds(f, prev?.features ?? null).map(([line, gain]) => el('li', gain ? '' : 'limit', line)));
+  adds.append(
+    ...planAdds(f, prev?.features ?? null).map((line) => {
+      if (line.kind === 'game' || line.kind === 'new') {
+        const li = el('li', 'plan-chip-line');
+        li.append(line.kind === 'game' ? gameChip(line.game) : el('span', 'new-chip', line.text));
+        return li;
+      }
+      return el('li', line.kind === 'limit' ? 'limit' : '', line.text);
+    }),
+  );
   const body = el('div', 'plan-body');
   if (prev) body.append(el('p', 'plan-plus', `Everything in ${prev.name}, plus`));
   body.append(adds);
@@ -599,16 +626,29 @@ function compareTable(plans: PublicPlan[], period: Period): HTMLTableElement {
   const head = el('thead');
   const top = el('tr');
   top.append(el('th', '', ''));
+  // Each plan's column head on its card's ground (its tone), the recommended one marked; that
+  // column keeps a tint of the race's violet all the way down.
   for (const plan of plans) {
-    const th = el('th');
+    const th = el('th', `tone-${plan.tone}`);
     th.scope = 'col';
     const lines = plan.price ? priceLines(plan.price, period) : null;
     th.append(el('b', '', plan.name), el('span', '', lines ? `${lines.amount}${lines.per ? ` ${lines.per}` : ''}` : 'Coming soon'));
+    if (plan.tone === 'bold') th.append(el('span', 'compare-pick', 'Recommended'));
     top.append(th);
   }
   head.append(top);
-  const rows: [string, (f: Features) => string | boolean][] = [
-    ['Games', (f) => (f.allGames ? 'Every game, new ones first' : joinWords(GAMES.filter((g) => gameAllowed(f, g)).map((g) => GAME_LABELS[g])))],
+  // The games as their icons in a row, which grows across the plans (the cards above name them,
+  // the icons' text says it to a screen reader); every new game first on the yellow.
+  const games = (f: Features): HTMLElement => {
+    const cell = el('div', 'compare-games');
+    cell.append(
+      ...GAMES.filter((g) => gameAllowed(f, g)).map((g) => Object.assign(el('img'), { src: `/games/${g}.svg`, alt: GAME_LABELS[g], title: GAME_LABELS[g], width: 28, height: 28, decoding: 'async' })),
+    );
+    if (f.allGames) cell.append(el('span', 'new-chip', 'New ones first'));
+    return cell;
+  };
+  const rows: [string, (f: Features) => string | boolean | HTMLElement][] = [
+    ['Games', games],
     ['Videos a day', (f) => (f.perDay === null ? 'Unlimited' : String(f.perDay))],
     ['Longest video', (f) => `${f.maxSeconds} s`],
     ['Looks', (f) => (f.looks.length === LOOKS.length ? 'All three' : joinWords(f.looks.map((l) => LOOK_LABELS[l])))],
@@ -629,9 +669,10 @@ function compareTable(plans: PublicPlan[], period: Period): HTMLTableElement {
     tr.append(th);
     for (const plan of plans) {
       const v = value(plan.features);
-      const td = el('td');
+      const td = el('td', `tone-${plan.tone}`);
       if (typeof v === 'boolean') td.append(v ? yes() : no());
-      else td.textContent = v;
+      else if (typeof v === 'string') td.textContent = v;
+      else td.append(v);
       tr.append(td);
     }
     body.append(tr);

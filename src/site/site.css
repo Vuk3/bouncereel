@@ -1836,51 +1836,42 @@ main {
   border-left: 0;
   rotate: none;
 }
-/* The recommended plan in ink: everything on it from the other side of the palette. */
-.plan-bold {
-  --ok-on-ink: #4ade80;
-  background: var(--ink);
-  color: var(--on-ink);
+/* A game the plan brings, or every new game first: the chip says it, no tick. */
+.plan-adds li.plan-chip-line::before {
+  content: none;
 }
-:root[data-theme='dark'] .plan-bold {
-  --ok-on-ink: #15803d;
+
+/*
+ * A game as a chip (pricing.ts gameChip), on the cards: its icon, a tile
+ * in its colour, and its name, on a tint of that colour, so a card's colours say which games it
+ * makes and climb as the plans add them. Every new game first, what only the top plan has, is on
+ * the videos' question yellow.
+ */
+.game-chip,
+.new-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  border-radius: var(--r-pill);
+  font: 700 var(--ui) / 1.2 var(--font);
+  white-space: nowrap;
 }
-.plan-bold :is(.plan-name, .plan-price, .plan-stat b, .plan-plus, .plan-status) {
-  color: var(--on-ink);
-}
-.plan-bold :is(.plan-desc, .plan-per, .plan-was, .plan-billed, .plan-stat span) {
-  color: color-mix(in srgb, var(--on-ink) 72%, transparent);
-}
-.plan-bold .plan-save {
-  color: var(--ok-on-ink);
-}
-.plan-bold .plan-badge {
-  background: var(--on-ink);
+.game-chip {
+  padding: 3px 12px 3px 4px;
+  background: color-mix(in srgb, var(--game) 20%, transparent);
   color: var(--ink);
 }
-.plan-bold .plan-stats {
-  border-color: color-mix(in srgb, var(--on-ink) 20%, transparent);
+.game-chip img {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
 }
-.plan-bold .plan-status {
-  border-color: color-mix(in srgb, var(--on-ink) 55%, transparent);
-}
-.plan-bold .button {
-  border-color: var(--on-ink);
-  color: var(--on-ink);
-}
-.plan-bold .button:hover {
-  background: color-mix(in srgb, var(--on-ink) 12%, transparent);
-}
-.plan-bold .button-primary {
-  background: var(--on-ink);
-  color: var(--ink);
-}
-.plan-bold .button-primary:hover {
-  border-color: color-mix(in srgb, var(--on-ink) 86%, var(--ink));
-  background: color-mix(in srgb, var(--on-ink) 86%, var(--ink));
-}
-.plan-bold :focus-visible {
-  outline-color: var(--on-ink);
+.new-chip {
+  padding: 3px 12px;
+  background: var(--sun);
+  color: #15120a;
 }
 /* On a phone, under the row to swipe: a button a plan, the one in view marked, between two arrows. */
 .plans-nav {
@@ -1982,18 +1973,54 @@ main {
 
 /*
  * The compare table (/pricing, compareTable in pricing.ts): a row a thing a plan decides, a tick
- * or a dash, the first column fixed while the table scrolls sideways on a phone.
+ * or a dash, the first column fixed while the table scrolls sideways on a phone. Each plan's column
+ * head is on its card's ground, the recommended one marked and its column on a tint of the race's
+ * violet all the way down; a yes is a green tick on its own round, so the yeses read at a glance,
+ * and the games are their icons, a row that grows across the plans.
  */
 .compare-wrap {
   overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: var(--r-control);
 }
+/* The plans' columns equal, whatever their contents, so the eye compares like with like. */
 .compare {
   width: 100%;
-  min-width: 600px;
+  min-width: 720px;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--ui);
+}
+.compare thead th:first-child {
+  width: 180px;
+}
+/* A phone: the fixed column narrower, its words on two lines where they need them. */
+@media (max-width: 699px) {
+  .compare {
+    min-width: 640px;
+  }
+  .compare thead b {
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+  .compare th.tone-bold .compare-pick {
+    padding: 2px 8px;
+    font-size: 0.75rem;
+  }
+  .compare thead th:first-child {
+    width: 112px;
+  }
+  .compare th,
+  .compare td {
+    padding-inline: 10px;
+  }
+  .compare tbody th {
+    white-space: normal;
+  }
+  .compare .new-chip {
+    white-space: normal;
+    text-align: center;
+  }
 }
 .compare th,
 .compare td {
@@ -2006,23 +2033,56 @@ main {
   border-bottom: 0;
 }
 .compare thead th {
+  padding-block: 18px;
   vertical-align: bottom;
   background: var(--surface);
 }
 .compare thead b {
   display: block;
   color: var(--ink);
-  font-size: 1.0625rem;
-  font-weight: 760;
+  font-size: 1.125rem;
+  font-weight: 800;
+  font-stretch: var(--wide);
 }
 .compare thead span {
   color: var(--muted);
   font-size: var(--micro);
   font-weight: 560;
 }
+.compare thead th.tone-soft {
+  background: var(--arena-tint);
+}
+.compare thead th:is(.tone-bold, .tone-dark) {
+  border-bottom-color: transparent;
+  color-scheme: dark;
+}
+.compare thead th.tone-bold {
+  background: var(--race-deep);
+}
+.compare thead th.tone-dark {
+  background: var(--night);
+}
+.compare thead th:is(.tone-bold, .tone-dark) b {
+  color: #ffffff;
+}
+.compare thead th:is(.tone-bold, .tone-dark) span {
+  color: rgb(255 255 255 / 0.76);
+}
+.compare th.tone-bold .compare-pick {
+  display: block;
+  width: fit-content;
+  margin: 8px auto 0;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: var(--sun);
+  color: #000000;
+  font-weight: 700;
+}
 .compare tbody th {
   position: sticky;
   left: 0;
+  /* Over the ticks, which are positioned too, as the plans scroll under it. */
+  z-index: 1;
   background: var(--bg);
   color: var(--ink);
   font-weight: 620;
@@ -2032,19 +2092,52 @@ main {
 .compare td {
   color: var(--text);
 }
+.compare td.tone-bold {
+  background: color-mix(in srgb, var(--race) 8%, var(--bg));
+  color: var(--ink);
+  font-weight: 620;
+}
+/* On the night theme's black the same 8 % hardly shows. */
+:root[data-theme='dark'] .compare td.tone-bold {
+  background: color-mix(in srgb, var(--race) 16%, var(--bg));
+}
+.compare-games {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.compare-games img {
+  border-radius: 8px;
+}
+.compare .new-chip {
+  min-height: 28px;
+  font-size: var(--small);
+}
 .compare-yes,
 .compare-no {
   display: inline-block;
-  width: 20px;
-  height: 20px;
+  position: relative;
+  width: 26px;
+  height: 26px;
   vertical-align: middle;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5.5 10.4 3 3 6-6.6' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 20px no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5.5 10.4 3 3 6-6.6' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 20px no-repeat;
-  background: var(--ink);
+}
+.compare-yes {
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+}
+.compare-yes::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5.5 10.4 3 3 6-6.6' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 20px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5.5 10.4 3 3 6-6.6' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 20px no-repeat;
+  background: var(--ok);
 }
 .compare-no {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.5 10h7' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.5 10h7' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.5 10h7' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center / 20px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.5 10h7' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center / 20px no-repeat;
   background: var(--faint);
 }
 
@@ -3331,7 +3424,12 @@ main {
   background: var(--surface-2);
 }
 
-/* The plans on the race's tint: the cards on the page's colour, the recommended one on the race's deep violet. */
+/*
+ * The plans on the race's tint, each card on its tone's ground (the tone the owner picks for a plan
+ * in the admin area; the account page's plan card reads the same tones): plain on the page's
+ * paper, soft on the arena's light tint, bold (the recommended plan) on the race's deep violet,
+ * dark on the night. On the two deep grounds words are white and badges the yellow.
+ */
 .plans-band {
   background: var(--race-tint);
   padding-bottom: var(--section-space);
@@ -3339,7 +3437,13 @@ main {
 .plan {
   background: var(--bg);
 }
-.plan-bold {
+.plan-soft {
+  background: var(--arena-tint);
+}
+.plan-soft .plan-badge {
+  background: var(--bg);
+}
+:is(.plan-bold, .plan-dark) {
   color-scheme: dark;
   --ink: #ffffff;
   --text: #f2f0fa;
@@ -3349,34 +3453,51 @@ main {
   --surface: rgb(255 255 255 / 0.1);
   --on-ink: #000000;
   --focus: #ffd23f;
-  background: var(--race-deep);
   color: var(--text);
 }
-.plan-bold :is(.plan-name, .plan-price, .plan-stat b, .plan-plus, .plan-status) {
+.plan-bold {
+  background: var(--race-deep);
+}
+.plan-dark {
+  background: var(--night);
+}
+/* The night is all but the page's black in the night theme: a hairline keeps the card's edge. */
+:root[data-theme='dark'] .plan-dark {
+  outline: 1px solid rgb(255 255 255 / 0.14);
+  outline-offset: -1px;
+}
+:is(.plan-bold, .plan-dark) :is(.plan-name, .plan-price, .plan-stat b, .plan-plus, .plan-status) {
   color: var(--ink);
 }
-.plan-bold :is(.plan-desc, .plan-per, .plan-was, .plan-billed, .plan-stat span) {
+:is(.plan-bold, .plan-dark) :is(.plan-desc, .plan-per, .plan-was, .plan-billed, .plan-stat span) {
   color: var(--muted);
 }
-.plan-bold .plan-save {
+:is(.plan-bold, .plan-dark) .plan-save {
   background: rgb(134 239 172 / 0.16);
   color: #86efac;
 }
-.plan-bold .plan-badge {
+:is(.plan-bold, .plan-dark) .plan-badge {
   background: var(--sun);
   color: #000000;
 }
-.plan-bold .plan-stats {
+.plan-dark .plan-badge-mine::before {
+  filter: invert(1);
+}
+/* A game's tint would turn muddy over the violet or the night: there the icon carries its colour. */
+:is(.plan-bold, .plan-dark) .game-chip {
+  background: rgb(255 255 255 / 0.12);
+}
+:is(.plan-bold, .plan-dark) .plan-stats {
   border-color: var(--line);
 }
-.plan-bold .plan-status {
+:is(.plan-bold, .plan-dark) .plan-status {
   border-color: var(--field-line);
 }
-.plan-bold .button {
+:is(.plan-bold, .plan-dark) .button {
   border-color: #ffffff;
   color: #ffffff;
 }
-.plan-bold .button:hover {
+:is(.plan-bold, .plan-dark) .button:hover {
   background: rgb(255 255 255 / 0.12);
 }
 .plan-bold .button-primary {
@@ -3388,7 +3509,7 @@ main {
   border-color: #ffe17a;
   background: #ffe17a;
 }
-.plan-bold :focus-visible {
+:is(.plan-bold, .plan-dark) :focus-visible {
   outline-color: var(--sun);
 }
 

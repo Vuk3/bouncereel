@@ -134,7 +134,9 @@ grids by default and no fade-ups on scroll.
   `--rush-tint`; `.band-tint`, or each game row on the home page, out to the screen's edges); the
   mini studio and the recordings sit on the night (`--night` #0d0b26, `.band-night`); "Made for the
   first second" on the videos' question yellow (`--sun` #ffd23f, `.band-sun`, a dark amber at
-  night); the plans on the race's tint with the recommended card in its deep violet; the end card
+  night); the plans on the race's tint, each card on its tone's ground (paper, the arena's tint, the
+  race's deep violet for the recommended one, the night), the games they add as chips in the games'
+  colours; the end card
   deep violet with the three channels' colours along its top; the footer on the night. On a deep
   field (`.deep` in base.css) words are white and the way forward is the yellow; on the yellow
   they are ink. White stays where reading is the point (the questions, the legal pages).
@@ -449,9 +451,11 @@ less than a month says "Save $x" instead; by the month, the month's price and wh
 year would make it ("$9 / month", "or $7 a month, billed yearly"); the free plan "$0" and "Free,
 no card needed". **A card shows everything its plan has and has not**, the same parts in the same
 places on every card, so the cards compare at a glance. **Compare the plans** (on /pricing, `#compare`, `compareTable`) is every plan
-side by side, a row a thing a plan decides, ticks and dashes for what is one or the other, its
-first column fixed while a phone scrolls; the home page links to it under its cards. Nothing can
-be bought yet: sign-ups and payments stay off.
+side by side in equal columns, a row a thing a plan decides: each column's head on its card's
+ground, the recommended one marked and its column on a tint of the race's violet all the way
+down, the games as their icons (a row that grows across the plans, every new game first on the
+yellow), a yes as a green tick on its own round and a no as a faint dash; its first column fixed
+(narrower, its words on two lines) while a phone scrolls; the home page links to it under its cards.
 
 **A card** (`planCard`) is built the same way for every plan, its parts sharing rows with its
 neighbours' (subgrid), so the prices, the buttons and the figures line up across a row: the name
@@ -461,9 +465,13 @@ the price (the number large with its sign small, "/ month" after it), the deal a
 the way in, three figures (videos a day, the longest video, games; "No limit", "All"), then
 "Everything in <the plan before>, plus" and **what it adds** (`planAdds`: its new games, looks,
 sounds and extras, and the videos it keeps; the first plan lists what it has, its watermark marked
-as a limit with a dash). **The recommended plan (`bold`) is drawn in ink**, everything on it from
-the other side of the palette; the other tones are the same grey panel (`planEmblem` stays for the
-admin area's tiles). **The way in**: the free plan's button is Start free (or Open studio); another
+as a limit with a dash). **A game it adds is a chip** (`gameChip`: the game's icon and name on a
+tint of its colour), so the cards' colours climb as the plans add games, and every new game first
+is a chip on the yellow. **Each card is on its tone's ground** (the tone the owner picks in the
+admin area): `plain` on the page's paper, `soft` on the arena's light tint, `bold` (the recommended
+plan) on the race's deep violet with the yellow badge and button, `dark` on the night with its badge
+on the yellow; on the two deep grounds the words are white (`planEmblem` stays for the admin area's
+tiles). **The way in**: the free plan's button is Start free (or Open studio); another
 plan's is "Choose <plan>" once billing is on, the recommended one's the primary; while sign-ups are
 closed every card says "Coming soon", and while billing is off a paid plan says "Upgrades open
 soon", each a dashed status rather than a dead button; a signed-in visitor sees "Your plan" on
@@ -712,3 +720,4 @@ used for.
 - 2026-12-06 - Google sign-in on: the "Continue with Google" buttons on /login and /signup and the privacy page's Google lines are built in.
 - 2026-12-06 - the legal pages reviewed against Serbian (ZET, ZZP 2026), EU, UK and US law: the terms' change, liability, courts, out-of-court and transfer clauses, Paddle's three companies and the Supplier Agreement; refunds' EU withdrawal and UK renewal; the privacy page's processors and transfers; the renewal note under the plan cards, two more plan questions, /signup's line.
 - 2026-12-06 - two home-screen apps: the site (public/site.webmanifest, from every public page, opening on the home page) and the admin (public/admin.webmanifest, "BR admin", opening on /admin), with a 192 px and a maskable icon drawn by scripts/stills.ts.
+- 2026-12-06 - the plans in colour, at the owner's asking ("everything white, nothing marked"): each card on its tone's ground (paper, the arena's tint, the race's deep violet, the night), the games it adds as chips in the games' colours, every new game first on the yellow; the compare table in equal columns with each head on its card's ground, the recommended column tinted all the way down, the games as icons and a yes as a green tick on a round.
