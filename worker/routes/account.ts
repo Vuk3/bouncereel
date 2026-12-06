@@ -3,7 +3,7 @@ import { hashPassword, verifyPassword } from '../auth/crypto.ts';
 import { clearSessionCookies, sessionTokenHash } from '../auth/session.ts';
 import { countActiveSuperadmins, deleteUser, deleteUserSessions, setAvatarKey, setPassword, setProfile, throttleCount, throttleHit } from '../auth/store.ts';
 import { AVATAR_MAX_BYTES, avatarUrl, deleteFile, serveFile, storeAvatar } from '../files.ts';
-import { BILLING } from './billing.ts';
+import { billingOn } from './billing.ts';
 import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
 import { claimDay, entitlements, logChange, selectDay } from '../plans.ts';
 import { countVideos } from '../videos.ts';
@@ -41,7 +41,7 @@ export async function getAccount(context: RouteContext): Promise<Response> {
     features: plan.features,
     library: { count, limit: plan.features.library },
     day,
-    billing: BILLING,
+    billing: billingOn(env),
     preview: plan.preview,
   };
   return json(body);

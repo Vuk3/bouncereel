@@ -1,7 +1,7 @@
 # worker
 
 The Cloudflare Worker: the JSON API under `/api` (accounts, plans, the video library, the
-admin area, the payment skeleton), and the check in front of the pages behind the sign-in.
+admin area, payments through Paddle), and the check in front of the pages behind the sign-in.
 No runtime dependencies; `fetch`, WebCrypto, D1 and R2 are all it uses. It serves no page of its
 own: Workers Assets does, from the Vite build, and the Worker only decides whether a page
 behind the sign-in may be shown. Deep-dives:

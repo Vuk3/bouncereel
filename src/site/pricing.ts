@@ -1,4 +1,4 @@
-import type { AccountResponse, PlanTone, PlansResponse, Price, PublicPlan } from '../../shared/api.ts';
+import type { AccountResponse, BillingRedirect, PlanTone, PlansResponse, Price, PublicPlan } from '../../shared/api.ts';
 import { GAME_LABELS, GAMES, LOOK_LABELS, LOOKS, gameAllowed, gamePlans, soundAllowed, type Features, type Game } from '../../shared/features.ts';
 import { SIGNUPS_OPEN } from '../../shared/site.ts';
 import { api } from '../api.ts';
@@ -220,6 +220,7 @@ function planCard(
     // The recommended plan's button is the one way forward on the cards; the others are outlined.
     const upgrade = el('button', plan.tone === 'bold' ? 'button button-primary button-wide' : 'button button-wide', `Choose ${plan.name}`);
     upgrade.type = 'button';
+    upgrade.addEventListener('click', () => void choosePlan(upgrade, plan, period, member));
     action = upgrade;
   } else {
     // No payment provider yet: every upgrade waits (worker/routes/billing.ts).
@@ -242,6 +243,34 @@ function planCard(
 
   li.append(head, el('p', 'plan-desc', plan.description), cost, action, stats, body);
   return li;
+}
+
+/**
+ * A plan chosen: Paddle's checkout page for it (POST /api/billing/checkout), by the year when the
+ * cards show the year and the plan is sold so. A visitor not signed in signs in first and comes
+ * back to the plans. The button says it is working, since Paddle takes a moment to answer.
+ */
+async function choosePlan(button: HTMLButtonElement, plan: PublicPlan, period: Period, member: boolean): Promise<void> {
+  if (!member) {
+    location.assign(`/login?next=${encodeURIComponent('/pricing')}`);
+    return;
+  }
+  const byYear = plan.price?.interval === 'year' || (period === 'year' && plan.price?.yearly != null);
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Opening checkout…';
+  try {
+    const { url } = await api<BillingRedirect>('POST', '/api/billing/checkout', { planId: plan.id, period: byYear ? 'year' : 'month' });
+    location.assign(url);
+  } catch (err) {
+    button.disabled = false;
+    button.textContent = label;
+    const note = document.querySelector<HTMLElement>('#plans-note');
+    if (note) {
+      note.textContent = err instanceof Error ? err.message : String(err);
+      note.hidden = false;
+    }
+  }
 }
 
 const ARROW = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>';

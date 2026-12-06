@@ -1,39 +1,126 @@
-import { HttpError } from '../lib/http.ts';
-import type { RouteContext } from './context.ts';
+import { PRICE_INTERVALS, type BillingRedirect } from '../../shared/api.ts';
+import { HttpError, json, readJsonObject } from '../lib/http.ts';
+import { log } from '../lib/log.ts';
+import { checkoutUrl, customerFor, paddleReady, portalUrl, signatureValid, standing, type PaddleEvent, type PaddleSubscription } from '../paddle.ts';
+import {
+  billingEventSeen,
+  logChange,
+  recordBillingEvent,
+  selectBilling,
+  selectPlan,
+  selectPlanByPaddlePrice,
+  selectUserByProviderSubscription,
+  setProviderSubscription,
+} from '../plans.ts';
+import { signedIn, type RouteContext } from './context.ts';
 
-// The payment skeleton: the three routes a provider needs, answering that billing is not
-// configured. docs/accounts-and-billing.md says exactly where a provider plugs in. Until then
-// the admin area's manual plan changes are the only way a plan changes.
+// Payments, through Paddle (worker/paddle.ts; docs/accounts-and-billing.md §11). Billing is on
+// once its four settings are (paddleReady): GET /api/plans and GET /api/account say so, and the
+// pricing and account pages open the checkout and the portal. Until then each route answers that
+// billing is not configured, and the admin area's manual changes are the only way a plan changes.
 
-/**
- * TODO(owner): true once a payment provider is connected (and the three routes below do their
- * job). GET /api/plans and GET /api/account send it, and every Upgrade button reads
- * "Upgrades open soon" and stays disabled while it is false.
- */
-export const BILLING = false;
+/** Whether payments work: GET /api/plans and GET /api/account send it to the pages. */
+export function billingOn(env: Env): boolean {
+  return paddleReady(env);
+}
 
 function notConfigured(): HttpError {
   return new HttpError(501, 'billing_not_configured', 'Payments are not set up yet: upgrades open soon.');
 }
 
 /**
- * POST /api/billing/checkout { planId }: will create the provider's checkout session for the
- * signed-in account and answer { url } to redirect to.
+ * POST /api/billing/checkout { planId, period }: Paddle's checkout page for that plan, by the month
+ * or by the year, for the signed-in account. An account already paying through Paddle changes its
+ * plan or cancels in the portal instead, so two subscriptions never charge one account.
  */
-export async function checkout(_: RouteContext): Promise<Response> {
-  throw notConfigured();
+export async function checkout(context: RouteContext): Promise<Response> {
+  const { env, request, now } = context;
+  if (!paddleReady(env)) throw notConfigured();
+  const user = signedIn(context);
+  const body = await readJsonObject(request);
+  const planId = Number(body.planId);
+  const period = PRICE_INTERVALS.find((p) => p === body.period);
+  if (!Number.isInteger(planId) || planId < 1) throw new HttpError(400, 'invalid_planId', 'planId must be a plan id.');
+  if (!period) throw new HttpError(400, 'invalid_period', 'period must be month or year.');
+  const plan = await selectPlan(env.DB, planId);
+  const priceId = plan && !plan.archivedAt && plan.visible && !plan.isDefault ? plan.paddle[period] : null;
+  if (!plan || !priceId) throw new HttpError(400, 'plan_not_for_sale', `That plan cannot be bought ${period === 'year' ? 'by the year' : 'by the month'} yet.`);
+  const current = await selectBilling(env.DB, user.id);
+  const paying = current?.source === 'paddle' && current.provider_subscription_id && (current.status === 'active' || (current.ends_at !== null && current.ends_at > now.toISOString()));
+  if (paying) throw new HttpError(409, 'subscription_exists', 'You already have a subscription: change or cancel it from your account page.');
+  const customerId = current?.provider_customer_id ?? (await customerFor(env, user.email));
+  const redirect: BillingRedirect = { url: await checkoutUrl(env, priceId, customerId, user.id) };
+  return json(redirect);
 }
 
-/** POST /api/billing/portal: will answer { url } of the provider's page for managing the subscription. */
-export async function portal(_: RouteContext): Promise<Response> {
-  throw notConfigured();
+/** POST /api/billing/portal: Paddle's page for the account's subscription (cancel, change the card, see the bills). */
+export async function portal(context: RouteContext): Promise<Response> {
+  const { env } = context;
+  if (!paddleReady(env)) throw notConfigured();
+  const user = signedIn(context);
+  const current = await selectBilling(env.DB, user.id);
+  if (!current?.provider_customer_id) throw new HttpError(404, 'no_subscription', 'There is no subscription to manage yet: pick a plan on the pricing page.');
+  const body: BillingRedirect = { url: await portalUrl(env, current.provider_customer_id) };
+  return json(body);
 }
+
+const SUBSCRIPTION_EVENT = /^subscription\.(created|activated|updated|canceled|past_due|paused|resumed|trialing)$/;
 
 /**
- * POST /api/billing/webhook: the provider's events. Outside the session check and the
- * same-origin check (router.ts): the provider is neither signed in nor on this origin. Its
- * signature, checked with WebCrypto, will be the only thing it is trusted by.
+ * POST /api/billing/webhook: Paddle's events. Outside the session check and the same-origin check
+ * (router.ts): Paddle is neither signed in nor on this origin, and its signature is the only thing
+ * it is trusted by. A subscription's event writes the account's subscription as Paddle says it is,
+ * once (billing_events) and in order (an event older than the row's last change is skipped), with
+ * a change_log line in the same batch. Anything that cannot be applied (no account, a price no
+ * plan has) is logged and answered 200, so Paddle stops retrying what retrying cannot fix.
  */
-export async function webhook(_: RouteContext): Promise<Response> {
-  throw notConfigured();
+export async function webhook({ env, request, now }: RouteContext): Promise<Response> {
+  if (!paddleReady(env)) throw notConfigured();
+  const raw = await request.text();
+  if (!(await signatureValid(env.PADDLE_WEBHOOK_SECRET!, request.headers.get('Paddle-Signature'), raw, now))) {
+    throw new HttpError(400, 'invalid_signature', 'The signature does not match.');
+  }
+  const event = JSON.parse(raw) as PaddleEvent;
+  const nowIso = now.toISOString();
+  if (await billingEventSeen(env.DB, event.event_id)) return json({ ok: true });
+  if (!SUBSCRIPTION_EVENT.test(event.event_type)) {
+    await recordBillingEvent(env.DB, event.event_id, event.event_type, nowIso).run();
+    return json({ ok: true });
+  }
+  const sub = event.data as PaddleSubscription;
+  const fromData = Number(sub.custom_data?.account_id);
+  const userId = Number.isInteger(fromData) && fromData > 0 ? fromData : await selectUserByProviderSubscription(env.DB, sub.id);
+  const priceId = sub.items[0]?.price.id;
+  const plan = priceId ? await selectPlanByPaddlePrice(env.DB, priceId) : null;
+  const current = userId ? await selectBilling(env.DB, userId) : null;
+  const skip = (reason: string) => {
+    log('warn', 'paddle event not applied', { reason, eventId: event.event_id, type: event.event_type, subscription: sub.id });
+    return recordBillingEvent(env.DB, event.event_id, event.event_type, nowIso).run().then(() => json({ ok: true }));
+  };
+  if (!userId || !current) return skip('no account');
+  if (!plan) return skip('no plan has this price');
+  // Out of order: a newer event for this subscription has already been applied.
+  if (current.source === 'paddle' && current.provider_subscription_id === sub.id && current.updated_at > event.occurred_at) return skip('older than the last change');
+  const next = { planId: plan.id, ...standing(sub, event.occurred_at), customerId: sub.customer_id, subscriptionId: sub.id };
+  try {
+    await env.DB.batch([
+      recordBillingEvent(env.DB, event.event_id, event.event_type, nowIso),
+      setProviderSubscription(env.DB, userId, next, event.occurred_at),
+      logChange(env.DB, {
+        at: nowIso,
+        actorId: null,
+        subject: 'subscription',
+        userId,
+        planId: plan.id,
+        action: `paddle ${event.event_type.slice('subscription.'.length).replace('_', ' ')}`,
+        before: { planId: current.plan_id, status: current.status, endsAt: current.ends_at, source: current.source },
+        after: { planId: plan.id, plan: plan.name, status: next.status, endsAt: next.endsAt, source: 'paddle' },
+      }),
+    ]);
+  } catch (err) {
+    // The same event delivered twice at once: the other delivery's batch took the id first.
+    if (await billingEventSeen(env.DB, event.event_id)) return json({ ok: true });
+    throw err;
+  }
+  return json({ ok: true });
 }

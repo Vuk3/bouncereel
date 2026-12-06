@@ -1,4 +1,4 @@
-import { PLAN_TONES, type AdminPlan, type Day, type LogEntry, type PlanBody, type PlanPreview, type PlanTone, type Price, type PublicPlan, type Subscription, type SubscriptionStatus } from '../shared/api.ts';
+import { PLAN_TONES, type AdminPlan, type Day, type LogEntry, type PaddlePrices, type PlanBody, type PlanPreview, type PlanTone, type Price, type PublicPlan, type Subscription, type SubscriptionStatus } from '../shared/api.ts';
 import { EVERYTHING, readFeatures, type Features } from '../shared/features.ts';
 import type { AuthUser } from './auth/session.ts';
 
@@ -22,6 +22,8 @@ interface PlanRow {
   tone: string;
   badge: string | null;
   updated_at: string;
+  paddle_price_month: string | null;
+  paddle_price_year: string | null;
 }
 
 interface SubscriptionRow {
@@ -34,7 +36,7 @@ interface SubscriptionRow {
   updated_at: string;
 }
 
-const PLAN_COLUMNS = 'id, name, description, price_amount, price_currency, price_interval, price_year_amount, sort_order, visible, is_default, archived_at, features, tone, badge, updated_at';
+const PLAN_COLUMNS = 'id, name, description, price_amount, price_currency, price_interval, price_year_amount, sort_order, visible, is_default, archived_at, features, tone, badge, updated_at, paddle_price_month, paddle_price_year';
 
 /**
  * A subscription in force at ?1, over `subscriptions s`: active until its end date if it has one;
@@ -71,6 +73,7 @@ function toAdminPlan(row: PlanRow & { subscribers: number }): AdminPlan {
     archivedAt: row.archived_at,
     subscribers: row.subscribers,
     updatedAt: row.updated_at,
+    paddle: { month: row.paddle_price_month, year: row.paddle_price_year },
   };
 }
 
@@ -120,10 +123,10 @@ export async function defaultPlan(db: D1Database): Promise<{ id: number; name: s
 export async function insertPlan(db: D1Database, plan: PlanBody, now: string): Promise<number> {
   const id = await db
     .prepare(
-      `INSERT INTO plans (name, description, price_amount, price_currency, price_interval, price_year_amount, sort_order, visible, features, tone, badge, created_at, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?11, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM plans), ?6, ?7, ?9, ?10, ?8, ?8) RETURNING id`,
+      `INSERT INTO plans (name, description, price_amount, price_currency, price_interval, price_year_amount, sort_order, visible, features, tone, badge, created_at, updated_at, paddle_price_month, paddle_price_year)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?11, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM plans), ?6, ?7, ?9, ?10, ?8, ?8, ?12, ?13) RETURNING id`,
     )
-    .bind(plan.name, plan.description, plan.price?.amount ?? null, plan.price?.currency ?? null, plan.price?.interval ?? null, plan.visible ? 1 : 0, JSON.stringify(plan.features), now, plan.tone, plan.badge, plan.price?.yearly ?? null)
+    .bind(plan.name, plan.description, plan.price?.amount ?? null, plan.price?.currency ?? null, plan.price?.interval ?? null, plan.visible ? 1 : 0, JSON.stringify(plan.features), now, plan.tone, plan.badge, plan.price?.yearly ?? null, plan.paddle.month, plan.paddle.year)
     .first<number>('id');
   if (id === null) throw new Error('INSERT … RETURNING id returned no plan');
   return id;
@@ -133,10 +136,10 @@ export function updatePlan(db: D1Database, id: number, plan: PlanBody, now: stri
   return db
     .prepare(
       `UPDATE plans SET name = ?2, description = ?3, price_amount = ?4, price_currency = ?5, price_interval = ?6, visible = ?7, features = ?8, updated_at = ?9,
-              tone = ?10, badge = ?11, price_year_amount = ?12
+              tone = ?10, badge = ?11, price_year_amount = ?12, paddle_price_month = ?13, paddle_price_year = ?14
         WHERE id = ?1`,
     )
-    .bind(id, plan.name, plan.description, plan.price?.amount ?? null, plan.price?.currency ?? null, plan.price?.interval ?? null, plan.visible ? 1 : 0, JSON.stringify(plan.features), now, plan.tone, plan.badge, plan.price?.yearly ?? null);
+    .bind(id, plan.name, plan.description, plan.price?.amount ?? null, plan.price?.currency ?? null, plan.price?.interval ?? null, plan.visible ? 1 : 0, JSON.stringify(plan.features), now, plan.tone, plan.badge, plan.price?.yearly ?? null, plan.paddle.month, plan.paddle.year);
 }
 
 export function setPlanArchived(db: D1Database, id: number, archivedAt: string | null, now: string): D1PreparedStatement {
@@ -152,8 +155,8 @@ export function setPlanOrder(db: D1Database, ids: number[]): D1PreparedStatement
 }
 
 /** The plan as the log keeps it: everything an admin can edit. */
-export function planSnapshot(plan: PublicPlan & { visible?: boolean; archivedAt?: string | null }): Record<string, unknown> {
-  return { name: plan.name, description: plan.description, price: plan.price, visible: plan.visible, archivedAt: plan.archivedAt, tone: plan.tone, badge: plan.badge, features: plan.features };
+export function planSnapshot(plan: PublicPlan & { visible?: boolean; archivedAt?: string | null; paddle?: PaddlePrices }): Record<string, unknown> {
+  return { name: plan.name, description: plan.description, price: plan.price, visible: plan.visible, archivedAt: plan.archivedAt, tone: plan.tone, badge: plan.badge, features: plan.features, paddle: plan.paddle };
 }
 
 // ── Subscriptions ─────────────────────────────────────────────────────────
@@ -194,6 +197,68 @@ export function updateSubscription(
       `UPDATE subscriptions SET plan_id = ?2, status = ?3, ends_at = ?4, source = 'manual', updated_at = ?5, updated_by = ?6 WHERE user_id = ?1`,
     )
     .bind(userId, next.planId, next.status, next.endsAt, now, actorId);
+}
+
+// ── Paddle (docs/accounts-and-billing.md §11) ─────────────────────────────
+
+/** Where an account stands with Paddle: its subscription row's provider side. */
+export interface BillingRow {
+  plan_id: number;
+  status: SubscriptionStatus;
+  source: string;
+  ends_at: string | null;
+  provider_customer_id: string | null;
+  provider_subscription_id: string | null;
+  updated_at: string;
+}
+
+export async function selectBilling(db: D1Database, userId: number): Promise<BillingRow | null> {
+  return db
+    .prepare('SELECT plan_id, status, source, ends_at, provider_customer_id, provider_subscription_id, updated_at FROM subscriptions WHERE user_id = ?1')
+    .bind(userId)
+    .first<BillingRow>();
+}
+
+/** The account a Paddle subscription belongs to, by the subscription's id: for an event whose custom data is missing. */
+export async function selectUserByProviderSubscription(db: D1Database, subscriptionId: string): Promise<number | null> {
+  return db.prepare('SELECT user_id FROM subscriptions WHERE provider_subscription_id = ?1').bind(subscriptionId).first<number>('user_id');
+}
+
+/** The plan a Paddle price belongs to, by the month or by the year. */
+export async function selectPlanByPaddlePrice(db: D1Database, priceId: string): Promise<{ id: number; name: string } | null> {
+  return db
+    .prepare('SELECT id, name FROM plans WHERE paddle_price_month = ?1 OR paddle_price_year = ?1 ORDER BY archived_at IS NOT NULL LIMIT 1')
+    .bind(priceId)
+    .first<{ id: number; name: string }>();
+}
+
+export async function billingEventSeen(db: D1Database, eventId: string): Promise<boolean> {
+  return (await db.prepare('SELECT 1 AS seen FROM billing_events WHERE id = ?1').bind(eventId).first<number>('seen')) !== null;
+}
+
+/** A Paddle event applied: batched with the change it makes, so a retry finds it and changes nothing. */
+export function recordBillingEvent(db: D1Database, eventId: string, type: string, now: string): D1PreparedStatement {
+  return db.prepare('INSERT INTO billing_events (id, type, received_at) VALUES (?1, ?2, ?3)').bind(eventId, type, now);
+}
+
+/**
+ * The subscription as Paddle says it is, at the moment its event happened (`at`, which later
+ * events compare against: Paddle may deliver them out of order). The provider owns it now
+ * (`source` 'paddle'); an admin's change sets it back to 'manual' (updateSubscription).
+ */
+export function setProviderSubscription(
+  db: D1Database,
+  userId: number,
+  next: { planId: number; status: SubscriptionStatus; endsAt: string | null; customerId: string; subscriptionId: string },
+  at: string,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE subscriptions SET plan_id = ?2, status = ?3, ends_at = ?4, source = 'paddle', provider_customer_id = ?5, provider_subscription_id = ?6,
+              updated_at = ?7, updated_by = NULL
+        WHERE user_id = ?1`,
+    )
+    .bind(userId, next.planId, next.status, next.endsAt, next.customerId, next.subscriptionId, at);
 }
 
 export interface Entitlements {

@@ -693,6 +693,17 @@ function planForm(plan: AdminPlan | null): { form: HTMLFormElement; read: () => 
     el(
       'fieldset',
       'form-section',
+      el('legend', '', 'Paddle'),
+      el(
+        'div',
+        'form-row',
+        field('Price id, by the month', input('paddleMonth', plan?.paddle.month ?? '', { placeholder: 'pri_…', spellcheck: false }), 'From Paddle → Catalog → the product → its monthly price'),
+        field('Price id, by the year', input('paddleYear', plan?.paddle.year ?? '', { placeholder: 'pri_…', spellcheck: false }), 'Its yearly price; empty if it is not sold by the year'),
+      ),
+    ),
+    el(
+      'fieldset',
+      'form-section',
       el('legend', '', 'Limits'),
       el(
         'div',
@@ -747,6 +758,7 @@ function planForm(plan: AdminPlan | null): { form: HTMLFormElement; read: () => 
       visible: data.has('visible'),
       tone: text('tone') as PlanTone,
       badge: text('badge') || null,
+      paddle: { month: text('paddleMonth') || null, year: text('paddleYear') || null },
       features: {
         sounds: SOUNDS.filter((s) => data.has(`sound-${s}`)),
         narrator: data.has('narrator'),

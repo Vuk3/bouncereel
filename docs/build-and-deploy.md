@@ -80,6 +80,7 @@ npm run admin -- you@example.com     # a local superadmin: open the printed link
 | `RESEND_API_KEY` | secret | no mail is sent; the forgot form answers 503 in production; sign-up still works, the confirmation waits for the banner's button |
 | `GOOGLE_CLIENT_ID` | var, Google sign-in's public client id | Google sign-in cannot start (it is only used while `GOOGLE_LOGIN` is on) |
 | `GOOGLE_CLIENT_SECRET` | secret | Google sign-in answers that it is unavailable (only asked for while `GOOGLE_LOGIN` is on) |
+| `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET` | secrets | billing stays off (with `PADDLE_ENVIRONMENT` and `PADDLE_CHECKOUT_URL` in `vars`, all four needed; [accounts-and-billing §11](./accounts-and-billing.md#11-payments-paddle)) |
 | `DB` | D1 binding | nothing works |
 | `FILES` | R2 binding, the bucket `bouncereel` (profile pictures under `avatars/`) | the deploy fails while the bucket does not exist; locally Wrangler keeps its own |
 | `ASSETS` | assets binding | the pages behind the sign-in cannot be served |
@@ -245,3 +246,4 @@ Workers Free plan:
 - 2026-11-07 - the site on `bouncereel.com`: `SITE_URL` and its custom domain, `bouncereel.vukcvetkovic.com` taken off the Worker (it was never used), `www` to the apex, mail from `hello@bouncereel.com` (Resend before the deploy, Email Routing for replies), the public pages indexed, the steps for a later change of address.
 - 2026-11-07 - the R2 bucket `bouncereel` (`FILES`, profile pictures) made before the deploy; `GOOGLE_CLIENT_ID` and the secret `GOOGLE_CLIENT_SECRET` for Google sign-in, unused while it is off.
 - 2026-11-24 - .npmrc skips onnxruntime-node's CUDA download: its 404 failed Workers Builds' `npm clean-install`, so release 1.2.8 never deployed.
+- 2026-12-06 - Paddle's settings: `PADDLE_ENVIRONMENT` and `PADDLE_CHECKOUT_URL` in `vars`, the secrets `PADDLE_API_KEY` and `PADDLE_WEBHOOK_SECRET`; billing off until all four are set.

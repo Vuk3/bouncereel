@@ -3,8 +3,7 @@
 Who can sign in and how, what each account may do, and how that changes: accounts and
 their roles, sessions and cookies, passwords and the one-time links in mails, throttling,
 the session check in front of the API and the pages, plans and their features,
-subscriptions, the change log, the admin area, and the payment skeleton waiting for a
-provider.
+subscriptions, the change log, the admin area, and payments through Paddle.
 
 | I need to change... | Touch |
 | --- | --- |
@@ -27,7 +26,7 @@ provider.
 | the contact address | `CONTACT_EMAIL` in [shared/site.ts](../shared/site.ts) |
 | making a superadmin | [scripts/admin.mjs](../scripts/admin.mjs) |
 | a superadmin's plan preview: the frame, the tab and its menu, what it changes | [§9](#previewing-a-plan); [src/ui/preview.ts](../src/ui/preview.ts), [src/ui/preview.css](../src/ui/preview.css); `entitlements` in [worker/plans.ts](../worker/plans.ts), `previewCookie` in [worker/auth/session.ts](../worker/auth/session.ts) |
-| payments | [worker/routes/billing.ts](../worker/routes/billing.ts), [section 11](#11-payments-where-a-provider-plugs-in) |
+| payments | [worker/paddle.ts](../worker/paddle.ts), [worker/routes/billing.ts](../worker/routes/billing.ts), [section 11](#11-payments-paddle) |
 | the sign-in pages | [docs/website.md](./website.md) |
 
 ## 1. Accounts and roles
@@ -559,7 +558,7 @@ The video routes (signed in, each account its own) are in
 | GET | `/api/auth/google` | public | `?next=`: to Google's sign-in, with the flow's cookie; 404 while `GOOGLE_LOGIN` is off |
 | GET | `/api/auth/google/callback` | public | Google's return: signs in and redirects to `next` or `/app`, or to `/login?google=<what>`; 404 while off |
 | GET | `/api/plans` | public | the visible plans that are not archived, and `billing` |
-| POST | `/api/billing/webhook` | public, any origin | 501 until a provider is connected |
+| POST | `/api/billing/webhook` | public, any origin | Paddle's events, signed (section 11); 501 while billing is off |
 | GET | `/api/account` | signed in | the account, its plan in force, subscription, features, library count and limit, the day (`day`: used, limit, `endsAt`), `billing`, and `preview` (the plan a superadmin previews, or null; then `plan`, `features`, `library` and `day` are that plan's) |
 | POST | `/api/account/day` | signed in | takes one of today's videos as a recording starts → `{ day }`; 403 `day_used` |
 | DELETE | `/api/account` | signed in | `{ password }`, or `{ confirm: address }` for an account with no password: the account, everything it made and its picture; 409 `last_superadmin` |
@@ -570,7 +569,7 @@ The video routes (signed in, each account its own) are in
 | PUT | `/api/account/avatar` | signed in | the picture's bytes (WebP, JPEG or PNG, 200 KB at most) → `{ avatarUrl }`; 413 `avatar_too_large`, 415 `invalid_avatar` |
 | DELETE | `/api/account/avatar` | signed in | removes the picture → `{ avatarUrl: null }` |
 | GET | `/api/avatars/:account/:name` | signed in | a picture, to its account or a superadmin; else 404 |
-| POST | `/api/billing/checkout`, `/api/billing/portal` | signed in | 501 `billing_not_configured` |
+| POST | `/api/billing/checkout` `{ planId, period }`, `/api/billing/portal` | signed in | `{ url }` of Paddle's checkout or portal (section 11); 501 `billing_not_configured` while billing is off |
 | GET | `/api/admin/overview` | superadmin | the overview's numbers |
 | GET | `/api/admin/users?q=&plan=&status=&sort=&dir=&page=` | superadmin | one page of accounts and the total |
 | GET | `/api/admin/users/:id` | superadmin | the account, subscription, history, videos |
@@ -601,50 +600,65 @@ The video routes (signed in, each account its own) are in
 | 501 | `billing_not_configured` |
 | 503 | `mail_unavailable` |
 
-## 11. Payments: where a provider plugs in
+## 11. Payments: Paddle
 
-There is **no payment provider yet**; the skeleton is in place so adding one touches known
-places ([worker/routes/billing.ts](../worker/routes/billing.ts)):
+**Paddle** is the payment provider and the merchant of record: it sells the plans in its own name,
+charges the card, collects and pays the tax of every buyer's country, sends the buyer the receipt,
+and pays the owner out ([worker/paddle.ts](../worker/paddle.ts),
+[worker/routes/billing.ts](../worker/routes/billing.ts)). Stripe does not take sellers from
+Serbia; Paddle does.
 
-- `POST /api/billing/checkout`, `POST /api/billing/portal` and `POST /api/billing/webhook`
-  exist and answer **501 `billing_not_configured`**. The webhook is outside the session check
-  and the same-origin check (section 5).
-- `BILLING = false` goes out with `GET /api/plans` and `GET /api/account` as `billing`; while
-  it is false every upgrade button reads **"Upgrades open soon"** and stays disabled (the
-  pricing page, the account page). The admin's manual changes are the only way a plan changes.
-- The schema already has `subscriptions.source`, `provider_customer_id` and
-  `provider_subscription_id`, and `status` has no CHECK, so a provider's statuses fit.
+**Four settings, and billing is off until all four are set** (`paddleReady`, fail closed):
 
-`TODO(owner)`: choose a provider, then:
+| Setting | Where | What |
+| --- | --- | --- |
+| `PADDLE_ENVIRONMENT` | wrangler.jsonc `vars` ("live"); `.env` locally ("sandbox") | which Paddle: its test environment (test cards) or the real one |
+| `PADDLE_CHECKOUT_URL` | wrangler.jsonc `vars`; `.env` locally | the hosted checkout made in Paddle's dashboard (Checkout → Hosted checkouts), its return address the account page |
+| `PADDLE_API_KEY` | a Worker secret (`npx wrangler secret put`); `.env` locally | a server API key, `pdl_live_apikey_…` or `pdl_sdbx_apikey_…` |
+| `PADDLE_WEBHOOK_SECRET` | a Worker secret; `.env` locally | the secret of the notification destination pointing at `https://bouncereel.com/api/billing/webhook` (`pdl_ntfset_…`) |
 
-1. **Checkout**: `POST /api/billing/checkout { planId }` creates the provider's checkout
-   session for the signed-in account (the account id in the session's metadata, the customer
-   id reused from `provider_customer_id` if there is one) and answers `{ url }`; the account
-   page and the pricing page `location.assign` it. Prices live with the provider; a plan row
-   then needs the provider's price id (a migration adding `plans.provider_price_id`).
-2. **Portal**: `POST /api/billing/portal` answers `{ url }` of the provider's page for the
-   account's customer, for cancelling and card changes.
-3. **Webhook signature, with WebCrypto**: read the raw body as text *before* parsing it; the
-   provider signs `timestamp + "." + body` with HMAC-SHA256 under the webhook secret (a Worker
-   secret, declared in [worker/env.d.ts](../worker/env.d.ts)). Import the secret with
-   `crypto.subtle.importKey('raw', …, { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'])`,
-   check with `crypto.subtle.verify` (constant time), and refuse a timestamp older than five
-   minutes. Anything that fails is a 400 and changes nothing.
-4. **Idempotent events**: the provider retries; keep its event ids in a table of their own
-   (`billing_events (id TEXT PRIMARY KEY, received_at, type)`) and
-   `INSERT … ON CONFLICT DO NOTHING` it in the **same batch** as the subscription update, so an
-   event applied twice changes nothing the second time. Answer 2xx once it is stored.
-5. **Applying an event**: map the provider's subscription to the account (customer id or
-   metadata), then write `plan_id`, `status`, `ends_at` (the period end when it cancels at the
-   end), `source` (the provider's name) and both ids, and a `change_log` line with
-   `actor_id` NULL.
-6. **An admin change and a webhook that disagree**: the subscription's `source` says who owns
-   it. While it is the provider's, the provider is the truth: its next event overwrites a hand
-   edit, so the admin area should say so and the admin should change it at the provider
-   (refund, cancel) instead. A manual change (a gift, a comp) sets `source` back to `manual`,
-   and events for that account's old provider subscription are then logged and ignored unless
-   they start a new one. Decide this rule with the provider's semantics in front of you; until
-   then every subscription is `manual`.
+`billing` in `GET /api/plans` and `GET /api/account` is `paddleReady`; while it is false every
+upgrade button reads "Upgrades open soon". **Each plan's prices at Paddle** (`pri_…`, by the month
+and by the year: `plans.paddle_price_month`, `paddle_price_year`, migration 0015) are entered in the
+admin area's plan editor (Paddle → Price id); a plan without the one asked for cannot be bought.
+The prices themselves live at Paddle and must match the plan's on the site.
+
+- **Checkout** (`POST /api/billing/checkout { planId, period }`, signed in): the plan must be
+  visible, not archived, not the default, and have the price id for that period; an account
+  already paying through Paddle (source `paddle`, in force) gets 409 `subscription_exists` and
+  changes or cancels in the portal, so one account is never charged twice. The account's Paddle
+  customer is reused, else found by its address, else made; a transaction is made for the price
+  with `custom_data.account_id`, and the answer is the hosted checkout with `?transaction_id=…`.
+  The pricing page's "Choose <plan>" posts it (a visitor not signed in signs in first and comes
+  back to the plans) and goes there. **Paddle's own page, never ours**: the site's cross-origin
+  isolation (public/_headers, needed by the narrator) would block Paddle's checkout in a frame.
+- **Portal** (`POST /api/billing/portal`): a session of Paddle's customer portal (cancel, the card,
+  the bills) for the account's customer; the account page's "Manage billing" opens it once the
+  subscription is Paddle's ("Upgrade" goes to the plans otherwise).
+- **Webhook** (`POST /api/billing/webhook`, public, outside the session and origin checks):
+  `Paddle-Signature` is `ts=…;h1=…`, an HMAC-SHA256 of `ts + ":" + raw body` under the
+  webhook secret, checked with WebCrypto (`crypto.subtle.verify`, constant time; any of several
+  `h1` while a secret rotates); a timestamp more than five minutes off is refused (400). The
+  event's id goes into `billing_events` in the same batch as the change it makes, so a retry
+  changes nothing. Of the events, `subscription.created`, `activated`, `updated`, `canceled`,
+  `past_due`, `paused`, `resumed` and `trialing` are applied: the account from
+  `custom_data.account_id` (or the subscription id it already has), the plan from the first
+  item's price id, and the standing (`standing` in paddle.ts): active, trialing and past due keep
+  the plan; cancelling at the period's end keeps it until then (`canceled` with `ends_at`);
+  canceled or paused, it ends at once. The row becomes `source` `paddle` with Paddle's customer
+  and subscription ids, `updated_at` the event's own time, and an event older than that is
+  skipped (Paddle may deliver out of order); a `change_log` line ("paddle created", "paddle
+  updated"…) goes with it, `actor_id` NULL. What cannot be applied (no such account, a price no
+  plan has) is logged and answered 200: retrying would not fix it.
+- **An admin change and Paddle's**: a subscription whose source is `paddle` is Paddle's, and its
+  next event overwrites a hand edit; refunds and cancellations of a paying account are made in
+  Paddle's dashboard. An admin change sets the source back to `manual`.
+
+**To go live**: in Paddle's sandbox first (a sandbox account, its keys in `.env`, a test card),
+then the live account once Paddle has verified the seller and approved the site; the live key
+and webhook secret as Worker secrets and the two vars in wrangler.jsonc, then a deploy (all
+with the owner, never without). The terms of use name Paddle as the seller before payments open
+(`TODO(owner)` in terms.html, section 6).
 
 ## Changelog
 
@@ -671,3 +685,4 @@ places ([worker/routes/billing.ts](../worker/routes/billing.ts)):
 - 2026-12-06 - /reset and /verify opened without a token say the link is invalid without asking the API (they logged two failed requests); the sign-in pages in the redesign's look (docs/website.md §3).
 - 2026-12-06 - the console in the redesign's design system (§9): the side nav on the page's paper, the plan tiles as the pricing cards (bold in ink, the rest alike), ticks readable at night, numbers on their own in the wide face.
 - 2026-12-06 - the console's colour pass: the side nav on the night, the page on a whisper of violet, the figures under the games' colours.
+- 2026-12-06 - Paddle as the payment provider (§11): checkout on its hosted page, its customer portal, the signed webhook writing the subscription (`source` paddle, out-of-order and repeated events handled), each plan's Paddle price ids in the admin area (0015_paddle.sql), billing on once its four settings are; the account page's Upgrade goes to the plans.

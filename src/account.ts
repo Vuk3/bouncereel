@@ -76,15 +76,18 @@ function renderPlan(a: AccountResponse): void {
   box.replaceChildren(name, ...lines.map((line) => el('p', 'card-text', line)), ...(meters.childElementCount ? [meters] : []), features);
   box.removeAttribute('aria-busy');
 
-  // Billing: until a payment provider is connected (billing false), the button waits.
+  // Billing: until Paddle is connected (billing false), the button waits. Paying through Paddle,
+  // it opens Paddle's page for the subscription (cancel, the card, the bills); otherwise it goes to
+  // the plans, where one is chosen.
   const billing = $<HTMLButtonElement>('#billing');
   if (a.billing && !superadmin && !a.preview) {
+    const paying = sub?.source === 'paddle';
     billing.disabled = false;
-    billing.textContent = sub?.source === 'manual' || !sub ? 'Upgrade' : 'Manage billing';
+    billing.textContent = paying ? 'Manage billing' : 'Upgrade';
     billing.addEventListener('click', async () => {
+      if (!paying) return location.assign('/pricing');
       try {
-        const path = billing.textContent === 'Upgrade' ? '/api/billing/checkout' : '/api/billing/portal';
-        const { url } = await api<{ url: string }>('POST', path, {});
+        const { url } = await api<{ url: string }>('POST', '/api/billing/portal', {});
         location.assign(url);
       } catch (err) {
         flash(errorText(err));

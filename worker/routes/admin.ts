@@ -275,7 +275,21 @@ function planBody(body: Record<string, unknown>): PlanBody {
   if (badge.length > 24) throw invalid('badge', 'The badge is 24 characters at most: a word or two.');
   const problem = featuresProblem(body.features);
   if (problem) throw invalid('features', `features: ${problem}.`);
-  return { name, description, price: priceValue(body.price), visible: body.visible, tone, badge: badge || null, features: readFeatures(body.features) };
+  return { name, description, price: priceValue(body.price), visible: body.visible, tone, badge: badge || null, features: readFeatures(body.features), paddle: paddleValue(body.paddle) };
+}
+
+/** A Paddle price id as Paddle writes it (pri_ and 26 letters and digits), or none. */
+const PADDLE_PRICE = /^pri_[a-z0-9]{26}$/;
+
+function paddleValue(value: unknown): PlanBody['paddle'] {
+  const p = (value ?? {}) as Record<string, unknown>;
+  const one = (key: 'month' | 'year'): string | null => {
+    const id = typeof p[key] === 'string' ? (p[key] as string).trim() : '';
+    if (!id) return null;
+    if (!PADDLE_PRICE.test(id)) throw invalid('paddle', `paddle.${key} must be a Paddle price id (pri_ and 26 letters and digits), or empty.`);
+    return id;
+  };
+  return { month: one('month'), year: one('year') };
 }
 
 /** POST /api/admin/plans: a new plan, last in the order. */

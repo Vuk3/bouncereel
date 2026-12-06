@@ -453,6 +453,14 @@ export interface AdminPlan extends PublicPlan {
   archivedAt: string | null;
   subscribers: number;
   updatedAt: string;
+  /** The plan's prices at Paddle (pri_…), by the month and by the year; null until entered. */
+  paddle: PaddlePrices;
+}
+
+/** A plan's prices at Paddle, the payment provider (docs/accounts-and-billing.md §11). */
+export interface PaddlePrices {
+  month: string | null;
+  year: string | null;
 }
 
 export interface AdminPlansResponse {
@@ -468,6 +476,18 @@ export interface PlanBody {
   tone: PlanTone;
   badge: string | null;
   features: Features;
+  paddle: PaddlePrices;
+}
+
+/** POST /api/billing/checkout: the plan and how it is paid. */
+export interface CheckoutBody {
+  planId: number;
+  period: PriceInterval;
+}
+
+/** POST /api/billing/checkout, POST /api/billing/portal: where to send the browser (Paddle's own page). */
+export interface BillingRedirect {
+  url: string;
 }
 
 /** Mail a link was sent by: `off` is no RESEND_API_KEY (the link is in the log, local dev only). */

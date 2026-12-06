@@ -38,7 +38,14 @@
 		// Google sign-in's client (Google Cloud → Google Auth Platform → Clients): public, it is in
 		// the address of every sign-in. Its secret is the Worker secret GOOGLE_CLIENT_SECRET. Unused
 		// while GOOGLE_LOGIN is off (shared/site.ts).
-		"GOOGLE_CLIENT_ID": "767570534477-ggp33jo83sgjco9555r3q9mgsnak76fu.apps.googleusercontent.com"
+		"GOOGLE_CLIENT_ID": "767570534477-ggp33jo83sgjco9555r3q9mgsnak76fu.apps.googleusercontent.com",
+		// Paddle, the payment provider (worker/paddle.ts): which of its environments the Worker talks
+		// to ("sandbox" for its test environment, "live"), and the address of the hosted checkout made
+		// in its dashboard (Checkout → Hosted checkouts). Not secrets. Its API key and webhook secret
+		// are the Worker secrets PADDLE_API_KEY and PADDLE_WEBHOOK_SECRET; locally all four go in .env.
+		// Billing stays off until all four are set.
+		"PADDLE_ENVIRONMENT": "live",
+		"PADDLE_CHECKOUT_URL": ""
 	},
 
 	// Files that are not rows: profile pictures under avatars/ (worker/files.ts), and whatever comes
