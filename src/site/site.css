@@ -1638,8 +1638,14 @@ main {
   color: var(--muted);
 }
 .plan-save {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
   color: var(--ok);
-  font-weight: 700;
+  font-weight: 750;
 }
 .plan-billed {
   min-height: 1.45em;
@@ -3345,6 +3351,7 @@ main {
   color: var(--muted);
 }
 .plan-bold .plan-save {
+  background: rgb(134 239 172 / 0.16);
   color: #86efac;
 }
 .plan-bold .plan-badge {

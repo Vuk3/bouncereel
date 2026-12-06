@@ -423,10 +423,14 @@ kits drawn in colours, never crests or photos. Check a claim against [recording 
 **The plans** come from `GET /api/plans` ([src/site/pricing.ts](../src/site/pricing.ts)), so the
 page always says what the studio and the server enforce. **By the year first**: over the cards, on
 /pricing and on the home page, a switch (`#plans-period`, the studio's segments) of Yearly, with
-what it saves at most ("Save up to 22%"), and Monthly, shown once a plan is sold by the year. By
-the year a card gives the year's price as a month, the month's struck through under it with what
-the year saves in money, and what is billed once a year ("$7 / month", "~~$9~~ Save $24", "$84
-billed once a year"; `priceLines`, `yearSaving`); by the month, the month's price and what the
+what it gives in whole months when every yearly plan gives at least one ("2 months free"; else "Save
+up to 22%"), and Monthly, shown once a plan is sold by the year. By the year a card gives the year's
+price as a month, the month's struck through under it with what the year gives in months, as a
+green pill, and what is billed once a year with the dollars saved ("$7 / month", "~~$9~~ 2 months
+free", "$84 billed once a year, $24 less"; `priceLines`, `freeMonths`, `yearSaving`). The months
+are the saving over the monthly price **rounded down**, so the claim is never more than true
+(Rookie saves 2.4 months, Pro 2.7, Champion 2.5: "2 months free" on all three); a plan saving
+less than a month says "Save $x" instead; by the month, the month's price and what the
 year would make it ("$9 / month", "or $7 a month, billed yearly"); the free plan "$0" and "Free,
 no card needed". **A card shows everything its plan has and has not**, the same parts in the same
 places on every card, so the cards compare at a glance. **Compare the plans** (on /pricing, `#compare`, `compareTable`) is every plan
@@ -665,3 +669,4 @@ used for.
 - 2026-12-06 - `/checkout`, the page Paddle's checkout opens over (noindex, without cross-origin isolation).
 - 2026-12-06 - the pricing cards ring the signed-in account's plan, "Your plan" on its corner (before Recommended), with Manage billing when Paddle charges it and Open studio on the free plan.
 - 2026-12-06 - an account Paddle charges sees Switch to <plan> on the other paid cards, with Paddle's price for the move in a dialog before it happens.
+- 2026-12-06 - the yearly saving said as free months ("2 months free", rounded down) on the cards, as a green pill, and on the period switch; the billed line keeps the dollars saved.

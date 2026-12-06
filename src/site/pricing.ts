@@ -84,16 +84,30 @@ export function yearSaving(price: Price): number {
 }
 
 /**
+ * The year's saving as whole months of the monthly price, rounded down so the claim is never more
+ * than true: $84 a year against $9 a month saves $24, two months and a bit, so "2 months free".
+ * 0 when it saves less than a month.
+ */
+export function freeMonths(price: Price): number {
+  return price.yearly === null || price.amount === 0 || price.interval !== 'month' ? 0 : Math.floor((price.amount * 12 - price.yearly) / price.amount);
+}
+
+/**
  * A plan's price as its card says it. By the year: the month's price struck through beside the
- * year's as a month ("~~$9~~ $7 / month"), what is billed once a year, and what that saves ("Save
- * $24"). By the month: "$9 / month" and what the year would make it. "$0" for a free plan.
+ * year's as a month ("~~$9~~ $7 / month"), what the year gives in months ("2 months free", or "Save
+ * $24" when it is under a month), and what is billed once a year with the dollars saved. By the
+ * month: "$9 / month" and what the year would make it. "$0" for a free plan.
  */
 export function priceLines(price: Price, period: Period): { amount: string; per: string | null; was: string | null; note: string | null; save: string | null } {
   const money = (amount: number) => formatPrice({ ...price, amount });
   if (price.yearly !== null && price.interval === 'month') {
     const monthly = Math.round(price.yearly / 12);
     if (period === 'year') {
-      return { amount: money(monthly), per: '/ month', was: money(price.amount), note: `${money(price.yearly)} billed once a year`, save: `Save ${money(price.amount * 12 - price.yearly)}` };
+      const saved = money(price.amount * 12 - price.yearly);
+      const free = freeMonths(price);
+      return free > 0
+        ? { amount: money(monthly), per: '/ month', was: money(price.amount), note: `${money(price.yearly)} billed once a year, ${saved} less`, save: `${free} month${free === 1 ? '' : 's'} free` }
+        : { amount: money(monthly), per: '/ month', was: money(price.amount), note: `${money(price.yearly)} billed once a year`, save: `Save ${saved}` };
     }
     return { amount: money(price.amount), per: '/ month', was: null, note: `or ${money(monthly)} a month, billed yearly`, save: null };
   }
@@ -534,8 +548,11 @@ export async function renderPlans(): Promise<PlansResponse | null> {
     const best = Math.max(0, ...data.plans.map((p) => (p.price ? yearSaving(p.price) : 0)));
     if (switcher && best > 0) {
       switcher.hidden = false;
+      // In months when every plan sold by the year gives at least one ("2 months free"), else the best percent.
+      const yearly = data.plans.filter((p) => p.price?.yearly != null && p.price.interval === 'month');
+      const months = yearly.length ? Math.min(...yearly.map((p) => freeMonths(p.price!))) : 0;
       const save = switcher.querySelector<HTMLElement>('.plans-save');
-      if (save) save.textContent = `Save up to ${best}%`;
+      if (save) save.textContent = months > 0 ? `${months} month${months === 1 ? '' : 's'} free` : `Save up to ${best}%`;
       for (const input of switcher.querySelectorAll<HTMLInputElement>('input[name="plans-period"]')) {
         input.addEventListener('change', () => {
           draw(input.value as Period);
