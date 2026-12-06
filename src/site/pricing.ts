@@ -1,7 +1,8 @@
-import type { AccountResponse, BillingRedirect, PlanTone, PlansResponse, Price, PublicPlan, SwitchPreview } from '../../shared/api.ts';
+import type { BillingRedirect, PlanTone, PlansResponse, Price, PublicPlan, SwitchPreview } from '../../shared/api.ts';
 import { GAME_LABELS, GAMES, LOOK_LABELS, LOOKS, gameAllowed, gamePlans, soundAllowed, type Features, type Game } from '../../shared/features.ts';
 import { SIGNUPS_OPEN } from '../../shared/site.ts';
 import { api } from '../api.ts';
+import { memberAccount } from '../session.ts';
 import { superadminView } from '../ui/preview.ts';
 
 // The plans, read from GET /api/plans: on the home page's pricing section and on /pricing.
@@ -550,11 +551,8 @@ export async function renderPlans(): Promise<PlansResponse | null> {
   const list = document.querySelector<HTMLElement>('#plans');
   if (!list) return null;
   try {
-    const member = document.documentElement.hasAttribute('data-member');
-    const [data, account] = await Promise.all([
-      api<PlansResponse>('GET', '/api/plans'),
-      member ? api<AccountResponse>('GET', '/api/account').catch(() => null) : Promise.resolve(null),
-    ]);
+    // The account is the header's menu's too: asked once for both (memberAccount).
+    const [data, account] = await Promise.all([api<PlansResponse>('GET', '/api/plans'), memberAccount()]);
     // A superadmin has every feature whatever its plan, so no card is its own; previewing a plan, that plan's is.
     const current = account && !superadminView(account) ? account.plan.id : null;
     const paying = Boolean(account && account.subscription?.source === 'paddle' && account.subscription.planId === current);

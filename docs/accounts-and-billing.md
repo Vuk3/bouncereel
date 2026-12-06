@@ -184,8 +184,10 @@ Ported from Hoops ([worker/auth/session.ts](../worker/auth/session.ts)):
   database holds no usable session. Expired rows are purged whenever someone signs in.
 - Beside it, **`br_hint=1`**, a plain cookie with nothing in it, readable by the pages: the
   head of every public page reads it before first paint and swaps "Sign in / Start free" for
-  "Open studio". Nothing on the server trusts it. A hint left by an ended session is cleared
-  the next time the Worker sees it on a page it guards.
+  "Open studio" and the account's picture, whose menu then asks for the account, once a page
+  ([website §2](./website.md#2-the-shared-parts)). Nothing on the server trusts it. A hint left
+  by an ended session is cleared the next time the Worker sees it on a page it guards, or by the
+  public page whose question about the account is answered 401.
 - **While signing in with Google**, a third: the flow's state, PKCE verifier and destination
   for 10 minutes (§1, "Google sign-in").
 - **While a superadmin previews a plan**, `br_preview=<plan id>.<tone>` ([§9](#previewing-a-plan)):
@@ -789,3 +791,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-06 - Google sign-in tying an account whose address was never confirmed removes its password and ends its sessions (someone who signed up with another person's address kept a way in after the owner arrived with Google), at Vuk's word.
 - 2026-12-06 - per-account limits on the calls that reach Paddle (checkout 10, a switch's price and the switch 30, the portal 20, an hour) and on new profile pictures (20 an hour); every text body 256 KB at most (413 `body_too_large`); §4 lists the Google sign-in's limit too.
 - 2026-12-06 - the admin as a home-screen app of its own (public/admin.webmanifest, "BR admin", opening on /admin).
+- 2026-12-06 - the hint cookie also shows the account's picture and menu in the public header, which asks for the account once a page and clears a hint whose session has ended.

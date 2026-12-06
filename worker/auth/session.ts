@@ -9,8 +9,9 @@ import { deleteExpiredSessions, findSessionUser, insertSession, touchLogin, type
 // Origin check below keep other sites from acting with it.
 //
 // Next to it, `br_hint` is a plain cookie with no secret in it, readable by the pages: the
-// home page shows "Open studio" instead of "Sign in" from it without asking the Worker. It is
-// a hint only; nothing on the server ever trusts it.
+// public pages show "Open studio" and the account's picture instead of "Sign in" from it, and
+// only with it ask for the account (src/session.ts memberAccount). It is a hint only; nothing on
+// the server ever trusts it.
 //
 // `br_preview` is a superadmin's plan preview (PUT /api/admin/preview): the plan's id and its
 // card's tone, readable by the pages so the head draws the preview's frame before first paint.

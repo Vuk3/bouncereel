@@ -70,7 +70,7 @@ plugin in [vite.config.ts](../vite.config.ts), `sitePartials`, from
 | Placeholder | Becomes |
 | --- | --- |
 | `<!-- site:head /path -->` | charset, viewport, the canonical URL (`SITE_URL` + the path), Open Graph and Twitter tags built from the page's own `<title>` and `<meta name="description">`, the browser bar's colour (§3), the icons (§5), the sitemap link, the font preload, the boot script, the stylesheet. `<!-- site:head /path noindex -->` adds a robots `noindex` |
-| `<!-- site:header -->`, `<!-- site:footer -->` | the header (Pricing, Sign in, Start free / Open studio, the theme toggle) and the footer (the plans, the legal pages, the contact address) |
+| `<!-- site:header -->`, `<!-- site:footer -->` | the header (Pricing, Sign in, Start free / Open studio, the theme toggle, and signed in the account's round picture with its menu) and the footer (the plans, the legal pages, the contact address) |
 | `<!-- app:head -->`, `<!-- app:theme -->`, `<!-- admin:nav -->` | the same for the account page and the admin area, which use the studio's stylesheet |
 | `data-signups="open\|closed"`, `data-google="on\|off"` on an element | one of the two versions of a place that depends on a switch in shared/site.ts (`SIGNUPS_OPEN`, `GOOGLE_LOGIN`): the build keeps the side the switch names, without the attribute, and drops the other, again until nothing changes, so a pair inside a kept one is picked too (`pairs()`). Sign-ups: the header, the footer, the hero and the close, /login and /signup (its title, description, section and script); Google: the "Continue with Google" button on /login and the open side of /signup, and the privacy page's lines on Google and its cookie. A marked element must not contain an element of its own tag. What each side says: [accounts-and-billing](./accounts-and-billing.md#closing-sign-ups) |
 | `<!-- site:social -->`, `<!-- site:follow -->`, `%SAME_AS%` | BounceReel's accounts, from `SOCIAL` in [shared/site.ts](../shared/site.ts): the footer's row of round marks (each named "BounceReel on …" for a screen reader), the home page's three follow cards, and the JSON list of their addresses. Each opens in a new tab with `rel="me"`. The marks are the networks' logos from Simple Icons 16.36 (CC0), inline in the text's colour |
@@ -80,15 +80,28 @@ plugin in [vite.config.ts](../vite.config.ts), `sitePartials`, from
 (`bouncereel:theme`, shared with the studio, [src/ui/theme.ts](../src/ui/theme.ts)), and the
 signed-in hint (`br_hint`, [accounts-and-billing](./accounts-and-billing.md#2-sessions-and-cookies)),
 which sets `html[data-member]`: CSS then shows the elements marked `data-member` ("Open
-studio") instead of those marked `data-guest`. No request is made to know it, so a visitor from
-a link in a bio costs the Worker nothing. With the hint, a superadmin's plan preview
+studio", the account's picture) instead of those marked `data-guest`. No request is made to know
+it, so a visitor from a link in a bio costs the Worker nothing; only a page with the hint asks for
+the account, once (`memberAccount` in [src/session.ts](../src/session.ts)), for its menu and the
+plans' "Your plan". A hint whose session has ended (401) is cleared there, with the signed-in look,
+so the next page does not ask. With the hint, a superadmin's plan preview
 (`br_preview`, [accounts-and-billing](./accounts-and-billing.md#previewing-a-plan)) sets
 `html[data-preview]`, which draws the preview's frame ([src/ui/preview.css](../src/ui/preview.css),
 imported first by site.css as by the studio's sheet).
 
-Every public page loads [src/site/chrome.ts](../src/site/chrome.ts) (the theme toggle, and during
-a plan preview its tab, the one time a public page asks for the account), and its own script
-where it has one.
+Every public page loads [src/site/chrome.ts](../src/site/chrome.ts) (the theme toggle, the
+account's menu, and during a plan preview its tab), and its own script where it has one.
+
+**The account's menu** (`accountMenu` in chrome.ts): signed in, the header's right end is the
+account's round picture (its initials on a colour where it has none, `avatar` in
+[src/ui/avatar.ts](../src/ui/avatar.ts)) in a ring of the race's violet, an empty round until the
+account arrives so the header does not shift. A press opens a popover under it: who is signed in on
+the race's tint (the picture, the name, the address, and the plan on the race's deep violet, or
+"Superadmin" on the yellow, or the plan a superadmin previews), then Studio, Your videos, Account,
+Admin for a superadmin, and Sign out (`logout` in src/session.ts: this browser's settings for the
+account go, and the home page). Outside it or Escape closes it (the browser's popover). Without a
+popover (an old browser) the picture stays a link to the account page. On a phone the Studio button
+gives way to the picture: Studio is first in the menu.
 
 **Two home-screen apps.** Every public page's head names
 [public/site.webmanifest](../public/site.webmanifest) ("BounceReel", opening on the home page),
@@ -439,7 +452,8 @@ kits drawn in colours, never crests or photos. Check a claim against [recording 
 
 **The plans** come from `GET /api/plans` ([src/site/pricing.ts](../src/site/pricing.ts)), so the
 page always says what the studio and the server enforce. **By the year first**: over the cards, on
-/pricing and on the home page, a switch (`#plans-period`, the studio's segments) of Yearly, with
+/pricing and on the home page, a switch (`#plans-period`, the studio's segments, on the plans'
+tint a white track with the chosen side in the race's deep violet) of Yearly, with
 what it gives in whole months when every yearly plan gives at least one ("2 months free"; else "Save
 up to 22%"), and Monthly, shown once a plan is sold by the year. By the year a card gives the year's
 price as a month, the month's struck through under it with what the year gives in months, as a
@@ -721,3 +735,4 @@ used for.
 - 2026-12-06 - the legal pages reviewed against Serbian (ZET, ZZP 2026), EU, UK and US law: the terms' change, liability, courts, out-of-court and transfer clauses, Paddle's three companies and the Supplier Agreement; refunds' EU withdrawal and UK renewal; the privacy page's processors and transfers; the renewal note under the plan cards, two more plan questions, /signup's line.
 - 2026-12-06 - two home-screen apps: the site (public/site.webmanifest, from every public page, opening on the home page) and the admin (public/admin.webmanifest, "BR admin", opening on /admin), with a 192 px and a maskable icon drawn by scripts/stills.ts.
 - 2026-12-06 - the plans in colour, at the owner's asking ("everything white, nothing marked"): each card on its tone's ground (paper, the arena's tint, the race's deep violet, the night), the games it adds as chips in the games' colours, every new game first on the yellow; the compare table in equal columns with each head on its card's ground, the recommended column tinted all the way down, the games as icons and a yes as a green tick on a round.
+- 2026-12-06 - the account's menu in the public header: signed in, the account's round picture at its right opens who is signed in and on what plan, Studio, Your videos, Account, Admin and Sign out; the account asked once a page for the menu and the plans (`memberAccount`), a stale hint cleared; the plans' Yearly / Monthly switch with the chosen side in the deep violet.

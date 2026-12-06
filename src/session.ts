@@ -21,6 +21,27 @@ export async function loadAccount(): Promise<AccountResponse> {
   }
 }
 
+let member: Promise<AccountResponse | null> | null = null;
+
+/**
+ * On a public page: the signed-in account, asked once however many parts want it (the header's
+ * account menu, the plans' "Your plan", a preview's tab), and only where the head found the hint
+ * cookie, so a visitor who is not signed in costs the Worker nothing. A hint whose session has
+ * ended (401) is cleared, with the page's signed-in look, so the next page does not ask again.
+ */
+export function memberAccount(): Promise<AccountResponse | null> {
+  member ??= document.documentElement.hasAttribute('data-member')
+    ? api<AccountResponse>('GET', '/api/account').catch((err: unknown) => {
+        if (err instanceof ApiError && err.status === 401) {
+          document.cookie = `br_hint=; Max-Age=0; Path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+          delete document.documentElement.dataset.member;
+        }
+        return null;
+      })
+    : Promise.resolve(null);
+  return member;
+}
+
 /**
  * Saved settings that belong to one account and leave this browser with it: the studio's
  * config (and a plan preview's) and whether its first-visit hint was seen. The theme and the
