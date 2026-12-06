@@ -307,9 +307,11 @@ async function send(video: VideoSummary, choices: TikTokPostBody): Promise<void>
     }
     if (answer.state !== 'published') return;
     const note = 'Posted. It may take a few minutes to be visible on your profile.';
-    finish(current, answer.post, answer.linked ? note : `${note} Its link follows once TikTok has checked it.`);
-    // A public post's id comes once TikTok's moderation has passed it: asked a while longer for its link.
-    if (!answer.linked && choices.privacy === 'PUBLIC_TO_EVERYONE') void awaitLink(video, publishId, current.done);
+    // A public post's id comes once TikTok's moderation has passed it: asked a while longer for its
+    // link. Any other audience never gets a public id, so no link is promised for it.
+    const awaiting = !answer.linked && choices.privacy === 'PUBLIC_TO_EVERYONE';
+    finish(current, answer.post, awaiting ? `${note} Its link follows once TikTok has checked it.` : note);
+    if (awaiting) void awaitLink(video, publishId, current.done);
   } catch (err) {
     current.busy = false;
     if (session !== current) return;

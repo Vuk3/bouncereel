@@ -395,8 +395,8 @@ file of 64 MB or less whole, a larger one in 50 MB chunks, each read from the bu
 streamed on) with the choices, cover the first frame; the page asks `…/tiktok/check` every 5 s, and once
 TikTok has published it the post is stored and the window says it may take a few minutes to show. A
 public post's id, and so its link, comes only once TikTok's moderation passes it (usually within a
-minute): the window keeps asking a few minutes more and fills the link in; a private post never gets
-one. **Send to drafts** sends the file to the account's TikTok inbox instead (`video.upload`), to finish
+minute): the window says so, keeps asking a few minutes more and fills the link in; a post for any
+other audience never gets one, and is promised none. **Send to drafts** sends the file to the account's TikTok inbox instead (`video.upload`), to finish
 and post in the app; it is not a post until then, so nothing is ticked. The account is connected once
 from the window (**Connect TikTok**: TikTok's consent page, back to `/app/videos?tiktok=…`, which the
 page says in words) and can be disconnected there.
