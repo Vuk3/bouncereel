@@ -37,12 +37,12 @@ plan**: the sign-up mail carries a link (`/verify?token=…`), and until it is o
 studio, the Videos page and the account page show a banner asking for it, with a button that
 sends it again (three an hour).
 
-### Sign-ups closed
+### Closing sign-ups
 
-**Sign-ups are closed while the site is being finished**: `SIGNUPS_OPEN` is off in
-[shared/site.ts](../shared/site.ts). Nobody can make an account; everyone who has one signs in,
-resets a password and uses the studio and the admin area as before, and a superadmin is still
-made from the terminal (below).
+**Sign-ups are open**: `SIGNUPS_OPEN` is on in [shared/site.ts](../shared/site.ts). Turned off, nobody
+can make an account; everyone who has one signs in, resets a password and uses the studio and the
+admin area as before, and a superadmin is still made from the terminal (below). What each place
+says either way:
 
 | Where | Open | Closed |
 | --- | --- | --- |
@@ -58,27 +58,14 @@ Each place in the HTML is written twice, once marked `data-signups="open"` and o
 [vite.config.ts](../vite.config.ts), [website](./website.md#2-the-shared-parts)). A signed-in
 visitor sees the plan cards as they work. Dev and preview follow the flag too.
 
-**Opening sign-ups**, when the owner says so:
+**Switching**, when the owner says so: the flag in shared/site.ts; `npm run check`, then
+`npx vite build`, and in `dist/client` no `data-signups` left in any HTML file and the side wanted
+(open: `>Start free<` in index.html's header, hero, close and footer, and `id="form"` in
+signup.html; closed: `>Coming soon<` in index.html, login.html and signup.html); in the preview,
+open, sign up once with `delivered@resend.dev` (Resend's test address: the mail is accepted and goes
+nowhere) and delete that account on its own account page; a dated line in both changelogs; the owner
+releases, and `https://bouncereel.com/signup` shows what was chosen.
 
-1. `SIGNUPS_OPEN = true` in [shared/site.ts](../shared/site.ts), and its comment no longer
-   says the site is being finished.
-2. `npm run check`, then `npx vite build`. In `dist/client`: no `data-signups` left in any
-   HTML file, no `>Coming soon<` in index.html, login.html or signup.html, and `>Start free<`
-   back (index.html: the header, the hero, the close and the footer; signup.html with
-   `id="form"`).
-3. `npx vite preview --port 4199 --strictPort`: the header and the hero say "Start free",
-   `/signup` shows the form, the plan cards say "Start free" and "Upgrades open soon". Sign up
-   once with `delivered@resend.dev` (Resend's test address: the mail is accepted and goes
-   nowhere), then delete that account on its own account page (sign-up signs it in), stop the
-   preview and quit the browser.
-4. This subsection out (the first paragraph of §1 describes sign-up again), the 403 off the
-   API table (§10), the closed side of the table in
-   [website](./website.md#2-the-shared-parts) kept as how to close them again, and a dated
-   line in both changelogs.
-5. The owner commits and releases; after the deploy, `https://bouncereel.com/signup` shows the
-   form and `curl` of the API no longer answers `signups_closed`.
-
-Closing them again is the same with `false`: the closed sides are still in the HTML.
 
 ### Profile
 
@@ -707,9 +694,15 @@ The prices themselves live at Paddle and must match the plan's on the site.
   account page and in the admin area; `renewsAtPaddle` in plans.ts): its subscription is cancelled
   first (Manage billing, or Paddle's dashboard), so nobody is billed for an account that is gone.
   One set to end may be deleted; its later events find no account and are logged.
-- **A refund** is made in Paddle's dashboard, and the subscription it pays back is cancelled
-  there at once too (the refund policy says a refund ends the plan): Paddle does not cancel on a
-  refund by itself.
+- **A refund ends the plan it pays back, by itself**: Paddle does not cancel a subscription on a
+  refund, so the webhook does. On `adjustment.created` / `adjustment.updated`, a **full refund once
+  approved, or a chargeback** (`endsSubscription` in paddle.ts; a partial refund, a goodwill
+  gesture, leaves the plan) cancels the subscription at Paddle at once (`cancelNow`,
+  `POST /subscriptions/{id}/cancel`, `effective_from: immediately`), and Paddle's
+  subscription.canceled then ends the plan here. Paddle refusing (already canceled) is logged and
+  answered 200; Paddle not answering is a 502, so Paddle sends the event again. The notification
+  destination must have the **Adjustment** events (`adjustment.created`, `adjustment.updated`)
+  besides the Subscription ones.
 - **An admin change and Paddle's**: a subscription whose source is `paddle` is Paddle's, and its
   next event overwrites a hand edit; refunds and cancellations of a paying account are made in
   Paddle's dashboard. An admin change sets the source back to `manual`.
@@ -753,3 +746,5 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-06 - switching plans for a Paddle subscription: the pricing page's Switch to <plan>, Paddle's price in a dialog, the move at once (a bigger plan charges the rest of the period, a smaller one credits it), the account page waiting for it; the API key needs Subscriptions read and write.
 - 2026-12-06 - Paddle's credit on a customer kept on the subscription row (0016_paddle_credit.sql), refreshed by the webhook and a switch, said on the account page.
 - 2026-12-06 - an account Paddle still charges cannot be deleted until its subscription is cancelled (409 `subscription_renews`); a refund is paired with cancelling in Paddle's dashboard.
+- 2026-12-06 - sign-ups open (`SIGNUPS_OPEN` on); the subsection says how to close them again.
+- 2026-12-06 - a full refund or a chargeback ends the subscription it paid back: the webhook takes `adjustment.created` and `adjustment.updated` and cancels it at Paddle at once (`endsSubscription`, `cancelNow` in paddle.ts); the notification destination needs the Adjustment events.

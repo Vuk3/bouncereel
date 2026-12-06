@@ -140,6 +140,11 @@ export async function creditBalance(env: Env, customerId: string): Promise<{ amo
   return found ? { amount: Number(found.balance.available), currency: found.currency_code } : null;
 }
 
+/** A subscription ended now (a full refund or a chargeback paid it back): Paddle's subscription.canceled follows. */
+export async function cancelNow(env: Env, subscriptionId: string): Promise<void> {
+  await call<unknown>(env, 'POST', `/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, { effective_from: 'immediately' }, true);
+}
+
 /** Paddle's page where the customer cancels or changes the card; a session is temporary, never kept. */
 export async function portalUrl(env: Env, customerId: string): Promise<string> {
   const session = await call<{ urls: { general: { overview: string } } }>(env, 'POST', `/customers/${encodeURIComponent(customerId)}/portal-sessions`);
@@ -173,12 +178,31 @@ export async function signatureValid(secret: string, header: string | null, body
   return false;
 }
 
-/** The parts of a Paddle event and of its subscription that the Worker reads. */
+/** The parts of a Paddle event, its subscription and its adjustment (a refund, a chargeback) that the Worker reads. */
 export interface PaddleEvent {
   event_id: string;
   event_type: string;
   occurred_at: string;
   data: unknown;
+}
+
+export interface PaddleAdjustment {
+  id: string;
+  action: 'refund' | 'credit' | 'chargeback' | 'chargeback_reverse' | 'chargeback_warning' | 'credit_reverse' | string;
+  /** full or partial; a full refund pays the whole transaction back. */
+  type?: 'full' | 'partial';
+  status: 'pending_approval' | 'approved' | 'rejected' | 'reversed' | string;
+  subscription_id: string | null;
+}
+
+/**
+ * Whether an adjustment pays a subscription's charge back, so the plan it bought ends now: a
+ * full refund once approved (the refund policy says a refund ends the plan), or a chargeback (the
+ * bank took the money back). A partial refund (goodwill) leaves the plan as it is.
+ */
+export function endsSubscription(adjustment: PaddleAdjustment): boolean {
+  if (adjustment.status !== 'approved' || !adjustment.subscription_id) return false;
+  return adjustment.action === 'chargeback' || (adjustment.action === 'refund' && adjustment.type === 'full');
 }
 
 export interface PaddleSubscription {

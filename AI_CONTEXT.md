@@ -339,10 +339,9 @@ takes effect when it passes, with nothing scheduled.
   and the privacy page's lines on Google are dropped at build, and its routes answer 404. Turning
   it on: [accounts-and-billing](docs/accounts-and-billing.md#google-sign-in). Profiles (names and
   a picture in R2) are on.
-- **Sign-ups are closed** while the site is being finished (`SIGNUPS_OPEN` in shared/site.ts):
-  the Worker refuses them and every "Start free" reads "Coming soon". Opening them is one
-  line and the checks in
-  [accounts-and-billing](docs/accounts-and-billing.md#sign-ups-closed).
+- **Sign-ups are open** (`SIGNUPS_OPEN` in shared/site.ts). Closed, the Worker refuses them and
+  every "Start free" reads "Coming soon"; switching is one line and the checks in
+  [accounts-and-billing](docs/accounts-and-billing.md#closing-sign-ups).
 - **The watermark is drawn by the studio** from the plan's `watermark` feature: the server
   never sees the pixels, so it cannot check it, and the terms ask that it stays on.
 - **The logo is one drawing in three places**: [public/mark.svg](public/mark.svg),

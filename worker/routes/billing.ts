@@ -1,7 +1,7 @@
 import { PRICE_INTERVALS, type BillingRedirect, type PaddleClient, type PriceInterval, type SwitchPreview } from '../../shared/api.ts';
 import { HttpError, json, readJsonObject } from '../lib/http.ts';
 import { log } from '../lib/log.ts';
-import { applySwitch, checkoutUrl, creditBalance, customerFor, paddleClient, paddleReady, portalUrl, previewSwitch, signatureValid, standing, type PaddleEvent, type PaddleSubscription } from '../paddle.ts';
+import { applySwitch, cancelNow, checkoutUrl, creditBalance, customerFor, endsSubscription, paddleClient, paddleReady, portalUrl, previewSwitch, signatureValid, standing, type PaddleAdjustment, type PaddleEvent, type PaddleSubscription } from '../paddle.ts';
 import {
   billingEventSeen,
   logChange,
@@ -140,6 +140,7 @@ export async function portal(context: RouteContext): Promise<Response> {
 }
 
 const SUBSCRIPTION_EVENT = /^subscription\.(created|activated|updated|canceled|past_due|paused|resumed|trialing)$/;
+const ADJUSTMENT_EVENT = /^adjustment\.(created|updated)$/;
 
 /**
  * POST /api/billing/webhook: Paddle's events. Outside the session check and the same-origin check
@@ -158,6 +159,23 @@ export async function webhook({ env, request, now }: RouteContext): Promise<Resp
   const event = JSON.parse(raw) as PaddleEvent;
   const nowIso = now.toISOString();
   if (await billingEventSeen(env.DB, event.event_id)) return json({ ok: true });
+  // A full refund or a chargeback ends the subscription it paid back, at Paddle; Paddle's
+  // subscription.canceled then ends the plan here. Paddle refusing (already canceled) is logged and
+  // let be; Paddle not answering is a 502, and Paddle sends the event again.
+  if (ADJUSTMENT_EVENT.test(event.event_type)) {
+    const adjustment = event.data as PaddleAdjustment;
+    if (endsSubscription(adjustment)) {
+      try {
+        await cancelNow(env, adjustment.subscription_id!);
+        log('info', 'paddle subscription cancelled after a refund', { adjustment: adjustment.id, action: adjustment.action, subscription: adjustment.subscription_id });
+      } catch (err) {
+        if (!(err instanceof HttpError) || err.code !== 'billing_refused') throw err;
+        log('warn', 'paddle subscription not cancelled after a refund', { adjustment: adjustment.id, subscription: adjustment.subscription_id, reason: err.message });
+      }
+    }
+    await recordBillingEvent(env.DB, event.event_id, event.event_type, nowIso).run();
+    return json({ ok: true });
+  }
   if (!SUBSCRIPTION_EVENT.test(event.event_type)) {
     await recordBillingEvent(env.DB, event.event_id, event.event_type, nowIso).run();
     return json({ ok: true });

@@ -16,14 +16,13 @@ export const SITE_URL = 'https://bouncereel.com';
 export const INDEXED = true;
 
 /**
- * Whether anyone may create an account. Off while the site is being finished: the Worker refuses
- * POST /api/auth/signup (403 signups_closed), the build keeps the "Coming soon" side of every
- * `data-signups` pair in the HTML (vite.config.ts), and the pricing cards say "Coming soon" to a
- * guest (src/site/pricing.ts). Signing in, the studio, the admin area and the accounts there are
- * untouched. Opening is this line, then the checks and the deploy in
- * docs/accounts-and-billing.md §1 ("Sign-ups closed").
+ * Whether anyone may create an account. On: /signup takes new accounts and every "Start free" is
+ * there. Off, the Worker refuses POST /api/auth/signup (403 signups_closed), the build keeps the
+ * "Coming soon" side of every `data-signups` pair in the HTML (vite.config.ts), and the pricing
+ * cards say "Coming soon" to a guest (src/site/pricing.ts). Closing them again is this line and
+ * the checks in docs/accounts-and-billing.md §1.
  */
-export const SIGNUPS_OPEN = false;
+export const SIGNUPS_OPEN = true;
 
 /**
  * Whether "Continue with Google" is offered. Off, the build drops every `data-google="on"` element
