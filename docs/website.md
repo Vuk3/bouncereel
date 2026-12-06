@@ -225,7 +225,7 @@ In order, each thing said once, eight bands (13 phone screens at 390 px):
 1. **The hero**: the headline **"Game videos for Shorts, TikTok and Reels."**, a line (ball races,
    flag battles and football derbies, balanced to end on time; the MP4 ready when the game ends),
    the one primary button (Start free; while sign-ups are closed See how it works with a "Coming
-   soon" tag; signed in Open studio), "Free to start. Records in Chrome or Edge on a computer." with
+   soon" tag; signed in Open studio), "Free to start. Records in Chrome, Edge or Brave on a computer." with
    its Why, and **one large screen playing the games live**, no bezel, as tall as the window leaves
    on a laptop, with **the three games as channels** beside it (icon, name, what it plays, the one
    on air marked in its colour) and a dice for the one on air.
@@ -305,7 +305,7 @@ goal, each named in the lede. The
 numbers (Fibonacci, factorial…) are what a ball deals, not a word in the name of a game.
 
 ⚠️ **Which browsers record** stays where every visitor sees it before signing up: the hero's
-line, by its buttons, "Records in Chrome or Edge on a computer", whose Why opens the first
+line, by its buttons, "Records in Chrome, Edge or Brave on a computer", whose Why opens the first
 question (`#browsers`, `data-open` in home.ts): only those two write the MP4 the platforms take as
 it is ([recording and export](./recording-and-export.md#3-the-file)). The studio warns again in a
 browser that cannot write MP4.
@@ -623,8 +623,8 @@ and the sitemap out.
 
 English, short and concrete, written from what the visitor does. **Never invented**:
 no testimonials, user counts, ratings, press logos or results; a number on the site is one the
-code produces, or none. The browser claim is honest: the studio runs on a computer, in Chrome or
-Edge, which record the MP4 the apps take ([recording and export](./recording-and-export.md#3-the-file));
+code produces, or none. The browser claim is honest: the studio runs on a computer, in Chrome,
+Edge or Brave (both built on Chrome), which record the MP4 the apps take ([recording and export](./recording-and-export.md#3-the-file));
 Firefox records WebM, and Safari is not tested. No emoji in the copy.
 
 ## 9. The legal pages
@@ -736,3 +736,4 @@ used for.
 - 2026-12-06 - two home-screen apps: the site (public/site.webmanifest, from every public page, opening on the home page) and the admin (public/admin.webmanifest, "BR admin", opening on /admin), with a 192 px and a maskable icon drawn by scripts/stills.ts.
 - 2026-12-06 - the plans in colour, at the owner's asking ("everything white, nothing marked"): each card on its tone's ground (paper, the arena's tint, the race's deep violet, the night), the games it adds as chips in the games' colours, every new game first on the yellow; the compare table in equal columns with each head on its card's ground, the recommended column tinted all the way down, the games as icons and a yes as a green tick on a round.
 - 2026-12-06 - the account's menu in the public header: signed in, the account's round picture at its right opens who is signed in and on what plan, Studio, Your videos, Account, Admin and Sign out; the account asked once a page for the menu and the plans (`memberAccount`), a stale hint cleared; the plans' Yearly / Monthly switch with the chosen side in the deep violet.
+- 2026-12-06 - "Chrome, Edge or Brave" where the site says which browsers record the MP4: the hero's note, the browser question (all three built on Chrome) and the terms' section on the service.

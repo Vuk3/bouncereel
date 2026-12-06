@@ -311,12 +311,12 @@ export class App {
     }
     const type = pickType();
     $('#format').textContent = describeType(type);
-    // Only Chrome and Edge write the MP4 the apps take as it is (docs/recording-and-export.md): say so before a recording, not after.
+    // Only Chrome and the browsers built on it (Edge, Brave) write the MP4 the apps take as it is (docs/recording-and-export.md): say so before a recording, not after.
     if (!type?.startsWith('video/mp4')) {
       const warning = $('#format-warning');
       warning.textContent = type
-        ? 'This browser records WebM, not MP4: TikTok and Instagram want it converted first. Chrome or Edge on a computer record the MP4 they take as it is.'
-        : 'This browser cannot record video. Open the studio in Chrome or Edge on a computer.';
+        ? 'This browser records WebM, not MP4: TikTok and Instagram want it converted first. Chrome, Edge or Brave on a computer record the MP4 they take as it is.'
+        : 'This browser cannot record video. Open the studio in Chrome, Edge or Brave on a computer.';
       warning.hidden = false;
     }
     this.syncSafeZones();
@@ -685,7 +685,7 @@ export class App {
     }
     // Said before a video of the day is taken, not after.
     if (!pickType(this.cfg.sound.track !== 'silent')) {
-      this.flash('This browser cannot record video. Open the studio in Chrome or Edge on a computer.');
+      this.flash('This browser cannot record video. Open the studio in Chrome, Edge or Brave on a computer.');
       return;
     }
     const { count, limit } = this.account.library;

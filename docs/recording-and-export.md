@@ -109,7 +109,7 @@ toolbar shows which format this browser writes.
 
 | Browser | Writes | |
 | --- | --- | --- |
-| Chrome, Edge (a computer) | MP4, H.264 + AAC | what the platforms take as it is; the one tested |
+| Chrome, Edge, Brave (a computer) | MP4, H.264 + AAC | what the platforms take as it is; Chrome and Edge tested, Brave (built on Chrome, its recorder the same) the owner's everyday browser |
 | Firefox | WebM, VP9 + Opus | its `MediaRecorder` has no MP4 ([Mozilla bug 1631143](https://bugzilla.mozilla.org/show_bug.cgi?id=1631143)); TikTok and Instagram want it converted (§4) |
 | Safari | not tested | |
 
@@ -208,3 +208,4 @@ falls.
 - 2026-11-03 - the winner card ends 0.3 s after the narrator's last word, or at its hold, and no longer waits for the video's length; a narrated recording lands within about half a second of it.
 - 2026-11-07 - the preview marks go as Record is pressed, a frame drawn without them before the recorder starts, so no take opens on one.
 - 2026-11-12 - an Arena Clash's winner line starts at the win, over the slow motion, so its card ends 1.2 s sooner after it (`lineLead`).
+- 2026-12-06 - Brave among the browsers that record the MP4 (built on Chrome, the owner's everyday one): the studio's format warnings and the site's words say "Chrome, Edge or Brave".

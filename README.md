@@ -34,7 +34,7 @@ In the studio (`/app`):
 
 What a plan includes (length, looks, sound, the narrator, powers, videos a day, how many
 are kept, the watermark) is set in the admin area (`/admin`); Rookie (free), Pro and Champion
-are seeded. Record in Chrome or Edge: they write the MP4 the platforms take. It runs on Cloudflare (Workers Assets, a Worker, D1);
+are seeded. Record in Chrome, Edge or Brave: they write the MP4 the platforms take. It runs on Cloudflare (Workers Assets, a Worker, D1);
 `npm run dev` runs the same thing locally, the API and its database included.
 
 ## Documentation
