@@ -124,7 +124,8 @@ function renderPlan(a: AccountResponse): void {
   credit.hidden = !left;
   if (left) {
     const next = el('strong', '', money(left.amount, left.currency));
-    credit.replaceChildren(next, ' of credit with Paddle: it comes off your next payment.');
+    // A subscription set to end has no next payment: the credit waits at Paddle for a new one.
+    credit.replaceChildren(next, sub?.endsAt ? ' of credit with Paddle: it comes off your first payment if you subscribe again.' : ' of credit with Paddle: it comes off your next payment.');
   }
 
   // The limits the plan has, as bars; one without a limit is a line under them.

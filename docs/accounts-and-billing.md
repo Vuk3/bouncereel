@@ -682,7 +682,8 @@ The prices themselves live at Paddle and must match the plan's on the site.
   it, a renewal spends it; `creditBalance` in paddle.ts, `GET /customers/{id}/credit-balances`),
   and a switch refreshes it at once too. Paddle not answering leaves the last amount and a warning.
   The account page says it under the plan ("$2.00 of credit with Paddle: it comes off your next
-  payment"); `Subscription.credit` in `GET /api/account`. A credit made by hand in Paddle's
+  payment", or "your first payment if you subscribe again" once the subscription is set to end:
+  Paddle keeps it on the customer); `Subscription.credit` in `GET /api/account`. A credit made by hand in Paddle's
   dashboard shows after the subscription's next event.
 - **Portal** (`POST /api/billing/portal`): a session of Paddle's customer portal (cancel, the card,
   the bills) for the account's customer; the account page's "Manage billing" opens it once the

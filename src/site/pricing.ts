@@ -338,7 +338,7 @@ async function openSwitch(button: HTMLButtonElement, plan: PublicPlan, period: P
     const next = quote.nextBilledAt ? `, from ${longDate.format(new Date(quote.nextBilledAt))}` : '';
     lines.push(el('p', 'switch-then', `Then ${money(quote.recurring.amount, quote.recurring.currency)} ${per}${next}.`));
   }
-  lines.push(el('p', 'switch-note', `${quote.plan} starts at once, on the card you pay with. Paddle sends the receipt.`));
+  lines.push(el('p', 'switch-note', quote.now?.action === 'charge' ? `${quote.plan} starts at once, charged to the card you pay with. Paddle sends the receipt.` : `${quote.plan} starts at once.`));
   const error = el('p', 'switch-error');
   error.setAttribute('role', 'alert');
   error.hidden = true;
