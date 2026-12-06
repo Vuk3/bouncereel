@@ -46,7 +46,7 @@
 		// Worker secrets PADDLE_API_KEY and PADDLE_WEBHOOK_SECRET; locally all four go in .env.
 		// Billing stays off until all four are set.
 		"PADDLE_ENVIRONMENT": "live",
-		"PADDLE_CLIENT_TOKEN": ""
+		"PADDLE_CLIENT_TOKEN": "live_33162be431f524e1e1225a7327a"
 	},
 
 	// Files that are not rows: profile pictures under avatars/ (worker/files.ts), and whatever comes
