@@ -7,10 +7,11 @@
     <meta name="description" content="Create a free BounceReel account and make ball race videos for Shorts, TikTok and Reels in your browser." data-signups="open" />
     <meta name="description" content="BounceReel opens soon: ball race videos for Shorts, TikTok and Reels, made in your browser." data-signups="closed" />
   </head>
-  <body>
+  <body class="rd">
     <!-- site:header -->
 
-    <main id="main" class="auth">
+    <main id="main" class="band band-first">
+      <div class="band-inner auth">
       <section class="auth-box" aria-labelledby="auth-title" data-signups="open">
         <h1 id="auth-title">Start free</h1>
         <p>Make one race a day, up to 30 seconds, with music or silence and a small watermark. No card needed.</p>
@@ -22,25 +23,30 @@
           <p class="oauth-or"><span>or with your email</span></p>
         </div>
         <form class="form" id="form" data-action="signup" novalidate>
-          <div class="field">
+          <div class="form-field">
             <label for="email">Email</label>
-            <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required />
+            <input class="input" id="email" name="email" type="email" autocomplete="email" inputmode="email" required />
           </div>
-          <div class="field">
+          <div class="form-field">
             <label for="password">Password</label>
-            <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="password-hint" />
-            <small id="password-hint">At least 8 characters.</small>
+            <input class="input" id="password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="password-hint" />
+            <p class="field-hint" id="password-hint">At least 8 characters.</p>
           </div>
-          <button class="btn btn-primary btn-wide" type="submit">Create my account</button>
-          <small class="auth-alt">By creating an account you agree to the <a href="/terms">terms</a> and the <a href="/privacy">privacy policy</a>.</small>
+          <button class="button button-primary button-large button-wide" type="submit">Create my account</button>
+          <p class="auth-alt auth-terms">By creating an account you agree to the <a href="/terms">terms</a> and the <a href="/privacy">privacy policy</a>.</p>
         </form>
         <p class="auth-alt">Already have an account? <a href="/login" data-keep-next>Sign in</a></p>
       </section>
       <section class="auth-box" aria-labelledby="auth-title" data-signups="closed">
+        <span class="status-tag">Sign-ups closed</span>
         <h1 id="auth-title">Coming soon</h1>
-        <p>BounceReel opens soon. Sign-ups are closed while we finish it.</p>
+        <p>BounceReel opens soon. Sign-ups are closed while we finish it. Until then, the studio's steps on the home page work right there.</p>
+        <a class="button button-primary button-large button-wide" href="/#how">See how it works</a>
         <p class="auth-alt">Already have an account? <a href="/login">Sign in</a></p>
       </section>
+        <!-- A frame of a game beside the form on a laptop: the product, not a picture of a person; lazy, so a phone, where it is hidden, never fetches it. -->
+        <aside class="auth-show" data-game="ball-race" aria-hidden="true"><img src="/hero/first-frame-4.webp" width="540" height="960" loading="lazy" alt="" /></aside>
+      </div>
     </main>
 
     <!-- site:footer -->

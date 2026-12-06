@@ -1,131 +1,41 @@
 /* A superadmin's plan preview: its frame and tab (src/ui/preview.ts). First, as @import must be. */
 @import '../ui/preview.css';
+/* The design system: its tokens, lettering and parts (src/ui/tokens.css, src/ui/base.css). */
+@import '../ui/base.css';
 
 /*
- * The public site: home, pricing, the sign-in pages, the legal pages (docs/website.md).
+ * The public site: home, pricing, /games and the game pages, 404, the legal pages and the sign-in
+ * pages (docs/website.md §3).
  *
- * A product site, quiet around one thing: the live race in the hero, on a dark stage. The
- * ground is cool paper grey with white tiles; the dark theme is the same place at night. One
- * accent, the violet of the Fibonacci ball, for the action that matters on a page and for
- * links; the sky blue of its rival only ever appears beside it, in the drawings, as the
- * second team. Rubik, the video's own lettering, sets everything, heavy and tight for display.
- *
- * Surfaces climb a ladder: ground, tile, inset (a block inside a tile). The stage (`.stage`,
- * the hero and the close of the page) is the ink, and it re-declares the tokens, so whatever
- * sits on it (buttons, chips, text) reads right without a rule of its own. No tile has a
- * resting shadow: an edge and a step in colour are its whole lift.
+ * Ink and paper, one wide heavy typeface (BounceReel Sans), colour only from the games (race
+ * violet, arena sky, rush green) and one red for what is live. Every page carries `.rd` on its
+ * body and is built of bands (`.band`, `.band-inner`, `.band-head`); the parts come from the
+ * design system (src/ui/base.css, its tokens in src/ui/tokens.css), the page-level pieces are
+ * here: the header, the home page's hero and bands, /games and the game pages, the plans, the
+ * legal pages, the sign-in pages, the footer.
  */
-@font-face {
-  font-family: 'Rubik';
-  src: url('/fonts/rubik-latin.woff2') format('woff2');
-  font-weight: 400 900;
-  font-display: swap;
-}
 
+/* The page: its ground under any overscroll, and the box model. Lettering and colours are `.rd`'s (base.css). */
 :root {
-  color-scheme: light;
-
-  --bg: #eff1f5; /* also the theme-color tag in every page's head */
-  --bg-deep: #e6e9ef;
-  --surface: #ffffff;
-  --inset: #f4f5f8;
-  --ink: #0c0f17;
-  /* 5.5:1 on the ground, 6.3:1 on a tile. */
-  --muted: #586071;
-  --hairline: #dde1e8;
-  --hairline-strong: #c7ccd6;
-  /* The Fibonacci ball's violet. White on it is 5.1:1, and as text on white 5.6:1 (--accent-text). */
-  --accent: #6a46ff;
-  --accent-hover: #5a35f5;
-  --accent-text: #5b37f0;
-  --accent-soft: rgb(106 70 255 / 0.1);
-  --team-a: #7c4dff;
-  --team-b: #0ea5e9;
-  --focus: #6a46ff;
-  --danger: #c0283f;
-  --ok: #157a46;
-  --field: #ffffff;
-
-  /* The ink: the hero and the close of the page. */
-  --stage-bg: #0b0e16;
-  --stage-ink: #f2f4f8;
-  --stage-muted: #a6adbb;
-  --stage-hairline: rgb(255 255 255 / 0.11);
-  --stage-tile: #141924;
-
-  --radius-stage: 32px;
-  --radius-tile: 22px;
-  --radius-inner: 14px;
-  --radius-control: 12px;
-  --shell: 76rem;
-  --gutter: clamp(16px, 4vw, 40px);
-  --section: clamp(48px, 6vw, 80px);
-  --ease: cubic-bezier(0.4, 0, 0.2, 1);
-
-  font: 400 1.0625rem/1.6 Rubik, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color: var(--ink);
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
   text-rendering: optimizeLegibility;
 }
-
-/* Night: the ground carries a trace of blue rather than being black; the stage is a step above it. */
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --bg: #07090e; /* also data-dark on the theme-color tag */
-  --bg-deep: #040508;
-  --surface: #10131b;
-  --inset: #161a24;
-  --ink: #edf0f5;
-  --muted: #9aa2b2;
-  --hairline: #222736;
-  --hairline-strong: #31384a;
-  --accent-text: #ab98ff;
-  --accent-soft: rgb(138 112 255 / 0.16);
-  --focus: #a894ff;
-  --danger: #ff7a8b;
-  --ok: #5ee39a;
-  --field: #0c0f16;
-  --stage-bg: #0f131d;
-  --stage-tile: #171c29;
-}
-
-/* A surface on the ink: everything on it reads its tokens from here. */
-.stage {
-  color-scheme: dark;
-  --ink: var(--stage-ink);
-  --muted: var(--stage-muted);
-  --hairline: var(--stage-hairline);
-  --hairline-strong: rgb(255 255 255 / 0.22);
-  --surface: var(--stage-tile);
-  --accent-text: #b4a3ff;
-  --focus: #b4a3ff;
-  color: var(--ink);
-  background: var(--stage-bg);
-  border-radius: var(--radius-stage);
-}
-:root[data-theme='dark'] .stage {
-  box-shadow: inset 0 0 0 1px var(--stage-hairline);
-}
-
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
-
 body {
-  margin: 0;
-  min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
+  min-height: 100vh;
+  margin: 0;
   overflow-wrap: break-word;
 }
 main {
   flex: 1;
 }
-
 [hidden] {
   display: none !important;
 }
@@ -135,162 +45,32 @@ main {
   display: none !important;
 }
 
-h1,
-h2,
-h3,
-h4,
-p {
-  margin: 0;
-}
-h1,
-h2,
-h3 {
-  text-wrap: balance;
-}
-p {
-  text-wrap: pretty;
-}
-a {
-  color: inherit;
-}
-img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-}
-
-a:focus-visible,
-button:focus-visible,
-summary:focus-visible,
-input:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
-}
-
-.shell {
-  width: min(100%, var(--shell));
-  margin-inline: auto;
-  padding-inline: var(--gutter);
-}
-
-.skip {
-  position: absolute;
-  left: 12px;
-  top: -60px;
-  z-index: 20;
-  padding: 10px 14px;
-  border-radius: var(--radius-control);
-  background: var(--ink);
-  color: var(--bg);
-  font-weight: 600;
-}
-.skip:focus {
-  top: 12px;
-}
-/* For a screen reader only: a label the eye gets from the drawing beside it. */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* ── Buttons: pills. The violet one is the way forward; the ghost is everything else. ── */
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  min-height: 48px;
-  padding: 0 22px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  font: inherit;
-  font-weight: 600;
-  font-size: 1rem;
-  line-height: 1;
-  letter-spacing: -0.005em;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color 0.15s var(--ease),
-    border-color 0.15s var(--ease),
-    color 0.15s var(--ease);
-}
-.btn svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-.btn-primary {
-  background: var(--accent);
-  color: #fff;
-}
-.btn-primary:hover {
-  background: var(--accent-hover);
-}
-.btn-ghost {
-  background: transparent;
-  color: var(--ink);
-  border-color: var(--hairline-strong);
-}
-.btn-ghost:hover {
-  border-color: var(--ink);
-}
-.btn-small {
-  min-height: 40px;
-  padding: 0 16px;
-  font-size: 0.9375rem;
-}
-.btn-wide {
-  width: 100%;
-}
-.btn:disabled,
-.btn[aria-disabled='true'] {
-  cursor: not-allowed;
-  background: var(--inset);
-  border-color: var(--hairline);
-  color: var(--muted);
-}
-
-/* ── Header ──────────────────────────────────────────────────────────── */
+/* ── Header (the redesign's): the name, three links, Sign in, the one primary action, the theme ── */
 
 .site-header {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: color-mix(in srgb, var(--bg) 84%, transparent);
-  backdrop-filter: saturate(1.5) blur(14px);
-  -webkit-backdrop-filter: saturate(1.5) blur(14px);
-  border-bottom: 1px solid color-mix(in srgb, var(--hairline) 70%, transparent);
-}
-.scroll-progress {
-  display: none;
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 2px;
-  background: linear-gradient(90deg, var(--team-a), var(--team-b));
-  transform-origin: 0 50%;
+  border-bottom: 1px solid var(--line);
 }
 .header-inner {
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: min(100%, var(--shell));
+  gap: 8px;
+  width: min(100%, 90rem);
   height: 64px;
   margin-inline: auto;
-  padding-inline: var(--gutter);
+  padding-inline: clamp(16px, 4vw, 64px);
 }
 .wordmark {
   display: inline-flex;
   align-items: center;
   gap: 10px;
   margin-right: auto;
-  font-weight: 700;
+  color: var(--ink);
+  font-family: var(--font);
+  font-weight: 820;
+  font-stretch: 112%;
   font-size: 1.1875rem;
   letter-spacing: -0.02em;
   text-decoration: none;
@@ -308,70 +88,52 @@ input:focus-visible {
 .site-nav {
   display: flex;
   align-items: center;
-  gap: clamp(8px, 2vw, 24px);
+  gap: 2px;
 }
 .nav-link {
-  padding: 8px 2px;
-  color: var(--muted);
-  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--r-control);
+  color: var(--text);
+  font-weight: 560;
   font-size: 0.9375rem;
   text-decoration: none;
   white-space: nowrap;
-  transition: color 0.15s var(--ease);
 }
 .nav-link:hover {
+  background: var(--surface);
   color: var(--ink);
 }
-.theme-toggle {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  padding: 0;
-  border: 1px solid var(--hairline);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
+.site-nav .button,
+.site-nav .status-tag {
+  margin-left: 10px;
 }
-.theme-toggle:hover {
-  border-color: var(--hairline-strong);
-}
-.theme-toggle svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.theme-toggle .sun,
-:root[data-theme='dark'] .theme-toggle .moon {
-  display: none;
-}
-:root[data-theme='dark'] .theme-toggle .sun {
-  display: block;
+.site-header .theme-toggle {
+  margin-left: 4px;
 }
 .label-short {
   display: none;
 }
 /*
- * A phone's header keeps what fits in 360 px: the name, Sign in (or Studio) and the theme.
- * How it works and Pricing are a scroll away and in the footer; Start free is the hero's.
+ * A phone's header keeps what fits in 360 px: the name, Sign in (or Studio) and the theme. The
+ * links are in the footer, and the page's one primary action is the hero's.
  */
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .nav-wide {
     display: none;
   }
 }
-@media (max-width: 480px) {
-  .header-inner,
-  .site-nav {
-    gap: 8px;
+@media (max-width: 560px) {
+  .site-nav .nav-start {
+    display: none;
   }
-  .site-nav .nav-start,
+}
+@media (max-width: 480px) {
+  .header-inner {
+    gap: 4px;
+  }
   .site-nav .label-long {
     display: none;
   }
@@ -380,285 +142,330 @@ input:focus-visible {
   }
 }
 
-/* ── Hero: the ink stage, the words on one side and the live race on the other ── */
-
-.hero {
-  padding-top: clamp(12px, 3vw, 28px);
+/*
+ * ── The home page's hero (the redesign's) ──────────────────────────────
+ *
+ * The words, one large screen playing the games live, and the three games as channels beside it.
+ * A phone: the words across the top, then the screen and the channels side by side, so a game
+ * plays and all three are named on the first screen. A laptop: the three in one row, the screen
+ * as tall as the window leaves under the header. The screen has no bezel: it is the video, not a
+ * picture of a phone.
+ */
+.home-hero {
+  --screen-w: clamp(172px, 52vw, 252px);
 }
-.hero-stage {
-  position: relative;
+.home-hero-inner {
   display: grid;
-  grid-template-areas: 'copy' 'demo' 'specs';
-  gap: 36px;
-  align-items: center;
-  padding: clamp(24px, 5vw, 56px) clamp(20px, 5vw, 64px);
-  overflow: hidden;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'words words'
+    'show channels';
+  column-gap: 18px;
+  row-gap: 28px;
+  width: min(100%, 90rem);
+  margin-inline: auto;
+  padding: clamp(20px, 4vw, 40px) clamp(16px, 4vw, 64px) clamp(40px, 6vw, 72px);
 }
-/* Side by side, the specs go under the words; on a phone, under the race, so it comes sooner. */
-@media (min-width: 920px) {
-  /* The words and the specs, centred as one block beside the phone (the empty rows take the rest). */
-  /* The phones' side a little wider than the words': three phones side by side need it. */
-  .hero-stage {
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-    grid-template-areas: '. demo' 'copy demo' 'specs demo' '. demo';
-    grid-template-rows: 1fr auto auto 1fr;
-    column-gap: 56px;
-    row-gap: 28px;
-  }
+.hero-words {
+  grid-area: words;
+  max-width: 46rem;
 }
-.hero-copy {
-  grid-area: copy;
+.display {
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: clamp(2.25rem, 0.9rem + 6vw, 4.5rem);
+  font-weight: 860;
+  font-stretch: 112%;
+  line-height: 0.94;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
 }
-.hero-demo {
-  grid-area: demo;
+.hero-lede {
+  max-width: 34rem;
+  margin-top: 18px;
+  color: var(--text);
+  font-size: clamp(1.0625rem, 0.96rem + 0.45vw, 1.375rem);
+  font-weight: 450;
+  line-height: 1.45;
 }
-.hero h1 {
-  font-size: clamp(2.5rem, 6vw, 4.6rem);
-  font-weight: 700;
-  line-height: 1.02;
-  letter-spacing: -0.04em;
-}
-.lede {
-  margin-top: 24px;
-  max-width: 35rem;
-  color: var(--muted);
-  font-size: clamp(1.0625rem, 1.6vw, 1.1875rem);
-  line-height: 1.6;
-}
-.actions {
+.hero-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 32px;
-}
-.specs {
-  grid-area: specs;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.specs li {
-  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 0 13px;
-  border: 1px solid var(--hairline);
-  border-radius: 999px;
+  gap: 14px 24px;
+  margin-top: 26px;
+}
+.hero-note {
+  margin-top: 16px;
   color: var(--muted);
   font-size: 0.875rem;
-  font-weight: 500;
 }
-.specs li::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--team-b);
-}
-.specs li:first-child::before {
-  background: var(--team-a);
-}
-/* Which browsers can record: the one thing a visitor needs before trying, by the buttons, its reason in the questions. */
-.hero-browser {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 18px;
-  color: var(--muted);
-  font-size: 0.9375rem;
-}
-.hero-browser svg {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  fill: none;
-  stroke: var(--accent-text);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.hero-browser strong {
+.hero-note a {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 620;
+  text-underline-offset: 3px;
 }
-.hero-browser a {
-  color: var(--accent-text);
-  font-weight: 600;
-}
-
-.hero-demo {
-  position: relative;
+.hero-show {
+  grid-area: show;
   display: grid;
-  justify-items: center;
-  gap: 18px;
+  align-content: start;
+  justify-items: start;
+  gap: 12px;
 }
-@media (max-width: 480px) {
-  /* Two pills do not fit side by side on a phone: one a line, the width of the stage. */
-  .hero .actions .btn {
-    flex: 1 1 100%;
-  }
-  .specs li {
-    padding: 0 11px;
-    font-size: 0.8125rem;
-  }
-}
-/* The games' light behind the phones: the race's violet, the pitch's green, the arena's sky. */
-.hero-demo::before {
-  content: '';
-  position: absolute;
-  inset: -12% -20% 6%;
-  z-index: 0;
-  background:
-    radial-gradient(36% 34% at 22% 34%, rgb(124 77 255 / 0.3), transparent 70%),
-    radial-gradient(34% 30% at 50% 22%, rgb(19 161 87 / 0.26), transparent 70%),
-    radial-gradient(36% 32% at 78% 70%, rgb(14 165 233 / 0.24), transparent 70%);
-  filter: blur(8px);
-  pointer-events: none;
-}
-.phone {
+.screen {
   position: relative;
-  z-index: 1;
-  /* The screen inside the bezel is exactly 9:16, as the video is: the ratio applies to the content box. */
-  box-sizing: content-box;
-  /* As wide as the column allows, and no taller than a laptop's screen leaves under the header. */
-  width: min(calc(72vw - 20px), 300px, calc((100svh - 300px) * 9 / 16));
-  min-width: 200px;
+  width: var(--screen-w);
   aspect-ratio: 9 / 16;
-  border: 10px solid #1a1e2a;
-  border-radius: 42px;
-  background: #0c0e13;
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.08),
-    0 40px 80px -30px rgb(0 0 0 / 0.7);
   overflow: hidden;
+  border-radius: 20px;
+  background: #000;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.08),
+    0 32px 64px -24px rgb(0 0 0 / 0.38);
 }
-.phone img,
-.phone canvas {
+:root[data-theme='dark'] .screen {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+/* A channel at a time: the one on air in the frame, the others just under it (or above, leaving). */
+.screen-layer {
+  position: absolute;
+  inset: 0;
+  translate: 0 100%;
+}
+.screen-layer[data-state='on'] {
+  translate: none;
+}
+.screen-layer[data-state='above'] {
+  translate: 0 -100%;
+}
+.screen-layer img,
+.screen-layer canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  border-radius: 32px;
 }
-.phone canvas {
+.screen-layer canvas {
   opacity: 0;
-  transition: opacity 0.2s var(--ease);
+  transition: opacity 0.2s var(--ease-out);
 }
-.phone canvas.live {
+.screen-layer canvas.live {
   opacity: 1;
 }
-/*
- * The hero's three phones, a game each, side by side: the newest, Goal Rush, in the middle and
- * highest, the race's and the arena's a step lower either side, so the three read as a fan and not
- * as a row of copies. Under 640 px they are a row to swipe, two and a half in view, each snapping
- * to the middle. Under each, the game's icon and name and what it is playing.
- */
-.hero-phones {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  gap: clamp(10px, 2vw, 22px);
-}
-@media (max-width: 639px) {
-  .hero-phones {
-    justify-content: flex-start;
-    width: calc(100% + 2 * clamp(20px, 5vw, 64px));
-    margin-inline: calc(-1 * clamp(20px, 5vw, 64px));
-    padding: 4px clamp(20px, 5vw, 64px) 8px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-  }
-  .hero-phones::-webkit-scrollbar {
-    display: none;
-  }
-  .hero-game {
-    flex: none;
-    scroll-snap-align: center;
-  }
-}
-.hero-game {
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  margin: 0;
-  text-align: center;
-}
-.hero-phones .phone {
-  width: min(calc(33vw - 40px), 196px, calc((100svh - 330px) * 9 / 16));
-  min-width: 124px;
-  border-width: 8px;
-  border-radius: 34px;
-}
-@media (max-width: 639px) {
-  .hero-phones .phone {
-    width: min(40vw, 196px);
-  }
-}
-/* Beside the words, three phones share a column a little over half the stage: each a sixth of the screen. */
-@media (min-width: 920px) {
-  .hero-phones .phone {
-    width: min(calc(16vw - 32px), 172px, calc((100svh - 330px) * 9 / 16));
-  }
-  .hero-game figcaption {
-    max-width: 172px;
-  }
-  /* Its column a little narrower beside three phones: the headline a little smaller, still two lines. */
-  .hero h1 {
-    font-size: clamp(2.5rem, 4.3vw, 4.25rem);
-  }
-}
-.hero-phones .phone img,
-.hero-phones .phone canvas {
-  border-radius: 26px;
-}
-@media (min-width: 640px) {
-  .hero-game:not(.hero-game-goal) {
-    margin-top: 48px;
-  }
-  .hero-game-goal .phone {
-    box-shadow:
-      0 0 0 1px rgb(255 255 255 / 0.1),
-      0 0 60px -10px rgb(19 161 87 / 0.45),
-      0 40px 80px -30px rgb(0 0 0 / 0.7);
-  }
-}
-.hero-game figcaption {
-  display: grid;
-  gap: 2px;
-  max-width: 196px;
-}
-.hero-game-name {
+.live-tag {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 8px;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  letter-spacing: -0.005em;
-}
-.hero-game-name .game-icon {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-}
-/* Two lines kept, so a longer matchup never moves the button under it. */
-.hero-game-note {
-  min-height: 2.8em;
   color: var(--muted);
   font-size: 0.8125rem;
-  line-height: 1.4;
+  font-weight: 560;
 }
-.hero-demo > .btn {
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rec-dot);
+}
+.hero-channels {
+  grid-area: channels;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 18px;
+  padding-top: 2px;
+}
+.channels {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Each game in its own colour: a bar beside the one on air, grey beside the others. */
+.channel-item {
+  --game: var(--race);
   position: relative;
-  z-index: 1;
+  padding-left: 14px;
 }
+.channel-item[data-channel='arena'] {
+  --game: var(--arena);
+}
+.channel-item[data-channel='match'] {
+  --game: var(--rush);
+}
+.channel-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--line);
+  transition: background-color 0.22s var(--ease-out);
+}
+.channel-item.is-on::before {
+  background: var(--game);
+}
+.channel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-family: var(--font);
+  font-weight: 760;
+  font-stretch: 106%;
+  font-size: 1rem;
+  letter-spacing: -0.01em;
+  text-align: left;
+  cursor: pointer;
+}
+.channel:hover,
+.channel[aria-pressed='true'] {
+  color: var(--ink);
+}
+.channel .game-icon {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 7px;
+}
+/* What a channel is playing: on a phone only the one on air says it. */
+.channel-note {
+  display: none;
+  margin: -6px 0 8px 36px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+.channel-item.is-on .channel-note {
+  display: block;
+  color: var(--text);
+}
+.hero-channels .dice {
+  white-space: normal;
+  text-align: left;
+  line-height: 1.2;
+}
+/* A phone: everything a step smaller, so the screen and the three games fit under the words on the first screen. */
+@media (max-width: 639px) {
+  .home-hero-inner {
+    column-gap: 14px;
+    row-gap: 24px;
+  }
+  .hero-lede {
+    margin-top: 14px;
+    font-size: 1rem;
+  }
+  .hero-actions {
+    gap: 12px 14px;
+    margin-top: 20px;
+  }
+  .hero-actions .button-large {
+    min-height: 52px;
+    padding: 0 20px;
+    font-size: 1rem;
+  }
+  .hero-note {
+    margin-top: 12px;
+    font-size: 0.8125rem;
+  }
+  .channel-item {
+    padding-left: 12px;
+  }
+  .channel {
+    gap: 8px;
+    min-height: 40px;
+    font-size: 0.9375rem;
+    font-stretch: 100%;
+  }
+  .channel .game-icon {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+  }
+  .channel-note {
+    margin: -4px 0 6px;
+    font-size: 0.75rem;
+  }
+  .hero-channels .dice {
+    min-height: 40px;
+    padding: 8px 12px;
+    gap: 8px;
+    font-size: 0.875rem;
+  }
+}
+@media (min-width: 640px) {
+  .home-hero {
+    --screen-w: clamp(220px, 34vw, 300px);
+  }
+  .screen {
+    border-radius: var(--r-screen);
+  }
+  .home-hero-inner {
+    column-gap: 40px;
+  }
+}
+@media (min-width: 1024px) {
+  .home-hero {
+    /* As tall as the window leaves under the header and the live line, and no taller than 760 px. */
+    --screen-h: clamp(380px, calc(100svh - 64px - 124px), 760px);
+    --screen-w: calc(var(--screen-h) * 9 / 16);
+  }
+  .home-hero-inner {
+    grid-template-columns: minmax(0, 1fr) auto minmax(190px, 250px);
+    grid-template-areas: 'words show channels';
+    align-items: center;
+    column-gap: clamp(32px, 4vw, 64px);
+    min-height: calc(100svh - 64px);
+    padding-block: 28px 36px;
+  }
+  .display {
+    font-size: clamp(3.25rem, 1.1rem + 4.2vw, 5.25rem);
+  }
+  .hero-channels {
+    align-self: center;
+  }
+  .channel {
+    min-height: 48px;
+    font-size: 1.125rem;
+  }
+  .channel-note {
+    display: block;
+  }
+  .hero-channels .dice {
+    white-space: nowrap;
+  }
+}
+/* Without a script the channels cannot change and the dice cannot roll: the first game's still stands. */
+@media (scripting: none) {
+  .channel {
+    pointer-events: none;
+  }
+  #roll {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .screen-layer {
+    transition: translate 0.64s var(--ease-cut);
+  }
+  .live-dot {
+    animation: breathe 2s ease-in-out infinite;
+  }
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.3;
+  }
+}
+
 .ball {
   display: inline-block;
   width: 0.8em;
@@ -669,102 +476,286 @@ input:focus-visible {
   background: radial-gradient(circle at 34% 30%, color-mix(in srgb, var(--c) 35%, white) 0 16%, var(--c) 55%, color-mix(in srgb, var(--c) 70%, black));
 }
 
-/* ── Sections ────────────────────────────────────────────────────────── */
-
-.section {
-  padding-top: var(--section);
+/*
+ * ── Bands: the sections of the redesigned public pages ─────────────────
+ *
+ * A band is a section of a page: it opens on its heading (`.band-head`), wide and heavy and on the
+ * left, with a line under it, then what it shows, inside the page's measure (`.band-inner`). Bands
+ * stand apart by the system's section space alone: no rules between them, no tiles around them,
+ * nothing rising in on scroll. The first band under the header (`.band-first`) starts closer.
+ */
+.band {
+  padding-top: var(--section-space);
 }
-.section-head {
+.band-first {
+  padding-top: clamp(32px, 5vw, 72px);
+}
+.band-inner {
+  width: min(100%, var(--page-max));
+  margin-inline: auto;
+  padding-inline: var(--page-pad);
+}
+.band-head {
   display: grid;
-  gap: 12px;
-  margin-bottom: clamp(22px, 2.6vw, 32px);
+  gap: 16px;
+  max-width: 46rem;
+  margin-bottom: clamp(32px, 4.4vw, 64px);
 }
-@media (min-width: 920px) {
-  .section-head {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-    align-items: end;
-    gap: 40px;
-  }
-}
-.section-head h2,
-.page-title {
-  font-size: clamp(2rem, 4vw, 3rem);
-  font-weight: 700;
-  line-height: 1.04;
-  letter-spacing: -0.035em;
-}
-.section-head p {
-  max-width: 32rem;
+.band-head p {
+  max-width: 36rem;
   color: var(--muted);
-  font-size: 1.0625rem;
+  font-size: var(--lede);
+  line-height: 1.45;
 }
-.section-head a,
-.prose a,
-.auth-alt a,
-.form-links a,
-.plans-note a {
-  color: var(--accent-text);
-  font-weight: 500;
-  text-decoration: none;
-}
-.section-head a:hover,
-.prose a:hover,
-.auth-alt a:hover,
-.form-links a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* A tile: white on the ground, an edge and nothing else. */
-.tile {
-  display: grid;
-  align-content: start;
-  gap: 10px;
-  padding: clamp(20px, 2.4vw, 28px);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-tile);
-  background: var(--surface);
-}
-.tile h3 {
-  margin-top: 8px;
-  font-size: 1.1875rem;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.015em;
-}
-.tile p {
-  color: var(--muted);
-  font-size: 1rem;
-}
-
-/* ── How it works: three steps beside the phone that plays what they set ── */
 
 /*
- * A small working studio: one card a step, its words beside the piece of the studio it is about
- * (side by side from 760 px), and the phone that plays what the steps set. From 64rem the phone
- * stands beside the steps, sticky under the header, so a change in any step shows at once;
- * narrower, it comes after step 2, under the controls that change it, which is why the steps are
- * two lists. The cards simply follow each other: a deck that slid each card over the one before
- * would hide the controls of the covered one.
+ * The games: a row each, its frame from the middle of a video beside what it is. A phone: the frame
+ * small beside the name and the line, the rest under both at the full width (the words' box steps
+ * aside, display: contents, so its parts join the row's grid). A laptop: the frame, then the words
+ * in a column, the rules three abreast. Each game's colour marks its rules and sets its numbers.
  */
-/* minmax(0, …) throughout: a track sized by its content grew with the longest ball's name, past the screen. */
-.how-grid {
+.game-rows {
+  display: grid;
+  gap: clamp(48px, 6.4vw, 96px);
+  padding: 0;
+  list-style: none;
+}
+.game-row {
+  display: grid;
+  grid-template-columns: clamp(104px, 30vw, 136px) minmax(0, 1fr);
+  /* The frame spans the name's row and the line's: what it is taller goes to the line's row (1fr). */
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    'shot title'
+    'shot line'
+    'rules rules'
+    'figures figures'
+    'note note'
+    'foot foot';
+  column-gap: 16px;
+}
+.game-text {
+  display: contents;
+}
+.game-shot {
+  grid-area: shot;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  border-radius: 14px;
+  background: #000;
+  box-shadow: var(--shadow-screen);
+}
+.game-title {
+  grid-area: title;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.5rem);
+  font-weight: 830;
+  font-stretch: var(--wide);
+  line-height: 1;
+  letter-spacing: -0.022em;
+}
+.game-title .game-icon {
+  flex: none;
+  width: clamp(32px, 1.2rem + 1.6vw, 48px);
+  height: auto;
+}
+.game-line {
+  grid-area: line;
+  align-self: start;
+  max-width: 38rem;
+  margin-top: 10px;
+  line-height: 1.45;
+}
+/*
+ * Each rule's point in bold, then how: run in on a phone, where every line counts; on a laptop the
+ * point over the how, the three abreast. A bar in the game's colour beside each (above, abreast).
+ */
+.game-rules {
+  grid-area: rules;
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+  padding: 0;
+  list-style: none;
+}
+.game-rules li {
+  padding-left: 12px;
+  border-left: 3px solid var(--game);
+  color: var(--muted);
+  font-size: var(--small);
+  line-height: 1.5;
+}
+.game-rules b {
+  font-weight: 700;
+}
+/* The numbers the code gives, large in the game's colour, what each counts beside it. */
+.game-figures {
+  grid-area: figures;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-top: 20px;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--ui);
+}
+.game-figures li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.game-figures b {
+  color: var(--game-text);
+  font-size: clamp(1.375rem, 1.1rem + 1vw, 2rem);
+  font-weight: 820;
+  font-stretch: var(--wide);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.game-note {
+  grid-area: note;
+  max-width: 38rem;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: var(--small);
+}
+.game-foot {
+  grid-area: foot;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+  margin-top: 20px;
+}
+/* Which plans make it (fillGamePlans): a tick and the words, which may be long ("Every paid plan, from $4 a month"). */
+.game-plans {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 4px 14px 4px 12px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--text);
+  font: 600 var(--small) / 1.3 var(--font);
+}
+.game-plans::before {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 5px;
+  border-left: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  rotate: -45deg;
+  translate: 0 -2px;
+}
+@media (min-width: 860px) {
+  .game-row {
+    grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: 'shot text';
+    column-gap: clamp(40px, 5.6vw, 88px);
+    align-items: center;
+  }
+  .game-text {
+    grid-area: text;
+    display: grid;
+    justify-items: start;
+    max-width: 54rem;
+  }
+  .game-text > * {
+    grid-area: auto;
+  }
+  .game-shot {
+    border-radius: 20px;
+  }
+  .game-line {
+    margin-top: 16px;
+    font-size: var(--lede);
+  }
+  .game-rules {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px;
+    margin-top: 36px;
+  }
+  .game-rules li {
+    padding: 14px 0 0;
+    border-left: 0;
+    border-top: 3px solid var(--game);
+    font-size: var(--ui);
+  }
+  .game-rules b {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 1rem;
+  }
+  .game-figures {
+    gap: 10px 28px;
+    margin-top: 32px;
+  }
+  .game-foot {
+    margin-top: 32px;
+  }
+}
+
+/*
+ * How it works: a small working studio, laid out as the studio is, on a panel: the steps' controls,
+ * the screen that plays what they set, and step 3, what Record makes. A phone: one column, the
+ * screen after step 2, under the controls that change it. From 820 px the screen stands beside the
+ * steps, sticky under the header, step 3 under them; from 1200 px step 3 is a third column, where
+ * the studio has its Record rail. The steps simply follow each other: nothing slides over another.
+ */
+.how-games {
+  margin-bottom: 20px;
+}
+.how-games .game-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+/* A phone: the three games as a tab bar, each icon over its name, so the three fit at 360 px. */
+@media (max-width: 559px) {
+  .how-games {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .how-games label {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 58px;
+    padding: 6px 4px;
+    font-size: var(--small);
+    white-space: normal;
+    text-align: center;
+  }
+}
+.how-studio {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 36px;
+  padding: clamp(16px, 2.6vw, 36px);
+  border-radius: var(--r-panel);
+  background: var(--surface);
 }
-@media (min-width: 64rem) {
-  .how-grid {
+@media (min-width: 820px) {
+  .how-studio {
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'steps demo' 'post demo';
+    grid-template-areas:
+      'steps demo'
+      'record demo';
     align-items: start;
-    column-gap: clamp(24px, 3vw, 40px);
+    column-gap: clamp(32px, 4vw, 56px);
   }
-  .how-grid > .steps:first-child {
+  .how-studio > .how-steps:first-child {
     grid-area: steps;
   }
-  .how-grid > .steps:last-child {
-    grid-area: post;
+  .how-record {
+    grid-area: record;
   }
   .how-demo {
     grid-area: demo;
@@ -772,190 +763,147 @@ input:focus-visible {
     top: calc(64px + 24px);
   }
 }
-.how-demo {
-  display: grid;
-  justify-items: center;
-  gap: 12px;
+@media (min-width: 1200px) {
+  .how-studio {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 0.8fr);
+    grid-template-areas: 'steps demo record';
+  }
 }
-.how-caption {
-  max-width: 300px;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  text-align: center;
+/* On the panel's grey, what would be grey on the page steps a shade further. */
+.how-studio .button:hover {
+  background: var(--surface-2);
 }
-/* Which game the steps show: the studio's segments, a game's icon beside its name. */
-.how-games {
-  max-width: 34rem;
-  margin-bottom: 16px;
+.how-studio .segmented {
+  background: var(--surface-2);
 }
-.how-games .segments span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 42px;
-  font-size: 0.9375rem;
-}
-.how-games .game-icon {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-}
-/* A flag in a step's row, round as the arena draws it. */
-.piece-row .flag {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--hairline);
-}
-/* Step 3 for the arena and the match: its first frame, as a still; the race's canvas is the race's own. */
-.post-phone:not([data-game='ball-race']) canvas {
-  display: none;
-}
-.steps {
+/* minmax(0, …) throughout: a track sized by its content grows with a long ball's name and its numbers (white-space: nowrap), past a 360 px screen. */
+.how-steps {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.step {
+.how-step {
+  display: grid;
   grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
 }
-.step-text {
-  display: grid;
-  align-content: start;
-  gap: 10px;
+.how-step + .how-step {
+  margin-top: 28px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
 }
-.step-num {
+.how-step-text {
   display: grid;
+  gap: 8px;
+}
+.how-step-text h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+/* The steps are a sequence, so they are numbered: the number in an ink disc. */
+.how-num {
+  display: grid;
+  flex: none;
   place-items: center;
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: 0.875rem;
-  font-weight: 700;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 0.9375rem;
+  font-weight: 760;
+  letter-spacing: 0;
 }
-.step .step-num + h3 {
-  margin-top: 2px;
+.how-step-text p {
+  max-width: 34rem;
+  color: var(--muted);
+  font-size: var(--ui);
+  line-height: 1.55;
 }
-@media (min-width: 760px) {
-  .step {
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-    align-items: start;
-    gap: clamp(20px, 3vw, 44px);
-    padding: clamp(22px, 2.6vw, 32px);
-  }
-  .step h3 {
-    font-size: clamp(1.375rem, 2.2vw, 1.75rem);
-    font-weight: 700;
-    letter-spacing: -0.025em;
-  }
-  .step p {
-    max-width: 30rem;
-    font-size: 1.0625rem;
-  }
-  .step .piece {
-    padding: 22px;
-    font-size: 0.9375rem;
-  }
-}
-
-/*
- * A piece of the studio in a step's tile: an inset block with the controls the step is about,
- * real ones (src/site/home.ts drives them and the phone).
- */
-.piece {
+.how-piece {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  align-content: center;
-  gap: 14px;
-  padding: 18px;
-  border-radius: var(--radius-inner);
-  /* A touch of the accent's light from above, and an edge, so the block reads as a screen. */
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgb(106 70 255 / 0.07), transparent 60%),
-    var(--inset);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-  font-size: 0.875rem;
-  overflow: clip;
+  gap: 18px;
 }
-.piece-roll .btn {
+.how-piece > .button {
   justify-self: start;
 }
+/* The matchup: a line a ball, flag or side, whatever the roll, so a new one never moves what is under it. */
 .piece-rows {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  margin: 0;
+  gap: 6px;
   padding: 0;
   list-style: none;
 }
-/* One line a ball whatever the roll, so a new matchup never moves what is under it. */
 .piece-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-control);
+  background: var(--bg);
+  font-size: var(--ui);
   white-space: nowrap;
-  padding: 10px 12px;
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  background: var(--surface);
-  box-shadow: 0 6px 14px -10px rgb(16 24 40 / 0.25);
-}
-.piece-row .ball {
-  margin-right: 0;
 }
 .piece-row b {
-  font-weight: 600;
+  font-weight: 680;
 }
 .piece-row em {
   min-width: 0;
   margin-left: auto;
   overflow: hidden;
   color: var(--muted);
+  font-size: var(--small);
   font-style: normal;
-  font-size: 0.8125rem;
   text-overflow: ellipsis;
 }
-/* How the matchup ends, under a strip of finish-line squares, worded as the studio's matchup card. */
-.piece-verdict {
-  position: relative;
-  padding-top: 14px;
+.piece-row .ball {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
 }
-.piece-verdict::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 6px;
-  background: repeating-conic-gradient(var(--ink) 0 25%, transparent 0 50%) 0 0 / 6px 6px;
-  opacity: 0.45;
+/* A flag, round as the arena draws it. */
+.piece-row .flag {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.piece-verdict {
+  font-size: var(--ui);
 }
 .piece-verdict strong {
-  font-weight: 700;
+  font-weight: 720;
 }
-.range {
-  width: 100%;
-  margin: 0;
-  accent-color: var(--accent);
-  cursor: pointer;
+.how-control {
+  display: grid;
+  gap: 6px;
 }
-.range:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 4px;
-  border-radius: 4px;
+.how-control-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--ui);
 }
-/*
- * A choice of a few, as the studio draws its own (src/style.css .track): the radios stay in the
- * page for the keyboard and screen readers (the arrow keys pick), the labels are what shows. The
- * legend floats, which makes it a plain grid item rather than a caption on the border.
- */
-.choice {
+.how-control-label label {
+  color: var(--ink);
+  font-weight: 640;
+}
+.how-control-label output {
+  color: var(--muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* A choice of a few: its name over the segments. The legend floats, so it is a plain box, not a caption on a border. */
+.how-choice {
   display: grid;
   gap: 8px;
   min-width: 0;
@@ -963,114 +911,99 @@ input:focus-visible {
   padding: 0;
   border: 0;
 }
-.choice legend {
+.how-choice legend {
   float: left;
   padding: 0;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 500;
+  color: var(--ink);
+  font-weight: 640;
+  font-size: var(--ui);
 }
-.choice-options {
-  display: flex;
+/* The segments wrap when the names do not fit (the arena's winners are its flags, up to six). */
+.how-choice .segmented {
   flex-wrap: wrap;
-  gap: 6px;
+  justify-self: start;
+  max-width: 100%;
 }
-.choice-options label {
+.how-choice .segmented label {
+  min-height: 36px;
+  padding: 0 14px;
+}
+.how-hint {
+  color: var(--muted);
+  font-size: var(--small);
+}
+.how-plan {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--small);
+}
+.how-demo {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.how-screen {
   position: relative;
-  display: grid;
-  cursor: pointer;
+  width: clamp(220px, 64vw, 300px);
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #000;
+  box-shadow: var(--shadow-screen);
 }
-.choice-options input {
+.how-screen img,
+.how-screen canvas {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.how-screen canvas {
   opacity: 0;
-  width: 1px;
-  height: 1px;
-  pointer-events: none;
+  transition: opacity 0.2s var(--ease-out);
 }
-.choice-options span {
-  padding: 5px 12px;
-  border: 1px solid var(--hairline);
-  border-radius: 999px;
+.how-screen canvas.live {
+  opacity: 1;
+}
+.how-caption {
+  max-width: 300px;
   color: var(--muted);
-  font-weight: 500;
-  transition:
-    color 0.15s var(--ease),
-    border-color 0.15s var(--ease),
-    background-color 0.15s var(--ease);
-}
-.choice-options label:hover span {
-  border-color: var(--hairline-strong);
-  color: var(--ink);
-}
-.choice-options input:checked + span {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-.choice-options input:focus-visible + span {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-/* Segments: one bar, the picked part raised, as the studio's sound choice. */
-.choice-options.segments {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--hairline);
-  border-radius: 12px;
-  background: var(--bg);
-}
-.segments span {
-  display: grid;
-  place-items: center;
-  min-height: 34px;
-  padding: 4px 6px;
-  border: 0;
-  border-radius: 9px;
-  font-size: 0.8125rem;
-  line-height: 1.2;
+  font-size: var(--micro);
   text-align: center;
-}
-.segments input:checked + span {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow:
-    0 0 0 1px var(--hairline),
-    0 2px 6px -2px rgb(16 24 40 / 0.12);
-}
-.piece-hint,
-.piece-note {
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-.piece-note {
-  padding-top: 12px;
-  border-top: 1px solid var(--hairline);
 }
 
 /*
  * Step 3: the video as it will be posted, its first frame under the buttons an app lays over it,
- * drawn generically (no app's logo or colours) and switched by the choice beside it. The zones
- * are the studio's (src/style.css .zone): a bar over the top 10.9 %, a column at the right edge
- * from 47 % down, the caption over the bottom 20.8 %.
+ * drawn generically (no app's logo or colours) and switched by the choice over it. The zones are
+ * the studio's (src/style.css .zone): a bar over the top 10.9 %, a column at the right edge from
+ * 47 % down, the caption over the bottom 20.8 %. The choice spans the top, the frame and the
+ * facts share the row under it (the info's box steps aside, display: contents).
  */
-.piece-post {
+.how-post {
+  display: grid;
   grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'choice choice'
+    'phone facts';
   align-items: center;
   gap: 18px;
 }
+.post-info {
+  display: contents;
+}
+.how-post .how-choice {
+  grid-area: choice;
+}
 .post-phone {
+  grid-area: phone;
   position: relative;
-  width: clamp(124px, 32vw, 180px);
+  width: clamp(124px, 34vw, 164px);
   aspect-ratio: 9 / 16;
-  border-radius: 16px;
-  background: #0c0e13;
-  box-shadow:
-    0 0 0 4px #1a1e2a,
-    0 18px 36px -18px rgb(0 0 0 / 0.6);
-  overflow: clip;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #000;
+  box-shadow: var(--shadow-screen);
 }
 .post-phone img,
 .post-phone canvas {
@@ -1081,10 +1014,14 @@ input:focus-visible {
 }
 .post-phone canvas {
   opacity: 0;
-  transition: opacity 0.2s var(--ease);
+  transition: opacity 0.2s var(--ease-out);
 }
 .post-phone canvas.live {
   opacity: 1;
+}
+/* The arena's and the match's step 3 is their first frame, a still; the race's canvas is the race's own. */
+.post-phone:not([data-game='ball-race']) canvas {
+  display: none;
 }
 /* White over the video in a soft shadow, as the apps draw it, so it reads on the paper look too. */
 .post-ui {
@@ -1189,23 +1126,18 @@ input:focus-visible {
 .post-ui [class*='only-'] {
   display: none;
 }
-.piece-post:has(input[value='shorts']:checked) .post-ui .only-shorts,
-.piece-post:has(input[value='tiktok']:checked) .post-ui .only-tiktok,
-.piece-post:has(input[value='reels']:checked) .post-ui .only-reels {
+.how-post:has(input[value='shorts']:checked) .post-ui .only-shorts,
+.how-post:has(input[value='tiktok']:checked) .post-ui .only-tiktok,
+.how-post:has(input[value='reels']:checked) .post-ui .only-reels {
   display: block;
 }
-.piece-post:has(input[value='tiktok']:checked) .post-ui .post-tabs {
+.how-post:has(input[value='tiktok']:checked) .post-ui .post-tabs {
   display: flex;
 }
-.post-info {
-  display: grid;
-  gap: 14px;
-  align-content: center;
-}
 .post-facts {
+  grid-area: facts;
   display: grid;
-  gap: 8px;
-  margin: 0;
+  gap: 12px;
   padding: 0;
   list-style: none;
 }
@@ -1213,58 +1145,65 @@ input:focus-visible {
   display: grid;
 }
 .post-facts b {
-  font-weight: 700;
+  font-weight: 760;
   font-variant-numeric: tabular-nums;
 }
 .post-facts span {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--small);
 }
 
-/* ── Made in the studio: real videos ─────────────────────────────────── */
-
 /*
- * Three recordings, each in a phone: side by side from 760 px, and on a phone a row to swipe
- * through, scrolling inside the list, never the page.
+ * The gallery: the three recordings as screens in a row (on a phone a row to swipe, scrolling
+ * inside the list, never the page), and where BounceReel posts its own beside them on a wide
+ * screen, under them otherwise. The game pages' galleries share these rules.
  */
+.gallery-row {
+  display: grid;
+  gap: 40px;
+}
+@media (min-width: 1100px) {
+  .gallery-row {
+    grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr);
+    align-items: start;
+    column-gap: clamp(32px, 4vw, 64px);
+  }
+}
 .gallery {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: min(72%, 260px);
+  grid-auto-columns: min(68%, 260px);
   gap: 16px;
   margin: 0;
-  padding: 4px 4px 14px;
+  padding: 0 0 12px;
   list-style: none;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
 }
 .gallery li {
-  scroll-snap-align: center;
+  scroll-snap-align: start;
 }
 @media (min-width: 760px) {
   .gallery {
     grid-auto-flow: row;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 0;
     overflow: visible;
   }
 }
 .gallery figure {
   display: grid;
-  justify-items: center;
   gap: 12px;
   margin: 0;
 }
 .gallery-phone {
   position: relative;
-  width: min(100%, 260px);
+  width: 100%;
   aspect-ratio: 9 / 16;
-  border: 8px solid #1a1e2a;
-  border-radius: 34px;
-  background: #0c0e13;
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.08),
-    0 30px 60px -30px rgb(0 0 0 / 0.6);
-  overflow: clip;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #000;
+  box-shadow: var(--shadow-screen);
 }
 .gallery-phone video {
   display: block;
@@ -1278,19 +1217,22 @@ input:focus-visible {
   bottom: 12px;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgb(12 15 23 / 0.72);
+  background: rgb(0 0 0 / 0.6);
   color: #ffffff;
   cursor: pointer;
 }
 .gallery-play svg {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   fill: currentColor;
+}
+.gallery-play .play-icon {
+  margin-left: 2px;
 }
 .gallery-play .pause-icon,
 .gallery-play[aria-pressed='true'] .play-icon {
@@ -1301,498 +1243,1198 @@ input:focus-visible {
 }
 .gallery figcaption {
   display: grid;
-  justify-items: center;
   gap: 2px;
-  text-align: center;
 }
 .gallery figcaption b {
-  font-weight: 600;
+  color: var(--ink);
+  font-weight: 700;
 }
 .gallery figcaption span {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--small);
 }
-
-/* ── The games: a card each on the home page, a section each on /games ── */
-
-/*
- * On the home page, under the hero that shows them playing, each game in words: its icon (public/
- * games/, written in by vite.config.ts), its name, which plans make it (filled in from the plans,
- * pricing.ts fillGamePlans), a line on what it is and its three rules, numbered, under a strip in
- * its own colours. No picture: the hero's phones are a screen above.
- */
-.game-list {
+.gallery figcaption a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+/* BounceReel's own accounts (FOLLOW in vite.config.ts, from SOCIAL): a row each, the mark in the ink. */
+.follow {
   display: grid;
-  gap: 16px;
-  margin: 0;
+  align-content: start;
+  gap: 12px;
+}
+.follow > p {
+  max-width: 26rem;
+  color: var(--muted);
+  font-size: var(--ui);
+}
+.follow-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
   padding: 0;
   list-style: none;
 }
-@media (min-width: 760px) {
-  .game-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .game-list > .game-goal {
-    grid-column: 1 / -1;
-  }
-}
-@media (min-width: 1080px) {
-  .game-list {
+@media (min-width: 640px) and (max-width: 1099px) {
+  .follow-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .game-list > .game-goal {
-    grid-column: auto;
+}
+.follow-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 14px 8px 8px;
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+.follow-card:hover {
+  background: var(--surface-2);
+}
+.follow-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+.follow-mark svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.follow-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+.follow-name b {
+  font-weight: 700;
+}
+.follow-name span {
+  color: var(--muted);
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
+.follow-go {
+  flex: none;
+  font-size: var(--small);
+  font-weight: 640;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+/*
+ * Made for the first second: the narrator's real opening on the video's own black, with its
+ * voice on a press (home.ts voicePlayer marks it .playing), beside the list of what keeps people
+ * watching, each with the plans that have it. On a laptop the opening stays in view while the
+ * list goes by.
+ */
+.feed {
+  display: grid;
+  gap: 40px;
+}
+@media (min-width: 1000px) {
+  .feed {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+    column-gap: clamp(40px, 5vw, 88px);
+  }
+  .voice {
+    position: sticky;
+    top: calc(64px + 24px);
   }
 }
-.game-card {
-  position: relative;
+.voice {
   display: grid;
-  align-content: start;
-  gap: 16px;
-  padding: clamp(22px, 2.8vw, 32px);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-tile);
+  gap: 28px;
+  margin: 0;
+  padding: clamp(24px, 3vw, 40px);
+  border-radius: var(--r-panel);
+  background: #000000;
+  color: #ffffff;
+}
+:root[data-theme='dark'] .voice {
   background: var(--surface);
-  overflow: clip;
 }
-/* Each game's colours along its top: the race's two balls, the arena's strings. */
-.game-card::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 4px;
-  background: var(--game-tint);
+.voice-quote p {
+  color: #ffffff;
+  font-size: clamp(1.375rem, 1.1rem + 1.1vw, 2rem);
+  font-weight: 680;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
 }
-.game-race {
-  --game-tint: linear-gradient(90deg, var(--team-a), var(--team-b));
-  --game-glow-a: rgb(124 77 255 / 0.32);
-  --game-glow-b: rgb(14 165 233 / 0.26);
-}
-.game-arena {
-  --game-tint: linear-gradient(90deg, #ef4444, #facc15, #22c55e, #38bdf8, #8b5cf6);
-  --game-glow-a: rgb(239 68 68 / 0.22);
-  --game-glow-b: rgb(56 189 248 / 0.24);
-}
-/* The pitch's: its green, the ring's white, the derby's gold. */
-.game-goal {
-  --game-tint: linear-gradient(90deg, #13a157, #ffffff 55%, #ffd23f);
-  --game-glow-a: rgb(19 161 87 / 0.28);
-  --game-glow-b: rgb(255 210 63 / 0.18);
-}
-/* What the game does not have, said plainly under its rules: here, that its balls are drawn, not crests or photos. */
-.game-note {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  color: var(--muted);
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-.game-note::before {
-  content: 'i';
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 17px;
-  height: 17px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-  font-size: 0.6875rem;
-  font-weight: 800;
-  font-style: italic;
-  translate: 0 2px;
-}
-.game-head {
+.voice-player {
   display: flex;
   align-items: center;
   gap: 14px;
 }
-.game-head .game-icon {
-  flex: none;
-  width: clamp(44px, 5vw, 56px);
-  height: auto;
-  border-radius: 13px;
-}
-.game-name {
-  font-size: clamp(1.375rem, 2.4vw, 1.875rem);
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-}
-.game-plans {
-  margin-top: 3px;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-.game-pitch {
-  font-size: 1.0625rem;
-}
-/* The rules, numbered: what happens, in bold, and how, under it. */
-.game-rules {
+.voice-play {
   display: grid;
-  gap: 12px;
-  margin: 0;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #000000;
+  cursor: pointer;
+}
+.voice-play:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+.voice-play svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.voice-play .play-icon {
+  margin-left: 3px;
+}
+.voice-play .pause-icon,
+.voice-play[aria-pressed='true'] .play-icon {
+  display: none;
+}
+.voice-play[aria-pressed='true'] .pause-icon {
+  display: block;
+}
+.voice .wave {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  height: 28px;
+}
+.voice .wave i {
+  flex: 1;
+  max-width: 4px;
+  height: 30%;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.4);
+}
+.voice .wave i:nth-child(3n + 1) {
+  height: 70%;
+}
+.voice .wave i:nth-child(4n + 2) {
+  height: 100%;
+}
+.voice .wave i:nth-child(5n + 3) {
+  height: 48%;
+}
+.voice .wave i:nth-child(7n) {
+  height: 85%;
+}
+.voice.playing .wave i {
+  background: #9b7bff;
+}
+.voice-name {
+  color: rgb(255 255 255 / 0.72);
+  font-size: var(--small);
+  font-weight: 560;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .voice.playing .wave i {
+    animation: voice-eq 1.1s ease-in-out infinite;
+  }
+  .voice.playing .wave i:nth-child(2n) {
+    animation-duration: 0.9s;
+    animation-delay: -0.3s;
+  }
+  .voice.playing .wave i:nth-child(3n) {
+    animation-duration: 1.3s;
+    animation-delay: -0.6s;
+  }
+}
+@keyframes voice-eq {
+  50% {
+    scale: 1 0.35;
+  }
+}
+.feed-list {
+  display: grid;
   padding: 0;
   list-style: none;
-  counter-reset: rule;
 }
-.game-rules li {
+.feed-list li {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
-  column-gap: 14px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+}
+.feed-list li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.feed-list h3 {
+  font-size: 1.1875rem;
+  font-weight: 720;
+}
+.feed-list p {
+  grid-column: 1 / -1;
+  max-width: 38rem;
   color: var(--muted);
-  font-size: 0.9688rem;
-  line-height: 1.5;
-  counter-increment: rule;
+  font-size: var(--ui);
+  line-height: 1.55;
 }
-.game-rules li::before {
-  content: counter(rule);
-  grid-row: span 2;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--inset);
-  color: var(--ink);
-  font-size: 0.875rem;
-  font-weight: 700;
-}
-.game-rules b {
-  color: var(--ink);
-  font-weight: 600;
-}
-.game-more {
-  justify-self: start;
-  color: var(--accent-text);
-  font-weight: 600;
-  text-decoration: none;
-}
-.game-more::after {
-  content: ' →';
-}
-.game-more:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (min-width: 1000px) {
+  .feed-list li:first-child {
+    padding-top: 4px;
+    border-top: 0;
+  }
 }
 
 /*
- * /games: the page's stage (what the games are, a way to each), then a section a game, its phone
- * playing it on a stage of its own in its colours beside how it plays, its numbers and what you
- * choose; the arena's the other way round, then its flags running past under both.
+ * The plans (src/site/pricing.ts renderPlans): four cards from GET /api/plans, on the home page
+ * and on /pricing. A phone: a row to swipe, a card at a time, the plans' names under it (planNav);
+ * from 700 px two by two, from 1180 px the four abreast. Each card's parts share rows with its
+ * neighbours' (subgrid), so the prices, the buttons and the figures line up across a row. The
+ * recommended plan (the `bold` tone) is drawn in ink.
  */
-.games-stage {
-  position: relative;
-  display: grid;
-  gap: clamp(28px, 4vw, 44px);
-  padding: clamp(28px, 5vw, 64px) clamp(20px, 5vw, 64px);
-  overflow: hidden;
-  isolation: isolate;
+.plans-period {
+  margin-bottom: 24px;
 }
-.games-stage::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(38% 60% at 92% 0%, rgb(124 77 255 / 0.3), transparent 70%),
-    radial-gradient(34% 60% at 4% 100%, rgb(14 165 233 / 0.2), transparent 70%);
-  pointer-events: none;
-}
-.games-intro h1 {
-  font-size: clamp(2.5rem, 6vw, 4.4rem);
-  font-weight: 700;
-  line-height: 1.02;
-  letter-spacing: -0.04em;
-}
-.games-intro .lede {
-  max-width: 44rem;
-}
-.eyebrow {
-  margin-bottom: 14px;
-  color: var(--accent-text);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.game-jump {
-  display: grid;
-  gap: 12px;
-}
-@media (min-width: 680px) {
-  .game-jump {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.game-jump a {
-  display: flex;
+.plans-save {
+  display: inline-flex;
   align-items: center;
-  gap: 16px;
-  padding: 16px 20px 16px 16px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-tile);
-  background: var(--surface);
-  color: var(--ink);
-  text-decoration: none;
-  transition:
-    border-color 160ms var(--ease),
-    background-color 160ms var(--ease);
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+  font-size: var(--micro);
+  font-weight: 680;
 }
-.game-jump a:hover {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--surface) 80%, var(--accent));
-}
-.game-jump .game-icon {
-  flex: none;
-  width: 52px;
-  height: 52px;
-  border-radius: 13px;
-}
-.game-jump b {
-  display: block;
-  font-size: 1.1875rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-.game-jump small {
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-.jump-arrow {
-  width: 22px;
-  height: 22px;
-  margin-left: auto;
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.game-feature {
+.plans {
   display: grid;
-  gap: clamp(24px, 4vw, 56px);
-  align-items: center;
-  scroll-margin-top: 72px;
-}
-@media (min-width: 920px) {
-  .game-feature {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  }
-  .game-feature.game-arena {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
-  }
-  /* Placed, not reordered: the flags under both take the second row, and an auto-placed phone would follow them. */
-  .game-feature.game-arena .game-demo {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .game-feature.game-arena .game-body {
-    grid-column: 1;
-    grid-row: 1;
-  }
-}
-.game-demo {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 16px;
-  padding: clamp(28px, 4vw, 48px) 16px;
-  overflow: clip;
-  isolation: isolate;
-}
-/* The game's own light behind its phone. */
-.game-demo::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(50% 36% at 30% 26%, var(--game-glow-a), transparent 70%),
-    radial-gradient(50% 36% at 70% 76%, var(--game-glow-b), transparent 70%);
-  pointer-events: none;
-}
-.game-demo .phone {
-  width: min(calc(64vw - 20px), 270px, calc((100svh - 200px) * 9 / 16));
-}
-.game-demo-note {
-  min-height: 1.6em;
-  color: var(--muted);
-  font-size: 0.875rem;
-  text-align: center;
-}
-.game-lede {
-  margin-top: 18px;
-  font-size: clamp(1.125rem, 1.8vw, 1.3125rem);
-  line-height: 1.5;
-}
-.game-sub {
-  margin: 30px 0 12px;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-.game-feature .game-rules li {
-  padding: 14px 16px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-inner);
-  background: var(--surface);
-}
-.game-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 18px 0 0;
+  grid-auto-flow: column;
+  grid-auto-columns: min(86%, 340px);
+  gap: 16px 12px;
+  margin: 0;
   padding: 0;
   list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
 }
-@media (min-width: 560px) {
-  .game-stats {
+.plans > li {
+  scroll-snap-align: start;
+}
+@media (min-width: 700px) {
+  .plans {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+    overflow: visible;
+  }
+}
+@media (min-width: 1180px) {
+  .plans {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-.game-stats li {
+/* Six parts: the name, who it is for, the price, the way in, the figures, what it adds. */
+.plan {
   display: grid;
-  align-content: start;
-  gap: 2px;
-  padding: 14px 16px;
-  border-radius: var(--radius-inner);
-  background: var(--bg-deep);
+  grid-row: span 6;
+  grid-template-rows: subgrid;
+  row-gap: 18px;
+  padding: clamp(20px, 2vw, 28px);
+  border-radius: var(--r-panel);
+  background: var(--surface);
+  color: var(--text);
 }
-.game-stats b {
-  font-size: clamp(1.5rem, 2.6vw, 2rem);
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.035em;
+.plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.plan-name {
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-weight: 820;
+  font-stretch: var(--wide);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.plan-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.plan-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--bg);
+  color: var(--ink);
+  font: 650 var(--micro) / 1 var(--font);
   white-space: nowrap;
 }
-.game-stats span {
+.plan-desc {
   color: var(--muted);
-  font-size: 0.875rem;
-  line-height: 1.35;
+  font-size: var(--ui);
+  line-height: 1.5;
 }
-.game-chips {
+.plan-cost {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+/* The number large and tight, its sign small at its shoulder, what it is per after it. */
+.plan-price {
   display: flex;
-  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--ink);
+}
+.plan-amount {
+  font-size: clamp(2.5rem, 2rem + 1.4vw, 3.25rem);
+  font-weight: 860;
+  font-stretch: var(--wide);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+.plan-sign {
+  margin-right: 2px;
+  font-size: 0.5em;
+  font-weight: 760;
+  vertical-align: 0.62em;
+}
+.plan-per {
+  color: var(--muted);
+  font-size: var(--ui);
+  font-weight: 560;
+}
+.plan-price.soon {
+  font-size: 1.25rem;
+  font-weight: 720;
+}
+/* By the year: the month's price struck through and what the year saves; the line keeps its height when empty. */
+.plan-deal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 1.45em;
+  font-size: var(--small);
+}
+.plan-was {
+  color: var(--muted);
+}
+.plan-save {
+  color: var(--ok);
+  font-weight: 700;
+}
+.plan-billed {
+  min-height: 1.45em;
+  color: var(--muted);
+  font-size: var(--small);
+}
+/* What cannot be pressed yet (sign-ups closed, no payments yet, the plan you have): a state, not a dead button. */
+.plan-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1.5px dashed var(--field-line);
+  border-radius: var(--r-control);
+  color: var(--text);
+  font: 620 var(--ui) / 1.2 var(--font);
+  text-align: center;
+}
+.plan-status::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.plan-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+.plan-stat {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+.plan-stat b {
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-weight: 820;
+  font-stretch: var(--wide);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+/* A word ("No limit") is set smaller, to fit beside the numbers. */
+.plan-stat.wide b {
+  font-size: 1.0625rem;
+  line-height: 1.41;
+}
+.plan-stat span {
+  color: var(--muted);
+  font-size: var(--micro);
+  line-height: 1.3;
+}
+.plan-body {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.plan-plus {
+  color: var(--ink);
+  font-size: var(--small);
+  font-weight: 700;
+}
+.plan-adds {
+  display: grid;
   gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.game-chips li {
-  padding: 7px 14px;
-  border: 1px solid var(--hairline);
-  border-radius: 999px;
-  background: var(--surface);
-  font-size: 0.9375rem;
+.plan-adds li {
+  display: flex;
+  gap: 10px;
+  font-size: var(--ui);
+  line-height: 1.4;
 }
-.game-flags {
-  grid-column: 1 / -1;
-}
-
-/* ── A game's own page (games/<game>.html) ─────────────────────────────── */
-
-/*
- * The stage: the game's name, what it is, its numbers and the way in on the left, the game playing
- * in a phone on the right, in its own light (--game-glow-a, --game-glow-b, set on the page's main).
- * One column under 920 px, the phone under the words.
- */
-.gp-stage {
-  position: relative;
-  display: grid;
-  gap: clamp(28px, 4vw, 48px);
-  align-items: center;
-  padding: clamp(28px, 5vw, 64px) clamp(20px, 5vw, 64px);
-  overflow: hidden;
-  isolation: isolate;
-}
-.gp-stage::before {
+.plan-adds li::before {
   content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(40% 60% at 84% 30%, var(--game-glow-a), transparent 70%),
-    radial-gradient(36% 50% at 70% 92%, var(--game-glow-b), transparent 70%);
-  pointer-events: none;
+  flex: none;
+  width: 9px;
+  height: 5px;
+  margin: 0.36em 1px 0;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  rotate: -45deg;
 }
-@media (min-width: 920px) {
-  .gp-stage {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+/* A limit, not a gain (the free plan's watermark): a dash, and quieter. */
+.plan-adds li.limit {
+  color: var(--muted);
+}
+.plan-adds li.limit::before {
+  height: 0;
+  margin-top: 0.62em;
+  border-left: 0;
+  rotate: none;
+}
+/* The recommended plan in ink: everything on it from the other side of the palette. */
+.plan-bold {
+  --ok-on-ink: #4ade80;
+  background: var(--ink);
+  color: var(--on-ink);
+}
+:root[data-theme='dark'] .plan-bold {
+  --ok-on-ink: #15803d;
+}
+.plan-bold :is(.plan-name, .plan-price, .plan-stat b, .plan-plus, .plan-status) {
+  color: var(--on-ink);
+}
+.plan-bold :is(.plan-desc, .plan-per, .plan-was, .plan-billed, .plan-stat span) {
+  color: color-mix(in srgb, var(--on-ink) 72%, transparent);
+}
+.plan-bold .plan-save {
+  color: var(--ok-on-ink);
+}
+.plan-bold .plan-badge {
+  background: var(--on-ink);
+  color: var(--ink);
+}
+.plan-bold .plan-stats {
+  border-color: color-mix(in srgb, var(--on-ink) 20%, transparent);
+}
+.plan-bold .plan-status {
+  border-color: color-mix(in srgb, var(--on-ink) 55%, transparent);
+}
+.plan-bold .button {
+  border-color: var(--on-ink);
+  color: var(--on-ink);
+}
+.plan-bold .button:hover {
+  background: color-mix(in srgb, var(--on-ink) 12%, transparent);
+}
+.plan-bold .button-primary {
+  background: var(--on-ink);
+  color: var(--ink);
+}
+.plan-bold .button-primary:hover {
+  border-color: color-mix(in srgb, var(--on-ink) 86%, var(--ink));
+  background: color-mix(in srgb, var(--on-ink) 86%, var(--ink));
+}
+.plan-bold :focus-visible {
+  outline-color: var(--on-ink);
+}
+/* On a phone, under the row to swipe: a button a plan, the one in view marked, between two arrows. */
+.plans-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+@media (min-width: 700px) {
+  .plans-nav {
+    display: none;
   }
 }
-.gp-intro .eyebrow a {
-  color: inherit;
-  text-decoration: none;
-}
-.gp-intro .eyebrow a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.gp-name {
+.plans-names {
   display: flex;
-  align-items: center;
-  gap: clamp(14px, 2vw, 20px);
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px;
+  border-radius: var(--r-control);
+  background: var(--surface);
 }
-.gp-name .game-icon {
-  flex: none;
-  width: clamp(52px, 6vw, 72px);
-  height: auto;
-  border-radius: 16px;
-}
-.gp-name h1 {
-  font-size: clamp(2.6rem, 6.4vw, 4.8rem);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.04em;
-}
-.gp-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 26px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.gp-facts li {
-  padding: 8px 14px;
-  border: 1px solid var(--hairline);
-  border-radius: 999px;
+.plans-name {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 4px;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
   color: var(--muted);
-  font-size: 0.9375rem;
+  font: 620 var(--small) / 1 var(--font);
+  cursor: pointer;
 }
-.gp-facts b {
+.plans-name[aria-current='true'] {
+  background: var(--bg);
   color: var(--ink);
-  font-weight: 700;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
 }
-.gp-plans {
-  margin-top: 14px;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-.gp-demo {
+.plans-arrow {
   display: grid;
-  justify-items: center;
-  gap: 14px;
-  margin: 0;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1.5px solid var(--field-line);
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
 }
-.gp-demo .phone {
-  width: min(calc(68vw - 20px), 300px, calc((100svh - 220px) * 9 / 16));
+.plans-arrow svg {
+  width: 20px;
+  height: 20px;
+}
+.plans-arrow.back svg {
+  rotate: 180deg;
+}
+/* A narrow phone swipes and taps the names: the arrows would squeeze "Champion" onto two lines. */
+@media (max-width: 479px) {
+  .plans-arrow {
+    display: none;
+  }
+}
+.plans-arrow:disabled {
+  border-color: var(--line);
+  color: var(--faint);
+  cursor: default;
+}
+.plans-note {
+  margin-top: 20px;
+}
+.plans-more {
+  margin-top: 28px;
+}
+/*
+ * Until the plans arrive (GET /api/plans), the list keeps most of a screen, so what follows it
+ * starts below the fold and does not jump when they appear (layout shift). Without scripts they
+ * never arrive: the space goes, and a noscript line under the list says why.
+ */
+.plans-loading {
+  min-height: 80vh;
+}
+@media (scripting: none) {
+  .plans-loading {
+    min-height: 0;
+  }
 }
 
 /*
- * A video, moment by moment: its frames in a row, each in a small phone with the second it shows
- * and what happens there. Under 1100 px a row to swipe, a frame and a half in view on a phone.
+ * The compare table (/pricing, compareTable in pricing.ts): a row a thing a plan decides, a tick
+ * or a dash, the first column fixed while the table scrolls sideways on a phone.
  */
+.compare-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+}
+.compare {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+  font-size: var(--ui);
+}
+.compare th,
+.compare td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+.compare tbody tr:last-child th,
+.compare tbody tr:last-child td {
+  border-bottom: 0;
+}
+.compare thead th {
+  vertical-align: bottom;
+  background: var(--surface);
+}
+.compare thead b {
+  display: block;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 760;
+}
+.compare thead span {
+  color: var(--muted);
+  font-size: var(--micro);
+  font-weight: 560;
+}
+.compare tbody th {
+  position: sticky;
+  left: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 620;
+  text-align: left;
+  white-space: nowrap;
+}
+.compare td {
+  color: var(--text);
+}
+.compare-yes,
+.compare-no {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5.5 10.4 3 3 6-6.6' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 20px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5.5 10.4 3 3 6-6.6' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 20px no-repeat;
+  background: var(--ink);
+}
+.compare-no {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.5 10h7' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.5 10h7' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  background: var(--faint);
+}
+
+/*
+ * The questions: the heading and the address beside them on a laptop (staying in view), the
+ * questions under each other, each opening to its answer, a plus turning into a minus. Opening
+ * slides to the answer's height where the browser can (::details-content), at once otherwise.
+ */
+.faq-layout {
+  display: grid;
+  gap: 8px 64px;
+}
+@media (min-width: 960px) {
+  .faq-layout {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+  }
+  .faq-layout .band-head {
+    position: sticky;
+    top: calc(64px + 24px);
+  }
+}
+.faq-list {
+  border-top: 1px solid var(--line);
+}
+.faq-list details {
+  border-bottom: 1px solid var(--line);
+}
+.faq-list summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  padding: 16px 0;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 680;
+  line-height: 1.35;
+  list-style: none;
+  cursor: pointer;
+}
+.faq-list summary::-webkit-details-marker {
+  display: none;
+}
+.faq-list summary::after {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 14px 2px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 2px 14px no-repeat;
+}
+.faq-list details[open] summary::after {
+  background: linear-gradient(currentColor, currentColor) center / 14px 2px no-repeat;
+}
+.faq-list details p {
+  max-width: 40rem;
+  padding-bottom: 22px;
+  font-size: var(--ui);
+  line-height: 1.6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .faq-list {
+    interpolate-size: allow-keywords;
+  }
+  .faq-list details::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height var(--dur-ui) var(--ease-out),
+      content-visibility var(--dur-ui) allow-discrete;
+  }
+  .faq-list details[open]::details-content {
+    height: auto;
+  }
+}
+
+/* The end card: the one way in again, in ink (white on the night page), as a video ends on its winner card. */
+.band-close {
+  padding-bottom: var(--section-space);
+}
+.close-card {
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+  padding: clamp(32px, 6vw, 96px) clamp(24px, 5vw, 80px);
+  border-radius: var(--r-panel);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.close-card h2 {
+  max-width: 14ch;
+  color: var(--on-ink);
+  font-size: var(--display);
+  font-weight: 860;
+  font-stretch: var(--wide);
+  line-height: 0.94;
+  letter-spacing: -0.025em;
+}
+.close-card p {
+  max-width: 34rem;
+  color: color-mix(in srgb, var(--on-ink) 74%, transparent);
+  font-size: var(--lede);
+  line-height: 1.45;
+}
+.close-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+  margin-top: 8px;
+}
+.close-card .button-primary {
+  border-color: var(--on-ink);
+  background: var(--on-ink);
+  color: var(--ink);
+}
+.close-card .button-primary:hover {
+  border-color: color-mix(in srgb, var(--on-ink) 86%, var(--ink));
+  background: color-mix(in srgb, var(--on-ink) 86%, var(--ink));
+}
+.close-card .text-link {
+  color: var(--on-ink);
+}
+.close-card .status-tag {
+  background: color-mix(in srgb, var(--on-ink) 14%, transparent);
+  color: var(--on-ink);
+}
+.close-card :focus-visible {
+  outline-color: var(--on-ink);
+}
+
+/*
+ * /games: the head's way to each game (a channel each, its colour beside it), then a band a game:
+ * its screen playing the game live (games-page.ts), staying in view on a laptop while its words go
+ * by, and "In every game" as a grid of facts. The rules, numbers and plans are the home page's
+ * rows' parts; the words' column is a flex column, so their grid areas mean nothing here.
+ */
+.games-jump {
+  display: grid;
+  gap: 8px;
+}
+@media (min-width: 760px) {
+  .games-jump {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+.games-jump a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 72px;
+  padding: 12px 16px;
+  border-left: 4px solid var(--game);
+  border-radius: 4px var(--r-control) var(--r-control) 4px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+.games-jump a:hover {
+  background: var(--surface-2);
+}
+.games-jump .game-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.games-jump span {
+  display: grid;
+  gap: 2px;
+  line-height: 1.3;
+}
+.games-jump b {
+  font-size: 1.0625rem;
+  font-weight: 760;
+}
+.games-jump small {
+  color: var(--muted);
+  font-size: var(--small);
+}
+.game-band {
+  display: grid;
+  gap: 28px;
+}
+@media (min-width: 900px) {
+  .game-band {
+    grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+    align-items: start;
+    column-gap: clamp(40px, 6vw, 96px);
+  }
+  .game-band-show {
+    position: sticky;
+    top: calc(64px + 24px);
+  }
+}
+.game-band-show {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+.game-live {
+  position: relative;
+  width: min(64vw, 320px);
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #000;
+  box-shadow: var(--shadow-screen);
+}
+.game-live img,
+.game-live canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.game-live canvas {
+  opacity: 0;
+  transition: opacity 0.2s var(--ease-out);
+}
+.game-live canvas.live {
+  opacity: 1;
+}
+.game-live-note {
+  max-width: 320px;
+  color: var(--muted);
+  font-size: var(--micro);
+}
+.game-band-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 46rem;
+}
+.game-band-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.game-band-title .game-icon {
+  flex: none;
+  width: clamp(40px, 1.6rem + 2vw, 56px);
+  height: auto;
+}
+.game-band-text > .game-plans {
+  margin-top: 16px;
+}
+.game-band-text > .game-line {
+  margin-top: 18px;
+  font-size: var(--lede);
+}
+.game-band-text > h3 {
+  margin-top: 40px;
+}
+/* One rule under another here, the point over the how, a bar in the game's colour beside each. */
+.game-band .game-rules {
+  align-self: stretch;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+.game-band .game-rules li {
+  padding: 0 0 0 14px;
+  border-top: 0;
+  border-left: 3px solid var(--game);
+  font-size: var(--ui);
+}
+.game-band .game-rules b {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 1rem;
+}
+.game-band .game-figures {
+  margin-top: 32px;
+}
+.choose-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 0;
+  list-style: none;
+}
+/* The words and a plan's tag run as one line of text; the mark sits at the first line, however many it takes. */
+.choose-list li {
+  position: relative;
+  padding-left: 17px;
+  font-size: var(--ui);
+  line-height: 1.5;
+}
+.choose-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--game);
+}
+.choose-list .tag {
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+.game-band .game-note {
+  margin-top: 20px;
+}
+.game-band-more {
+  margin-top: 28px;
+}
+/* What every video gets: a fact each, its drawing in the ink, under a hairline; one, two or three abreast. */
+.facts {
+  display: grid;
+  gap: 0 40px;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 640px) {
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1000px) {
+  .facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.facts li {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 8px;
+  padding: 24px 0 28px;
+  border-top: 1px solid var(--line);
+}
+.facts svg {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 6px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.facts h3 {
+  font-size: 1.1875rem;
+}
+.facts p {
+  color: var(--muted);
+  font-size: var(--ui);
+  line-height: 1.55;
+}
+
+/*
+ * A game's own page (games/<id>.html): its head is the game's own hero, the words beside its
+ * screen playing (game-page.ts, `[data-play]`), then bands: a video moment by moment (four frames,
+ * a row to swipe on a phone), how it plays beside a second screen (staying in view on a laptop),
+ * the recordings (.gallery), what you choose (.facts) with its looks, flags or kits, the questions
+ * (.faq-list), the other games. The page's body carries the game (data-game), so its colour is
+ * everywhere the page means the game.
+ */
+.crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--small);
+  font-weight: 620;
+  text-decoration: none;
+}
+.crumb::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  rotate: 45deg;
+}
+.crumb:hover {
+  color: var(--ink);
+}
+.game-hero {
+  display: grid;
+  gap: 32px;
+}
+@media (min-width: 900px) {
+  .game-hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: clamp(40px, 6vw, 112px);
+  }
+}
+.game-hero-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 46rem;
+}
+.game-hero-title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 18px;
+  font-size: var(--display);
+  font-weight: 860;
+  font-stretch: var(--wide);
+  line-height: 0.94;
+  letter-spacing: -0.025em;
+}
+.game-hero-title .game-icon {
+  flex: none;
+  width: clamp(48px, 2rem + 3vw, 80px);
+  height: auto;
+}
+.game-hero-lede {
+  max-width: 38rem;
+  margin-top: 20px;
+  font-size: var(--lede);
+  line-height: 1.45;
+}
+.game-hero-words > .game-figures {
+  margin-top: 28px;
+}
+.game-hero-words > .hero-actions {
+  margin-top: 32px;
+}
+.game-hero-words > .game-plans {
+  margin-top: 20px;
+}
+.game-show {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin: 0;
+}
+.game-demo-note {
+  max-width: 320px;
+  color: var(--muted);
+  font-size: var(--micro);
+}
+.game-split {
+  display: grid;
+  gap: 40px;
+}
+@media (min-width: 1000px) {
+  .game-split {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: clamp(40px, 6vw, 112px);
+  }
+  .game-split .game-show {
+    position: sticky;
+    top: calc(64px + 24px);
+  }
+}
+/* Six rules, one or two abreast, the point over the how, a bar in the game's colour beside each. */
+.game-rules.rules-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px 32px;
+  margin-top: 0;
+}
+@media (min-width: 700px) {
+  .game-rules.rules-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.game-rules.rules-grid li {
+  padding: 0 0 0 14px;
+  border-top: 0;
+  border-left: 3px solid var(--game);
+  font-size: var(--ui);
+}
+.game-rules.rules-grid b {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 1rem;
+}
+/* A video moment by moment: the time in the game's colour, a sequence, so in order. */
 .moments {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: min(64%, 230px);
-  gap: 18px;
+  grid-auto-columns: min(64%, 240px);
+  gap: 16px;
   margin: 0;
-  padding: 4px 4px 14px;
+  padding: 0 0 12px;
   list-style: none;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
@@ -1800,10 +2442,12 @@ input:focus-visible {
 .moments li {
   scroll-snap-align: start;
 }
-@media (min-width: 1100px) {
+/* On a laptop, every moment in one row, however many a game has (Goal Rush has five). */
+@media (min-width: 900px) {
   .moments {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding: 0;
     overflow: visible;
   }
 }
@@ -1815,262 +2459,62 @@ input:focus-visible {
 }
 .moment-phone {
   aspect-ratio: 9 / 16;
-  border: 6px solid #1a1e2a;
-  border-radius: 28px;
-  background: #0c0e13;
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.08),
-    0 24px 48px -28px rgb(0 0 0 / 0.6);
-  overflow: clip;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #000;
+  box-shadow: var(--shadow-screen);
 }
 .moment-phone img {
-  display: block;
   width: 100%;
   height: 100%;
+  object-fit: cover;
 }
 .moments figcaption {
-  display: grid;
-  gap: 6px;
   color: var(--muted);
-  font-size: 0.9375rem;
+  font-size: var(--small);
   line-height: 1.5;
 }
 .moments figcaption b {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink);
-  font-size: 1.0625rem;
-  font-weight: 600;
+  display: block;
+  margin-bottom: 4px;
+  font-size: 1rem;
+  font-weight: 720;
 }
 .moments figcaption b span {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: 0.8125rem;
+  margin-right: 8px;
+  color: var(--game-text);
   font-variant-numeric: tabular-nums;
-}
-
-/* How it plays: the rules beside the game playing on its stage, the stage first on a phone's width. */
-.gp-split {
-  display: grid;
-  gap: clamp(24px, 4vw, 48px);
-  align-items: center;
-}
-@media (min-width: 920px) {
-  .gp-split {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
-  }
-}
-.gp-head {
-  grid-template-columns: 1fr !important;
-  align-items: start !important;
-}
-.gp-rules {
-  display: grid;
-  gap: 10px;
-}
-@media (min-width: 640px) {
-  .gp-rules {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.gp-rules li {
-  align-content: start;
-  row-gap: 4px;
-  padding: 16px 18px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-inner);
-  background: var(--surface);
-  font-size: 0.9375rem;
-}
-.gp-rules li b {
-  font-size: 1rem;
-}
-.gp-split-demo {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  margin: 0;
-  padding: clamp(28px, 4vw, 44px) 16px;
-  overflow: clip;
-  isolation: isolate;
-}
-.gp-split-demo::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(50% 36% at 30% 26%, var(--game-glow-a), transparent 70%),
-    radial-gradient(50% 36% at 70% 76%, var(--game-glow-b), transparent 70%);
-  pointer-events: none;
-}
-.gp-split-demo .phone {
-  width: min(calc(64vw - 20px), 260px, calc((100svh - 200px) * 9 / 16));
-}
-@media (max-width: 919px) {
-  .gp-split-demo {
-    order: -1;
-  }
-}
-
-/* What you choose: a tile each, one to three to a row. */
-.gp-choices {
-  display: grid;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-@media (min-width: 640px) {
-  .gp-choices {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1000px) {
-  .gp-choices {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.gp-choice-icon {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: var(--radius-control);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-.gp-choice-icon svg {
-  width: 24px;
-  height: 24px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.gp-choices i {
-  color: var(--ink);
-  font-style: normal;
-  font-weight: 600;
-}
-.gp-wall {
-  margin-top: clamp(22px, 3vw, 32px);
-}
-.gp-note {
-  display: block;
-  margin-top: 14px;
 }
 /* The race's three looks, as the studio's look picker shows them. */
 .gp-looks {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  margin: clamp(22px, 3vw, 32px) 0 0;
+  gap: 12px;
+  margin-top: 32px;
   padding: 0;
   list-style: none;
 }
 .gp-looks li {
   display: grid;
   gap: 8px;
-  justify-items: center;
-  color: var(--muted);
-  font-size: 0.9375rem;
-  font-weight: 500;
 }
 .gp-looks img {
-  display: block;
   width: 100%;
-  height: auto;
-  border-radius: var(--radius-inner);
-  box-shadow: 0 0 0 1px var(--hairline);
+  border-radius: var(--r-control);
+  box-shadow: var(--shadow-screen);
 }
-
-/* The other games: a card each, its frame in a small phone beside what it is. */
-.gp-others {
-  display: grid;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.gp-looks span {
+  color: var(--ink);
+  font-size: var(--small);
+  font-weight: 650;
 }
-@media (min-width: 760px) {
-  .gp-others {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.gp-other {
-  display: flex;
-  align-items: center;
-  gap: clamp(16px, 2.4vw, 24px);
-  height: 100%;
-  padding: 16px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-tile);
-  background: var(--surface);
-  color: inherit;
-  text-decoration: none;
-  transition:
-    border-color 0.2s var(--ease),
-    transform 0.2s var(--ease);
-}
-.gp-other:hover {
-  border-color: var(--hairline-strong);
-  transform: translateY(-2px);
-}
-.gp-other img {
-  flex: none;
-  width: clamp(96px, 14vw, 132px);
-  height: auto;
-  border: 5px solid #1a1e2a;
-  border-radius: 20px;
-  background: #0c0e13;
-}
-.gp-other-body {
-  display: grid;
-  gap: 8px;
-}
-.gp-other-name {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-.gp-other-name .game-icon {
-  width: 30px;
-  height: auto;
-  border-radius: 8px;
-}
-.gp-other-text {
-  color: var(--muted);
-  font-size: 0.9375rem;
-}
-.gp-other-go {
-  color: var(--accent-text);
-  font-size: 0.9375rem;
-  font-weight: 600;
-}
-.gp-other-go::after {
-  content: ' →';
-}
-
-/*
- * Flags running past in two rows, the second the other way (a still pair under reduced motion):
- * each row holds its flags twice, so moving it half its width brings it back to where it began.
- */
+/* Some of the flags (or the clubs' kits), in two rows standing still, fading at the edges. */
 .flag-wall {
   display: grid;
   gap: 12px;
-  width: 100%;
-  min-width: 0;
+  margin-top: 32px;
   overflow: clip;
-  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
 }
 .flag-row {
   display: flex;
@@ -2080,790 +2524,113 @@ input:focus-visible {
   padding: 0;
   list-style: none;
 }
+.flag-row + .flag-row {
+  margin-left: -28px;
+}
 .flag-row img {
   display: block;
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.14);
+  box-shadow: 0 0 0 1px var(--line);
 }
-.game-flags .flag-row img,
-.game-flags .kit-ball {
-  box-shadow: 0 0 0 2px var(--hairline);
-}
-
-/* In both games: a tile a fact, its icon on a step of the accent. */
-.both-grid {
-  display: grid;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-@media (min-width: 640px) {
-  .both-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (min-width: 980px) {
-  .both-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.both-grid h3 {
-  margin-top: 6px;
-}
-.both-icon {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: var(--radius-control);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-.both-icon svg {
-  width: 24px;
-  height: 24px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-/* ── Follow: BounceReel's own accounts ───────────────────────────────── */
-
-/*
- * Under the gallery, where the races it just showed are posted: three cards, side by side from
- * 760 px like the phones above them, written by vite.config.ts from SOCIAL (shared/site.ts). The
- * networks' marks are in the ink, not their brand colours, and turn to the accent on hover, as
- * everything on the page points with the one colour.
- */
-.follow {
-  display: grid;
-  justify-items: center;
-  gap: 18px;
-  margin-top: clamp(28px, 4vw, 44px);
-  text-align: center;
-}
-.follow > p {
-  max-width: 36rem;
-  margin: 0;
-  color: var(--muted);
-}
-.follow > p b {
-  color: var(--ink);
-  font-weight: 600;
-}
-.follow-list {
+/* The other games: a card each, its frame small beside what it is. */
+.gp-others {
   display: grid;
   gap: 12px;
-  width: 100%;
-  margin: 0;
   padding: 0;
   list-style: none;
 }
 @media (min-width: 760px) {
-  .follow-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .gp-others {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
   }
 }
-.follow-card {
-  display: flex;
+.gp-other {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
   align-items: center;
-  gap: 14px;
-  padding: 14px 14px 14px 16px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-tile);
+  gap: 20px;
+  padding: 16px;
+  border-radius: var(--r-panel);
   background: var(--surface);
-  color: var(--ink);
-  text-align: left;
+  color: var(--text);
   text-decoration: none;
-  transition:
-    border-color 160ms var(--ease),
-    box-shadow 160ms var(--ease),
-    transform 160ms var(--ease);
+  transition: background-color var(--dur-press) var(--ease-out);
 }
-.follow-card:hover {
-  border-color: var(--accent);
-  box-shadow: 0 16px 32px -20px rgb(106 70 255 / 0.5);
-  transform: translateY(-2px);
+.gp-other:hover {
+  background: var(--surface-2);
 }
-.follow-mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-control);
-  background: var(--inset);
-  transition:
-    background-color 160ms var(--ease),
-    color 160ms var(--ease);
-}
-.follow-mark svg,
-.social-link svg {
-  width: 22px;
-  height: 22px;
-  fill: currentColor;
-}
-.follow-card:hover .follow-mark {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-.follow-name {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  line-height: 1.35;
-}
-.follow-name b {
-  font-weight: 600;
-}
-.follow-name span {
-  color: var(--muted);
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
-}
-.follow-go {
-  flex: none;
-  padding: 6px 14px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: 999px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  transition:
-    background-color 160ms var(--ease),
-    border-color 160ms var(--ease),
-    color 160ms var(--ease);
-}
-.follow-card:hover .follow-go {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #ffffff;
-}
-
-/* ── Why: what the studio does, on the stage, in three groups ───────── */
-
-/*
- * The page's second stage (the hero is the first): the product's own pieces in the balls' light,
- * in three named groups. Each group is one big card across the width, for its main drawing, and
- * two side by side under it. A tall big card beside two short ones left a hole above its drawing.
- */
-.features {
-  position: relative;
-  display: grid;
-  gap: clamp(44px, 5vw, 64px);
-  padding: clamp(18px, 4vw, 48px);
-  /* clip, not hidden: hidden makes a scroll container, and every view() timeline inside it would
-     measure against the stage instead of the page, and never move. */
-  overflow: clip;
-  isolation: isolate;
-}
-/* The balls' light: violet high on the right, sky in the middle on the left, violet again low. */
-.features::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(40% 26% at 88% 6%, rgb(124 77 255 / 0.24), transparent 70%),
-    radial-gradient(42% 26% at 6% 52%, rgb(14 165 233 / 0.14), transparent 70%),
-    radial-gradient(40% 22% at 92% 96%, rgb(124 77 255 / 0.16), transparent 70%);
-  pointer-events: none;
-}
-.features .section-head {
-  margin-bottom: 0;
-}
-.fgroup-head {
-  display: grid;
-  gap: 6px;
-  margin-bottom: 18px;
-}
-.fgroup-head h3 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: clamp(1.5rem, 2.6vw, 2rem);
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-}
-/* A game's group under its icon, as the game is shown everywhere else. */
-.fgroup-head .game-icon {
-  flex: none;
-  width: 1.3em;
-  height: 1.3em;
-  border-radius: 0.3em;
-}
-.fgroup-head p {
-  max-width: 34rem;
-  color: var(--muted);
-}
-.fgroup-head p a,
-.gallery figcaption a {
-  color: var(--accent-text);
-  font-weight: 500;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.fgroup-head p a::after {
-  content: ' →';
-}
-.fgroup-head p a:hover,
-.gallery figcaption a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.fbento {
-  display: grid;
-  gap: 14px;
-}
-@media (min-width: 760px) {
-  .fbento {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .fcard-big {
-    grid-column: 1 / -1;
-  }
-}
-/* A card on the stage, lit along its top edge: its words first, its drawing filling the rest. */
-.fcard {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: clamp(18px, 3vw, 24px);
-  border: 1px solid rgb(255 255 255 / 0.08);
-  border-radius: var(--radius-tile);
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.012) 55%),
-    #10141f;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
-}
-.fcard h4 {
-  font-size: 1.1875rem;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
-}
-.fcard p {
-  max-width: 34rem;
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 0.9688rem;
-}
-.fviz {
-  flex: 1;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 12px;
-  min-height: 140px;
-  margin-top: 18px;
-  font-size: 0.875rem;
-}
-
-.control {
-  display: grid;
-  gap: 9px;
-}
-.control-label {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  font-size: 0.8125rem;
-}
-.control-label label {
-  color: var(--muted);
-  font-weight: 500;
-}
-.control-label output {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-/*
- * The four powers as the video tags them, each picking what a little box shows: a ball on a floor,
- * hit after hit, doing what the tag says (home.ts powerDemo).
- */
-.viz-power {
-  gap: 14px;
-}
-.power-demo {
-  width: min(100%, 300px);
-  aspect-ratio: 2 / 1;
+.gp-other img {
+  width: 96px;
+  height: auto;
+  aspect-ratio: 9 / 16;
   border-radius: 12px;
-  background: rgb(4 6 12 / 0.55);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
 }
-.power-choice {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.power-choice label {
-  position: relative;
-  cursor: pointer;
-}
-.power-choice input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-  pointer-events: none;
-}
-.power-choice .power-tag {
-  height: 28px;
-  padding: 0 10px;
-  box-shadow: none;
-  font-size: 0.6875rem;
-  opacity: 0.55;
-  transition: opacity 0.15s var(--ease);
-}
-.power-choice label:hover .power-tag {
-  opacity: 0.85;
-}
-.power-choice input:checked + .power-tag {
-  opacity: 1;
-  box-shadow: 0 8px 20px -8px rgb(255 210 63 / 0.6);
-}
-.power-choice input:focus-visible + .power-tag {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-.power-hint {
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-.power-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 12px;
-  border: 2px solid #1b1b2f;
-  border-radius: 999px;
-  background: #ffd23f;
-  box-shadow: 0 8px 20px -8px rgb(255 210 63 / 0.6);
-  color: #1b1b2f;
-  font-size: 0.75rem;
-  font-weight: 900;
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-}
-.power-tag svg {
-  width: 8px;
-  height: 13px;
-  fill: currentColor;
-}
-
-.viz-looks {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  justify-items: stretch;
-  gap: clamp(12px, 2vw, 22px);
-  padding: 0;
-  list-style: none;
-}
-.viz-looks li {
+.gp-other-body {
   display: grid;
-  justify-items: center;
-  gap: 12px;
-}
-.viz-looks img {
-  width: 100%;
-  aspect-ratio: 480 / 416;
-  object-fit: cover;
-  border-radius: 14px;
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.1),
-    0 26px 40px -26px rgb(0 0 0 / 0.9);
-}
-.viz-looks span {
-  padding: 3px 12px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.06);
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-/* Each look a button: it opens that look larger, playing (the dialog under the sections). */
-.look-tile {
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: 16px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.look-tile img {
-  transition:
-    translate 0.25s var(--ease),
-    box-shadow 0.25s var(--ease);
-}
-.look-tile:hover img {
-  translate: 0 -3px;
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.22),
-    0 30px 44px -26px rgb(0 0 0 / 0.95);
-}
-.look-tile:hover span {
-  color: var(--ink);
-}
-.look-tile:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 4px;
-}
-/* A look larger, playing: a modal on the ink, with its own phone and a way to the next look. */
-.look-dialog {
-  width: min(420px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
-  padding: 20px;
-  border: 0;
-  color-scheme: dark;
-  --ink: var(--stage-ink);
-  --muted: var(--stage-muted);
-  --hairline: var(--stage-hairline);
-  --hairline-strong: rgb(255 255 255 / 0.22);
-  --focus: #b4a3ff;
-  border-radius: var(--radius-tile);
-  background: var(--stage-bg);
-  box-shadow:
-    0 0 0 1px var(--stage-hairline),
-    0 40px 80px -30px rgb(0 0 0 / 0.8);
-  color: var(--ink);
-}
-.look-dialog::backdrop {
-  background: rgb(4 6 12 / 0.62);
-}
-.look-dialog-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.look-dialog h2 {
-  font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-.look-dialog p {
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 0.9375rem;
-}
-.look-dialog .phone {
-  width: min(calc(100vw - 96px), 260px, calc((100dvh - 280px) * 9 / 16));
-  margin: 18px auto;
-}
-.look-dialog-nav {
-  display: flex;
-  justify-content: space-between;
   gap: 8px;
 }
-.icon-close {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  padding: 0;
-  border: 1px solid var(--hairline-strong);
-  border-radius: 50%;
-  background: transparent;
+.gp-other-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   color: var(--ink);
-  cursor: pointer;
+  font-size: 1.375rem;
+  font-weight: 800;
+  font-stretch: var(--wide);
+  line-height: 1.1;
+  letter-spacing: -0.015em;
 }
-.icon-close:hover {
-  border-color: var(--ink);
+.gp-other-name .game-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
 }
-.icon-close svg,
-.look-dialog-nav svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.gp-other-text {
+  color: var(--muted);
+  font-size: var(--ui);
+  line-height: 1.5;
+}
+.gp-other-go {
+  color: var(--ink);
+  font-size: var(--ui);
+  font-weight: 640;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 5px;
 }
 
-/* What the narrator says, and its voice playing. */
-.quote {
-  max-width: 300px;
-  padding: 10px 14px;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  border-radius: 14px 14px 14px 4px;
-  background: rgb(255 255 255 / 0.05);
-  font-weight: 500;
+/* 404: the display line, why, and the ways on. */
+.lost {
+  min-height: calc(100svh - 64px - 160px);
+  padding-bottom: var(--section-space);
+}
+.lost h1 {
+  max-width: 14ch;
+  font-size: var(--display);
+  font-weight: 860;
+  line-height: 0.94;
+  letter-spacing: -0.025em;
+}
+.lost p {
+  max-width: 34rem;
+  margin-top: 20px;
+  font-size: var(--lede);
   line-height: 1.45;
 }
-.player {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: min(100%, 300px);
-  padding: 7px 14px 7px 7px;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.04);
-}
-.play {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 18px rgb(106 70 255 / 0.6);
-  color: #ffffff;
-  cursor: pointer;
-}
-.play:hover {
-  background: var(--accent-hover);
-}
-.play svg {
-  width: 15px;
-  height: 15px;
-  fill: currentColor;
-}
-.play-icon {
-  margin-left: 2px;
-}
-.play .pause-icon,
-.play[aria-pressed='true'] .play-icon {
-  display: none;
-}
-.play[aria-pressed='true'] .pause-icon {
-  display: block;
-}
-.wave {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 3px;
-  height: 24px;
-}
-.wave i {
-  flex: 1;
-  max-width: 4px;
-  height: 30%;
-  border-radius: 2px;
-  background: #8f6dff;
-}
-.wave i:nth-child(3n + 1) {
-  height: 70%;
-}
-.wave i:nth-child(4n + 2) {
-  height: 100%;
-}
-.wave i:nth-child(5n + 3) {
-  height: 48%;
-  background: var(--team-b);
-}
-.wave i:nth-child(7n) {
-  height: 85%;
-}
-.voice-name {
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 600;
+.lost .hero-actions {
+  margin-top: 32px;
 }
 
-/* The sequences the dice picks from, each with its first numbers: two columns of facts, not tags. */
-.viz-seqs {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  justify-items: stretch;
-  align-content: start;
-  gap: 2px 18px;
-  margin-bottom: 0;
-  padding: 0;
-  list-style: none;
-}
-.viz-seqs li {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 6px 0;
-  border-bottom: 1px solid rgb(255 255 255 / 0.07);
-  white-space: nowrap;
-}
-.viz-seqs b {
-  font-weight: 600;
-}
-.viz-seqs em {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-style: normal;
-  text-overflow: ellipsis;
-}
-
-/* Two videos in the library, each with its links where they have been pasted. */
-.viz-library {
-  justify-items: stretch;
-  gap: 8px;
-}
-.lib-row {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  padding: 8px;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  border-radius: 12px;
-  background: rgb(255 255 255 / 0.03);
-}
-.lib-row img {
-  width: 52px;
-  height: 46px;
-  object-fit: cover;
-  border-radius: 8px;
-}
-.lib-text {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-}
-.lib-text b {
-  overflow: hidden;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Where each video has a link, as a status, a filled dot or a hollow one: pills here read as buttons. */
-.pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
-}
-.pills i {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-  font-size: 0.6875rem;
-  font-style: normal;
-}
-.pills i::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-}
-.pills .on {
-  color: #c9bbff;
-  font-weight: 600;
-}
-.pills .on::before {
-  background: currentColor;
-}
-
-/* The Arena Clash's flags running past, and the dice's regions under them. */
-/* One column no wider than the card: a row of flags is wider than any screen, and would widen it. */
-.viz-flags {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
-  justify-items: stretch;
-}
-.region-chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.region-chips li {
-  padding: 5px 12px;
-  border: 1px solid var(--hairline);
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-/* Two flags' strings over a battle: the winner (red) under its rival (blue) until late, the moment it takes the lead marked. */
-.viz-comeback svg {
-  width: 100%;
-  max-width: 340px;
-  height: auto;
-  overflow: visible;
-}
-.cb-grid {
-  fill: none;
-  stroke: rgb(255 255 255 / 0.08);
-  stroke-width: 1;
-}
-.cb-line {
-  fill: none;
-  stroke-width: 4;
-  stroke-linecap: round;
-}
-.cb-rival {
-  --c: #3b82f6;
-  stroke: var(--c);
-}
-.cb-winner {
-  --c: #ef4444;
-  stroke: var(--c);
-}
-.cb-dot {
-  fill: #ffffff;
-  stroke: #ef4444;
-  stroke-width: 3;
-}
-.cb-legend {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 18px;
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-.cb-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  stroke: none;
-}
-.cb-key::before {
-  content: '';
-  width: 16px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--c);
-}
+/* ── Kits: clubs and players as their balls are drawn (Goal Rush's page) ── */
 
 /*
  * Goal Rush's clubs as their balls are drawn (src/football/kits.ts), in CSS: the shirt's colour,
  * its pattern in the other (`data-p`), and the letters on a roundel in its darker colour; running
  * past in two rows as the flags do. A player is a country's shirt with a number.
  */
-.viz-kits {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-  justify-items: stretch;
-}
 .kit-wall .flag-row li {
   display: grid;
   justify-items: center;
@@ -2932,1317 +2699,159 @@ input:focus-visible {
   letter-spacing: 0.02em;
   line-height: 1;
 }
-.kit-ball > .kit-num {
-  width: auto;
-  height: auto;
-  border: 0;
-  background: none;
-  font-size: 1.375rem;
-  -webkit-text-stroke: 4px color-mix(in srgb, var(--c1) 70%, #000);
-  paint-order: stroke fill;
-}
-/* Centred on its own: a card's paragraphs have a measure, and a stretched note would sit left. */
-.kit-note {
-  justify-self: center;
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  text-align: center;
-}
 
-/* The classics, as the studio's list names them. */
-.classic-chips {
-  display: grid;
-  gap: 8px;
-  width: 100%;
-  max-width: 320px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.classic-chips li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 14px;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  border-radius: 12px;
-  background: rgb(255 255 255 / 0.03);
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-.classic-chips b {
-  color: #ffd23f;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-/* A goal: GOAL! as the video writes it, leaning, edged in a scorer's colour, over a scoreboard, and some players' shirts. */
-.viz-goal {
-  position: relative;
-  gap: 14px;
-}
-/* Eight shirts: one row where a card is wide, else two of four, never six and two. */
-.player-balls {
-  display: grid;
-  grid-template-columns: repeat(4, auto);
-  justify-content: center;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-@media (min-width: 1280px) {
-  .player-balls {
-    grid-template-columns: repeat(8, auto);
-  }
-}
-.player-balls li {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-}
-.player-balls small {
-  color: var(--muted);
-  font-size: 0.625rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-}
-.player-balls .kit-ball {
-  width: 44px;
-  height: 44px;
-}
-.goal-word {
-  color: #ffffff;
-  font-size: 2.6rem;
-  font-weight: 900;
-  font-style: italic;
-  line-height: 1;
-  letter-spacing: 0.04em;
-  -webkit-text-stroke: 9px #13a157;
-  paint-order: stroke fill;
-  text-shadow: 0 0 28px rgb(19 161 87 / 0.6);
-}
-.mini-board {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 6px 18px;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  border-radius: 999px;
-  background: #12162a;
-  font-variant-numeric: tabular-nums;
-}
-.mini-board b {
-  color: #ffffff;
-  font-size: 1.5rem;
-  font-weight: 900;
-}
-.mini-board i {
-  color: var(--muted);
-  font-style: normal;
-}
-.mini-board small {
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-/* A flag down to its last strings: its count red, beating as the video's does (battle.ts HEARTBEAT, 0.75 s), and the slow motion tag. */
-.viz-danger {
-  gap: 10px;
-}
-.danger-ball {
-  display: block;
-  width: 96px;
-  height: 96px;
-  padding: 7px;
-  border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 36px rgb(34 197 94 / 0.45);
-}
-.danger-ball img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-}
-.danger-count {
-  color: #fe2c55;
-  font-size: 2.6rem;
-  font-weight: 900;
-  line-height: 1;
-  -webkit-text-stroke: 7px var(--stage-bg);
-  paint-order: stroke fill;
-}
-.slow-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  color: #fe2c55;
-  font-size: 0.875rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
-.slow-tag i {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-/* The video's follow button, red, and the hand that taps it (public/hand/). */
-.viz-follow {
-  position: relative;
-}
-.follow-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 22px;
-  border-radius: 999px;
-  background: #fe2c55;
-  color: #ffffff;
-  font-size: 1.0625rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  box-shadow: 0 14px 30px -12px rgb(254 44 85 / 0.7);
-}
-.follow-pill b {
-  font-size: 1.3em;
-  line-height: 0.8;
-}
-.follow-hand {
-  width: 64px;
-  height: auto;
-  margin-top: -14px;
-  margin-left: 70px;
-}
-
-/* ── Pricing ─────────────────────────────────────────────────────────── */
-
-/* By the year or by the month, centred over the cards; what the year saves in a pill on its side. */
-.plans-period {
-  justify-self: center;
-  width: min(100%, 22rem);
-  margin: 0 auto clamp(22px, 3vw, 34px);
-}
-.plans-period .segments span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 40px;
-  font-size: 0.9375rem;
-}
-.plans-save {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: 0.75rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-/*
- * The plans (src/site/pricing.ts planCard): a landscape card a plan. From 1300 px all four two by
- * two, a little wider than the page so each card keeps both its halves side by side; under it a
- * row to swipe a card at a time, out to the screen's edges, with a button a plan under it
- * (`.plans-nav`). Every card is built alike, so the same thing sits at the same place on each:
- * on the left, in the plan's tone, its name, price and button; on the right, on the card's white,
- * its limits as numbers, its games as icons, then the video and the extras, a tick for what it
- * has and a dash and grey for what it has not. The cards are the one place on the site with a
- * resting shadow: they are what the page sells, lifted off the ground.
- */
-.plans {
-  /* The cards' offsetLeft is from here: the nav scrolls to them (pricing.ts planNav). */
-  position: relative;
-  display: grid;
-  grid-auto-flow: column;
-  /* A card and the edge of the next, so the row says it goes on. */
-  grid-auto-columns: min(640px, 100% - 28px);
-  gap: 16px;
-  margin: 0 calc(-1 * var(--gutter));
-  /* Room over the cards for a badge on an edge, and under them for their shadow, which the
-     scrolling row would cut. */
-  padding: 14px var(--gutter) 30px;
-  scroll-padding-inline: var(--gutter);
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  list-style: none;
-}
-.plans::-webkit-scrollbar {
-  display: none;
-}
-.plans > .plan {
-  scroll-snap-align: start;
-}
-@media (min-width: 1300px) {
-  .plans {
-    /* 100vw counts a scrollbar: the 48 px leave room for one either way. */
-    --plans-width: min(1280px, 100vw - 48px);
-    grid-auto-flow: row;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px 18px;
-    margin-inline: calc((100% - var(--plans-width)) / 2);
-    padding: 0;
-    overflow: visible;
-  }
-}
-
-/* The card: an inset panel in the plan's tone on the left, what it includes on the right; the
-   two halves wrap, panel over the rest, on a card narrower than both (a phone's). */
-.plan {
-  container: plan / inline-size;
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  padding: 8px;
-  border: 1px solid var(--hairline);
-  border-radius: 26px;
-  background: var(--surface);
-  box-shadow:
-    0 1px 2px rgb(12 15 23 / 0.05),
-    0 24px 48px -32px rgb(12 15 23 / 0.32);
-}
-.plan.plan-soft {
-  border-color: rgb(106 70 255 / 0.26);
-}
-/* The plan the page points at: an accent ring and a violet glow under it. */
-.plan.plan-bold {
-  border-color: var(--accent);
-  box-shadow:
-    0 0 0 1px var(--accent),
-    0 32px 64px -30px rgb(90 53 245 / 0.62);
-}
-/* The top plan: the two balls' colours as its ring. */
-.plan.plan-dark {
-  border-color: transparent;
-  background:
-    linear-gradient(var(--surface), var(--surface)) padding-box,
-    linear-gradient(135deg, var(--team-a), var(--team-b)) border-box;
-}
-
-/* ── The panel: the plan, its price, its button ───────────────────────── */
-
-.plan-id {
-  display: flex;
-  flex: 1 1 236px;
-  flex-direction: column;
-  gap: 12px;
-  padding: 20px;
-  border-radius: 18px;
-  background: var(--inset);
-  color: var(--ink);
-}
-.plan-id.tone-soft {
-  background:
-    radial-gradient(120% 90% at 100% 0%, rgb(124 77 255 / 0.2), transparent 70%),
-    linear-gradient(180deg, rgb(124 77 255 / 0.1), rgb(124 77 255 / 0.05));
-}
-.plan-id.tone-bold {
-  --ink: #ffffff;
-  --muted: rgb(255 255 255 / 0.8);
-  --hairline: rgb(255 255 255 / 0.24);
-  background:
-    radial-gradient(120% 70% at 100% 0%, rgb(255 255 255 / 0.2), transparent 60%),
-    radial-gradient(90% 60% at 0% 100%, rgb(14 165 233 / 0.3), transparent 70%),
-    linear-gradient(165deg, #7650ff 0%, #5a35f5 55%, #4a28d8 100%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
-}
-.plan-id.tone-dark {
-  --ink: var(--stage-ink);
-  --muted: var(--stage-muted);
-  --hairline: var(--stage-hairline);
-  background:
-    radial-gradient(100% 60% at 100% 0%, rgb(124 77 255 / 0.34), transparent 65%),
-    radial-gradient(90% 55% at 0% 100%, rgb(14 165 233 / 0.24), transparent 65%),
-    linear-gradient(170deg, #171c2b, #0b0e16);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
-}
-.plan-top {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.plan-name {
-  margin: 0;
-  font-size: 1.375rem;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-}
-.plan-emblem {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-}
-.plan-emblem svg {
-  width: 28px;
-  height: 28px;
-}
-.tone-bold .plan-emblem {
-  background: #ffffff;
-  box-shadow: 0 10px 24px -12px rgb(20 8 80 / 0.6);
-}
-.tone-dark .plan-emblem {
-  background: rgb(255 255 255 / 0.06);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
-}
-/* The badge on the card's top edge, clear of the name whatever its length. */
-.plan-badge {
-  position: absolute;
-  top: 0;
-  right: 24px;
-  translate: 0 -50%;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, var(--team-a), var(--team-b));
-  box-shadow: 0 6px 16px -8px rgb(90 53 245 / 0.8);
-  color: #ffffff;
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-/* Two lines on every card, so the prices under them start level. */
-.plan-desc {
-  min-height: 2.9em;
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-  line-height: 1.45;
-}
-.plan-cost {
-  display: grid;
-  gap: 4px;
-  margin-top: 2px;
-}
-/* The number large and tight, its sign small at its shoulder, what it is per after it. */
-.plan-price {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-height: 2.75rem;
-  margin: 0;
-}
-.plan-amount {
-  display: inline-flex;
-  align-items: flex-start;
-  font-size: 2.75rem;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.045em;
-  font-variant-numeric: tabular-nums;
-}
-.plan-sign {
-  margin: 0.12em 0.04em 0 0;
-  font-size: 0.45em;
-  font-weight: 600;
-  letter-spacing: 0;
-}
-.plan-per {
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-/* No price yet: a quiet line in the price's place, so the space reads as waiting, not empty. */
-.plan-price.soon {
-  align-items: center;
-  color: var(--muted);
-  font-size: 1.375rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-/* By the year, the month's price struck through and what the year saves. */
-.plan-deal {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 22px;
-  margin: 0;
-}
-.plan-deal:empty {
-  display: none;
-}
-.plan-was {
-  color: var(--muted);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  text-decoration-thickness: 1.5px;
-}
-.plan-save {
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: 0.75rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.tone-bold .plan-save {
-  background: #ffffff;
-  color: #5a35f5;
-}
-.tone-dark .plan-save {
-  background: rgb(124 77 255 / 0.32);
-  color: #d9ceff;
-}
-.plan-billed {
-  min-height: 1.35em;
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  line-height: 1.35;
-}
-/* The button at the panel's foot, level on cards side by side. */
-.plan-id > .btn,
-.plan-id > .current {
-  margin-top: auto;
-}
-.plan-id > .btn {
-  min-height: 46px;
-}
-.plan .current {
-  margin-bottom: 0;
-  padding: 13px 0;
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
-  font-weight: 600;
-  font-size: 0.9375rem;
-  text-align: center;
-}
-.tone-bold .current,
-.tone-dark .current {
-  background: rgb(255 255 255 / 0.12);
-  color: var(--ink);
-}
-/* White on the violet. */
-.tone-bold .btn-primary {
-  background: #ffffff;
-  color: #4a28d8;
-}
-.tone-bold .btn-primary:hover {
-  background: rgb(255 255 255 / 0.9);
-}
-
-/* ── The right side: limits, games, video, extras ────────────────────── */
-
-.plan-body {
-  display: grid;
-  flex: 999 1 330px;
-  align-content: start;
-  gap: 12px;
-  padding: 12px 12px 8px 20px;
-}
-.plan-part {
-  display: grid;
-  align-content: start;
-  gap: 7px;
-}
-.plan-label {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1.2;
-  text-transform: uppercase;
-}
-.plan-label-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 10px;
-}
-.plan-stats,
-.plan-games,
-.plan-checks {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-/* The limits: three tiles, the number large and what it counts under it. */
-.plan-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.plan-stat {
-  display: grid;
-  align-content: start;
-  gap: 1px;
-  padding: 7px 11px 8px;
-  border-radius: 12px;
-  background: var(--inset);
-}
-.plan-stat b {
-  font-size: 1.25rem;
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-/* A word, set smaller to fit and lowered to the numbers' baseline. */
-.plan-stat.wide b {
-  padding-top: 0.13rem;
-  font-size: 1.0625rem;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-}
-.plan-stat span {
-  color: var(--muted);
-  font-size: 0.75rem;
-  line-height: 1.3;
-}
-/* The games: a tile each, its icon beside its name; grey, faded and dashed where the plan does not make it. */
-.plan-games {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-.plan-game {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 38px;
-  padding: 4px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: 11px;
-  font-size: 0.71875rem;
-  font-weight: 600;
-  line-height: 1.15;
-}
-.plan-game img {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  border-radius: 5px;
-}
-.plan-game.off {
-  border: 1px dashed var(--hairline-strong);
-  color: var(--muted);
-  font-weight: 500;
-}
-.plan-game.off img {
-  filter: grayscale(1);
-  opacity: 0.35;
-}
-/* Whether new games come to the plan first: beside the games' title, ticked or dashed as a line is. */
-.plan-first {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--accent-text);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-.plan-first.off {
-  color: var(--muted);
-  font-weight: 500;
-}
-/* Video and extras, side by side. */
-.plan-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 14px;
-}
-.plan-checks {
-  display: grid;
-  gap: 6px;
-}
-.plan-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.84375rem;
-  font-weight: 500;
-  line-height: 1.3;
-}
-.plan-check::before,
-.plan-first::before {
-  content: '';
-  flex: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 10.5 2.6 2.5L14 7.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-      center / 18px no-repeat,
-    var(--accent);
-}
-.plan-first::before {
-  width: 15px;
-  height: 15px;
-  background-size: 15px;
-}
-.plan-check.off {
-  color: var(--muted);
-  font-weight: 400;
-}
-.plan-check.off::before,
-.plan-first.off::before {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.5 10h7' stroke='%23878e9c' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
-      center / 18px no-repeat,
-    var(--inset);
-}
-.plan-first.off::before {
-  background-size: 15px;
-}
-/* The looks: a small title over the three as chips, the plan's in the accent, the others struck. */
-.plan-looks {
-  display: grid;
-  gap: 4px;
-}
-.plan-looks-label {
-  color: var(--muted);
-  font-size: 0.75rem;
-  line-height: 1.2;
-}
-.plan-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.plan-chip {
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: 0.71875rem;
-  font-weight: 600;
-  line-height: 1.4;
-}
-.plan-chip.off {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--hairline);
-  color: var(--muted);
-  font-weight: 500;
-  text-decoration: line-through;
-}
-
-/*
- * A phone's card, the panel over the rest. The panel packs up: the name, the line on who it is
- * for, the price with what the year saves beside it, what is billed, the button. What the plan
- * includes takes the card's width: the looks on one line beside their title, then the video's
- * and the extras' lines two by two, so nothing wraps.
- */
-@container plan (width < 566px) {
-  .plan-id {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas:
-      'top top'
-      'desc desc'
-      'price deal'
-      'billed billed'
-      'action action';
-    gap: 0 12px;
-    padding: 18px;
-  }
-  .plan-cost {
-    display: contents;
-  }
-  .plan-top {
-    grid-area: top;
-  }
-  .plan-price {
-    grid-area: price;
-    min-height: 0;
-    margin-top: 14px;
-  }
-  .plan-amount {
-    font-size: 2.25rem;
-  }
-  .plan-desc {
-    grid-area: desc;
-    min-height: 0;
-    margin-top: 12px;
-  }
-  .plan-deal {
-    grid-area: deal;
-    flex-wrap: wrap;
-    align-self: center;
-    margin-top: 14px;
-  }
-  .plan-billed {
-    grid-area: billed;
-    margin-top: 6px;
-  }
-  .plan-id > .btn,
-  .plan-id > .current {
-    grid-area: action;
-    margin-top: 16px;
-  }
-  .plan-body {
-    gap: 14px;
-    padding: 18px 12px 12px;
-  }
-  .plan-stats {
-    gap: 6px;
-  }
-  .plan-stat {
-    padding-inline: 9px;
-  }
-  .plan-stat span {
-    font-size: 0.6875rem;
-  }
-  .plan-game {
-    flex-direction: column;
-    gap: 4px;
-    padding: 7px 4px 6px;
-  }
-  .plan-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .plan-checks {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px 10px;
-  }
-  .plan-check {
-    gap: 7px;
-    font-size: 0.8125rem;
-  }
-  .plan-looks {
-    grid-column: 1 / -1;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 10px;
-  }
-}
-
-/* ── Under the row to swipe: a button a plan, the one in view marked, between two arrows ── */
-
-.plans-nav {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-@media (min-width: 1300px) {
-  .plans-nav {
-    display: none;
-  }
-}
-.plans-names {
-  display: flex;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 999px;
-  background: var(--bg-deep);
-}
-.plans-name {
-  min-height: 34px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color 0.15s var(--ease),
-    color 0.15s var(--ease);
-}
-.plans-name:hover {
-  color: var(--ink);
-}
-.plans-name[aria-current='true'] {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 2px 8px -4px rgb(12 15 23 / 0.3);
-}
-.plans-arrow {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  border: 1px solid var(--hairline-strong);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--ink);
-  cursor: pointer;
-}
-.plans-arrow svg {
-  width: 18px;
-  height: 18px;
-}
-.plans-arrow.back svg {
-  rotate: 180deg;
-}
-.plans-arrow:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-/* On a phone the four names fill the width; swiping and the names do what the arrows would. */
-@media (max-width: 519px) {
-  .plans-arrow {
-    display: none;
-  }
-  .plans-name {
-    padding: 0 11px;
-  }
-}
-.plans-more {
-  margin-top: 22px;
-  text-align: center;
-}
-.plans-more a {
-  color: var(--accent-text);
-  font-weight: 600;
-  text-decoration: none;
-}
-.plans-more a::after {
-  content: ' →';
-}
-.plans-more a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/*
- * Compare the plans: a table, a row a feature and a column a plan, its first column fixed while a
- * phone scrolls the plans sideways. A tick or a dash where a feature is one or the other.
- */
-.compare-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-tile);
-  background: var(--surface);
-}
-.compare {
-  width: 100%;
-  min-width: 560px;
-  border-collapse: collapse;
-  font-size: 0.9375rem;
-}
-.compare th,
-.compare td {
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--hairline);
-  text-align: center;
-}
-.compare tbody tr:last-child th,
-.compare tbody tr:last-child td {
-  border-bottom: 0;
-}
-.compare thead th {
-  vertical-align: bottom;
-}
-.compare thead b {
-  display: block;
-  font-size: 1.0625rem;
-}
-.compare thead span {
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-.compare tbody th {
-  position: sticky;
-  left: 0;
-  background: var(--surface);
-  color: var(--ink);
-  font-weight: 500;
-  text-align: left;
-  white-space: nowrap;
-}
-.compare td {
-  color: var(--ink);
-}
-.compare-yes,
-.compare-no {
-  display: inline-block;
-  width: 20px;
-  height: 20px;
-  vertical-align: middle;
-  border-radius: 50%;
-}
-.compare-yes {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 10.2 2.7 2.7L14.2 7.4' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-      center / 20px no-repeat,
-    var(--accent);
-}
-.compare-no {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.5 10h7' stroke='%23878e9c' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
-      center / 20px no-repeat,
-    var(--inset);
-}
-/* On the coloured panels and the ink stage (the hero's and the close's "Coming soon" while sign-ups
-   are closed): the page's light inset would make a disabled button a white pill with grey on it. */
-.tone-bold .btn:disabled,
-.tone-dark .btn:disabled,
-.stage .btn:disabled {
-  background: rgb(255 255 255 / 0.12);
-  border-color: rgb(255 255 255 / 0.18);
-  color: rgb(255 255 255 / 0.85);
-}
-.plans-note {
-  margin-top: 24px;
-  color: var(--muted);
-  font-size: 0.9375rem;
-}
-/*
- * Until the plans arrive (GET /api/plans), the list keeps most of a screen, so what follows it
- * starts below the fold and does not jump when they appear (layout shift).
- */
-.plans-loading {
-  min-height: 80vh;
-}
-/* Without scripts they never arrive: the space goes, and a noscript line under the list says why. */
-@media (scripting: none) {
-  .plans-loading {
-    min-height: 0;
-  }
-}
-
-/* ── Questions ───────────────────────────────────────────────────────── */
-
-/*
- * The questions under their heading, in two columns of their own, each opening on its own: a
- * heading in a column beside a long list left that column empty under it.
- */
-.faq {
-  display: grid;
-  column-gap: clamp(32px, 4vw, 56px);
-}
-@media (min-width: 820px) {
-  .faq {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-}
-.faq-col {
-  border-top: 1px solid var(--hairline);
-}
-/* One under the other on a phone: the second column carries on from the first's last line. */
-@media (max-width: 819px) {
-  .faq-col + .faq-col {
-    border-top: 0;
-  }
-}
-.faq details {
-  border-bottom: 1px solid var(--hairline);
-}
-.faq summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: center;
-  padding: clamp(14px, 1.6vw, 18px) 2px;
-  font-weight: 600;
-  font-size: 1.0625rem;
-  line-height: 1.4;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  list-style: none;
-}
-.faq summary::-webkit-details-marker {
-  display: none;
-}
-/* A plus that turns into a minus. */
-.faq summary::after {
-  content: '';
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background:
-    linear-gradient(var(--ink), var(--ink)) center / 11px 2px no-repeat,
-    linear-gradient(var(--ink), var(--ink)) center / 2px 11px no-repeat,
-    var(--surface);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-}
-.faq details[open] summary::after {
-  background:
-    linear-gradient(var(--ink), var(--ink)) center / 11px 2px no-repeat,
-    var(--surface);
-}
-.faq details p {
-  max-width: 40rem;
-  padding: 0 2px 22px;
-  color: var(--muted);
-}
-
-/* ── The close: the last call to action, on the ink ──────────────────── */
-
-.close {
-  padding-top: var(--section);
-}
-.close-stage {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  padding: clamp(40px, 6vw, 72px) clamp(20px, 5vw, 64px);
-  overflow: hidden;
-  text-align: center;
-}
-.close-stage::before {
-  content: '';
-  position: absolute;
-  inset: auto -10% -60% -10%;
-  height: 120%;
-  background:
-    radial-gradient(36% 46% at 30% 50%, rgb(124 77 255 / 0.28), transparent 70%),
-    radial-gradient(36% 46% at 70% 50%, rgb(14 165 233 / 0.2), transparent 70%);
-  pointer-events: none;
-}
-.close-stage > * {
-  position: relative;
-}
-.close-stage h2 {
-  max-width: 18ch;
-  font-size: clamp(2.1rem, 5vw, 3.6rem);
-  font-weight: 700;
-  line-height: 1.04;
-  letter-spacing: -0.04em;
-}
-.close-stage p {
-  color: var(--muted);
-  font-size: 1.0625rem;
-}
-.close-stage .actions {
-  justify-content: center;
-  margin-top: 18px;
-}
-
-/* ── Footer ──────────────────────────────────────────────────────────── */
+/* ── Footer (the redesign's): the name and what it makes, the accounts, four short columns ── */
 
 .site-footer {
   margin-top: clamp(48px, 6vw, 80px);
-  border-top: 1px solid var(--hairline);
-  background: var(--bg-deep);
-  font-size: 0.9375rem;
+  border-top: 1px solid var(--line);
+  font-size: var(--small);
 }
 .footer-inner {
   display: grid;
-  gap: 36px;
-  width: min(100%, var(--shell));
+  gap: 40px;
+  width: min(100%, var(--page-max));
   margin-inline: auto;
-  padding: 48px var(--gutter) 56px;
+  padding: 56px var(--page-pad) 64px;
 }
-@media (min-width: 820px) {
+@media (min-width: 860px) {
   .footer-inner {
     grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 64px;
   }
 }
 .footer-brand p {
   max-width: 22rem;
-  margin-top: 12px;
+  margin-top: 14px;
   color: var(--muted);
+  line-height: 1.5;
 }
 .footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 28px 56px;
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 32px 56px;
+}
+@media (min-width: 560px) {
+  .footer-links {
+    grid-template-columns: repeat(4, max-content);
+  }
 }
 .footer-links h2 {
   margin: 0 0 10px;
   color: var(--ink);
-  font-size: 0.875rem;
-  font-weight: 600;
+  font: 700 var(--small) / 1.2 var(--font);
 }
 .footer-links ul {
   display: grid;
-  gap: 6px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .footer-links a {
   display: inline-block;
-  padding: 3px 0;
+  padding: 5px 0;
   color: var(--muted);
   text-decoration: none;
 }
 .footer-links a:hover {
   color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
-/* The footer's marks: BounceReel's accounts (SOCIAL), round, the accent on hover. */
+/* BounceReel's own accounts (SOCIAL in shared/site.ts), in the ink rather than the networks' colours. */
 .social {
   display: flex;
   gap: 8px;
-  margin: 18px 0 0;
+  margin: 20px 0 0;
   padding: 0;
   list-style: none;
 }
 .social-link {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
-  border: 1px solid var(--hairline);
-  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-control);
   background: var(--surface);
   color: var(--ink);
-  transition:
-    border-color 160ms var(--ease),
-    color 160ms var(--ease);
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+.social-link:hover {
+  background: var(--surface-2);
 }
 .social-link svg {
   width: 19px;
   height: 19px;
+  fill: currentColor;
 }
-.social-link:hover {
-  border-color: var(--accent);
-  color: var(--accent-text);
-}
-
-/* ── Forms: sign up, sign in, forgot, reset, verify ──────────────────── */
 
 /*
- * "Continue with Google" (data-google, GOOGLE_LOGIN): Google's own button as its sign-in branding
- * guidelines draw it, the light one on the light theme and the dark one on the dark, the
- * standard G at 18 px, Roboto Medium 14 px where it is installed. Above the email form, with a
- * rule between the two.
+ * ── The sign-in pages (signup, login, forgot, reset, verify; src/site/auth.ts) ──
+ *
+ * One band: the form in a narrow column on the left, a frame of a game beside it on a laptop (the
+ * product, never a person). Errors and confirmations are a line with the state's colour behind
+ * it, said to a screen reader (role alert / status). Google's button is drawn as its brand rules
+ * allow: its own mark on a neutral button, the words "Continue with Google".
  */
-.oauth {
-  display: grid;
-  gap: 18px;
-}
-.google-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  height: 44px;
-  padding: 0 16px;
-  border: 1px solid #747775;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #1f1f1f;
-  font: 500 14px/20px Roboto, Arial, sans-serif;
-  letter-spacing: 0.25px;
-  text-decoration: none;
-  transition: background-color 0.15s;
-}
-.google-button:hover {
-  background: #f2f2f2;
-}
-.google-button svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-:root[data-theme='dark'] .google-button {
-  border-color: #8e918f;
-  background: #131314;
-  color: #e3e3e3;
-}
-:root[data-theme='dark'] .google-button:hover {
-  background: #1f1f20;
-}
-.oauth-or {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-.oauth-or::before,
-.oauth-or::after {
-  content: '';
-  height: 1px;
-  background: var(--hairline);
-}
-
 .auth {
   display: grid;
-  place-items: start center;
-  padding: clamp(28px, 7vw, 88px) var(--gutter) 0;
+  align-items: start;
+  gap: 48px;
+  padding-bottom: var(--section-space);
+}
+@media (min-width: 960px) {
+  .auth {
+    grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+    align-items: center;
+    column-gap: clamp(48px, 8vw, 128px);
+    min-height: calc(100svh - 64px - 140px);
+  }
 }
 .auth-box {
-  width: min(100%, 440px);
   display: grid;
-  gap: 18px;
-  padding: clamp(24px, 5vw, 40px);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-tile);
-  background: var(--surface);
+  align-content: start;
+  justify-items: stretch;
+  gap: 16px;
+}
+.auth-box > .status-tag {
+  justify-self: start;
 }
 .auth-box h1 {
-  font-size: clamp(1.75rem, 5vw, 2.125rem);
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.035em;
+  font-size: var(--h1);
 }
-.auth-box > p,
-.auth-alt {
+.auth-box > p {
   color: var(--muted);
+  font-size: var(--ui);
+  line-height: 1.55;
 }
-.auth-alt {
-  font-size: 0.9375rem;
-  text-align: center;
+.auth-show {
+  display: none;
+}
+@media (min-width: 960px) {
+  .auth-show {
+    display: grid;
+    justify-items: center;
+  }
+  .auth-show img {
+    width: min(100%, 340px);
+    aspect-ratio: 9 / 16;
+    border-radius: 20px;
+    background: #000;
+    box-shadow: var(--shadow-screen);
+  }
 }
 .form {
   display: grid;
-  gap: 16px;
-}
-.field {
-  display: grid;
-  gap: 7px;
-}
-.field label {
-  font-weight: 500;
-  font-size: 0.9375rem;
-}
-.field input {
-  width: 100%;
-  min-height: 48px;
-  padding: 0 14px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-control);
-  background: var(--field);
-  color: var(--ink);
-  font: inherit;
-  transition:
-    border-color 0.15s var(--ease),
-    box-shadow 0.15s var(--ease);
-}
-.field input:hover {
-  border-color: var(--muted);
-}
-.field input:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 4px var(--accent-soft);
-}
-.field input[aria-invalid='true'] {
-  border-color: var(--danger);
-}
-.field small {
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-.form-links {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  font-size: 0.9375rem;
+  gap: 18px;
+  margin-top: 4px;
 }
 .form-error,
 .form-ok {
   padding: 12px 14px;
-  border-radius: var(--radius-control);
-  font-size: 0.9375rem;
+  border-radius: var(--r-control);
+  font-size: var(--small);
+  line-height: 1.5;
 }
 .form-error {
   background: color-mix(in srgb, var(--danger) 10%, transparent);
@@ -4255,134 +2864,186 @@ input:focus-visible {
 .form-error a,
 .form-ok a {
   color: inherit;
-  font-weight: 600;
+  font-weight: 680;
+  text-underline-offset: 3px;
+}
+.auth-alt,
+.form-links {
+  color: var(--muted);
+  font-size: var(--small);
+}
+.auth-alt a,
+.form-links a {
+  color: var(--ink);
+  font-weight: 620;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+.auth-terms {
+  margin-top: -4px;
+}
+.oauth {
+  display: grid;
+  gap: 16px;
+}
+.google-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 52px;
+  border: 1.5px solid var(--field-line);
+  border-radius: var(--r-control);
+  background: var(--bg);
+  color: var(--ink);
+  font: 620 1rem / 1 var(--font);
+  text-decoration: none;
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+.google-button:hover {
+  background: var(--surface);
+}
+.google-button svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.oauth-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: var(--small);
+}
+.oauth-or::before,
+.oauth-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
 }
 
-/* ── Pages of their own: pricing, the legal pages, 404 ───────────────── */
-
-.page-top {
-  padding-top: clamp(32px, 7vw, 80px);
-}
-.page-top + .section {
-  padding-top: clamp(48px, 6vw, 80px);
-}
-
+/*
+ * ── The legal pages (terms, privacy, refunds): their words as they are, in the system ──
+ *
+ * One column at a reading measure: the title, when it was last updated, the short version on a
+ * panel, the contents as a list of links, then the sections. Tables scroll sideways inside their
+ * box on a phone.
+ */
 .prose {
   max-width: 44rem;
-  padding-top: clamp(32px, 7vw, 80px);
+  padding-bottom: var(--section-space);
 }
 .prose h1 {
-  font-size: clamp(2.2rem, 5vw, 3.25rem);
-  font-weight: 700;
-  line-height: 1.04;
-  letter-spacing: -0.035em;
-}
-.prose h2 {
-  margin-top: 2.2em;
-  font-size: 1.375rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-.prose p,
-.prose ul {
-  margin-top: 0.9em;
-}
-.prose li + li {
-  margin-top: 0.4em;
+  font-size: var(--h1);
 }
 .prose .updated {
-  margin-top: 12px;
+  margin-top: 14px;
   color: var(--muted);
+  font-size: var(--small);
 }
-/*
- * The legal pages: the short version in a tile up top, the contents as a list of anchors, the
- * sections numbered (they are a sequence, read and cited by number), tables for who does what.
- */
-.legal h2 {
-  scroll-margin-top: 88px;
+.prose h2 {
+  margin-top: 48px;
+  font-size: clamp(1.375rem, 1.1rem + 1vw, 1.75rem);
+  font-weight: 780;
+  font-stretch: 106%;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  scroll-margin-top: calc(64px + 24px);
+}
+.prose h3 {
+  margin-top: 28px;
+  font-size: 1.125rem;
+}
+.prose :is(p, ul, ol) {
+  margin-top: 14px;
+}
+.prose :is(ul, ol) {
+  padding-left: 1.25em;
+}
+.prose li + li {
+  margin-top: 8px;
+}
+.prose a {
+  color: var(--ink);
+  font-weight: 560;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.prose a:hover {
+  text-decoration-thickness: 2px;
 }
 .legal-summary {
-  margin-top: 28px;
-  padding: 22px 26px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-tile);
+  margin-top: 32px;
+  padding: clamp(20px, 3vw, 28px);
+  border-radius: var(--r-panel);
   background: var(--surface);
 }
 .prose .legal-summary h2 {
   margin-top: 0;
-  font-size: 1.125rem;
+  font-size: 1.25rem;
 }
 .legal-summary ul {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 0;
+  padding-left: 0;
   list-style: none;
 }
-.prose .legal-summary li + li {
-  margin-top: 0;
-}
 .legal-summary li {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
-  gap: 10px;
+  position: relative;
+  padding-left: 22px;
 }
 .legal-summary li::before {
   content: '';
-  width: 20px;
-  height: 20px;
-  margin-top: 2px;
-  border-radius: 50%;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 10.5 2.6 2.5L14 7.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-      center / 20px no-repeat,
-    var(--accent);
+  position: absolute;
+  left: 2px;
+  top: 0.45em;
+  width: 9px;
+  height: 5px;
+  border-left: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  rotate: -45deg;
 }
 .toc {
-  margin-top: 28px;
-  padding: 18px 22px;
-  border-radius: var(--radius-tile);
-  background: var(--inset);
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
 }
 .toc ol {
   columns: 2 14rem;
   column-gap: 32px;
   margin: 0;
-  padding-left: 1.4em;
-  font-size: 0.9375rem;
-}
-.prose .toc li + li {
-  margin-top: 0;
 }
 .toc li {
-  padding: 3px 0;
   break-inside: avoid;
 }
+.prose .toc li + li {
+  margin-top: 6px;
+}
+.toc a {
+  font-weight: 520;
+}
 .table-scroll {
+  margin-top: 18px;
   overflow-x: auto;
-  margin-top: 1em;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-inner);
-  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
 }
 .prose table {
   width: 100%;
-  min-width: 34rem;
+  min-width: 560px;
   border-collapse: collapse;
-  font-size: 0.9375rem;
+  font-size: var(--small);
 }
 .prose th,
 .prose td {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--hairline);
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
 }
 .prose th {
-  background: var(--inset);
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 680;
 }
 .prose tbody tr:last-child td {
   border-bottom: 0;
@@ -4390,39 +3051,316 @@ input:focus-visible {
 .prose code {
   padding: 1px 6px;
   border-radius: 6px;
-  background: var(--inset);
+  background: var(--surface);
   font-size: 0.875em;
 }
 
-.lost {
-  padding-top: clamp(48px, 10vw, 120px);
-}
-.lost h1 {
-  font-size: clamp(2.6rem, 7vw, 4.6rem);
-  font-weight: 700;
-  line-height: 1.02;
-  letter-spacing: -0.04em;
-}
-.lost p {
-  max-width: 32rem;
-  margin-top: 18px;
-  color: var(--muted);
-  font-size: 1.125rem;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .btn,
   .nav-link,
-  .phone canvas,
-  .field input,
+  .social-link,
   .follow-card,
-  .follow-mark,
-  .follow-go,
-  .social-link {
+  .games-jump a,
+  .gp-other,
+  .google-button,
+  .how-screen canvas,
+  .game-live canvas,
+  .post-phone canvas {
     transition: none;
   }
-  .follow-card:hover {
-    transform: none;
+}
+
+/*
+ * ── Colour in planes (the owner's colour pass) ─────────────────────────
+ *
+ * The bands take colour, so the page has a rhythm of grounds instead of one white: the hero is the
+ * deep field of the game on air (it changes with the cut), the games' rows and quiet bands their
+ * light tints, the mini studio and the recordings the night, "Made for the first second" the
+ * videos' yellow, the plans the race's tint, the end card and the recommended plan the race's deep
+ * violet, the footer the night. Words on a deep field are white and its way forward yellow
+ * (`.deep`, base.css); on the yellow they are ink. Textures come from the videos, faint: the race's
+ * layers, the arena's fans of strings, the pitch's mown stripes, a finish line.
+ */
+
+/* A band with colour keeps as much space below as above, so its colour does not end at the next band's top. */
+.band-tint,
+.band-deep,
+.band-night,
+.band-sun {
+  padding-bottom: var(--section-space);
+}
+.band-tint {
+  background: var(--game-tint, var(--race-tint));
+}
+.band-deep {
+  background: var(--game-deep, var(--race-deep));
+}
+.band-night {
+  --bg: var(--night);
+  background: var(--night);
+}
+.band-sun {
+  background: var(--sun);
+}
+:root:not([data-theme='dark']) .band-sun {
+  --ink: #000000;
+  --text: #1c1704;
+  --muted: rgb(0 0 0 / 0.7);
+  --faint: rgb(0 0 0 / 0.5);
+  --line: rgb(0 0 0 / 0.14);
+  --field-line: rgb(0 0 0 / 0.5);
+  --surface: rgb(255 255 255 / 0.6);
+  --surface-2: rgb(255 255 255 / 0.85);
+  --on-ink: #ffffff;
+  color: var(--text);
+}
+:root[data-theme='dark'] .band-sun {
+  background: var(--sun-tint);
+}
+
+/* The faint textures, each the videos' own: as a layer under a band's content. */
+.texture-race {
+  background-image: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.045) 0 2px, transparent 2px 58px);
+}
+.texture-arena {
+  background-image: repeating-conic-gradient(from 190deg at 80% 46%, rgb(255 255 255 / 0.055) 0 0.9deg, transparent 0.9deg 5deg);
+}
+.texture-rush {
+  background-image: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.05) 0 72px, transparent 72px 144px);
+}
+
+/*
+ * The hero: the deep field of the game on air (home.ts sets data-air at the cut), which eases to the
+ * next game's with the screen's slide, its texture with it, and a finish line along its foot. The
+ * channel on air is marked in the yellow.
+ */
+.home-hero {
+  --air: var(--race-deep);
+  --air-texture: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.045) 0 2px, transparent 2px 58px);
+  position: relative;
+  background-color: var(--air);
+  background-image: var(--air-texture);
+  transition: background-color var(--dur-cut) var(--ease-cut);
+}
+.home-hero[data-air='arena'] {
+  --air: var(--arena-deep);
+  --air-texture: repeating-conic-gradient(from 190deg at 70% 46%, rgb(255 255 255 / 0.055) 0 0.9deg, transparent 0.9deg 5deg);
+}
+.home-hero[data-air='match'] {
+  --air: var(--rush-deep);
+  --air-texture: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.05) 0 72px, transparent 72px 144px);
+}
+.home-hero::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 12px;
+  background: repeating-conic-gradient(rgb(255 255 255 / 0.85) 0 25%, transparent 0 50%) 0 0 / 12px 12px;
+  opacity: 0.16;
+  pointer-events: none;
+}
+.home-hero .channel-item.is-on::before {
+  background: var(--sun);
+}
+/* On a deep field a game's numbers are the scoreboard's yellow: its own colour would be colour on colour. */
+.deep .game-figures b {
+  color: var(--sun);
+}
+.home-hero .hero-note a {
+  color: var(--ink);
+}
+
+/* The games' rows: each on its game's tint, out to the screen's edges (the shadow and the clip draw it past the measure). */
+.game-rows {
+  gap: 0;
+}
+.game-row {
+  padding-block: clamp(36px, 5vw, 72px);
+  background: var(--game-tint);
+  box-shadow: 0 0 0 100vmax var(--game-tint);
+  clip-path: inset(0 -100vmax);
+}
+
+/* The mini studio on the night: its panel a shade above it, the picked choice white, the steps' numbers yellow. */
+.band-night .how-studio {
+  background: rgb(255 255 255 / 0.06);
+}
+.band-night .how-studio .segmented,
+.band-night .how-games {
+  background: rgb(255 255 255 / 0.1);
+}
+.band-night .segmented label:has(input:checked) {
+  background: #ffffff;
+  color: #000000;
+  box-shadow: none;
+}
+.band-night .piece-row {
+  background: rgb(255 255 255 / 0.08);
+}
+.band-night .how-num {
+  background: var(--sun);
+  color: #000000;
+}
+
+/* Made for the first second: on the yellow the opening's card is ink; at night the card is the yellow. */
+.band-sun .voice {
+  background: #000000;
+}
+:root[data-theme='dark'] .band-sun .voice {
+  background: var(--sun);
+  color: #000000;
+}
+:root[data-theme='dark'] .band-sun .voice-quote p {
+  color: #000000;
+}
+:root[data-theme='dark'] .band-sun .voice-play {
+  background: #000000;
+  color: #ffffff;
+}
+:root[data-theme='dark'] .band-sun .voice .wave i {
+  background: rgb(0 0 0 / 0.45);
+}
+:root[data-theme='dark'] .band-sun .voice-name {
+  color: rgb(0 0 0 / 0.72);
+}
+:root[data-theme='dark'] .band-sun .voice-play:focus-visible {
+  outline-color: #000000;
+}
+.band-sun .feed-list .tag {
+  background: rgb(255 255 255 / 0.7);
+}
+:root[data-theme='dark'] .band-sun .feed-list .tag {
+  background: var(--surface-2);
+}
+
+/* The plans on the race's tint: the cards on the page's colour, the recommended one on the race's deep violet. */
+.plans-band {
+  background: var(--race-tint);
+  padding-bottom: var(--section-space);
+}
+.plan {
+  background: var(--bg);
+}
+.plan-bold {
+  color-scheme: dark;
+  --ink: #ffffff;
+  --text: #f2f0fa;
+  --muted: rgb(255 255 255 / 0.76);
+  --line: rgb(255 255 255 / 0.18);
+  --field-line: rgb(255 255 255 / 0.52);
+  --surface: rgb(255 255 255 / 0.1);
+  --on-ink: #000000;
+  --focus: #ffd23f;
+  background: var(--race-deep);
+  color: var(--text);
+}
+.plan-bold :is(.plan-name, .plan-price, .plan-stat b, .plan-plus, .plan-status) {
+  color: var(--ink);
+}
+.plan-bold :is(.plan-desc, .plan-per, .plan-was, .plan-billed, .plan-stat span) {
+  color: var(--muted);
+}
+.plan-bold .plan-save {
+  color: #86efac;
+}
+.plan-bold .plan-badge {
+  background: var(--sun);
+  color: #000000;
+}
+.plan-bold .plan-stats {
+  border-color: var(--line);
+}
+.plan-bold .plan-status {
+  border-color: var(--field-line);
+}
+.plan-bold .button {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+.plan-bold .button:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.plan-bold .button-primary {
+  border-color: var(--sun);
+  background: var(--sun);
+  color: #15120a;
+}
+.plan-bold .button-primary:hover {
+  border-color: #ffe17a;
+  background: #ffe17a;
+}
+.plan-bold :focus-visible {
+  outline-color: var(--sun);
+}
+
+/* The end card: the race's deep violet in both themes, the three channels' colours along its top. */
+.close-card {
+  position: relative;
+  overflow: hidden;
+  background: var(--race-deep);
+  background-image: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.04) 0 2px, transparent 2px 58px);
+  color: var(--text);
+}
+.close-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 8px;
+  background: linear-gradient(90deg, var(--race) 0 33.34%, var(--arena) 0 66.67%, var(--rush) 0);
+}
+.close-card h2 {
+  color: var(--ink);
+}
+.close-card p {
+  color: var(--muted);
+}
+.close-card .button-primary {
+  border-color: var(--sun);
+  background: var(--sun);
+  color: #15120a;
+}
+.close-card .button-primary:hover {
+  border-color: #ffe17a;
+  background: #ffe17a;
+}
+.close-card .text-link {
+  color: var(--ink);
+}
+.close-card .status-tag {
+  background: rgb(255 255 255 / 0.14);
+  color: var(--ink);
+}
+.close-card :focus-visible {
+  outline-color: var(--sun);
+}
+
+/* The footer on the night. */
+.site-footer {
+  border-top: 0;
+  background: var(--night);
+}
+
+/* /games: its head on the night, each game's band on its tint. Sign-in: the frame on its game's deep field. */
+.auth-show {
+  border-radius: var(--r-panel);
+  padding: clamp(28px, 4vw, 56px);
+  background: var(--game-deep, var(--race-deep));
+}
+@media (min-width: 960px) {
+  .auth-show {
+    align-self: stretch;
+    align-content: center;
+  }
+}
+.legal-summary {
+  background: var(--race-tint);
+}
+.lost {
+  background: var(--race-deep);
+  background-image: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.045) 0 2px, transparent 2px 58px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-hero {
+    transition: none;
   }
 }
 
@@ -4444,336 +3382,5 @@ input:focus-visible {
   }
   to {
     clip-path: circle(var(--flip-r) at var(--flip-x) var(--flip-y));
-  }
-}
-
-/* ── Motion ──────────────────────────────────────────────────────────── */
-
-/*
- * A system rather than a set of effects, in four registers, as on vukcvetkovic-web:
- *
- *   arrive  the hero's words come in once at load, one after another; the phone settles. The
- *           still frame in it is the LCP, so it is moved, never faded.
- *   scroll  what is below it moves with the page, on view() and scroll() timelines: things rise
- *           in as they arrive, the hero steps back as it leaves, a line under the header says
- *           how far down the page is.
- *   answer  a hover or a press is answered at once.
- *
- * And the drawings at work: a voice's wave, the flags running past, a count beating. Small,
- * composited (scale, translate, rotate, opacity) and nothing else moves.
- *
- * Nothing is hidden by default. Every rule is inside the motion guard, the scroll-driven ones
- * inside the support guard too, so a browser without scroll-driven animation or without JS, or a
- * reader who asked for less motion, simply sees the page. Keyframes use translate, scale and rotate, never transform, so they
- * compose with what a rule elsewhere sets; and the longhands are written out where a timeline is
- * set, since the `animation` shorthand resets animation-timeline to its initial value.
- *
- * ⚠️ Rise ranges are in `cover`, in svh, so they land at the same place on every screen: from
- * 15svh (the element's top 85 % of the way down) to 50svh (its top at the middle), whatever its
- * height. They end by 640 px at most: an element's travel is the page below it plus the screen,
- * and a range that ends past it leaves the element half-way for as long as the page is open.
- * The least page there is under the close's top is 757 px (at 1920 wide).
- *
- * ⚠️ No `overflow: hidden` between an animated element and the page: it makes a scroll container,
- * the element's view() timeline measures against that box instead, and the animation never
- * moves. `overflow: clip` cuts the same edges without it.
- */
-@keyframes rise {
-  from {
-    opacity: 0;
-    translate: 0 36px;
-  }
-}
-@keyframes rise-scale {
-  from {
-    opacity: 0;
-    translate: 0 44px;
-    scale: 0.96;
-  }
-}
-@keyframes settle {
-  from {
-    translate: 0 28px;
-    scale: 0.97;
-  }
-}
-@keyframes slide-in {
-  from {
-    opacity: 0;
-    translate: 32px 0;
-  }
-}
-/* Smaller only: faded, the ink over the grey ground went muddy. */
-@keyframes hero-recede {
-  to {
-    scale: 0.92;
-  }
-}
-@keyframes progress {
-  from {
-    scale: 0 1;
-  }
-  to {
-    scale: 1 1;
-  }
-}
-@keyframes header-lift {
-  to {
-    box-shadow: 0 10px 30px -20px rgb(12 15 23 / 0.45);
-  }
-}
-@keyframes eq {
-  0%,
-  100% {
-    scale: 1 0.4;
-  }
-  50% {
-    scale: 1 1;
-  }
-}
-@keyframes marquee {
-  to {
-    translate: -50% 0;
-  }
-}
-/* Up a quarter on the beat and back over a third of it, as the video's count (render/battle.ts drawCount). */
-@keyframes heartbeat {
-  0% {
-    scale: 1.25;
-  }
-  33%,
-  100% {
-    scale: 1;
-  }
-}
-@keyframes tap {
-  0%,
-  45%,
-  100% {
-    translate: 0 0;
-  }
-  55% {
-    translate: -6px -14px;
-  }
-  65% {
-    translate: 0 0;
-  }
-}
-@keyframes ring {
-  from {
-    box-shadow:
-      0 0 18px rgb(106 70 255 / 0.6),
-      0 0 0 0 rgb(106 70 255 / 0.55);
-  }
-  to {
-    box-shadow:
-      0 0 18px rgb(106 70 255 / 0.6),
-      0 0 0 12px rgb(106 70 255 / 0);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  /* Arrive: the hero's words one after another, the phone settling into place. */
-  .hero-copy > *,
-  .hero .specs {
-    animation: rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  }
-  .hero-copy > :nth-child(2) {
-    animation-delay: 0.08s;
-  }
-  .hero-copy > :nth-child(3) {
-    animation-delay: 0.16s;
-  }
-  .hero-copy > :nth-child(4) {
-    animation-delay: 0.24s;
-  }
-  .hero .specs {
-    animation-delay: 0.32s;
-  }
-  .hero .phone {
-    animation: settle 1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  }
-
-  /* Answer: the way forward lifts under the pointer. */
-  .btn-primary {
-    transition:
-      background-color 0.15s var(--ease),
-      border-color 0.15s var(--ease),
-      color 0.15s var(--ease),
-      translate 0.25s var(--ease),
-      box-shadow 0.25s var(--ease);
-  }
-  .btn-primary:not(:disabled):hover {
-    translate: 0 -1px;
-    box-shadow: 0 12px 26px -14px rgb(106 70 255 / 0.9);
-  }
-
-  /* An answer opening: the height follows the words instead of jumping to them. */
-  :root {
-    interpolate-size: allow-keywords;
-  }
-  .faq details::details-content {
-    height: 0;
-    overflow: clip;
-    transition:
-      height 0.35s var(--ease),
-      content-visibility 0.35s allow-discrete;
-  }
-  .faq details[open]::details-content {
-    height: auto;
-  }
-
-  /* The drawings at work. */
-  /* The voice's wave moves only while the voice plays (home.ts marks the player), the press's ring until then. */
-  .playing .wave i {
-    animation: eq 1.1s ease-in-out infinite;
-  }
-  .playing .wave i:nth-child(2n) {
-    animation-duration: 0.9s;
-    animation-delay: -0.3s;
-  }
-  .playing .wave i:nth-child(3n) {
-    animation-duration: 1.3s;
-    animation-delay: -0.6s;
-  }
-  .playing .wave i:nth-child(5n) {
-    animation-delay: -0.15s;
-  }
-  .play[aria-pressed='false'] {
-    animation: ring 2.2s ease-out infinite;
-  }
-  .flag-row {
-    animation: marquee 48s linear infinite;
-  }
-  .flag-row + .flag-row {
-    animation-direction: reverse;
-    animation-duration: 56s;
-  }
-  .danger-count {
-    animation: heartbeat 0.75s ease-out infinite;
-  }
-  .goal-word {
-    animation: heartbeat 1.6s ease-out infinite;
-  }
-  .follow-hand {
-    animation: tap 2.4s ease-in-out infinite;
-  }
-
-  @supports (animation-timeline: view()) {
-    /* How far down the page is, and the header lifting off it once it scrolls. */
-    .scroll-progress {
-      display: block;
-      animation-name: progress;
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-timeline: scroll(root block);
-    }
-    .site-header {
-      animation-name: header-lift;
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-timeline: scroll(root block);
-      animation-range: 0 120px;
-    }
-
-    /* The hero steps back as the page leaves it. */
-    .hero-stage {
-      transform-origin: 50% 0;
-      animation-name: hero-recede;
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-timeline: view();
-      animation-range: exit 0% exit 100%;
-    }
-
-    /*
-     * Arrivals: headings, cards, plans, questions and the close rise in as they come, from their
-     * top 85 % of the way down the screen to the middle (see the ⚠️ above for the 640 px).
-     */
-    .section-head,
-    .fgroup-head,
-    .follow,
-    .close-stage {
-      animation-name: rise;
-      animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
-      animation-fill-mode: both;
-      animation-timeline: view();
-      animation-range: cover 15svh cover min(50svh, 640px);
-    }
-    .fcard,
-    .faq details,
-    .moments figure,
-    .gp-choices > li,
-    .gp-rules li,
-    .gp-others > li {
-      animation-name: rise-scale;
-      animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
-      animation-fill-mode: both;
-      animation-timeline: view();
-      animation-range: cover 15svh cover min(50svh, 640px);
-    }
-    /* Side by side, each a step (4svh) behind the one before it. */
-    .fbento > .fcard:nth-child(3) {
-      animation-range: cover 19svh cover min(54svh, 676px);
-    }
-    /*
-     * The plans: two by two, each card as it arrives, the right one a step behind; in the row to
-     * swipe, the row as one, since a card's view() would measure against the row, which scrolls
-     * only sideways (the ⚠️ above).
-     */
-    @media (min-width: 1300px) {
-      .plans > .plan {
-        animation-name: rise-scale;
-        animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
-        animation-fill-mode: both;
-        animation-timeline: view();
-        animation-range: cover 15svh cover min(50svh, 640px);
-      }
-      .plans > .plan:nth-child(even) {
-        animation-range: cover 19svh cover min(54svh, 676px);
-      }
-    }
-    @media (max-width: 1299px) {
-      .plans {
-        animation-name: rise;
-        animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
-        animation-fill-mode: both;
-        animation-timeline: view();
-        animation-range: cover 15svh cover min(50svh, 640px);
-      }
-    }
-    .faq details:nth-child(2) {
-      animation-range: cover 16svh cover min(51svh, 649px);
-    }
-    .faq details:nth-child(n + 3) {
-      animation-range: cover 17svh cover min(52svh, 658px);
-    }
-
-    /* Inside the cards as they arrive: the looks rise, the rows slide in. */
-    .viz-looks li {
-      animation-name: rise;
-      animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
-      animation-fill-mode: both;
-      animation-timeline: view();
-      animation-range: cover 15svh cover min(50svh, 640px);
-    }
-    .viz-looks li:nth-child(2) {
-      animation-range: cover 19svh cover min(54svh, 676px);
-    }
-    .viz-looks li:nth-child(3) {
-      animation-range: cover 23svh cover min(58svh, 712px);
-    }
-    .lib-row,
-    .piece-row {
-      animation-name: slide-in;
-      animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
-      animation-fill-mode: both;
-      animation-timeline: view();
-      animation-range: cover 15svh cover min(50svh, 640px);
-    }
-    .lib-row + .lib-row,
-    .piece-row + .piece-row {
-      animation-range: cover 19svh cover min(54svh, 676px);
-    }
   }
 }

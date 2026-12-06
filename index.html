@@ -31,362 +31,397 @@
       }
     </script>
   </head>
-  <body>
+  <body class="rd">
     <!-- site:header -->
 
     <main id="main">
-      <!-- The hero: a dark stage with the three games live, a phone each. The still frames are the first paint; src/site/hero.ts, arena.ts and pitch.ts draw the games over them. -->
-      <section class="shell hero" aria-labelledby="hero-title">
-        <div class="stage hero-stage">
-          <div class="hero-copy">
-            <h1 id="hero-title">Game videos, ready to post.</h1>
-            <p class="lede">
-              Balls racing through ever bigger numbers, flags cutting each other's strings until one is left, and football matches with a spinning
-              goal. Every game is balanced to end at the length you pick, and BounceReel records it as a vertical MP4 for Shorts, TikTok and Reels: a new one every roll, nothing to edit.
-            </p>
-            <div class="actions">
-              <a class="btn btn-primary" href="/signup" data-guest data-signups="open">Start free</a>
-              <button class="btn btn-primary" type="button" disabled data-guest data-signups="closed">Coming soon</button>
-              <a class="btn btn-primary" href="/app" data-member>Open studio</a>
-              <a class="btn btn-ghost" href="/games">See the games</a>
+      <!--
+        The hero: one large screen playing the games live, the three of them as channels beside it.
+        Each layer's still is the first paint; src/site/hero.ts, arena.ts and pitch.ts draw the games
+        over them, and home.ts cuts to the next channel when a video ends, as a feed swipes on.
+      -->
+      <section class="home-hero deep rd" data-air="race" aria-labelledby="hero-title">
+        <div class="home-hero-inner">
+          <div class="hero-words">
+            <h1 class="display" id="hero-title">Game videos for Shorts, TikTok and Reels.</h1>
+            <p class="hero-lede">Ball races, flag battles and football derbies, balanced to end on time. Press Record, and the MP4 is ready when the game ends.</p>
+            <div class="hero-actions">
+              <a class="button button-primary button-large" href="/signup" data-guest data-signups="open">Start free</a>
+              <a class="button button-primary button-large" href="#how" data-guest data-signups="closed">See how it works</a>
+              <a class="button button-primary button-large" href="/app" data-member>Open studio</a>
+              <a class="text-link" href="#how" data-guest data-signups="open">See how it works</a>
+              <span class="status-tag" data-guest data-signups="closed">Coming soon</span>
+              <a class="text-link" href="#how" data-member>See how it works</a>
             </div>
-            <p class="hero-browser">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2.5" /><path d="M8 21h8M12 17v4" /></svg>
-              <span>Records in <strong>Chrome or Edge on a computer</strong>. <a href="#browsers" data-open="browsers">Why</a></span>
-            </p>
+            <p class="hero-note">Free to start. Records in Chrome or Edge on a computer. <a href="#browsers" data-open="browsers">Why</a></p>
           </div>
-          <ul class="specs" aria-label="What a video is">
-            <li>1080×1920, 60 fps</li>
-            <li>MP4, ready to post</li>
-            <li>Free to start</li>
-          </ul>
 
-          <div class="hero-demo">
-            <div class="hero-phones">
-              <figure class="hero-game">
-                <div class="phone" id="phone">
-                  <img
-                    src="/hero/first-frame-4.webp"
-                    width="540"
-                    height="960"
-                    fetchpriority="high"
-                    alt="The first frame of a Ball Race in the night look: Fibonacci Ball in the top card, Slow Factorial Ball in the bottom one, each above three layers of numbers to break."
-                  />
-                  <canvas aria-hidden="true"></canvas>
-                </div>
-                <figcaption>
-                  <span class="hero-game-name"><!-- game:icon ball-race -->Ball Race</span>
-                  <span class="hero-game-note" id="matchup-note" aria-live="polite">Night look, Fibonacci against Factorial</span>
-                </figcaption>
-              </figure>
-              <figure class="hero-game hero-game-goal">
-                <div class="phone" id="pitch-phone">
-                  <img
-                    src="/games/goal-rush.webp"
-                    srcset="/games/goal-rush-270.webp 270w, /games/goal-rush.webp 540w"
-                    sizes="232px"
-                    width="540"
-                    height="960"
-                    alt="A Goal Rush on its black stage: Real Madrid against Barcelona in a round pitch, the goal and its net turning round the ring, a scoreboard over it."
-                  />
-                  <canvas aria-hidden="true"></canvas>
-                </div>
-                <figcaption>
-                  <span class="hero-game-name"><!-- game:icon goal-rush -->Goal Rush</span>
-                  <span class="hero-game-note" id="match-note" aria-live="polite">El Clásico: Real Madrid vs Barcelona</span>
-                </figcaption>
-              </figure>
-              <figure class="hero-game hero-game-arena">
-                <div class="phone" id="arena-phone">
-                  <img
-                    src="/games/arena-clash.webp"
-                    srcset="/games/arena-clash-270.webp 270w, /games/arena-clash.webp 540w"
-                    sizes="232px"
-                    width="540"
-                    height="960"
-                    alt="An Arena Clash on its black stage: China, India, the United States and Russia in a round arena, each tied to the ring by a fan of strings in its colour."
-                  />
-                  <canvas aria-hidden="true"></canvas>
-                </div>
-                <figcaption>
-                  <span class="hero-game-name"><!-- game:icon arena-clash -->Arena Clash</span>
-                  <span class="hero-game-note" id="battle-note" aria-live="polite">China vs India vs United States vs Russia</span>
-                </figcaption>
-              </figure>
+          <div class="hero-show">
+            <div class="screen" id="hero-screen">
+              <div class="screen-layer" id="hero-race" data-channel="race" data-state="on">
+                <img
+                  src="/hero/first-frame-4.webp"
+                  width="540"
+                  height="960"
+                  fetchpriority="high"
+                  alt="The first frame of a Ball Race in the night look: Fibonacci Ball in the top card, Slow Factorial Ball in the bottom one, each above three layers of numbers to break."
+                />
+                <canvas aria-hidden="true"></canvas>
+              </div>
+              <div class="screen-layer" id="hero-arena" data-channel="arena" data-state="below">
+                <img
+                  src="/games/arena-clash.webp"
+                  srcset="/games/arena-clash-270.webp 270w, /games/arena-clash.webp 540w"
+                  sizes="(min-width: 1024px) 420px, 248px"
+                  width="540"
+                  height="960"
+                  loading="lazy"
+                  alt="An Arena Clash on its black stage: China, India, the United States and Russia in a round arena, each tied to the ring by a fan of strings in its colour."
+                />
+                <canvas aria-hidden="true"></canvas>
+              </div>
+              <div class="screen-layer" id="hero-match" data-channel="match" data-state="below">
+                <img
+                  src="/games/goal-rush.webp"
+                  srcset="/games/goal-rush-270.webp 270w, /games/goal-rush.webp 540w"
+                  sizes="(min-width: 1024px) 420px, 248px"
+                  width="540"
+                  height="960"
+                  loading="lazy"
+                  alt="A Goal Rush on its black stage: Real Madrid against Barcelona in a round pitch, the goal and its net turning round the ring, a scoreboard over it."
+                />
+                <canvas aria-hidden="true"></canvas>
+              </div>
             </div>
-            <button class="btn btn-ghost btn-small" id="roll" type="button">
+            <p class="live-tag"><span class="live-dot" aria-hidden="true"></span>Playing live in your browser</p>
+          </div>
+
+          <div class="hero-channels">
+            <ul class="channels" aria-label="The three games">
+              <li class="channel-item is-on" data-channel="race">
+                <button class="channel" type="button" data-channel="race" aria-pressed="true" aria-controls="hero-screen"><!-- game:icon ball-race -->Ball Race</button>
+                <p class="channel-note" id="matchup-note" aria-live="polite">Night look, Fibonacci against Factorial</p>
+              </li>
+              <li class="channel-item" data-channel="arena">
+                <button class="channel" type="button" data-channel="arena" aria-pressed="false" aria-controls="hero-screen"><!-- game:icon arena-clash -->Arena Clash</button>
+                <p class="channel-note" id="battle-note" aria-live="polite">China vs India vs United States vs Russia</p>
+              </li>
+              <li class="channel-item" data-channel="match">
+                <button class="channel" type="button" data-channel="match" aria-pressed="false" aria-controls="hero-screen"><!-- game:icon goal-rush -->Goal Rush</button>
+                <p class="channel-note" id="match-note" aria-live="polite">El Clásico: Real Madrid vs Barcelona</p>
+              </li>
+            </ul>
+            <button class="button button-small dice" id="roll" type="button">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" fill="none" stroke="currentColor" stroke-width="2" />
                 <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" />
                 <circle cx="12" cy="12" r="1.5" fill="currentColor" />
                 <circle cx="15.5" cy="15.5" r="1.5" fill="currentColor" />
               </svg>
-              Roll the dice for all three
+              Roll a new matchup
             </button>
           </div>
         </div>
       </section>
 
-      <!-- The games in words, right under the hero that shows them: how each plays, which plans make it, and the way to its part of /games. -->
-      <section class="shell section" id="games" aria-labelledby="games-title">
-        <header class="section-head">
-          <h2 id="games-title">Three games, one studio</h2>
-          <p>Pick the game at the top of the studio. The length, the sound, the narrator, recording and your library work the same in every one. <a href="/games">More about the games</a></p>
-        </header>
-        <ul class="game-list">
-          <li class="game-card game-race">
-            <div class="game-head">
-              <!-- game:icon ball-race -->
-              <div>
-                <h3 class="game-name">Ball Race</h3>
-                <p class="game-plans" data-game-plans="ball-race">Every plan</p>
-              </div>
-            </div>
-            <p class="game-pitch">Two balls race through layers of ever bigger numbers: Fibonacci against factorial, primes against squares.</p>
-            <ol class="game-rules">
-              <li><b>Every floor hit deals a number</b>The next of the ball's sequence: 1, 1, 2, 3, 5… against 1, 2, 6, 24…</li>
-              <li><b>Break every layer</b>The first ball through its last layer reaches the line.</li>
-              <li><b>Close to the very end</b>A photo finish, or a gap of 1 to 10 s that you pick.</li>
-            </ol>
-            <a class="game-more" href="/games/ball-race">Everything about it</a>
-          </li>
-          <li class="game-card game-arena">
-            <div class="game-head">
-              <!-- game:icon arena-clash -->
-              <div>
-                <h3 class="game-name">Arena Clash</h3>
-                <p class="game-plans" data-game-plans="arena-clash">Paid plans</p>
-              </div>
-            </div>
-            <p class="game-pitch">Flags in one round arena, each tied to the ring by a fan of strings: the last flag standing wins.</p>
-            <ol class="game-rules">
-              <li><b>Every bounce ties ten strings</b>Off the ring, where the ball hit it.</li>
-              <li><b>A touch cuts</b>A ball cuts every rival string it touches, at once.</li>
-              <li><b>No strings, out</b>The balls speed up as it goes, and the last outs play in slow motion.</li>
-            </ol>
-            <a class="game-more" href="/games/arena-clash">Everything about it</a>
-          </li>
-          <li class="game-card game-goal">
-            <div class="game-head">
-              <!-- game:icon goal-rush -->
-              <div>
-                <h3 class="game-name">Goal Rush</h3>
-                <p class="game-plans" data-game-plans="goal-rush">Paid plans</p>
-              </div>
-            </div>
-            <p class="game-pitch">A football match of ninety minutes in one round pitch: two clubs or two players, and a goal that never stands still.</p>
-            <ol class="game-rules">
-              <li><b>The goal spins</b>Round the ring, the other way from half time.</li>
-              <li><b>Through it is a goal</b>GOAL!, the scorer in the net, then both kick off again.</li>
-              <li><b>Ninety minutes</b>The clock runs over your video; more goals at full time wins.</li>
-            </ol>
-            <p class="game-note">Clubs and players are drawn in their colours, with their letters or numbers: no crests or photos.</p>
-            <a class="game-more" href="/games/goal-rush">Everything about it</a>
-          </li>
-        </ul>
-      </section>
-
-      <section class="shell section" id="how" aria-labelledby="how-title">
-        <header class="section-head">
-          <h2 id="how-title">From a dice roll to a finished video</h2>
-          <p>Three steps, all in your browser, the same in every game: pick one below and try them. The game is worked out before it plays, so what you see is what gets recorded.</p>
-        </header>
-        <!-- Which game the steps and the phone show (src/site/home.ts): each step has a version a game, marked data-how. -->
-        <fieldset class="choice how-games">
-          <legend class="sr-only">The game the steps show</legend>
-          <div class="choice-options segments">
-            <label><input type="radio" name="how-game" value="ball-race" checked /><span><!-- game:icon ball-race -->Ball Race</span></label>
-            <label><input type="radio" name="how-game" value="arena-clash" /><span><!-- game:icon arena-clash -->Arena Clash</span></label>
-            <label><input type="radio" name="how-game" value="goal-rush" /><span><!-- game:icon goal-rush -->Goal Rush</span></label>
-          </div>
-        </fieldset>
-        <!-- A small working studio: the steps set a matchup, the phone beside them plays it (src/site/home.ts). Two lists, so the phone can come between them on a narrow screen. -->
-        <div class="how-grid">
-          <ol class="steps">
-            <li class="tile step">
-              <div class="step-text" data-how="ball-race">
-                <span class="step-num">1</span>
-                <h3>Roll a matchup</h3>
-                <p>The dice picks two of fifteen number sequences and balances the race at once: it ends close, and on time for your video.</p>
-              </div>
-              <div class="piece piece-roll" data-how="ball-race">
-                <button class="btn btn-primary btn-small" id="how-roll" type="button">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" fill="none" stroke="currentColor" stroke-width="2.2" />
-                    <circle cx="8.5" cy="8.5" r="1.6" fill="currentColor" />
-                    <circle cx="12" cy="12" r="1.6" fill="currentColor" />
-                    <circle cx="15.5" cy="15.5" r="1.6" fill="currentColor" />
-                  </svg>
-                  Roll the dice
-                </button>
-                <ul class="piece-rows" id="how-balls" aria-label="This matchup">
-                  <li class="piece-row"><i class="ball" style="--c: #7c4dff"></i><b>Fibonacci Ball</b><em>1, 1, 2, 3, 5, 8, 13…</em></li>
-                  <li class="piece-row"><i class="ball" style="--c: #0ea5e9"></i><b>Slow Factorial Ball</b><em>1, 2, 6, 24, 120, 720…</em></li>
-                </ul>
-                <p class="piece-verdict" id="how-verdict" aria-live="polite"><strong>Slow Factorial Ball</strong> wins by 0.3 s</p>
-              </div>
-              <div class="step-text" data-how="arena-clash" hidden>
-                <span class="step-num">1</span>
-                <h3>Pick the flags</h3>
-                <p>Any of 199, typed in, or three or four from one region, dealt by the dice. The studio balances the battle at once: outs all through it, and the last flag standing on time.</p>
-              </div>
-              <div class="piece piece-roll" data-how="arena-clash" hidden>
-                <button class="btn btn-primary btn-small" id="how-roll-battle" type="button">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" fill="none" stroke="currentColor" stroke-width="2.2" />
-                    <circle cx="8.5" cy="8.5" r="1.6" fill="currentColor" />
-                    <circle cx="12" cy="12" r="1.6" fill="currentColor" />
-                    <circle cx="15.5" cy="15.5" r="1.6" fill="currentColor" />
-                  </svg>
-                  Roll the dice
-                </button>
-                <ul class="piece-rows" id="how-flags" aria-label="This battle">
-                  <li class="piece-row"><img class="flag" src="/flags/cn.svg" width="22" height="22" alt="" /><b>China</b><em>Asia</em></li>
-                  <li class="piece-row"><img class="flag" src="/flags/in.svg" width="22" height="22" alt="" /><b>India</b><em>Asia</em></li>
-                  <li class="piece-row"><img class="flag" src="/flags/us.svg" width="22" height="22" alt="" /><b>United States</b><em>The Americas</em></li>
-                  <li class="piece-row"><img class="flag" src="/flags/ru.svg" width="22" height="22" alt="" /><b>Russia</b><em>Europe</em></li>
-                </ul>
-                <p class="piece-verdict" id="how-battle-verdict" aria-live="polite"><strong>United States</strong>, the last flag standing</p>
-              </div>
-              <div class="step-text" data-how="goal-rush" hidden>
-                <span class="step-num">1</span>
-                <h3>Pick a match</h3>
-                <p>Two clubs or two players, typed in or from 201 classics, or dealt by the dice. The studio balances the match at once: goals all through it, and the final whistle on time.</p>
-              </div>
-              <div class="piece piece-roll" data-how="goal-rush" hidden>
-                <button class="btn btn-primary btn-small" id="how-roll-match" type="button">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" fill="none" stroke="currentColor" stroke-width="2.2" />
-                    <circle cx="8.5" cy="8.5" r="1.6" fill="currentColor" />
-                    <circle cx="12" cy="12" r="1.6" fill="currentColor" />
-                    <circle cx="15.5" cy="15.5" r="1.6" fill="currentColor" />
-                  </svg>
-                  Roll the dice
-                </button>
-                <ul class="piece-rows" id="how-sides" aria-label="This match">
-                  <li class="piece-row"><i class="ball" style="--c: #febe10"></i><b>Real Madrid</b><em>La Liga</em></li>
-                  <li class="piece-row"><i class="ball" style="--c: #e0357a"></i><b>Barcelona</b><em>La Liga</em></li>
-                </ul>
-                <p class="piece-verdict" id="how-match-verdict" aria-live="polite"><strong>El Clásico</strong>: Real Madrid wins 3–2</p>
-              </div>
-            </li>
-            <li class="tile step">
-              <div class="step-text" data-how="ball-race">
-                <span class="step-num">2</span>
-                <h3>Choose length, look, sound and narrator</h3>
-                <p>From 20 to 90 seconds in the studio, a photo finish or a gap you pick, three looks, and a narrator, the music alone or silence.</p>
-              </div>
-              <div class="piece piece-settings" data-how="ball-race">
-                <div class="control">
-                  <!-- The value is for the eye: the slider says it itself (aria-valuetext), and an output would say it twice. -->
-                  <div class="control-label"><label for="how-length">Length</label><output id="how-length-out" for="how-length" aria-hidden="true">30 s</output></div>
-                  <input class="range" type="range" id="how-length" min="30" max="90" step="5" value="30" aria-valuetext="30 seconds" />
-                </div>
-                <div class="control">
-                  <div class="control-label"><label for="how-gap">Finish gap</label><output id="how-gap-out" for="how-gap" aria-hidden="true">photo finish</output></div>
-                  <input class="range" type="range" id="how-gap" min="0" max="10" step="1" value="0" aria-valuetext="photo finish" />
-                </div>
-                <fieldset class="choice">
-                  <legend>Look</legend>
-                  <div class="choice-options">
-                    <label><input type="radio" name="how-look" value="paper" /><span>Paper</span></label>
-                    <label><input type="radio" name="how-look" value="night" checked /><span>Night</span></label>
-                    <label><input type="radio" name="how-look" value="cards" /><span>Cards</span></label>
-                  </div>
-                </fieldset>
-                <fieldset class="choice">
-                  <legend>Sound</legend>
-                  <div class="choice-options segments">
-                    <label><input type="radio" name="how-sound" value="narrator" /><span>Narrator and music</span></label>
-                    <label><input type="radio" name="how-sound" value="music" checked /><span>Music only</span></label>
-                    <label><input type="radio" name="how-sound" value="silent" /><span>Silent</span></label>
-                  </div>
-                  <p class="piece-hint" id="how-sound-hint">Notes, cracks and the fanfare; no narrator.</p>
-                </fieldset>
-                <p class="piece-note" id="how-free">The free plan makes up to 30 s in the paper look, with music or silence; Champion makes all of this.</p>
-              </div>
-              <div class="step-text" data-how="arena-clash" hidden>
-                <span class="step-num">2</span>
-                <h3>Choose length, flags and winner</h3>
-                <p>From 20 to 90 seconds in the studio, two flags to twelve, the flag that survives or let the arena decide, and a narrator, the strings' music alone or silence.</p>
-              </div>
-              <div class="piece piece-settings" data-how="arena-clash" hidden>
-                <div class="control">
-                  <div class="control-label"><label for="how-battle-length">Length</label><output id="how-battle-length-out" for="how-battle-length" aria-hidden="true">30 s</output></div>
-                  <input class="range" type="range" id="how-battle-length" min="30" max="90" step="5" value="30" aria-valuetext="30 seconds" />
-                </div>
-                <fieldset class="choice">
-                  <legend>Flags</legend>
-                  <div class="choice-options">
-                    <label><input type="radio" name="how-battle-count" value="3" /><span>3</span></label>
-                    <label><input type="radio" name="how-battle-count" value="4" checked /><span>4</span></label>
-                    <label><input type="radio" name="how-battle-count" value="6" /><span>6</span></label>
-                  </div>
-                </fieldset>
-                <fieldset class="choice">
-                  <legend>Winner</legend>
-                  <div class="choice-options" id="how-battle-winner">
-                    <label><input type="radio" name="how-battle-winner" value="" checked /><span>Let it play</span></label>
-                  </div>
-                </fieldset>
-                <p class="piece-note">Arena Clash is made on every paid plan; picking the winner and the narrator come with Champion.</p>
-              </div>
-              <div class="step-text" data-how="goal-rush" hidden>
-                <span class="step-num">2</span>
-                <h3>Choose length and winner</h3>
-                <p>From 20 to 90 seconds in the studio, the side that wins or let the match decide, and a narrator, the whistles and the crowd alone, or silence.</p>
-              </div>
-              <div class="piece piece-settings" data-how="goal-rush" hidden>
-                <div class="control">
-                  <div class="control-label"><label for="how-match-length">Length</label><output id="how-match-length-out" for="how-match-length" aria-hidden="true">30 s</output></div>
-                  <input class="range" type="range" id="how-match-length" min="30" max="90" step="5" value="30" aria-valuetext="30 seconds" />
-                </div>
-                <fieldset class="choice">
-                  <legend>Winner</legend>
-                  <div class="choice-options">
-                    <label><input type="radio" name="how-match-winner" value="" checked /><span>Let it play</span></label>
-                    <label><input type="radio" name="how-match-winner" value="home" /><span id="how-match-home">Real Madrid</span></label>
-                    <label><input type="radio" name="how-match-winner" value="away" /><span id="how-match-away">Barcelona</span></label>
-                  </div>
-                </fieldset>
-                <p class="piece-note">Goal Rush is made on Pro and Champion; picking the winner and the narrator come with Champion. Clubs and players are drawn in their colours, with no crests or photos.</p>
-              </div>
-            </li>
-          </ol>
-
-          <div class="how-demo">
-            <div class="phone" id="how-phone">
+      <!--
+        The games, a row each: a frame from the middle of one, what it is, its three rules, its
+        numbers (the code's: docs/website.md, "The facts are the code's"), which plans make it
+        (written from GET /api/plans by fillGamePlans in src/site/pricing.ts) and the way to its page.
+      -->
+      <section class="band rd" id="games" aria-labelledby="games-title">
+        <div class="band-inner">
+          <header class="band-head">
+            <h2 id="games-title">Three games, a new matchup every roll.</h2>
+            <p>Pick one at the top of the studio. The length, the sound, the narrator and your library work the same in all three.</p>
+          </header>
+          <ul class="game-rows">
+            <li class="game-row" data-game="ball-race">
               <img
-                src="/hero/first-frame-4.webp"
+                class="game-shot"
+                src="/games/ball-race/last.webp"
                 width="540"
                 height="960"
                 loading="lazy"
-                alt="The race the steps set, in a phone: Fibonacci Ball in the top card, Slow Factorial Ball in the bottom one, in the night look."
+                alt="A Ball Race near its end in the night look: Fibonacci Ball and Slow Factorial Ball, each hit dealing a number in the trillions to its last layer."
               />
-              <canvas aria-hidden="true"></canvas>
-            </div>
-            <div class="phone" id="how-phone-arena" hidden>
-              <img src="/games/arena-clash.webp" srcset="/games/arena-clash-270.webp 270w, /games/arena-clash.webp 540w" sizes="300px" width="540" height="960" loading="lazy" alt="The battle the steps set, in a phone." />
-              <canvas aria-hidden="true"></canvas>
-            </div>
-            <div class="phone" id="how-phone-pitch" hidden>
-              <img src="/games/goal-rush.webp" srcset="/games/goal-rush-270.webp 270w, /games/goal-rush.webp 540w" sizes="300px" width="540" height="960" loading="lazy" alt="The match the steps set, in a phone." />
-              <canvas aria-hidden="true"></canvas>
-            </div>
-            <p class="how-caption" id="how-caption">Fibonacci Ball vs Slow Factorial Ball, 30 s, night look, muted</p>
-          </div>
-
-          <ol class="steps" start="3">
-            <li class="tile step">
-              <div class="step-text">
-                <span class="step-num">3</span>
-                <h3>Post it as it is</h3>
-                <p>Record writes an MP4 at the length you set that ends on its first frame, so the replay has no cut. Upload it to Shorts, TikTok or Reels as it is.</p>
+              <div class="game-text">
+                <h3 class="game-title"><!-- game:icon ball-race -->Ball Race</h3>
+                <p class="game-line">Two balls smash through layers of ever bigger numbers: Fibonacci against factorial, primes against squares.</p>
+                <ul class="game-rules">
+                  <li><b>Every floor hit deals a number.</b> The next of the ball's sequence: 1, 1, 2, 3, 5… against 1, 2, 6, 24…</li>
+                  <li><b>Break every layer.</b> The first ball through its last one wins.</li>
+                  <li><b>Close to the end.</b> A photo finish, or a gap of 1 to 10 s that you pick.</li>
+                </ul>
+                <ul class="game-figures" aria-label="Ball Race in numbers">
+                  <li><b>15</b> sequences</li>
+                  <li><b>79</b> pairings</li>
+                  <li><b>3</b> looks</li>
+                </ul>
+                <div class="game-foot">
+                  <span class="game-plans" data-game-plans="ball-race">Every plan</span>
+                  <a class="text-link" href="/games/ball-race">More about Ball Race</a>
+                </div>
               </div>
-              <div class="piece piece-post">
-                <div class="post-phone" id="how-post" data-game="ball-race">
-                  <img src="/hero/first-frame-4.webp" width="540" height="960" loading="lazy" alt="The video's first frame under a platform's buttons: the names, the question and the top race clear of them." />
-                  <canvas aria-hidden="true"></canvas>
+            </li>
+            <li class="game-row" data-game="arena-clash">
+              <img
+                class="game-shot"
+                src="/games/arena-clash/out.webp"
+                width="540"
+                height="960"
+                loading="lazy"
+                alt="An Arena Clash as India goes out: China, the United States and Russia left in the ring, their strings fanning out to it."
+              />
+              <div class="game-text">
+                <h3 class="game-title"><!-- game:icon arena-clash -->Arena Clash</h3>
+                <p class="game-line">Flags in one round arena, each tied to the ring by a fan of strings. The last flag standing wins.</p>
+                <ul class="game-rules">
+                  <li><b>Every bounce ties ten strings.</b> Off the ring, where the ball hit it.</li>
+                  <li><b>A touch cuts.</b> A ball cuts every rival string it touches, at once.</li>
+                  <li><b>No strings, out.</b> The balls speed up, and the last outs play in slow motion.</li>
+                </ul>
+                <ul class="game-figures" aria-label="Arena Clash in numbers">
+                  <li><b>199</b> flags</li>
+                  <li><b>2–12</b> in a battle</li>
+                  <li><b>4 in 5</b> end on a comeback</li>
+                </ul>
+                <div class="game-foot">
+                  <span class="game-plans" data-game-plans="arena-clash">Paid plans</span>
+                  <a class="text-link" href="/games/arena-clash">More about Arena Clash</a>
+                </div>
+              </div>
+            </li>
+            <li class="game-row" data-game="goal-rush">
+              <img
+                class="game-shot"
+                src="/games/goal-rush/goal.webp"
+                width="540"
+                height="960"
+                loading="lazy"
+                alt="A Goal Rush at the moment of a goal: GOAL! across the pitch, Real Madrid 17 minutes, the net bulging on the turning goal."
+              />
+              <div class="game-text">
+                <h3 class="game-title"><!-- game:icon goal-rush -->Goal Rush</h3>
+                <p class="game-line">A football match of ninety minutes in one round pitch: two clubs or two players, and a goal that never stands still.</p>
+                <ul class="game-rules">
+                  <li><b>The goal spins.</b> Round the ring, and the other way after half time.</li>
+                  <li><b>Through it is a goal.</b> GOAL!, the scorer in the net, then both kick off again.</li>
+                  <li><b>Ninety minutes.</b> The clock runs over your video; more goals at full time wins.</li>
+                </ul>
+                <ul class="game-figures" aria-label="Goal Rush in numbers">
+                  <li><b>157</b> clubs</li>
+                  <li><b>453</b> players</li>
+                  <li><b>201</b> classics</li>
+                </ul>
+                <p class="game-note">Clubs and players are drawn in their colours, with their letters or numbers: no crests or photos.</p>
+                <div class="game-foot">
+                  <span class="game-plans" data-game-plans="goal-rush">Paid plans</span>
+                  <a class="text-link" href="/games/goal-rush">More about Goal Rush</a>
+                </div>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!--
+        How it works: a small working studio, one game at a time (picked over it). Step 1 rolls the
+        dice, step 2 sets the video, the screen plays what they set, and step 3 shows the video as it
+        will be posted (src/site/home.ts reads every id here). Laid out as the studio is: the
+        controls, the preview, then what Record makes.
+      -->
+      <section class="band band-night deep rd" id="how" aria-labelledby="how-title">
+        <div class="band-inner">
+          <header class="band-head">
+            <h2 id="how-title">Roll it. Set it. Record it.</h2>
+            <p>The studio's three steps, working right here. Every game is worked out before it plays, so what you see is what gets recorded.</p>
+          </header>
+          <fieldset class="segmented how-games">
+            <legend class="visually-hidden">The game the steps show</legend>
+            <label><input type="radio" name="how-game" value="ball-race" checked /><!-- game:icon ball-race -->Ball Race</label>
+            <label><input type="radio" name="how-game" value="arena-clash" /><!-- game:icon arena-clash -->Arena Clash</label>
+            <label><input type="radio" name="how-game" value="goal-rush" /><!-- game:icon goal-rush -->Goal Rush</label>
+          </fieldset>
+          <div class="how-studio">
+            <ol class="how-steps">
+              <li class="how-step">
+                <div class="how-step-text" data-how="ball-race">
+                  <h3><span class="how-num">1</span>Roll a matchup</h3>
+                  <p>The dice picks two of fifteen number sequences and balances the race at once: it ends close, and on time.</p>
+                </div>
+                <div class="how-piece" data-how="ball-race">
+                  <button class="button button-small" id="how-roll" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" fill="none" stroke="currentColor" stroke-width="2" />
+                      <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" />
+                      <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+                      <circle cx="15.5" cy="15.5" r="1.5" fill="currentColor" />
+                    </svg>
+                    Roll the dice
+                  </button>
+                  <ul class="piece-rows" id="how-balls" aria-label="This matchup">
+                    <li class="piece-row"><i class="ball" style="--c: #7c4dff"></i><b>Fibonacci Ball</b><em>1, 1, 2, 3, 5, 8, 13…</em></li>
+                    <li class="piece-row"><i class="ball" style="--c: #0ea5e9"></i><b>Slow Factorial Ball</b><em>1, 2, 6, 24, 120, 720…</em></li>
+                  </ul>
+                  <p class="piece-verdict" id="how-verdict" aria-live="polite"><strong>Slow Factorial Ball</strong> wins by 0.3 s</p>
+                </div>
+                <div class="how-step-text" data-how="arena-clash" hidden>
+                  <h3><span class="how-num">1</span>Pick the flags</h3>
+                  <p>Any of 199, typed in, or a few from one region, dealt by the dice. The battle is balanced at once: outs all through it, and the last flag standing on time.</p>
+                </div>
+                <div class="how-piece" data-how="arena-clash" hidden>
+                  <button class="button button-small" id="how-roll-battle" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" fill="none" stroke="currentColor" stroke-width="2" />
+                      <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" />
+                      <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+                      <circle cx="15.5" cy="15.5" r="1.5" fill="currentColor" />
+                    </svg>
+                    Roll the dice
+                  </button>
+                  <ul class="piece-rows" id="how-flags" aria-label="This battle">
+                    <li class="piece-row"><img class="flag" src="/flags/cn.svg" width="22" height="22" alt="" /><b>China</b><em>Asia</em></li>
+                    <li class="piece-row"><img class="flag" src="/flags/in.svg" width="22" height="22" alt="" /><b>India</b><em>Asia</em></li>
+                    <li class="piece-row"><img class="flag" src="/flags/us.svg" width="22" height="22" alt="" /><b>United States</b><em>The Americas</em></li>
+                    <li class="piece-row"><img class="flag" src="/flags/ru.svg" width="22" height="22" alt="" /><b>Russia</b><em>Europe</em></li>
+                  </ul>
+                  <p class="piece-verdict" id="how-battle-verdict" aria-live="polite"><strong>United States</strong>, the last flag standing</p>
+                </div>
+                <div class="how-step-text" data-how="goal-rush" hidden>
+                  <h3><span class="how-num">1</span>Pick a match</h3>
+                  <p>Two clubs or two players, typed in or from 201 classics, or dealt by the dice. The match is balanced at once: goals all through it, and the final whistle on time.</p>
+                </div>
+                <div class="how-piece" data-how="goal-rush" hidden>
+                  <button class="button button-small" id="how-roll-match" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" fill="none" stroke="currentColor" stroke-width="2" />
+                      <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" />
+                      <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+                      <circle cx="15.5" cy="15.5" r="1.5" fill="currentColor" />
+                    </svg>
+                    Roll the dice
+                  </button>
+                  <ul class="piece-rows" id="how-sides" aria-label="This match">
+                    <li class="piece-row"><i class="ball" style="--c: #febe10"></i><b>Real Madrid</b><em>La Liga</em></li>
+                    <li class="piece-row"><i class="ball" style="--c: #e0357a"></i><b>Barcelona</b><em>La Liga</em></li>
+                  </ul>
+                  <p class="piece-verdict" id="how-match-verdict" aria-live="polite"><strong>El Clásico</strong>: Real Madrid wins 3–2</p>
+                </div>
+              </li>
+              <li class="how-step">
+                <div class="how-step-text" data-how="ball-race">
+                  <h3><span class="how-num">2</span>Set the video</h3>
+                  <p>From 20 to 90 seconds in the studio, a photo finish or a gap you pick, three looks, and a narrator, the music alone or silence.</p>
+                </div>
+                <div class="how-piece" data-how="ball-race">
+                  <div class="how-control">
+                    <!-- The value is for the eye: the slider says it itself (aria-valuetext), and an output would say it twice. -->
+                    <div class="how-control-label"><label for="how-length">Length</label><output id="how-length-out" for="how-length" aria-hidden="true">30 s</output></div>
+                    <input class="slider" type="range" id="how-length" min="30" max="90" step="5" value="30" aria-valuetext="30 seconds" />
+                  </div>
+                  <div class="how-control">
+                    <div class="how-control-label"><label for="how-gap">Finish gap</label><output id="how-gap-out" for="how-gap" aria-hidden="true">photo finish</output></div>
+                    <input class="slider" type="range" id="how-gap" min="0" max="10" step="1" value="0" aria-valuetext="photo finish" />
+                  </div>
+                  <fieldset class="how-choice">
+                    <legend>Look</legend>
+                    <div class="segmented">
+                      <label><input type="radio" name="how-look" value="paper" /><span>Paper</span></label>
+                      <label><input type="radio" name="how-look" value="night" checked /><span>Night</span></label>
+                      <label><input type="radio" name="how-look" value="cards" /><span>Cards</span></label>
+                    </div>
+                  </fieldset>
+                  <fieldset class="how-choice">
+                    <legend>Sound</legend>
+                    <div class="segmented">
+                      <label><input type="radio" name="how-sound" value="narrator" /><span>Narrator and music</span></label>
+                      <label><input type="radio" name="how-sound" value="music" checked /><span>Music only</span></label>
+                      <label><input type="radio" name="how-sound" value="silent" /><span>Silent</span></label>
+                    </div>
+                    <p class="how-hint" id="how-sound-hint">Notes, cracks and the fanfare; no narrator.</p>
+                  </fieldset>
+                  <p class="how-plan" id="how-free">The free plan makes up to 30 s in the paper look, with music or silence; Champion makes all of this.</p>
+                </div>
+                <div class="how-step-text" data-how="arena-clash" hidden>
+                  <h3><span class="how-num">2</span>Set the video</h3>
+                  <p>From 20 to 90 seconds in the studio, two flags to twelve, the flag that survives or the arena's own choice, and a narrator, the strings' music alone or silence.</p>
+                </div>
+                <div class="how-piece" data-how="arena-clash" hidden>
+                  <div class="how-control">
+                    <div class="how-control-label"><label for="how-battle-length">Length</label><output id="how-battle-length-out" for="how-battle-length" aria-hidden="true">30 s</output></div>
+                    <input class="slider" type="range" id="how-battle-length" min="30" max="90" step="5" value="30" aria-valuetext="30 seconds" />
+                  </div>
+                  <fieldset class="how-choice">
+                    <legend>Flags</legend>
+                    <div class="segmented">
+                      <label><input type="radio" name="how-battle-count" value="3" /><span>3</span></label>
+                      <label><input type="radio" name="how-battle-count" value="4" checked /><span>4</span></label>
+                      <label><input type="radio" name="how-battle-count" value="6" /><span>6</span></label>
+                    </div>
+                  </fieldset>
+                  <fieldset class="how-choice">
+                    <legend>Winner</legend>
+                    <div class="segmented" id="how-battle-winner">
+                      <label><input type="radio" name="how-battle-winner" value="" checked /><span>Let it play</span></label>
+                    </div>
+                  </fieldset>
+                  <p class="how-plan">Arena Clash is made on every paid plan; picking the winner and the narrator come with Champion.</p>
+                </div>
+                <div class="how-step-text" data-how="goal-rush" hidden>
+                  <h3><span class="how-num">2</span>Set the video</h3>
+                  <p>From 20 to 90 seconds in the studio, the side that wins or the match's own choice, and a narrator, the whistles and the crowd alone, or silence.</p>
+                </div>
+                <div class="how-piece" data-how="goal-rush" hidden>
+                  <div class="how-control">
+                    <div class="how-control-label"><label for="how-match-length">Length</label><output id="how-match-length-out" for="how-match-length" aria-hidden="true">30 s</output></div>
+                    <input class="slider" type="range" id="how-match-length" min="30" max="90" step="5" value="30" aria-valuetext="30 seconds" />
+                  </div>
+                  <fieldset class="how-choice">
+                    <legend>Winner</legend>
+                    <div class="segmented">
+                      <label><input type="radio" name="how-match-winner" value="" checked /><span>Let it play</span></label>
+                      <label><input type="radio" name="how-match-winner" value="home" /><span id="how-match-home">Real Madrid</span></label>
+                      <label><input type="radio" name="how-match-winner" value="away" /><span id="how-match-away">Barcelona</span></label>
+                    </div>
+                  </fieldset>
+                  <p class="how-plan">Goal Rush is made on Pro and Champion; picking the winner and the narrator come with Champion. Clubs and players are drawn in their colours, with no crests or photos.</p>
+                </div>
+              </li>
+            </ol>
+
+            <div class="how-demo">
+              <div class="how-screen" id="how-phone">
+                <img
+                  src="/hero/first-frame-4.webp"
+                  width="540"
+                  height="960"
+                  loading="lazy"
+                  alt="The race the steps set: Fibonacci Ball in the top card, Slow Factorial Ball in the bottom one, in the night look."
+                />
+                <canvas aria-hidden="true"></canvas>
+              </div>
+              <div class="how-screen" id="how-phone-arena" hidden>
+                <img src="/games/arena-clash.webp" srcset="/games/arena-clash-270.webp 270w, /games/arena-clash.webp 540w" sizes="300px" width="540" height="960" loading="lazy" alt="The battle the steps set." />
+                <canvas aria-hidden="true"></canvas>
+              </div>
+              <div class="how-screen" id="how-phone-pitch" hidden>
+                <img src="/games/goal-rush.webp" srcset="/games/goal-rush-270.webp 270w, /games/goal-rush.webp 540w" sizes="300px" width="540" height="960" loading="lazy" alt="The match the steps set." />
+                <canvas aria-hidden="true"></canvas>
+              </div>
+              <p class="how-caption" id="how-caption">Fibonacci Ball vs Slow Factorial Ball, 30 s, night look, muted</p>
+            </div>
+
+            <ol class="how-steps how-record" start="3">
+              <li class="how-step">
+                <div class="how-step-text">
+                  <h3><span class="how-num">3</span>Record and post</h3>
+                  <p>Record writes the MP4 as the game plays, at the length you set, ending on its first frame so the replay has no cut. Post it as it is.</p>
+                </div>
+                <div class="how-post">
+                  <div class="post-phone" id="how-post" data-game="ball-race">
+                    <img src="/hero/first-frame-4.webp" width="540" height="960" loading="lazy" alt="The video's first frame under a platform's buttons: the names, the question and the top race clear of them." />
+                    <canvas aria-hidden="true"></canvas>
                   <!-- Where the apps put their own buttons, drawn generically (no logos): the zones of the studio's #safe-zones (src/style.css .zone). -->
                   <span class="post-ui" aria-hidden="true">
                     <span class="post-top">
@@ -412,411 +447,224 @@
                       <span class="post-who"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></svg><i class="post-line post-name"></i></span>
                     </span>
                   </span>
-                </div>
-                <div class="post-info">
-                  <fieldset class="choice">
-                    <legend>Shown on</legend>
-                    <div class="choice-options">
-                      <label><input type="radio" name="how-app" value="shorts" checked /><span>Shorts</span></label>
-                      <label><input type="radio" name="how-app" value="tiktok" /><span>TikTok</span></label>
-                      <label><input type="radio" name="how-app" value="reels" /><span>Reels</span></label>
-                    </div>
-                  </fieldset>
-                  <ul class="post-facts">
-                    <li><b id="how-length-fact">30.0 s</b><span>the length you set</span></li>
-                    <li><b>A loop</b><span>it ends on its first frame</span></li>
-                    <li><b>MP4</b><span>1080×1920 at 60 fps</span></li>
-                  </ul>
-                </div>
-              </div>
-            </li>
-          </ol>
-        </div>
-      </section>
-
-      <!-- Real recordings, scaled to 540×960 without their sound (public/gallery/, made as docs/website.md §5 says); each plays only while it is on screen (src/site/home.ts). -->
-      <section class="shell section" aria-labelledby="gallery-title">
-        <header class="section-head">
-          <h2 id="gallery-title">Made in the studio</h2>
-          <p>A recording of each game from the studio, 30 seconds each, shown here smaller and muted. Each game's page has more.</p>
-        </header>
-        <ul class="gallery">
-          <li>
-            <figure>
-              <div class="gallery-phone">
-                <video src="/gallery/el-clasico.mp4" poster="/gallery/el-clasico.webp" width="540" height="960" muted loop playsinline preload="none" controls></video>
-                <button class="gallery-play" type="button" aria-pressed="false" aria-label="Play El Clásico: Real Madrid vs Barcelona" hidden>
-                  <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
-                  <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5.5" width="4" height="13" rx="1.2" /><rect x="13.5" y="5.5" width="4" height="13" rx="1.2" /></svg>
-                </button>
-              </div>
-              <figcaption><b>El Clásico</b><span>Goal Rush, 30 s · <a href="/games/goal-rush">More</a></span></figcaption>
-            </figure>
-          </li>
-          <li>
-            <figure>
-              <div class="gallery-phone">
-                <video src="/gallery/four-biggest.mp4" poster="/gallery/four-biggest.webp" width="540" height="960" muted loop playsinline preload="none" controls></video>
-                <button class="gallery-play" type="button" aria-pressed="false" aria-label="Play China vs India vs United States vs Russia" hidden>
-                  <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
-                  <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5.5" width="4" height="13" rx="1.2" /><rect x="13.5" y="5.5" width="4" height="13" rx="1.2" /></svg>
-                </button>
-              </div>
-              <figcaption><b>The four biggest countries</b><span>Arena Clash, 30 s · <a href="/games/arena-clash">More</a></span></figcaption>
-            </figure>
-          </li>
-          <li>
-            <figure>
-              <div class="gallery-phone">
-                <video src="/gallery/tribonacci-vs-tripling-3.mp4" poster="/gallery/tribonacci-vs-tripling-3.webp" width="540" height="960" muted loop playsinline preload="none" controls></video>
-                <button class="gallery-play" type="button" aria-pressed="false" aria-label="Play Tribonacci Ball vs Tripling Ball" hidden>
-                  <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
-                  <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5.5" width="4" height="13" rx="1.2" /><rect x="13.5" y="5.5" width="4" height="13" rx="1.2" /></svg>
-                </button>
-              </div>
-              <figcaption><b>Tribonacci vs Tripling</b><span>Ball Race, night look, 30 s · <a href="/games/ball-race">More</a></span></figcaption>
-            </figure>
-          </li>
-        </ul>
-        <div class="follow">
-          <p><b>Watch more.</b> BounceReel posts its own on TikTok, Instagram and YouTube: pick a side in the comments.</p>
-          <!-- site:follow -->
-        </div>
-      </section>
-
-      <section class="shell section" aria-labelledby="why-title">
-        <div class="stage features">
-          <header class="section-head">
-            <h2 id="why-title">Built for short video</h2>
-            <p>What keeps people watching, done for every video, so you only pick and post.</p>
-          </header>
-
-          <section class="fgroup" aria-labelledby="group-pitch">
-            <header class="fgroup-head">
-              <h3 id="group-pitch"><!-- game:icon goal-rush -->Goal Rush</h3>
-              <p>The clubs and players people argue about, the derbies they care about, and a goal worth shouting for. <a href="/games/goal-rush">Everything about it</a></p>
-            </header>
-            <div class="fbento">
-              <article class="fcard fcard-big">
-                <h4>157 clubs, 453 players</h4>
-                <p>Every club of Europe's five big leagues and the Champions League, Red Star and Partizan and the rest of the Balkans, South America's giants; today's stars and the legends, from Pelé to Yamal. Type a few letters to find one, or let the dice pick.</p>
-                <!-- Some of the clubs as their balls are drawn: their colours and pattern, their letters on a roundel (src/football/kits.ts, in CSS). Running past in two rows, still under reduced motion. -->
-                <div class="fviz viz-kits" aria-hidden="true">
-                  <div class="flag-wall kit-wall">
-                    <ul class="flag-row"><li><span class="kit-ball" data-p="solid" style="--c1: #ffffff; --c2: #febe10; --dark: #febe10; --light: #ffffff; --ink: #1b1b2f"><b>RMA</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #a50044; --c2: #004d98; --dark: #004d98; --light: #a50044; --ink: #ffffff"><b>BAR</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #e2001a; --c2: #ffffff; --dark: #e2001a; --light: #ffffff; --ink: #ffffff"><b>CZV</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #111111; --c2: #ffffff; --dark: #111111; --light: #ffffff; --ink: #ffffff"><b>PAR</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #dc052d; --c2: #ffffff; --dark: #dc052d; --light: #ffffff; --ink: #ffffff"><b>BAY</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #c8102e; --c2: #ffffff; --dark: #c8102e; --light: #ffffff; --ink: #ffffff"><b>LIV</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #111111; --c2: #ffffff; --dark: #111111; --light: #ffffff; --ink: #ffffff"><b>JUV</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #0068a8; --c2: #111111; --dark: #111111; --light: #0068a8; --ink: #ffffff"><b>INT</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #fb090b; --c2: #111111; --dark: #111111; --light: #fb090b; --ink: #ffffff"><b>MIL</b></span></li><li><span class="kit-ball" data-p="band" style="--c1: #004170; --c2: #da291c; --dark: #004170; --light: #da291c; --ink: #ffffff"><b>PSG</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #6cabdd; --c2: #ffffff; --dark: #6cabdd; --light: #ffffff; --ink: #1b1b2f"><b>MCI</b></span></li><li><span class="kit-ball" data-p="sleeves" style="--c1: #ef0107; --c2: #ffffff; --dark: #ef0107; --light: #ffffff; --ink: #ffffff"><b>ARS</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #fde100; --c2: #111111; --dark: #111111; --light: #fde100; --ink: #ffffff"><b>BVB</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #cb3524; --c2: #ffffff; --dark: #cb3524; --light: #ffffff; --ink: #ffffff"><b>ATM</b></span></li><li><span class="kit-ball" data-p="band" style="--c1: #ffffff; --c2: #d2122e; --dark: #d2122e; --light: #ffffff; --ink: #ffffff"><b>AJX</b></span></li><li><span class="kit-ball" data-p="hoops" style="--c1: #018749; --c2: #ffffff; --dark: #018749; --light: #ffffff; --ink: #ffffff"><b>CEL</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #ffffff; --c2: #febe10; --dark: #febe10; --light: #ffffff; --ink: #1b1b2f"><b>RMA</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #a50044; --c2: #004d98; --dark: #004d98; --light: #a50044; --ink: #ffffff"><b>BAR</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #e2001a; --c2: #ffffff; --dark: #e2001a; --light: #ffffff; --ink: #ffffff"><b>CZV</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #111111; --c2: #ffffff; --dark: #111111; --light: #ffffff; --ink: #ffffff"><b>PAR</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #dc052d; --c2: #ffffff; --dark: #dc052d; --light: #ffffff; --ink: #ffffff"><b>BAY</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #c8102e; --c2: #ffffff; --dark: #c8102e; --light: #ffffff; --ink: #ffffff"><b>LIV</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #111111; --c2: #ffffff; --dark: #111111; --light: #ffffff; --ink: #ffffff"><b>JUV</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #0068a8; --c2: #111111; --dark: #111111; --light: #0068a8; --ink: #ffffff"><b>INT</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #fb090b; --c2: #111111; --dark: #111111; --light: #fb090b; --ink: #ffffff"><b>MIL</b></span></li><li><span class="kit-ball" data-p="band" style="--c1: #004170; --c2: #da291c; --dark: #004170; --light: #da291c; --ink: #ffffff"><b>PSG</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #6cabdd; --c2: #ffffff; --dark: #6cabdd; --light: #ffffff; --ink: #1b1b2f"><b>MCI</b></span></li><li><span class="kit-ball" data-p="sleeves" style="--c1: #ef0107; --c2: #ffffff; --dark: #ef0107; --light: #ffffff; --ink: #ffffff"><b>ARS</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #fde100; --c2: #111111; --dark: #111111; --light: #fde100; --ink: #ffffff"><b>BVB</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #cb3524; --c2: #ffffff; --dark: #cb3524; --light: #ffffff; --ink: #ffffff"><b>ATM</b></span></li><li><span class="kit-ball" data-p="band" style="--c1: #ffffff; --c2: #d2122e; --dark: #d2122e; --light: #ffffff; --ink: #ffffff"><b>AJX</b></span></li><li><span class="kit-ball" data-p="hoops" style="--c1: #018749; --c2: #ffffff; --dark: #018749; --light: #ffffff; --ink: #ffffff"><b>CEL</b></span></li></ul>
-                    <ul class="flag-row"><li><span class="kit-ball" data-p="solid" style="--c1: #da291c; --c2: #111111; --dark: #111111; --light: #da291c; --ink: #ffffff"><b>MUN</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #034694; --c2: #ffffff; --dark: #034694; --light: #ffffff; --ink: #ffffff"><b>CHE</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #12a0d7; --c2: #ffffff; --dark: #12a0d7; --light: #ffffff; --ink: #1b1b2f"><b>NAP</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #e83030; --c2: #ffffff; --dark: #e83030; --light: #ffffff; --ink: #ffffff"><b>SLB</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #00428c; --c2: #ffffff; --dark: #00428c; --light: #ffffff; --ink: #ffffff"><b>FCP</b></span></li><li><span class="kit-ball" data-p="hoops" style="--c1: #008057; --c2: #ffffff; --dark: #008057; --light: #ffffff; --ink: #ffffff"><b>SCP</b></span></li><li><span class="kit-ball" data-p="halves" style="--c1: #a90432; --c2: #fdb912; --dark: #a90432; --light: #fdb912; --ink: #ffffff"><b>GS</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #fdcd02; --c2: #002d72; --dark: #002d72; --light: #fdcd02; --ink: #ffffff"><b>FB</b></span></li><li><span class="kit-ball" data-p="bar" style="--c1: #003da5; --c2: #fdd800; --dark: #003da5; --light: #fdd800; --ink: #ffffff"><b>BOC</b></span></li><li><span class="kit-ball" data-p="sash" style="--c1: #ffffff; --c2: #e2001a; --dark: #e2001a; --light: #ffffff; --ink: #ffffff"><b>RIV</b></span></li><li><span class="kit-ball" data-p="hoops" style="--c1: #e2001a; --c2: #111111; --dark: #111111; --light: #e2001a; --ink: #ffffff"><b>FLA</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #ffffff; --c2: #132257; --dark: #132257; --light: #ffffff; --ink: #ffffff"><b>TOT</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #8e1f2f; --c2: #f0bc42; --dark: #8e1f2f; --light: #f0bc42; --ink: #ffffff"><b>ROM</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #ffffff; --c2: #2faee0; --dark: #2faee0; --light: #ffffff; --ink: #1b1b2f"><b>OM</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #ffffff; --c2: #003da5; --dark: #003da5; --light: #ffffff; --ink: #ffffff"><b>HAJ</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #0033a0; --c2: #ffffff; --dark: #0033a0; --light: #ffffff; --ink: #ffffff"><b>DZG</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #da291c; --c2: #111111; --dark: #111111; --light: #da291c; --ink: #ffffff"><b>MUN</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #034694; --c2: #ffffff; --dark: #034694; --light: #ffffff; --ink: #ffffff"><b>CHE</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #12a0d7; --c2: #ffffff; --dark: #12a0d7; --light: #ffffff; --ink: #1b1b2f"><b>NAP</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #e83030; --c2: #ffffff; --dark: #e83030; --light: #ffffff; --ink: #ffffff"><b>SLB</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #00428c; --c2: #ffffff; --dark: #00428c; --light: #ffffff; --ink: #ffffff"><b>FCP</b></span></li><li><span class="kit-ball" data-p="hoops" style="--c1: #008057; --c2: #ffffff; --dark: #008057; --light: #ffffff; --ink: #ffffff"><b>SCP</b></span></li><li><span class="kit-ball" data-p="halves" style="--c1: #a90432; --c2: #fdb912; --dark: #a90432; --light: #fdb912; --ink: #ffffff"><b>GS</b></span></li><li><span class="kit-ball" data-p="stripes" style="--c1: #fdcd02; --c2: #002d72; --dark: #002d72; --light: #fdcd02; --ink: #ffffff"><b>FB</b></span></li><li><span class="kit-ball" data-p="bar" style="--c1: #003da5; --c2: #fdd800; --dark: #003da5; --light: #fdd800; --ink: #ffffff"><b>BOC</b></span></li><li><span class="kit-ball" data-p="sash" style="--c1: #ffffff; --c2: #e2001a; --dark: #e2001a; --light: #ffffff; --ink: #ffffff"><b>RIV</b></span></li><li><span class="kit-ball" data-p="hoops" style="--c1: #e2001a; --c2: #111111; --dark: #111111; --light: #e2001a; --ink: #ffffff"><b>FLA</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #ffffff; --c2: #132257; --dark: #132257; --light: #ffffff; --ink: #ffffff"><b>TOT</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #8e1f2f; --c2: #f0bc42; --dark: #8e1f2f; --light: #f0bc42; --ink: #ffffff"><b>ROM</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #ffffff; --c2: #2faee0; --dark: #2faee0; --light: #ffffff; --ink: #1b1b2f"><b>OM</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #ffffff; --c2: #003da5; --dark: #003da5; --light: #ffffff; --ink: #ffffff"><b>HAJ</b></span></li><li><span class="kit-ball" data-p="solid" style="--c1: #0033a0; --c2: #ffffff; --dark: #0033a0; --light: #ffffff; --ink: #ffffff"><b>DZG</b></span></li></ul>
                   </div>
-                  <p class="kit-note">Drawn in their colours: no crests or photos.</p>
-                </div>
-              </article>
-              <article class="fcard">
-                <h4>Derbies and classics</h4>
-                <p>Two hundred matches ready to pick, each named as fans call it: the studio counts how often you have made each one, and who won.</p>
-                <div class="fviz viz-classics" aria-hidden="true">
-                  <ul class="classic-chips">
-                    <li><b>El Clásico</b>Real Madrid – Barcelona</li>
-                    <li><b>Eternal Derby</b>Red Star – Partizan</li>
-                    <li><b>GOAT debate</b>Messi – Ronaldo</li>
-                    <li><b>Der Klassiker</b>Bayern – Dortmund</li>
-                    <li><b>Old Firm</b>Celtic – Rangers</li>
-                  </ul>
-                </div>
-              </article>
-              <article class="fcard">
-                <h4>GOAL!, and a scoreboard</h4>
-                <p>The net bulges, the word fills the pitch, the scorer's number pops on the board, and the goal goes on the line of the ninety minutes. Players wear their country's shirt and number.</p>
-                <div class="fviz viz-goal" aria-hidden="true">
-                  <ul class="player-balls">
-                    <li><span class="kit-ball" data-p="stripes" style="--c1: #75aadb; --c2: #ffffff; --ink: #1b1b2f"><b class="kit-num">10</b></span><small>MESSI</small></li>
-                    <li><span class="kit-ball" data-p="solid" style="--c1: #c8102e; --c2: #046a38; --ink: #ffffff"><b class="kit-num">7</b></span><small>RONALDO</small></li>
-                    <li><span class="kit-ball" data-p="solid" style="--c1: #21304d; --c2: #ffffff; --ink: #ffffff"><b class="kit-num">10</b></span><small>MBAPPÉ</small></li>
-                    <li><span class="kit-ball" data-p="solid" style="--c1: #c8102e; --c2: #ffffff; --ink: #ffffff"><b class="kit-num">9</b></span><small>HAALAND</small></li>
-                    <li><span class="kit-ball" data-p="solid" style="--c1: #c60b1e; --c2: #ffc400; --ink: #ffffff"><b class="kit-num">19</b></span><small>YAMAL</small></li>
-                    <li><span class="kit-ball" data-p="checks" style="--c1: #ffffff; --c2: #e30613; --ink: #1b1b2f"><b class="kit-num">10</b></span><small>MODRIĆ</small></li>
-                    <li><span class="kit-ball" data-p="solid" style="--c1: #ffdc02; --c2: #009c3b; --ink: #1b1b2f"><b class="kit-num">10</b></span><small>PELÉ</small></li>
-                    <li><span class="kit-ball" data-p="stripes" style="--c1: #75aadb; --c2: #ffffff; --ink: #1b1b2f"><b class="kit-num">10</b></span><small>MARADONA</small></li>
-                  </ul>
-                  <span class="goal-word">GOAL!</span>
-                  <span class="mini-board"><b>3</b><i>–</i><b>2</b><small>90'</small></span>
-                </div>
-              </article>
-            </div>
-          </section>
-
-          <section class="fgroup" aria-labelledby="group-arena">
-            <header class="fgroup-head">
-              <h3 id="group-arena"><!-- game:icon arena-clash -->Arena Clash</h3>
-              <p>Any countries you like, a story that stays open to the end, and a finish viewers feel. <a href="/games/arena-clash">Everything about it</a></p>
-            </header>
-            <div class="fbento">
-              <article class="fcard fcard-big">
-                <h4>199 flags, any matchup</h4>
-                <p>Pick every flag yourself, or let the dice deal 2 to 12 from everywhere or from one region. When they all come from one, the title names it, as the format's most watched videos do.</p>
-                <!-- Some of the flags, running past in two rows (still under reduced motion), and the dice's regions. -->
-                <div class="fviz viz-flags" aria-hidden="true">
-                  <div class="flag-wall">
-                    <ul class="flag-row"><li><img src="/flags/rs.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/hr.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/si.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/ba.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/me.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/mk.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/gr.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/it.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/fr.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/de.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/es.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/pt.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/gb.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/ie.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/nl.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/ch.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/at.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/be.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/cz.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/pl.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/rs.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/hr.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/si.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/ba.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/me.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/mk.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/gr.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/it.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/fr.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/de.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/es.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/pt.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/gb.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/ie.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/nl.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/ch.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/at.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/be.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/cz.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/pl.svg" width="44" height="44" loading="lazy" alt="" /></li></ul>
-                    <ul class="flag-row"><li><img src="/flags/se.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/no.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/dk.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/fi.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/tr.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/br.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/ar.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/mx.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/us.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/ca.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/jp.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/kr.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/in.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/cn.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/au.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/nz.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/ng.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/eg.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/za.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/ma.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/se.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/no.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/dk.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/fi.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/tr.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/br.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/ar.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/mx.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/us.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/ca.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/jp.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/kr.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/in.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/cn.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/au.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/nz.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/ng.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/eg.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/za.svg" width="44" height="44" loading="lazy" alt="" /></li><li><img src="/flags/ma.svg" width="44" height="44" loading="lazy" alt="" /></li></ul>
+                  <div class="post-info">
+                    <fieldset class="how-choice">
+                      <legend>Shown on</legend>
+                      <div class="segmented">
+                        <label><input type="radio" name="how-app" value="shorts" checked /><span>Shorts</span></label>
+                        <label><input type="radio" name="how-app" value="tiktok" /><span>TikTok</span></label>
+                        <label><input type="radio" name="how-app" value="reels" /><span>Reels</span></label>
+                      </div>
+                    </fieldset>
+                    <ul class="post-facts">
+                      <li><b id="how-length-fact">30.0 s</b><span>the length you set</span></li>
+                      <li><b>A loop</b><span>it ends on its first frame</span></li>
+                      <li><b>MP4</b><span>1080×1920 at 60 fps</span></li>
+                    </ul>
                   </div>
-                  <ul class="region-chips">
-                    <li>Everywhere</li>
-                    <li>Europe</li>
-                    <li>The Balkans</li>
-                    <li>The Americas</li>
-                    <li>Asia</li>
-                    <li>Africa</li>
-                    <li>Oceania</li>
-                  </ul>
                 </div>
-              </article>
-              <article class="fcard">
-                <h4>It ends on a comeback</h4>
-                <p>In four battles out of five, the winner holds fewer strings than a rival for most of the way and takes the lead only near the end, so the numbers never give it away.</p>
-                <!-- Two flags' strings over a battle: the one behind most of the way takes it late. A drawing, not a battle. -->
-                <div class="fviz viz-comeback" aria-hidden="true">
-                  <svg viewBox="0 0 320 150">
-                    <path class="cb-grid" d="M0 37.5h320M0 75h320M0 112.5h320" />
-                    <path class="cb-line cb-rival" d="M0 75C50 60 110 36 170 34S240 42 262 70 300 140 320 146" />
-                    <path class="cb-line cb-winner" d="M0 75C45 92 95 116 150 112S225 88 262 70 300 40 320 30" />
-                    <circle class="cb-dot" cx="262" cy="70" r="6" />
-                  </svg>
-                  <p class="cb-legend"><span class="cb-key cb-rival">ahead most of the way</span><span class="cb-key cb-winner">wins</span></p>
-                </div>
-              </article>
-              <article class="fcard">
-                <h4>Slow motion, and a heartbeat</h4>
-                <p>The last outs play in slow motion. A flag down to its last ten strings turns red, its count beating like a heart, and the sound beats with it.</p>
-                <div class="fviz viz-danger" aria-hidden="true">
-                  <span class="danger-ball"><img src="/flags/br.svg" width="96" height="96" loading="lazy" alt="" /></span>
-                  <b class="danger-count">8</b>
-                  <span class="slow-tag"><i></i>SLOW MOTION</span>
-                </div>
-              </article>
-            </div>
-          </section>
-
-          <section class="fgroup" aria-labelledby="group-race">
-            <header class="fgroup-head">
-              <h3 id="group-race"><!-- game:icon ball-race -->Ball Race</h3>
-              <p>A new matchup every roll: three looks, fifteen sequences, and powers for a twist. <a href="/games/ball-race">Everything about it</a></p>
-            </header>
-            <div class="fbento">
-              <article class="fcard fcard-big">
-                <h4>Three looks, one race</h4>
-                <p>Paper, as the format's biggest channels draw it, and BounceReel's cards, at night or by day. Only the drawing changes: press one to see it play.</p>
-                <ul class="fviz viz-looks" aria-label="The three looks">
-                  <li>
-                    <button class="look-tile" type="button" data-look="paper" aria-label="See the paper look play">
-                      <img src="/looks/paper.webp" width="480" height="416" loading="lazy" alt="" />
-                      <span>Paper</span>
-                    </button>
-                  </li>
-                  <li>
-                    <button class="look-tile" type="button" data-look="night" aria-label="See the night look play">
-                      <img src="/looks/night.webp" width="480" height="416" loading="lazy" alt="" />
-                      <span>Night</span>
-                    </button>
-                  </li>
-                  <li>
-                    <button class="look-tile" type="button" data-look="cards" aria-label="See the cards look play">
-                      <img src="/looks/cards.webp" width="480" height="416" loading="lazy" alt="" />
-                      <span>Cards</span>
-                    </button>
-                  </li>
-                </ul>
-              </article>
-              <article class="fcard">
-                <h4>Fifteen sequences, 79 pairings</h4>
-                <p>The dice pairs two number sequences that make a race, and balances it at once.</p>
-                <ul class="fviz viz-seqs" aria-label="The sequences the dice picks from">
-                  <li><b>Fibonacci</b><em>1, 1, 2, 3, 5…</em></li>
-                  <li><b>Factorial</b><em>1, 2, 6, 24, 120…</em></li>
-                  <li><b>Doubling</b><em>1, 2, 4, 8, 16…</em></li>
-                  <li><b>Tripling</b><em>1, 3, 9, 27, 81…</em></li>
-                  <li><b>Squares</b><em>1, 4, 9, 16, 25…</em></li>
-                  <li><b>Cubes</b><em>1, 8, 27, 64, 125…</em></li>
-                  <li><b>Primes</b><em>2, 3, 5, 7, 11…</em></li>
-                  <li><b>Triangular</b><em>1, 3, 6, 10, 15…</em></li>
-                  <li><b>Tribonacci</b><em>1, 1, 2, 4, 7…</em></li>
-                  <li><b>Lucas</b><em>2, 1, 3, 4, 7…</em></li>
-                  <li><b>Golden ratio</b><em>1, 2, 3, 4, 7, 11…</em></li>
-                  <li><b>Catalan</b><em>1, 1, 2, 5, 14…</em></li>
-                  <li><b>Tenfold</b><em>1, 10, 100, 1000…</em></li>
-                  <li><b>Collatz</b><em>27, 82, 41, 124…</em></li>
-                  <li><b>Counting</b><em>1, 2, 3, 4, 5…</em></li>
-                </ul>
-              </article>
-              <article class="fcard">
-                <h4>Powers, for a twist</h4>
-                <p>A ball can speed up, slow down, grow or split, and a gold tag beside its name tells viewers which. On Pro and Champion.</p>
-                <!-- Each tag shows what its power does to a ball on a floor (src/site/home.ts powerDemo): a sketch, not the engine. -->
-                <div class="fviz viz-power">
-                  <canvas class="power-demo" id="power-demo" width="480" height="240" aria-hidden="true"></canvas>
-                  <fieldset class="power-choice">
-                    <legend class="sr-only">See what a power does</legend>
-                    <label><input type="radio" name="power" value="faster" checked /><span class="power-tag"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M6.2 0 .4 9.3h4.2L3 16l6.6-9.9H5.4L7.6 0Z" /></svg>SPEEDS UP</span></label>
-                    <label><input type="radio" name="power" value="slower" /><span class="power-tag"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M6.2 0 .4 9.3h4.2L3 16l6.6-9.9H5.4L7.6 0Z" /></svg>SLOWS DOWN</span></label>
-                    <label><input type="radio" name="power" value="grow" /><span class="power-tag"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M6.2 0 .4 9.3h4.2L3 16l6.6-9.9H5.4L7.6 0Z" /></svg>GROWS</span></label>
-                    <label><input type="radio" name="power" value="split" /><span class="power-tag"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M6.2 0 .4 9.3h4.2L3 16l6.6-9.9H5.4L7.6 0Z" /></svg>SPLITS</span></label>
-                  </fieldset>
-                  <p class="power-hint" id="power-hint">Every floor hit makes it faster.</p>
-                </div>
-              </article>
-            </div>
-          </section>
-
-          <section class="fgroup" aria-labelledby="group-both">
-            <header class="fgroup-head">
-              <h3 id="group-both">In every game</h3>
-              <p>A narrator who asks for a pick, a follow button, and a library that remembers how each video was made.</p>
-            </header>
-            <div class="fbento">
-              <article class="fcard fcard-big">
-                <h4>A narrator who asks for a pick</h4>
-                <p>It names the players, says in a line what each does or what the rule is, and ends by asking viewers to pick: the answer goes in the comments. The narrator comes with Champion; every plan records music only or silence.</p>
-                <!-- The classic's real opening (src/audio/narration.ts autoScript), and Kokoro saying it in Heart, loaded only on a press. -->
-                <div class="fviz viz-voice" id="voice">
-                  <p class="quote">“Fibonacci Ball versus Slow Factorial Ball! Fibonacci adds up its last two hits. Slow Factorial multiplies by the next number. By its twentieth hit, Factorial deals over two quintillion. Which one are you betting on?”</p>
-                  <div class="player">
-                    <button class="play" id="voice-play" type="button" aria-pressed="false" aria-label="Hear the opening, in the Heart voice">
-                      <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
-                      <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5.5" width="4" height="13" rx="1.2" /><rect x="13.5" y="5.5" width="4" height="13" rx="1.2" /></svg>
-                    </button>
-                    <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-                    <span class="voice-name">Heart</span>
-                  </div>
-                  <audio id="voice-audio" preload="none" data-src="/voice/opening-heart.m4a"></audio>
-                </div>
-              </article>
-              <article class="fcard">
-                <h4>A follow button in the video</h4>
-                <p>It pops up once while the game plays and again under the winner card, a hand taps it, and the narrator says “Follow for more!” On Champion.</p>
-                <div class="fviz viz-follow" aria-hidden="true">
-                  <span class="follow-pill"><b>+</b>FOLLOW</span>
-                  <img class="follow-hand" src="/hand/pointing-up.png" width="72" height="72" loading="lazy" alt="" />
-                </div>
-              </article>
-              <article class="fcard">
-                <h4>A library of your videos</h4>
-                <p>Each recording is listed with its settings and, once you paste them, its YouTube, TikTok and Instagram links. Open one in the studio and it plays out again, frame for frame.</p>
-                <div class="fviz viz-library" aria-hidden="true">
-                  <span class="lib-row">
-                    <img src="/looks/paper.webp" width="480" height="416" loading="lazy" alt="" />
-                    <span class="lib-text"><b>Prime Ball vs Square Ball</b><span class="pills"><i class="on">YouTube</i><i class="on">TikTok</i><i>Instagram</i></span></span>
-                  </span>
-                  <span class="lib-row">
-                    <img src="/looks/night.webp" width="480" height="416" loading="lazy" alt="" />
-                    <span class="lib-text"><b>Doubling Ball vs Fibonacci Ball</b><span class="pills"><i class="on">YouTube</i><i>TikTok</i><i>Instagram</i></span></span>
-                  </span>
-                </div>
-              </article>
-            </div>
-          </section>
-        </div>
-      </section>
-
-      <section class="shell section" id="pricing" aria-labelledby="pricing-title">
-        <header class="section-head">
-          <h2 id="pricing-title">Plans</h2>
-          <p>Start free with Ball Race, no card needed. Rookie adds Arena Clash without the watermark; Pro makes all three games; Champion makes everything: the narrator, the winner you pick, no limit, and every new game first.</p>
-        </header>
-        <!-- By the year or by the month (src/site/pricing.ts): shown once a plan is sold by the year; the year first. -->
-        <fieldset class="choice plans-period" id="plans-period" hidden>
-          <legend class="sr-only">Pay</legend>
-          <div class="choice-options segments">
-            <label><input type="radio" name="plans-period" value="year" checked /><span>Yearly <b class="plans-save">Save up to 22%</b></span></label>
-            <label><input type="radio" name="plans-period" value="month" /><span>Monthly</span></label>
+              </li>
+            </ol>
           </div>
-        </fieldset>
-        <ul class="plans plans-loading" id="plans" aria-busy="true"></ul>
-        <p class="plans-note" id="plans-note" hidden></p>
-        <p class="plans-more"><a href="/pricing#compare">Compare every feature</a></p>
-        <noscript><p class="plans-note">The plans load with JavaScript, which is off in this browser. Turn it on to see them; the studio needs it too.</p></noscript>
+        </div>
       </section>
 
-      <section class="shell section faq-section" aria-labelledby="faq-title">
-        <header class="section-head">
-          <h2 id="faq-title">Questions</h2>
-          <p>Anything else? Write to <a href="mailto:%CONTACT_EMAIL%">%CONTACT_EMAIL%</a>.</p>
-        </header>
-        <div class="faq">
-          <div class="faq-col">
+      <!--
+        Real recordings, scaled to 540×960 without their sound (public/gallery/, made as
+        docs/website.md §5 says); each plays only while it is on screen (src/site/gallery.ts). Beside
+        them, where BounceReel posts its own (the follow cards, from SOCIAL in shared/site.ts).
+      -->
+      <section class="band rd" id="gallery" aria-labelledby="gallery-title">
+        <div class="band-inner">
+          <header class="band-head">
+            <h2 id="gallery-title">Straight from the studio.</h2>
+            <p>One recording of each game, as Record wrote it: 30 seconds each, shown here smaller and muted.</p>
+          </header>
+          <div class="gallery-row">
+            <ul class="gallery">
+              <li>
+                <figure>
+                  <div class="gallery-phone">
+                    <video src="/gallery/el-clasico.mp4" poster="/gallery/el-clasico.webp" width="540" height="960" muted loop playsinline preload="none" controls></video>
+                    <button class="gallery-play" type="button" aria-pressed="false" aria-label="Play El Clásico: Real Madrid vs Barcelona" hidden>
+                    <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
+                    <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5.5" width="4" height="13" rx="1.2" /><rect x="13.5" y="5.5" width="4" height="13" rx="1.2" /></svg>
+                    </button>
+                  </div>
+                  <figcaption><b>El Clásico</b><span><a href="/games/goal-rush">Goal Rush</a>, 30 s</span></figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure>
+                  <div class="gallery-phone">
+                    <video src="/gallery/four-biggest.mp4" poster="/gallery/four-biggest.webp" width="540" height="960" muted loop playsinline preload="none" controls></video>
+                    <button class="gallery-play" type="button" aria-pressed="false" aria-label="Play China vs India vs United States vs Russia" hidden>
+                    <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
+                    <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5.5" width="4" height="13" rx="1.2" /><rect x="13.5" y="5.5" width="4" height="13" rx="1.2" /></svg>
+                    </button>
+                  </div>
+                  <figcaption><b>The four biggest countries</b><span><a href="/games/arena-clash">Arena Clash</a>, 30 s</span></figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure>
+                  <div class="gallery-phone">
+                    <video src="/gallery/tribonacci-vs-tripling-3.mp4" poster="/gallery/tribonacci-vs-tripling-3.webp" width="540" height="960" muted loop playsinline preload="none" controls></video>
+                    <button class="gallery-play" type="button" aria-pressed="false" aria-label="Play Tribonacci Ball vs Tripling Ball" hidden>
+                    <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
+                    <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5.5" width="4" height="13" rx="1.2" /><rect x="13.5" y="5.5" width="4" height="13" rx="1.2" /></svg>
+                    </button>
+                  </div>
+                  <figcaption><b>Tribonacci vs Tripling</b><span><a href="/games/ball-race">Ball Race</a>, night look, 30 s</span></figcaption>
+                </figure>
+              </li>
+            </ul>
+            <div class="follow">
+              <h3>Watch more</h3>
+              <p>BounceReel posts its own videos on TikTok, Instagram and YouTube. Pick a side in the comments.</p>
+              <!-- site:follow -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!--
+        What keeps people watching, each with the plans that have it: the tags are written from GET
+        /api/plans (fillFeaturePlans in src/site/pricing.ts); the words here are what the plans gave
+        when this was written. Beside them the narrator's real opening (src/audio/narration.ts
+        autoScript), and Kokoro saying it in Heart, fetched only on a press (home.ts voicePlayer).
+      -->
+      <section class="band band-sun rd" id="feed" aria-labelledby="feed-title">
+        <div class="band-inner">
+          <header class="band-head">
+            <h2 id="feed-title">Made for the first second.</h2>
+            <p>The hooks short video runs on, built into every video, so you only pick and post.</p>
+          </header>
+          <div class="feed">
+            <figure class="voice" id="voice">
+              <blockquote class="voice-quote">
+                <p>“Fibonacci Ball versus Slow Factorial Ball! Fibonacci adds up its last two hits. Slow Factorial multiplies by the next number. By its twentieth hit, Factorial deals over two quintillion. Which one are you betting on?”</p>
+              </blockquote>
+              <figcaption class="voice-player">
+                <button class="voice-play" id="voice-play" type="button" aria-pressed="false" aria-label="Hear the opening, in the Heart voice">
+                  <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
+                  <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5.5" width="4" height="13" rx="1.2" /><rect x="13.5" y="5.5" width="4" height="13" rx="1.2" /></svg>
+                </button>
+                <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                <span class="voice-name">The opening, as the narrator says it</span>
+              </figcaption>
+              <audio id="voice-audio" preload="none" data-src="/voice/opening-heart.m4a"></audio>
+            </figure>
+            <ul class="feed-list">
+              <li>
+                <h3>A question on the first frame</h3>
+                <span class="tag">Every plan</span>
+                <p>Each video opens on its two sides and a question, such as “Who are you backing?”, so viewers pick one and stay to see it win.</p>
+              </li>
+              <li>
+                <h3>A narrator who asks for a pick</h3>
+                <span class="tag" data-feature-plans="narrator">Champion</span>
+                <p>It names the sides, says in a line what each does and ends on the question, so the answers land in the comments.</p>
+              </li>
+              <li>
+                <h3>A follow button in the video</h3>
+                <span class="tag" data-feature-plans="follow">Champion</span>
+                <p>It pops up once while the game plays and again under the winner card, a hand taps it, and the narrator says “Follow for more!”</p>
+              </li>
+              <li>
+                <h3>A loop with no cut</h3>
+                <span class="tag">Every plan</span>
+                <p>Every video ends on its first frame, so the replay runs straight on.</p>
+              </li>
+              <li>
+                <h3>Your own words</h3>
+                <span class="tag" data-feature-plans="customText">Champion</span>
+                <p>Write the question on the first frame, the narrator's opening and winner line, and the last line on the winner card.</p>
+              </li>
+              <li>
+                <h3>A library of your videos</h3>
+                <span class="tag">Every plan</span>
+                <p>Each recording is kept with its settings and, once you paste them, its YouTube, TikTok and Instagram links. Open one and it plays out again, frame for frame.</p>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- The plans, from GET /api/plans (src/site/pricing.ts renderPlans): by the year first (the switch shows once a plan is sold by the year), the recommended one marked. -->
+      <section class="band plans-band rd" id="pricing" aria-labelledby="pricing-title">
+        <div class="band-inner">
+          <header class="band-head">
+            <h2 id="pricing-title">Free to start.</h2>
+            <p>Upgrade when you post every day: more videos a day, longer ones, every game and no watermark.</p>
+          </header>
+          <fieldset class="segmented plans-period" id="plans-period" hidden>
+            <legend class="visually-hidden">Pay</legend>
+            <label><input type="radio" name="plans-period" value="year" checked />Yearly <span class="plans-save">Save up to 22%</span></label>
+            <label><input type="radio" name="plans-period" value="month" />Monthly</label>
+          </fieldset>
+          <ul class="plans plans-loading" id="plans" aria-busy="true"></ul>
+          <p class="notice plans-note" id="plans-note" hidden></p>
+          <p class="plans-more"><a class="text-link" href="/pricing#compare">Compare every plan</a></p>
+          <noscript><p class="notice plans-note">The plans load with JavaScript, which is off in this browser. Turn it on to see them; the studio needs it too.</p></noscript>
+        </div>
+      </section>
+
+      <!-- The questions a creator asks before starting: the browser, the watermark, using the videos, editing, the winner, cancelling (the terms' own words, terms.html §4 and §8). -->
+      <section class="band rd" id="faq" aria-labelledby="faq-title">
+        <div class="band-inner faq-layout">
+          <header class="band-head">
+            <h2 id="faq-title">Questions, answered.</h2>
+            <p>Anything else? Write to <a class="text-link" href="mailto:%CONTACT_EMAIL%">%CONTACT_EMAIL%</a>.</p>
+          </header>
+          <div class="faq-list">
             <details id="browsers">
               <summary>Which browsers does the studio run in?</summary>
               <p>Chrome or Edge on a computer: they record the MP4 (H.264 video, AAC sound) that Shorts, TikTok and Reels take as it is. Firefox records WebM, which TikTok and Instagram want converted first. Safari is not tested yet, and phones and tablets cannot record yet. The studio shows which format your browser writes, beside Record.</p>
             </details>
             <details>
-              <summary>Do I have to edit the video?</summary>
-              <p>No. Each recording comes out at the length you set, with the game, the winner card and the fade back to the first frame. Upload the file as it is.</p>
-            </details>
-            <details>
-              <summary>How close are the races?</summary>
-              <p>As close as you ask. A photo finish puts the loser 0.15 to 1.1 seconds behind the winner; or pick a gap of 1 to 10 seconds. Either way the speeds are set so the video comes out at the length you chose.</p>
-            </details>
-            <details>
-              <summary>Can I choose who wins an Arena Clash or a Goal Rush?</summary>
-              <p>On Champion, yes: pick the winner in the game's card, or leave it to the arena or the match. Either way the game is balanced to end at the length you set: a battle's flags go out along the way rather than all at once, and a match has its goals through the ninety minutes.</p>
-            </details>
-            <details>
-              <summary>Do Goal Rush videos show club crests or player photos?</summary>
-              <p>No. Clubs and players are drawn as balls in their colours: a club's shirt with its letters, a player's national shirt and number. The names only say who plays; BounceReel is not affiliated with any club, league or player.</p>
-            </details>
-          </div>
-          <div class="faq-col">
-            <details>
               <summary>Is there a watermark?</summary>
               <p>On the free plan, a small BounceReel watermark, the mark and the site's address: between the two cards of a race, under the arena of a battle or the pitch of a match. The paid plans have none.</p>
             </details>
             <details>
-              <summary>What does the narrator cost?</summary>
-              <p>It comes with Champion, at no extra cost: the narrator is Kokoro, a free voice that runs in your browser, so what it says is made on your computer. The first time, your browser downloads the voice once. Or record with music only or silent, and add a sound when you post.</p>
+              <summary>Can I post the videos and earn money with them?</summary>
+              <p>Yes. The terms give you a worldwide, royalty-free and permanent licence to the parts BounceReel puts in your videos, the graphics, the melodies and the narrator's voice: post, share, edit and earn money with your videos on any platform, also after you stop using BounceReel. A free plan's watermark stays on. <a class="text-link" href="/terms#licence">The terms, section 8</a></p>
             </details>
             <details>
-              <summary>Can I make the same video again?</summary>
-              <p>Yes. Every game comes from a seed, and your library keeps each video's settings: open one in the studio and it plays out again, frame for frame.</p>
+              <summary>Do I have to edit the video?</summary>
+              <p>No. Each recording comes out at the length you set, with the game, the winner card and the way back to the first frame, and downloads to your computer as an MP4. Upload the file as it is. Your library keeps its settings, so the same video can be made again, frame for frame.</p>
             </details>
             <details>
-              <summary>Where are my videos stored?</summary>
-              <p>The MP4 downloads to your computer. Your library keeps each video's settings and links, not the file: the settings are enough to make the same video again.</p>
+              <summary>Can I choose who wins?</summary>
+              <p>A race is balanced to end close, with a photo finish or a gap of 1 to 10 seconds that you pick. In an Arena Clash or a Goal Rush, Champion lets you pick the winner, or leave it to the arena or the match; either way the game ends at the length you set.</p>
+            </details>
+            <details>
+              <summary>Can I cancel?</summary>
+              <p>At any time, on your account page. You keep the plan until the end of the period you paid for, and are not charged again. Your videos stay in your library.</p>
             </details>
           </div>
         </div>
       </section>
 
-      <section class="shell close" aria-labelledby="close-title">
-        <div class="stage close-stage">
-          <h2 id="close-title">Your first video is a dice roll away.</h2>
-          <p>Free to start, no card needed.</p>
-          <div class="actions">
-            <a class="btn btn-primary" href="/signup" data-guest data-signups="open">Start free</a>
-            <button class="btn btn-primary" type="button" disabled data-guest data-signups="closed">Coming soon</button>
-            <a class="btn btn-primary" href="/app" data-member>Open studio</a>
-            <a class="btn btn-ghost" href="/pricing">Compare the plans</a>
+      <!-- The end card: the one way in again, on the other side of the palette. -->
+      <section class="band band-close rd" aria-labelledby="close-title">
+        <div class="band-inner">
+          <div class="close-card deep">
+            <h2 id="close-title">Your first video is one roll away.</h2>
+            <p data-guest data-signups="open">Free to start, no card needed.</p>
+            <p data-guest data-signups="closed">Sign-ups open soon. Until then, the studio's steps above work right here.</p>
+            <p data-member>Your studio is open.</p>
+            <div class="close-actions">
+              <a class="button button-primary button-large" href="/signup" data-guest data-signups="open">Start free</a>
+              <a class="button button-primary button-large" href="#how" data-guest data-signups="closed">See how it works</a>
+              <span class="status-tag" data-guest data-signups="closed">Coming soon</span>
+              <a class="button button-primary button-large" href="/app" data-member>Open studio</a>
+              <a class="text-link" href="/pricing">Compare the plans</a>
+            </div>
           </div>
         </div>
       </section>
-
-      <!-- A look, larger: the steps' matchup playing in it (src/site/home.ts). Outside the sections, which are drawn only near the screen. -->
-      <dialog class="look-dialog" id="look-dialog" aria-labelledby="look-dialog-title">
-        <div class="look-dialog-head">
-          <h2 id="look-dialog-title">The paper look</h2>
-          <button class="icon-close" type="button" id="look-close" aria-label="Close">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
-          </button>
-        </div>
-        <p id="look-dialog-text">Cream boxes in ink frames, glossy layers and glowing balls with trails, as the format's biggest channels draw it.</p>
-        <div class="phone phone-look"><canvas aria-hidden="true"></canvas></div>
-        <div class="look-dialog-nav">
-          <button class="btn btn-ghost btn-small" type="button" data-step="-1">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>
-            Previous look
-          </button>
-          <button class="btn btn-ghost btn-small" type="button" data-step="1">
-            Next look
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
-          </button>
-        </div>
-      </dialog>
     </main>
 
     <!-- site:footer -->

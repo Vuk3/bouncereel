@@ -192,10 +192,13 @@ export default defineConfig({
     // The pages only: a top-level `build.rolldownOptions.input` is inherited by the
     // Worker's environment too, which then fails to build the HTML as a module.
     client: {
-      // STILLS=1 adds the pages that draw the site's images and record its clips (scripts/stills.html,
-      // scripts/clips.html, docs/website.md).
+      // STILLS=1 adds the pages for working on the site, never deployed: the one that draws its images,
+      // the one that records its clips (scripts/stills.html, scripts/clips.html, docs/website.md), and
+      // the design system's parts in both themes (scripts/system.html, docs/redesign/DIRECTION.md).
       build: {
-        rolldownOptions: { input: process.env.STILLS ? { ...PAGES, stills: 'scripts/stills.html', clips: 'scripts/clips.html' } : PAGES },
+        rolldownOptions: {
+          input: process.env.STILLS ? { ...PAGES, stills: 'scripts/stills.html', clips: 'scripts/clips.html', system: 'scripts/system.html' } : PAGES,
+        },
       },
     },
   },

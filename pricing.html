@@ -5,73 +5,87 @@
     <title>Pricing · BounceReel</title>
     <meta name="description" content="BounceReel plans: Free with one Ball Race a day; Rookie, Ball Race and Arena Clash without the watermark, from $4 a month; Pro, all three games, from $7 a month; Champion, everything and every new game first, from $15 a month." />
   </head>
-  <body>
+  <body class="rd">
     <!-- site:header -->
 
     <main id="main">
-      <section class="shell page-top" aria-labelledby="pricing-title">
-        <header class="section-head">
-          <h1 id="pricing-title" class="page-title">Plans</h1>
-          <p>Start free, no card needed. What a plan includes is what the studio lets you record.</p>
-        </header>
-        <!-- By the year or by the month (src/site/pricing.ts): shown once a plan is sold by the year; the year first. -->
-        <fieldset class="choice plans-period" id="plans-period" hidden>
-          <legend class="sr-only">Pay</legend>
-          <div class="choice-options segments">
-            <label><input type="radio" name="plans-period" value="year" checked /><span>Yearly <b class="plans-save">Save up to 22%</b></span></label>
-            <label><input type="radio" name="plans-period" value="month" /><span>Monthly</span></label>
-          </div>
-        </fieldset>
-        <ul class="plans plans-loading" id="plans" data-heading="h2" aria-busy="true"></ul>
-        <p class="plans-note" id="plans-note" hidden></p>
-        <noscript><p class="plans-note">The plans load with JavaScript, which is off in this browser. Turn it on to see them; the studio needs it too.</p></noscript>
+      <!-- The plans from GET /api/plans (src/site/pricing.ts renderPlans): by the year first, the recommended one marked; a plan's name is an h2 here (data-heading). -->
+      <section class="band band-first plans-band" aria-labelledby="pricing-title">
+        <div class="band-inner">
+          <header class="band-head">
+            <h1 id="pricing-title">Pick your plan.</h1>
+            <p>Free to start. Upgrade when you post every day. What a plan includes is what the studio lets you record.</p>
+          </header>
+          <fieldset class="segmented plans-period" id="plans-period" hidden>
+            <legend class="visually-hidden">Pay</legend>
+            <label><input type="radio" name="plans-period" value="year" checked />Yearly <span class="plans-save">Save up to 22%</span></label>
+            <label><input type="radio" name="plans-period" value="month" />Monthly</label>
+          </fieldset>
+          <ul class="plans plans-loading" id="plans" data-heading="h2" aria-busy="true"></ul>
+          <p class="notice plans-note" id="plans-note" hidden></p>
+          <noscript><p class="notice plans-note">The plans load with JavaScript, which is off in this browser. Turn it on to see them; the studio needs it too.</p></noscript>
+        </div>
       </section>
 
-      <!-- Every plan side by side, a row a feature, at the price the switch above says (src/site/pricing.ts compareTable). -->
-      <section class="shell section" id="compare" aria-labelledby="compare-title">
-        <header class="section-head">
-          <h2 id="compare-title">Compare the plans</h2>
-          <p>Everything a plan decides, side by side. What a plan includes is what the studio lets you record.</p>
-        </header>
-        <div class="compare-wrap" id="plans-compare"></div>
+      <!-- Every plan side by side, a row a thing a plan decides, at the price the switch above says (src/site/pricing.ts compareTable). -->
+      <section class="band" id="compare" aria-labelledby="compare-title">
+        <div class="band-inner">
+          <header class="band-head">
+            <h2 id="compare-title">Compare every plan.</h2>
+            <p>Everything a plan decides, side by side.</p>
+          </header>
+          <div class="compare-wrap" id="plans-compare"></div>
+        </div>
       </section>
-      <section class="shell section faq-section" aria-labelledby="pricing-faq">
-        <header class="section-head">
-          <h2 id="pricing-faq">About plans</h2>
-          <p>Anything else? Write to <a href="mailto:%CONTACT_EMAIL%">%CONTACT_EMAIL%</a>.</p>
-        </header>
-        <div class="faq">
-          <div class="faq-col">
+
+      <section class="band" id="faq" aria-labelledby="pricing-faq">
+        <div class="band-inner faq-layout">
+          <header class="band-head">
+            <h2 id="pricing-faq">Questions about plans.</h2>
+            <p>Anything else? Write to <a class="text-link" href="mailto:%CONTACT_EMAIL%">%CONTACT_EMAIL%</a>.</p>
+          </header>
+          <div class="faq-list">
             <details>
-              <summary>Rookie or Pro?</summary>
-              <p>Rookie makes Ball Race and Arena Clash without the watermark: two videos a day up to 45 seconds, in the paper and night looks. Pro adds Goal Rush, powers and the cards look, five videos a day up to a minute, and keeps 100 videos instead of 30.</p>
-            </details>
-            <details>
-              <summary>What is the difference between Pro and Champion?</summary>
-              <p>Pro makes all three games, without the watermark: five videos a day up to a minute, with music or silent. Champion makes everything: no daily limit, videos up to 90 seconds, the narrator, the follow button, the winner you pick, your own words on screen and in the narrator's mouth, and every new game the day it comes out.</p>
+              <summary>Is there a watermark?</summary>
+              <p>On the free plan, a small BounceReel watermark, the mark and the site's address: between the two cards of a race, under the arena of a battle or the pitch of a match. The paid plans have none.</p>
             </details>
             <details>
               <summary>Is paying by the year cheaper?</summary>
-              <p>Yes: Rookie is $4 a month paid by the year ($48) instead of $5 a month, Pro $7 a month ($84) instead of $9, and Champion $15 a month ($180) instead of $19. 20% off or more on each.</p>
+              <p>Yes. The switch over the plans shows both prices, and what the year saves on each. A yearly plan is billed once, for the year.</p>
+            </details>
+            <details>
+              <summary>Can I cancel?</summary>
+              <p>At any time, on your account page. You keep the plan until the end of the period you paid for, and are not charged again. <a class="text-link" href="/refunds">The refund policy</a></p>
             </details>
             <details>
               <summary>What happens to my videos if I change plans?</summary>
               <p>They stay in your library. On a plan that keeps fewer videos, nothing is deleted: new recordings are just not added until there is room.</p>
             </details>
             <details>
-              <summary>When can I buy a paid plan?</summary>
-              <p>Payments are not set up yet. Until they are, write to us if you need more than the free plan.</p>
+              <summary>What does every new game first mean?</summary>
+              <p>A new game comes to the plans that say “Every new game, first” the day it is out. The other plans make the games their card lists; a new game may come to them later.</p>
+            </details>
+            <details>
+              <summary>Can I post the videos and earn money with them?</summary>
+              <p>Yes, on every plan. The terms give you a worldwide, royalty-free and permanent licence to the parts BounceReel puts in your videos: post, share, edit and earn money with them on any platform, also after you stop using BounceReel. <a class="text-link" href="/terms#licence">The terms, section 8</a></p>
             </details>
           </div>
-          <div class="faq-col">
-            <details>
-              <summary>Can I get a refund?</summary>
-              <p>See the <a href="/refunds">refund policy</a>.</p>
-            </details>
-            <details>
-              <summary>What does every new game first mean?</summary>
-              <p>A new game comes to Champion the day it is out. The other plans get it later, if at all: Free makes Ball Race, Rookie Ball Race and Arena Clash, Pro the three games there are today.</p>
-            </details>
+        </div>
+      </section>
+
+      <section class="band band-close" aria-labelledby="close-title">
+        <div class="band-inner">
+          <div class="close-card deep">
+            <h2 id="close-title">Start with a free video.</h2>
+            <p data-guest data-signups="open">No card needed. Upgrade when you post every day.</p>
+            <p data-guest data-signups="closed">Sign-ups open soon. Until then, try the studio's steps on the home page.</p>
+            <p data-member>Your studio is open.</p>
+            <div class="close-actions">
+              <a class="button button-primary button-large" href="/signup" data-guest data-signups="open">Start free</a>
+              <a class="button button-primary button-large" href="/#how" data-guest data-signups="closed">See how it works</a>
+              <span class="status-tag" data-guest data-signups="closed">Coming soon</span>
+              <a class="button button-primary button-large" href="/app" data-member>Open studio</a>
+            </div>
           </div>
         </div>
       </section>

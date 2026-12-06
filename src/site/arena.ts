@@ -44,7 +44,7 @@ const KNOWN: string[][] = [
   ['eg', 'ng', 'za', 'ma', 'sn', 'gh', 'cm', 'dz'],
 ];
 
-/** Drawn at half the video's size, as the race's phones are (hero.ts SCALE): the phone shows it at most 250 px wide. */
+/** Drawn at half the video's size unless asked for more, as the race's phones are (hero.ts SCALE). */
 const SCALE = 0.5;
 /** The free plan's longest video, as the race's phones play (hero.ts HERO_SECONDS). */
 const SECONDS = 30;
@@ -112,14 +112,14 @@ export class ArenaDemo {
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   /** `first`: the showcase it opens on, so phones side by side on a page each play their own. */
-  constructor(canvas: HTMLCanvasElement, onBattle: (cfg: Config) => void, first = 0) {
+  constructor(canvas: HTMLCanvasElement, onBattle: (cfg: Config) => void, first = 0, scale = SCALE) {
     this.showcase = first;
     this.canvas = canvas;
     this.onBattle = onBattle;
     this.renderer = new BattleRenderer(canvas);
-    canvas.width = W * SCALE;
-    canvas.height = H * SCALE;
-    this.renderer.ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    canvas.width = W * scale;
+    canvas.height = H * scale;
+    this.renderer.ctx.setTransform(scale, 0, 0, scale, 0, 0);
     new IntersectionObserver(([entry]) => {
       this.visible = entry.isIntersecting;
       this.update();

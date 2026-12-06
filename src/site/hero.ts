@@ -24,9 +24,10 @@ import { createWorld, finishTimes, predict, type Outcome, type World } from '../
 export const HERO_SECONDS = 30;
 
 /**
- * The canvas is drawn at half the video's size: the phone shows it at most 340 px wide, and a
- * quarter of the pixels is a quarter of the fill work on a phone's CPU. The renderer draws in
- * the video's own units under the scale, so the picture is the same, only smaller.
+ * The canvas is drawn at half the video's size by default: a phone shows it at most 340 px wide,
+ * and a quarter of the pixels is a quarter of the fill work on a phone's CPU. The home page's
+ * large screen asks for more on a sharp laptop screen (`scale`). The renderer draws in the video's
+ * own units under the scale, so the picture is the same, only smaller.
  */
 const SCALE = 0.5;
 
@@ -84,14 +85,14 @@ export class Hero {
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   /** With `replay`, the phone plays that matchup until it is shown another; without, the hero's classics and rolls. */
-  constructor(canvas: HTMLCanvasElement, onMatchup: (cfg: Config) => void, replay: Config | null = null) {
+  constructor(canvas: HTMLCanvasElement, onMatchup: (cfg: Config) => void, replay: Config | null = null, scale = SCALE) {
     this.canvas = canvas;
     this.onMatchup = onMatchup;
     this.replay = replay !== null;
     this.renderer = new Renderer(canvas);
-    canvas.width = W * SCALE;
-    canvas.height = H * SCALE;
-    this.renderer.ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    canvas.width = W * scale;
+    canvas.height = H * scale;
+    this.renderer.ctx.setTransform(scale, 0, 0, scale, 0, 0);
     this.cfg = replay ?? heroConfig(CLASSICS[0]) ?? CLASSICS[0];
     this.load(this.cfg);
 

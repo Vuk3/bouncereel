@@ -292,8 +292,10 @@ async function main(): Promise<void> {
       look: { question: SHOWCASE.question },
     }),
   );
+  let clashFrame: HTMLCanvasElement | null = null;
   if (clash) {
     const frame = await midBattle(clash, 0.12);
+    clashFrame = frame;
     offer(halved(frame, 1), 'games/arena-clash.webp', 'image/webp', 0.86);
     offer(halved(frame, 2), 'games/arena-clash-270.webp', 'image/webp', 0.86);
   }
@@ -302,8 +304,10 @@ async function main(): Promise<void> {
   // 30 s, 45 % of the way through, the board showing goals.
   const show = SHOWCASES[0];
   const rush = balanceMatch(matchConfig(show.mode, show.home, show.away, show.seed));
+  let rushFrame: HTMLCanvasElement | null = null;
   if (rush) {
     const frame = midMatch(rush, 0.45);
+    rushFrame = frame;
     offer(halved(frame, 1), 'games/goal-rush.webp', 'image/webp', 0.86);
     offer(halved(frame, 2), 'games/goal-rush-270.webp', 'image/webp', 0.86);
   }
@@ -317,69 +321,68 @@ async function main(): Promise<void> {
   if (pageClash) for (const [name, frame] of Object.entries(battleMoments(pageClash))) offer(halved(frame, 1), `games/arena-clash/${name}.webp`, 'image/webp', 0.84);
   if (rush) for (const [name, frame] of Object.entries(matchMoments(rush))) offer(halved(frame, 1), `games/goal-rush/${name}.webp`, 'image/webp', 0.84);
 
-  // 3. Open Graph, 1200×630, as the site's hero: the ink stage, the mark, the name and the headline
-  // on the left with the address along the bottom (as vukcvetkovic.com's card has it), two phones
-  // (night, paper) in the two balls' light on the right.
+  // 3. Open Graph, 1200×630, as the home page's hero (docs/website.md §3): the race's deep violet
+  // with its faint layers, the mark and the name, the headline set wide and heavy in BounceReel Sans,
+  // one line on what it makes and the address on the left; on the right the three games as screens
+  // with no bezel, each with a bar in its own colour under it, as the hero's channels.
+  // This page has no @font-face for the site's lettering: the face is added here, as the site's tokens declare it.
+  const sansFace = new FontFace('BounceReel Sans', 'url(/fonts/bouncereel-sans-latin.woff2)', { weight: '400 900', stretch: '100% 125%' });
+  document.fonts.add(await sansFace.load());
   const og = Object.assign(document.createElement('canvas'), { width: 1200, height: 630 });
   const ctx = og.getContext('2d')!;
-  ctx.fillStyle = '#0b0e16';
+  ctx.fillStyle = '#2b1680';
   ctx.fillRect(0, 0, 1200, 630);
-  const glow = (x: number, y: number, r: number, color: string) => {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, color);
-    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 1200, 630);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+  for (let y = 56; y < 630; y += 58) ctx.fillRect(0, y, 1200, 2);
+  const sans = (weight: number, size: number) => {
+    ctx.font = `${weight} ${size}px "BounceReel Sans"`;
+    ctx.fontStretch = 'semi-expanded';
   };
-  glow(880, 190, 320, 'rgba(124, 77, 255, 0.38)');
-  glow(1010, 470, 300, 'rgba(14, 165, 233, 0.3)');
   // The wordmark: the mark and the name.
-  drawMark(ctx, 70, 84, 54);
-  ctx.fillStyle = '#f2f4f8';
-  ctx.font = '700 38px Rubik';
+  drawMark(ctx, 64, 62, 48);
+  ctx.fillStyle = '#ffffff';
+  sans(820, 34);
   ctx.textBaseline = 'middle';
-  ctx.fillText('BounceReel', 138, 113);
+  ctx.fillText('BounceReel', 124, 87);
   ctx.textBaseline = 'alphabetic';
-  ctx.font = '700 70px Rubik';
-  ctx.letterSpacing = '-2.5px';
-  ['Ball race videos,', 'ready to post.'].forEach((line, i) => ctx.fillText(line, 72, 262 + i * 78));
+  // The headline, as the hero's.
+  sans(860, 66);
+  ctx.letterSpacing = '-1.5px';
+  ['Game videos for', 'Shorts, TikTok', 'and Reels.'].forEach((line, i) => ctx.fillText(line, 62, 238 + i * 66));
   ctx.letterSpacing = '0px';
-  ctx.font = '400 28px Rubik';
-  ctx.fillStyle = '#a6adbb';
-  ['Vertical MP4s for Shorts, TikTok and Reels,', 'made in your browser.'].forEach((line, i) => ctx.fillText(line, 74, 420 + i * 40));
-  // The address, a violet rule, and the line after it, narrowed if they would reach the phones (x 760).
-  ctx.font = '400 30px Rubik';
-  const rest = 25 + ctx.measureText('Free to start').width;
-  let size = 32;
-  ctx.font = `700 ${size}px Rubik`;
-  while (74 + ctx.measureText(SITE_HOST).width + 22 + rest > 730 && size > 22) ctx.font = `700 ${--size}px Rubik`;
-  ctx.fillStyle = '#f2f4f8';
-  ctx.fillText(SITE_HOST, 74, 560);
-  const after = 74 + ctx.measureText(SITE_HOST).width + 22;
-  ctx.fillStyle = '#7c4dff';
-  ctx.fillRect(after, 532, 3, 36);
-  ctx.font = '400 30px Rubik';
-  ctx.fillStyle = '#a6adbb';
-  ctx.fillText('Free to start', after + 25, 560);
-  const phone = (frame: HTMLCanvasElement, x: number, y: number, w: number) => {
+  ctx.fontStretch = 'normal';
+  ctx.font = '450 25px "BounceReel Sans"';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+  ['Ball races, flag battles and football derbies,', 'made in your browser. Free to start.'].forEach((line, i) => ctx.fillText(line, 64, 452 + i * 36));
+  // The address along the bottom, narrowed if it would reach the screens (x 630).
+  let size = 28;
+  ctx.font = `760 ${size}px "BounceReel Sans"`;
+  while (64 + ctx.measureText(SITE_HOST).width > 610 && size > 18) ctx.font = `760 ${--size}px "BounceReel Sans"`;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(SITE_HOST, 64, 572);
+  // The three games as screens side by side, each with its channel's bar under it.
+  const screen = (frame: HTMLCanvasElement | null | undefined, x: number, y: number, w: number, color: string) => {
+    if (!frame) return;
     const h = (w * 16) / 9;
-    const bezel = 9;
-    ctx.fillStyle = '#1a1e2a';
-    ctx.beginPath();
-    ctx.roundRect(x, y, w + bezel * 2, h + bezel * 2, 34);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(x + bezel, y + bezel, w, h, 26);
+    ctx.roundRect(x, y, w, h, 18);
     ctx.clip();
-    ctx.drawImage(frame, x + bezel, y + bezel, w, h);
+    ctx.drawImage(frame, x, y, w, h);
     ctx.restore();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 18);
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(x, y + h + 14, 40, 5, 2.5);
+    ctx.fill();
   };
-  phone(frames.night!, 760, 56, 264);
-  phone(frames.paper!, 968, 170, 196);
+  screen(frames.night, 650, 150, 164, '#9b7bff');
+  screen(clashFrame, 832, 150, 164, '#38bdf8');
+  screen(rushFrame, 1014, 150, 164, '#22c55e');
   offer(og, 'og.png', 'image/png');
 
   // 4. The profile picture for Instagram, YouTube and TikTok, 1080×1080 (each shows it as a circle):

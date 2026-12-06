@@ -41,7 +41,7 @@ export const SHOWCASES: { mode: Mode; home: string; away: string; seed: string }
   { mode: 'clubs', home: 'psg', away: 'marseille', seed: '14' },
 ];
 
-/** Drawn at half the video's size, as the other phones are. */
+/** Drawn at half the video's size unless asked for more, as the other phones are (hero.ts SCALE). */
 const SCALE = 0.5;
 /** The free plan's longest video, as the other phones play. */
 const SECONDS = 30;
@@ -106,14 +106,14 @@ export class PitchDemo {
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   /** `first`: the showcase it opens on, so phones side by side on a page each play their own. */
-  constructor(canvas: HTMLCanvasElement, onMatch: (cfg: Config) => void, first = 0) {
+  constructor(canvas: HTMLCanvasElement, onMatch: (cfg: Config) => void, first = 0, scale = SCALE) {
     this.showcase = first;
     this.canvas = canvas;
     this.onMatch = onMatch;
     this.renderer = new MatchRenderer(canvas);
-    canvas.width = W * SCALE;
-    canvas.height = H * SCALE;
-    this.renderer.ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    canvas.width = W * scale;
+    canvas.height = H * scale;
+    this.renderer.ctx.setTransform(scale, 0, 0, scale, 0, 0);
     new IntersectionObserver(([entry]) => {
       this.visible = entry.isIntersecting;
       this.update();

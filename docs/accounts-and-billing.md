@@ -236,7 +236,8 @@ tell which addresses exist. Passwords are 8 to 200 characters.
 A link works once (`claimToken` marks it used in the same statement that checks it, so two
 clicks at once cannot both use it), and a new link of the same purpose for an account voids
 the older ones. Expired links are deleted whenever a new one is made. The pages take the
-token out of the address bar as soon as they have read it.
+token out of the address bar as soon as they have read it; opened with no token at all, /reset
+and /verify say the link is invalid at once, without asking the API (src/site/auth.ts `NO_LINK`).
 
 **Forgot password** answers the same whether the address has an account or not ("If … has an
 account, a link is on its way"), and sends the mail after the answer (`ctx.waitUntil`), so
@@ -384,8 +385,9 @@ The admin's form is checked strictly (`featuresProblem`).
 `month`/`year`/one-off; all optional: no price shows "Coming soon"; and, with a monthly price,
 `yearly`, the price for a year paid at once, `price_year_amount`), sort order, visible on the
 pricing page, archived, the features, and how its card looks on the pricing page: **`tone`**
-(`plain`, white, for the free plan; `soft`, white under a violet wash, a step up from it;
-`bold`, violet, the plan the page points at; `dark`, the ink stage, for the top plan) and an optional **`badge`** on the card's corner (up to 24
+(`bold`, the plan the page points at, drawn in ink and marked "Recommended" on the pricing page
+and in the admin's plan tiles; `plain`, `soft` and `dark` are the same grey card there; the plan
+preview frame still tells all four apart by colour) and an optional **`badge`** on the card's corner (up to 24
 characters, such as "Recommended"). A tone the code no longer knows reads as plain. **The default plan** (`is_default`, one at most) is
 the one every new account gets and every ended subscription falls back to; it cannot be
 hidden, archived or deleted. **A plan with subscribers can only be archived**: off the pricing
@@ -469,11 +471,14 @@ into the log**: a deleted account leaves only its number ("account 12 (deleted)"
 
 ## 9. The admin area
 
-`/admin`, superadmins only (section 5). The public site's look as a console
-([src/console.css](../src/console.css)): a sidebar on the site's dark stage with the four
-pages, the studio and the theme (a bar across the top on a narrow screen), white tiles on the
-cool grey, violet only for the action that matters. The account page uses the same sheet,
-with a bar of its own instead of the sidebar.
+`/admin`, superadmins only (section 5). The design system as a console
+([src/console.css](../src/console.css), its tokens from style.css): a side nav on the night
+(#0d0b26, white words, the focus ring yellow) with the four pages, the studio and the theme (a bar
+across the top on a narrow screen), the page on a whisper of the race's violet, each figure under a
+bar in one of the games' colours,
+tiles with a hairline edge and 18 px corners, ink for the action that matters, numbers on their
+own set wide and heavy, tabular figures only in table columns. The account page uses the same
+sheet, with a bar of its own instead of the side nav.
 
 - **Overview**: accounts, new in the last 7 and 30 days, suspended; each plan's accounts in
   force as a bar against every account; videos saved; the latest changes and the newest
@@ -663,3 +668,6 @@ places ([worker/routes/billing.ts](../worker/routes/billing.ts)):
 - 2026-11-24 - the plans as the owner set them (0013_plan_prices.sql): Free (Rookie renamed), Pro ($9, or $84 a year) and Champion ($19, or $180 a year), in dollars; a yearly price beside the monthly one (`Price.yearly`, `price_year_amount`); games per plan (`games`), picking the winner (`chooseWinner`) and words of your own (`customText`) as features, locked in the studio and checked on save; tags and notes that name the plan that has a feature.
 - 2026-12-05 - a superadmin previews any plan (§9, "Previewing a plan"): `PUT`/`DELETE /api/admin/preview` and the `br_preview` cookie, ended by every sign-in and sign-out; `entitlements` gives the previewed plan's features to every check; a frame round the window in the plan's tone's colour and a tab on it with a menu of the plans, on every page; the studio's own config kept apart; `preview` in `GET /api/account`.
 - 2026-12-05 - Rookie, a fourth plan between Free and Pro (0014_rookie_plan.sql): $5 a month or $48 a year, Ball Race and Arena Clash without the watermark, two a day up to 45 s, paper and night, thirty kept; the `soft` card tone; Pro's line "All three games, five videos a day."; the studio's lines group what the plan lacks by the plans that have it ("Arena Clash comes with the paid plans; Goal Rush with Pro and Champion.") and name the next plan up for a longer video.
+- 2026-12-06 - /reset and /verify opened without a token say the link is invalid without asking the API (they logged two failed requests); the sign-in pages in the redesign's look (docs/website.md §3).
+- 2026-12-06 - the console in the redesign's design system (§9): the side nav on the page's paper, the plan tiles as the pricing cards (bold in ink, the rest alike), ticks readable at night, numbers on their own in the wide face.
+- 2026-12-06 - the console's colour pass: the side nav on the night, the page on a whisper of violet, the figures under the games' colours.

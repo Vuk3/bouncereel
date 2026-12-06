@@ -5,18 +5,22 @@
     <title>Confirm your email · BounceReel</title>
     <meta name="description" content="Confirm the email address of your BounceReel account." />
   </head>
-  <body>
+  <body class="rd">
     <!-- site:header -->
 
-    <main id="main" class="auth">
+    <main id="main" class="band band-first">
+      <div class="band-inner auth">
       <section class="auth-box" aria-labelledby="auth-title">
         <h1 id="auth-title">Confirm your email</h1>
         <p id="working">Confirming…</p>
         <p class="form-error" id="error" role="alert" hidden></p>
         <p class="form-ok" id="ok" role="status" hidden></p>
 
-        <p class="auth-alt" id="next" hidden><a class="btn btn-primary btn-wide" href="/app">Open the studio</a></p>
+        <p class="auth-alt" id="next" hidden><a class="button button-primary button-large button-wide" href="/app">Open the studio</a></p>
       </section>
+        <!-- A frame of a game beside the form on a laptop: the product, not a picture of a person; lazy, so a phone, where it is hidden, never fetches it. -->
+        <aside class="auth-show" data-game="goal-rush" aria-hidden="true"><img src="/games/goal-rush.webp" srcset="/games/goal-rush-270.webp 270w, /games/goal-rush.webp 540w" sizes="340px" width="540" height="960" loading="lazy" alt="" /></aside>
+      </div>
     </main>
 
     <!-- site:footer -->

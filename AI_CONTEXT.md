@@ -116,13 +116,14 @@ enough to read whole before the real work starts.
 | [account.html](account.html), [src/account.ts](src/account.ts) | the account page |
 | [admin.html](admin.html), [admin/](admin/), [src/admin/main.ts](src/admin/main.ts) | the admin area |
 | [src/console.css](src/console.css) | how the account page, the Videos page and the admin area look: the public site's identity as a console |
+| [src/ui/tokens.css](src/ui/tokens.css), [src/ui/base.css](src/ui/base.css) | the design system ([website §3](docs/website.md#3-the-look)): the tokens and faces every sheet imports (the studio's and the console's take the values under their own names), and the parts (buttons, fields, panels, tags) the public and sign-in pages use; `scripts/system.html` shows them all (built with STILLS=1) |
 | [index.html](index.html) and the other root HTML files, [src/site/](src/site/) | the public site: pages, shared partials, the hero, pricing, the sign-in forms, its stylesheet |
 | [worker/](worker/) | the Cloudflare Worker: `/api` routes, the session check, D1 queries, mail, the page gate |
 | [shared/](shared/) | what the pages and the Worker both use: API shapes, plan features, site constants, reading post links |
 | [migrations/](migrations/) | the D1 schema |
 | [wrangler.jsonc](wrangler.jsonc), [public/_headers](public/_headers) | the Worker's config (domain, D1, `SITE_URL`, which paths reach the Worker); the production headers (isolation, indexing) |
 | [scripts/tune.ts](scripts/tune.ts), [scripts/admin.mjs](scripts/admin.mjs), [scripts/stills.ts](scripts/stills.ts) | `npm run tune`; `npm run admin` (make a superadmin); the page that draws the site's images |
-| [public/fonts/](public/fonts/) | Rubik, the video's lettering (SIL OFL) |
+| [public/fonts/](public/fonts/) | BounceReel Sans, the site's and the studio's lettering (Mona Sans, SIL OFL, instanced and renamed), and Rubik, the video's (SIL OFL) |
 | [public/hand/](public/hand/) | the 3D 👆 that taps the video's follow button (Microsoft's Fluent Emoji, MIT) |
 
 ## Glossary

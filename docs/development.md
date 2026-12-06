@@ -106,7 +106,7 @@ generated (`startOver` in [app.ts](../src/app.ts)).
   wrong length, and, when a matchup cannot be balanced, which ball is in the way and what to
   change, until the matchup changes ([balancing](./matchups-and-balancing.md#1-balancing)).
 - **The dice** and what goes with it: Random matchup (the tallest button, with the site's
-  dice; violet while nothing is ready to record, see below; **New opponent** with one ball
+  dice; ink while nothing is ready to record, see below; **New opponent** with one ball
   locked, **New layers** with both kept whole, **Roll the rest** with both kept and something
   of them left to roll, `syncDice`); the **Play with the narrator**
   switch (on, the default: Play and Restart have the narrator; off: they start at once with
@@ -115,7 +115,7 @@ generated (`startOver` in [app.ts](../src/app.ts)).
   switch; not kept between visits); New race; the **Powers in random matchups** switch
   (on: about every other roll gives a ball a power; off, the default: never; the one-line hint
   under it says so; kept under `bouncereel:dice`, not in the config); **Classics…**, the built-in
-  matchups, a select drawn as a ghost pill.
+  matchups, a select drawn as an outlined button.
 - **Video**: Length; Finish gap (photo finish, or 1–10 s between winner and loser); Sound:
   Narrator and music, Music only or Silent, what Record puts in the file and Play plays
   ([recording and export](./recording-and-export.md#the-sound)); a change balances the race
@@ -153,10 +153,10 @@ hits, Power; Start and end, On screen; Sizes, Rules), so what belongs together r
 Keyboard: Space plays and pauses, R restarts (not while recording, and not while a field or
 a tab has the focus).
 
-**The stage** (`main.stage`, beside the panel) is the site's ink stage, `#0b0e16` (`#0f131d` at
-night), with the preview as its hero: as tall as the screen allows, in the two balls' light
-(the top ball's colour high on the left, the bottom one's low on the right, from `--team-a` and
-`--team-b`). It re-declares the colour tokens (`color-scheme: dark`), so the buttons, status,
+**The stage** (`main.stage`, beside the panel) is the game's own night, from the game on the body
+(app.ts sets `data-game`): the race's dusk violet `#130b38`, the arena's deep sky `#03192d`, the
+pitch's dark turf `#041f11`, with the preview as its hero, as tall as the screen allows. The panel
+sits on a whisper of the same game's tint, so its white cards stand on colour. It re-declares the colour tokens (`color-scheme: dark`), so the buttons, status,
 timeline and toast on it need no rules of their own. From 1200 px wide the toolbar (Play,
 Restart, Record, the day's allowance, the status, the format at its foot) is a 200 px column on
 the preview's right (`row-reverse`, so it stays first in the tab order); narrower it is a row
@@ -230,29 +230,32 @@ at the first Play or Record and is remembered for the account (`bouncereel:hints
 Over the preview, a browser that cannot write MP4 gets a warning before anything is recorded
 (`#format-warning`, [recording and export](./recording-and-export.md#3-the-file)).
 
-**Rubik** is the panel's font as well as the video's, so a name in the matchup card looks
-the way it will on screen. **The look is the public site's** (its tokens are the site's:
-cool grey ground, white tiles, hairlines, 12 and 22 px corners), so the studio reads as the
-same product. **Colour has a meaning**: the two balls' colours (`--team-a`, `--team-b`, set
-from the matchup; the logo takes them too); violet for the one action that matters on
-screen and for keyboard focus; red only while recording; a selection (the picked look,
-swatch, tab, voice) is ink; everything else grey and white.
+**The look is the design system's** ([docs/website.md](./website.md#3-the-look), the redesign):
+style.css keeps the studio's own token names, their values the system's (ink and paper, greys,
+12 and 18 px corners, the field line at 3:1), and BounceReel Sans for the panel's words; **Rubik**,
+the video's lettering, sets only what the video writes itself (a ball's or a side's name in the
+matchup card, in capitals), so it reads the way it will on screen. Section titles are sentence
+case. **Colour has a meaning**: the two balls' colours (`--team-a`, `--team-b`, set from the
+matchup; the logo takes them too); ink for the way forward; the camera's red for Record and for
+what is recording; the focus ring in the system's violet; a selection (the picked look, swatch,
+tab, voice) is ink; everything else grey and white.
 
-- **One violet action** (`syncPrimary` in [app.ts](../src/app.ts), called from
-  `showPrediction` and `syncDay`): Record, when the race can be recorded as it is (it ends as
-  asked, the plan records it, a video is left today, the browser writes a file); the dice
-  otherwise, so a race that needs Make it close, a plan's limit or a used day points at a new
-  matchup. Every other button is a ghost pill (a hairline outline); while recording Record is
-  red and pulses, and a button that is off is grey.
+- **One way forward** (`syncPrimary` in [app.ts](../src/app.ts), called from `showPrediction` and
+  `syncDay`): Record, red, when the race can be recorded as it is (it ends as asked, the plan
+  records it, a video is left today, the browser writes a file); the dice, ink, otherwise, so a
+  race that needs Make it close, a plan's limit or a used day points at a new matchup. Every
+  other button is outlined (the field line); while recording Record stays red and pulses, and a
+  button that is off is grey.
 - **Icons** are inline SVG in the site's style (24 viewBox, a 2 px round stroke in
   `currentColor`, `aria-hidden`), always beside their word; play, pause, record and stop are
   solid shapes, as on the site's players. Play and Record each hold both of their icons, and
   `updateStatus` sets the label and `data-state`, which shows one. While recording, the status
   reads "REC 12.3 s" after a red dot drawn in CSS. The video's own marks (the bolt tag, the
   trophy on the winner card) are the renderer's and stay.
-- **One focus ring**: 2 px of violet, 2–3 px out, on every button, link, tab, swatch, range and
-  switch; a text field or select turns its border violet with a soft violet ring instead.
-  Ranges, checkboxes and an on switch are violet too (`accent-color`).
+- **One focus ring**: 2 px of the system's violet, 2–3 px out, on every button, link, tab,
+  swatch, range and switch; a text field or select turns its border violet with a soft violet
+  ring instead. Ranges, checkboxes and an on switch are ink (`accent-color`), an on switch's knob
+  the page's colour.
 
 **Two themes** for the page around the video; the video keeps its own colours. Light is
 the default; the moon/sun button in the panel's header switches, saves the choice, and
@@ -357,3 +360,5 @@ browser's Cache Storage. The videos themselves live in D1, locally in `.wrangler
 - 2026-11-12 - `npm run tune` holds an Arena Clash to 0.1 s of its length and prints when its first flag goes out.
 - 2026-11-23 - `npm run pictures` (Goal Rush's crests and photos); `npm run tune` checks Goal Rush matches of every pool of clubs and players. After a rebuild the preview must be started again: it keeps the build it started with, and the new pages' scripts answer 404.
 - 2026-12-05 - a plan preview's own studio config (`…:<id>:preview`) and its cookie, `br_preview`.
+- 2026-12-06 - the studio in the redesign's design system: the system's values under the studio's token names, BounceReel Sans for the panel (Rubik only for the names the video writes), ink for the way forward and the camera's red for Record, the preview on a black field without the balls' light, square icon buttons, sentence-case section titles; theme-color #ffffff / #000000 behind the sign-in.
+- 2026-12-06 - colour in the studio: the stage in the game's own night and the panel on its tint (the owner's colour pass); the sequence numbers in the matchup card in the muted grey (the faint one was under AA).

@@ -135,36 +135,49 @@ function takeToken(): string {
   return value;
 }
 
+// Opened without a token (a link cut short, or the address typed): no link to check, so say so at
+// once rather than asking the API with nothing.
+const NO_LINK = new ApiError(400, 'link_invalid', '');
+
 if (action === 'reset') {
   token = takeToken();
-  void api<ResetInfo>('GET', `/api/auth/reset?token=${encodeURIComponent(token)}`).then(
-    (info) => {
-      const who = $<HTMLElement>('#for')!;
-      who.textContent =
-        info.purpose === 'superadmin'
-          ? `For ${info.email}. Setting it ${info.existing ? 'gives this account' : 'creates this account with'} the superadmin role.`
-          : `For ${info.email}.`;
-      who.hidden = false;
-      $<HTMLInputElement>('#username')!.value = info.email;
-      form!.hidden = false;
-      $<HTMLInputElement>('#password')!.focus();
-    },
-    fail,
-  );
+  if (!token) {
+    fail(NO_LINK);
+  } else {
+    void api<ResetInfo>('GET', `/api/auth/reset?token=${encodeURIComponent(token)}`).then(
+      (info) => {
+        const who = $<HTMLElement>('#for')!;
+        who.textContent =
+          info.purpose === 'superadmin'
+            ? `For ${info.email}. Setting it ${info.existing ? 'gives this account' : 'creates this account with'} the superadmin role.`
+            : `For ${info.email}.`;
+        who.hidden = false;
+        $<HTMLInputElement>('#username')!.value = info.email;
+        form!.hidden = false;
+        $<HTMLInputElement>('#password')!.focus();
+      },
+      fail,
+    );
+  }
 }
 
 if (action === 'verify') {
   token = takeToken();
   const working = $<HTMLElement>('#working')!;
-  void api<VerifiedResponse>('POST', '/api/auth/verify', { token }).then(
-    ({ email }) => {
-      working.hidden = true;
-      show(okBox, `${email} is confirmed. Thank you.`);
-      $<HTMLElement>('#next')!.hidden = false;
-    },
-    (err) => {
-      working.hidden = true;
-      fail(err);
-    },
-  );
+  if (!token) {
+    working.hidden = true;
+    fail(NO_LINK);
+  } else {
+    void api<VerifiedResponse>('POST', '/api/auth/verify', { token }).then(
+      ({ email }) => {
+        working.hidden = true;
+        show(okBox, `${email} is confirmed. Thank you.`);
+        $<HTMLElement>('#next')!.hidden = false;
+      },
+      (err) => {
+        working.hidden = true;
+        fail(err);
+      },
+    );
+  }
 }

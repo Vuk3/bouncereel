@@ -1,13 +1,12 @@
 /*
  * The pages behind the sign-in that are not the studio: the account page, Videos and the admin
- * area (docs/accounts-and-billing.md, docs/video-library.md). The public site's identity (src/site/site.css) as a console:
- * the cool grey ground, white tiles with a hairline edge and no resting shadow, one violet
- * accent for the action that matters on a screen, pill buttons, Rubik. The admin's sidebar is
- * the site's ink stage, the one dark surface; everything on the ground stays quiet, so a
- * status, a limit or a price is what the eye finds.
+ * area (docs/accounts-and-billing.md, docs/video-library.md). The design system as a console:
+ * ink and paper, BounceReel Sans, tiles with a hairline edge and the system's corners, ink for the
+ * action that matters on a screen, the admin's side nav on the page's own paper. Everything stays
+ * quiet, so a status, a limit or a price is what the eye finds; tabular figures only in columns.
  *
- * Loaded after src/style.css, whose tokens are the site's too (the studio shares them), so its
- * fields, selects, switches and theme toggle already look right here. `.console` (the body of
+ * Loaded after src/style.css, whose tokens carry the system's values (the studio shares them), so
+ * its fields, selects, switches and theme toggle already look right here. `.console` (the body of
  * these pages) adds only what differs: a taller control, the tiles' corner, and green for a
  * status that is fine.
  */
@@ -15,10 +14,11 @@
 .console {
   --ok: light-dark(#157a46, #5ee39a);
   --control: 42px;
-  --tile: 22px;
+  --tile: 18px;
 
   min-height: 100vh;
-  background: var(--paper);
+  /* The colour pass: a whisper of the race's violet under the white tiles. */
+  background: light-dark(#f6f4ff, #07061a);
   color: var(--ink);
   font-size: 14.5px;
   line-height: 1.5;
@@ -39,16 +39,18 @@
   min-height: 100vh;
 }
 
-/* The ink stage: it re-declares the tokens, so whatever sits on it reads right. */
+/* The admin's side nav on the night: it re-declares the tokens, so whatever sits on it reads white. */
 .console-side {
   color-scheme: dark;
-  --ink: #f2f4f8;
-  --muted: #a6adbb;
-  --line: rgb(255 255 255 / 0.1);
-  --line-strong: rgb(255 255 255 / 0.2);
-  --surface: #141924;
-  --focus: #b4a3ff;
-  --focus-soft: rgb(180 163 255 / 0.3);
+  --ink: #ffffff;
+  --muted: rgb(255 255 255 / 0.72);
+  --faint: rgb(255 255 255 / 0.5);
+  --line: rgb(255 255 255 / 0.12);
+  --line-strong: rgb(255 255 255 / 0.3);
+  --surface: rgb(255 255 255 / 0.08);
+  --sunken: rgb(255 255 255 / 0.1);
+  --focus: #ffd23f;
+  --focus-soft: rgb(255 210 63 / 0.3);
 
   position: sticky;
   top: 0;
@@ -57,8 +59,7 @@
   flex-direction: column;
   gap: 28px;
   padding: 22px 14px 18px;
-  background: light-dark(#0b0e16, #0f131d);
-  box-shadow: inset -1px 0 0 light-dark(transparent, rgb(255 255 255 / 0.07));
+  background: #0d0b26;
   color: var(--ink);
 }
 .side-brand {
@@ -313,15 +314,29 @@
   color: var(--muted);
   font-size: 13.5px;
 }
+/* A number on its own, set as the site sets its figures: wide and heavy, proportional (Mona's tabular zero is slashed, like code). */
 .kpi strong {
   font-size: 34px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-weight: 820;
+  font-stretch: 112%;
   letter-spacing: -0.03em;
   line-height: 1;
 }
 .kpi.alert strong {
   color: var(--rec);
+}
+/* Each figure under a bar in one of the games' colours, so a row of them is not one grey. */
+.kpi {
+  box-shadow: inset 0 4px 0 var(--kpi, #7c4dff);
+}
+.kpi:nth-child(4n + 2) {
+  --kpi: #0ea5e9;
+}
+.kpi:nth-child(4n + 3) {
+  --kpi: #16a34a;
+}
+.kpi:nth-child(4n + 4) {
+  --kpi: #ffd23f;
 }
 
 /* How much of something is used: a plan's subscriptions, a day's videos, a library. */
@@ -462,7 +477,7 @@
   color: var(--accent-text);
 }
 
-/* ── Buttons: the studio's pills (src/style.css), a little larger on these roomier pages. ── */
+/* ── Buttons: the studio's (src/style.css), a little larger on these roomier pages. ── */
 
 .console .button {
   height: 40px;
@@ -729,63 +744,33 @@
   border: 1px solid var(--line);
   border-radius: var(--tile);
 }
-/* The plan's tone, as the pricing page draws it (src/site/site.css): bold is the violet, dark the ink stage. */
+/*
+ * The plan's tone, as the pricing page's cards (src/site/site.css .plan-bold): the recommended plan
+ * (bold) drawn in ink, everything on it from the other side of the palette; the other tones are the
+ * same tile.
+ */
 .plan-tile.tone-bold {
-  --ink: #ffffff;
-  --muted: rgb(255 255 255 / 0.82);
-  --line: rgb(255 255 255 / 0.24);
-  --line-strong: rgb(255 255 255 / 0.4);
-  --accent: #ffffff;
-  --accent-text: #4a28d8;
-  --sunken: rgb(255 255 255 / 0.16);
+  --ink: light-dark(#ffffff, #000000);
+  --ink-inverse: light-dark(#000000, #ffffff);
+  --muted: light-dark(rgb(255 255 255 / 0.74), rgb(0 0 0 / 0.68));
+  --line: light-dark(rgb(255 255 255 / 0.2), rgb(0 0 0 / 0.16));
+  --line-strong: light-dark(rgb(255 255 255 / 0.5), rgb(0 0 0 / 0.45));
+  --accent: light-dark(#ffffff, #000000);
+  --accent-hover: light-dark(#e6e7ea, #26272c);
+  --accent-text: light-dark(#ffffff, #000000);
+  --sunken: light-dark(rgb(255 255 255 / 0.12), rgb(0 0 0 / 0.08));
   border-color: transparent;
-  background:
-    radial-gradient(120% 70% at 100% 0%, rgb(255 255 255 / 0.16), transparent 60%),
-    linear-gradient(165deg, #7650ff 0%, #5a35f5 55%, #4a28d8 100%);
+  background: light-dark(#000000, #ffffff);
   color: var(--ink);
 }
-/* Soft: the white tile under a violet wash, as the pricing page's card. */
-.plan-tile.tone-soft {
-  border-color: rgb(106 70 255 / 0.28);
-  background:
-    radial-gradient(120% 60% at 100% 0%, rgb(124 77 255 / 0.14), transparent 65%),
-    linear-gradient(180deg, rgb(124 77 255 / 0.07), rgb(124 77 255 / 0.02)),
-    var(--surface);
-}
-.plan-tile.tone-soft .plan-emblem {
-  background: rgb(124 77 255 / 0.1);
-}
-.plan-tile.tone-dark {
-  --ink: #f2f4f8;
-  --muted: #a6adbb;
-  --line: rgb(255 255 255 / 0.12);
-  --line-strong: rgb(255 255 255 / 0.24);
-  --sunken: rgb(255 255 255 / 0.08);
-  border: 1.5px solid transparent;
-  background:
-    linear-gradient(170deg, #161b2a, #0b0e16) padding-box,
-    linear-gradient(135deg, var(--team-a), var(--team-b)) border-box;
-  color: var(--ink);
-}
+/* A tick on the ink tile: the page's colour, its check in ink. */
 .plan-tile.tone-bold .ticks li:not(.no)::before {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 10.5 2.6 2.5L14 7.5' fill='none' stroke='%235a35f5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-      center / 20px no-repeat,
-    #ffffff;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 10.5 2.6 2.5L14 7.5' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 20px no-repeat, #ffffff;
 }
-.plan-tile.tone-dark .ticks li:not(.no)::before {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 10.5 2.6 2.5L14 7.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-      center / 20px no-repeat,
-    linear-gradient(135deg, var(--team-a), var(--team-b));
+:root[data-theme='dark'] .plan-tile.tone-bold .ticks li:not(.no)::before {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 10.5 2.6 2.5L14 7.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 20px no-repeat, #000000;
 }
-/* On a coloured tile the buttons stay legible: the ghost reads white, the main one turns white. */
-.plan-tile.tone-bold .button:not(.ghost) {
-  background: #ffffff;
-  color: #4a28d8;
-}
-.plan-tile:is(.tone-bold, .tone-dark) .icon-button {
-  border-color: var(--line-strong);
+.plan-tile.tone-bold .icon-button {
   color: var(--ink);
 }
 .plan-badge {
@@ -798,12 +783,8 @@
   white-space: nowrap;
 }
 .tone-bold .plan-badge {
-  background: #ffffff;
-  color: #4a28d8;
-}
-.tone-dark .plan-badge {
-  background: linear-gradient(135deg, rgb(124 77 255 / 0.35), rgb(14 165 233 / 0.35));
-  color: #ffffff;
+  background: var(--ink);
+  color: var(--ink-inverse);
 }
 .plan-tile.archived {
   border-style: dashed;
@@ -840,13 +821,9 @@
   width: 28px;
   height: 28px;
 }
-/* As on the pricing page (src/site/site.css): the mark on white on the violet, a ring on the ink. */
+/* On the ink tile the drawing sits on the page's colour, so its violet and sky read. */
 .plan-tile.tone-bold .plan-emblem {
   background: #ffffff;
-}
-.plan-tile.tone-dark .plan-emblem {
-  background: rgb(255 255 255 / 0.06);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
 }
 .plan-price {
   display: flex;
@@ -1436,8 +1413,8 @@
 }
 
 /*
- * A video in small, as it opens: its two cards on the ink stage, each with its ball in the
- * colour the config gave it (--a, --b from dashboard.ts paintThumb). 9:16, like the video.
+ * A video in small, as it opens: its two cards on black, as the studio's stage, each with its ball
+ * in the colour the config gave it (--a, --b from dashboard.ts paintThumb). 9:16, like the video.
  */
 .thumb {
   position: relative;
@@ -1448,11 +1425,9 @@
   width: 44px;
   height: 78px;
   padding: 4px;
-  border-radius: 11px;
-  background: linear-gradient(170deg, #1a2031, #0b0e16);
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.07),
-    0 8px 18px -10px rgb(11 14 22 / 0.7);
+  border-radius: 10px;
+  background: #000000;
+  box-shadow: inset 0 0 0 1px light-dark(transparent, rgb(255 255 255 / 0.12));
 }
 .thumb i {
   display: grid;
@@ -1630,6 +1605,15 @@
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 10h8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E")
       center / 16px no-repeat,
     var(--accent);
+}
+/* At night the way forward is white: a tick or a dash on it is drawn in black. */
+:root[data-theme='dark'] .ticks li:not(.no)::before,
+:root[data-theme='dark'] .choice input:checked + span::before,
+:root[data-theme='dark'] .post-check input:checked + span::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 10.5 2.6 2.5L14 7.5' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+:root[data-theme='dark'] .post-check input:indeterminate + span::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 10h8' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 .post-check input:focus-visible + span {
   outline: 2px solid var(--focus);

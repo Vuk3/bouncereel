@@ -1,67 +1,63 @@
 /* A superadmin's plan preview: its frame and tab (src/ui/preview.ts). First, as @import must be. */
 @import './ui/preview.css';
-
 /*
- * Rubik (SIL Open Font License 1.1): the video's lettering, and the panel's, so the
- * names in the matchup card read the way they will on screen. See public/fonts/README.md.
- * `swap` keeps the panel readable for the moment the file takes; the canvas loads the
- * font itself before it draws (app.ts), so the video never shows the fallback.
+ * The design system's tokens and faces (src/ui/tokens.css): BounceReel Sans for the studio's own
+ * words, Rubik for the video's (the canvas loads it itself before it draws, app.ts, so the video
+ * never shows the fallback). The console (console.css, loaded after this sheet) shares everything
+ * below.
  */
-@font-face {
-  font-family: 'Rubik';
-  src: url('/fonts/rubik-latin.woff2') format('woff2');
-  font-weight: 400 900;
-  font-display: swap;
-}
+@import './ui/tokens.css';
 
 /*
- * Tokens: the public site's (src/site/site.css), so the studio is the same product. Colours
- * use light-dark(), so everything follows the active scheme: light by default, dark when the
- * toggle has saved it (html[data-theme='dark'], applied before first paint by each page's
- * head). The video canvas keeps its own colours in both.
+ * The studio in the design system (docs/redesign/DIRECTION.md §9): ink and paper, BounceReel Sans,
+ * the preview on a black field as the centre of an editor, the controls grouped on the left, the
+ * transport and Record on the right. The names here are the studio's own (its parts predate the
+ * system's and collide with base.css's), their values the system's, so the studio and the site
+ * are one product. Colours use light-dark(): light by default, dark when the toggle has saved it
+ * (html[data-theme='dark'], applied before first paint). The video canvas keeps its own colours.
  *
- * Colour means something here: the two balls' colours (--team-a, --team-b, set by app.ts
- * from the matchup); violet for the one action that matters on screen (Record when the race
- * is ready, the dice otherwise: app.ts syncPrimary) and for keyboard focus; red only while
- * recording. A selection (the picked look, swatch, tab) is ink, and the rest is grey and
- * white, so the eye finds the way forward.
+ * Colour means something: the two balls' colours (--team-a, --team-b, set by app.ts from the
+ * matchup); ink for the way forward (the dice while nothing is ready to record: app.ts
+ * syncPrimary); the camera's red for Record, the one action that makes the video, and for what is
+ * recording; the focus ring in the system's violet. The rest is grey and white.
  */
 :root {
-  --paper: light-dark(#eff1f5, #07090e); /* the site's --bg, and the theme-color tag in every head */
-  --surface: light-dark(#ffffff, #10131b);
-  --sunken: light-dark(#f4f5f8, #161a24);
-  --raised: light-dark(#ffffff, #1b2030);
-  --line: light-dark(#dde1e8, #222736);
-  --line-strong: light-dark(#c7ccd6, #31384a);
-  --ink: light-dark(#0c0f17, #edf0f5);
-  --ink-inverse: light-dark(#ffffff, #0c0f17);
-  /* 5.5:1 on the ground, 6.3:1 on a tile; in dark, 7:1 on a tile. */
-  --muted: light-dark(#586071, #9aa2b2);
-  --faint: light-dark(#8a91a0, #6b7384);
-  /* The Fibonacci ball's violet, as on the site: white on it is 5.3:1, --accent-text on white 6.5:1. */
-  --accent: #6a46ff;
-  --accent-hover: #5a35f5;
-  --accent-text: light-dark(#5b37f0, #ab98ff);
-  --accent-soft: light-dark(rgb(106 70 255 / 0.1), rgb(138 112 255 / 0.16));
-  --focus: light-dark(#6a46ff, #a894ff);
-  --focus-soft: light-dark(rgb(106 70 255 / 0.16), rgb(168 148 255 / 0.24));
-  --rec: light-dark(#c0283f, #ff7a8b);
-  /* A red button's fill, in both themes: dark's --rec is a light red for text, 2.4:1 under white. */
-  --rec-fill: #c0283f;
+  --paper: light-dark(#ffffff, #000000); /* the page, and the theme-color tag in every head behind the sign-in */
+  --surface: light-dark(#ffffff, #000000);
+  --sunken: light-dark(#f4f4f6, #121316);
+  --raised: light-dark(#ffffff, #1c1d21);
+  --line: light-dark(#e3e4e8, #26272c);
+  /* A control's edge: 3:1 against the page (WCAG 1.4.11). */
+  --line-strong: light-dark(#8e929b, #5a5d64);
+  --ink: light-dark(#000000, #ffffff);
+  --ink-inverse: light-dark(#ffffff, #000000);
+  /* 6.1:1 on the page, 5.6:1 on --sunken; in the dark, 8.6:1. */
+  --muted: light-dark(#5e626b, #a2a6ae);
+  --faint: light-dark(#8b8f98, #6e727a);
+  /* The way forward is ink, as on the site; text on it is --ink-inverse. */
+  --accent: light-dark(#000000, #ffffff);
+  --accent-hover: light-dark(#26272c, #e6e7ea);
+  --accent-text: light-dark(#000000, #ffffff);
+  --accent-soft: light-dark(#ebebef, #1c1d21);
+  --focus: light-dark(#6a3df0, #a98bff);
+  --focus-soft: light-dark(rgb(106 61 240 / 0.16), rgb(169 139 255 / 0.24));
+  --rec: light-dark(#d91f1a, #ff453a);
+  /* Record's fill in both themes: white on it is 5.1:1. */
+  --rec-fill: #d91f1a;
   --warn: light-dark(#a35a00, #ffc861);
   --warn-soft: light-dark(rgb(245 158 11 / 0.12), rgb(255 200 97 / 0.1));
   --warn-line: light-dark(rgb(217 119 6 / 0.4), rgb(255 200 97 / 0.35));
   --knob: #ffffff;
-  --shadow: 0 1px 2px light-dark(rgb(20 26 46 / 0.06), rgb(0 0 0 / 0.4)), 0 18px 40px -18px light-dark(rgb(20 26 46 / 0.3), rgb(0 0 0 / 0.75));
+  --shadow: 0 16px 40px -12px light-dark(rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.8)), 0 0 0 1px light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.1));
   --radius: 12px;
-  --radius-lg: 22px;
+  --radius-lg: 18px;
   --control: 40px;
-  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --team-a: #7c4dff;
   --team-b: #0ea5e9;
 
   color-scheme: light;
-  font: 14px/1.45 Rubik, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font: 14px/1.45 var(--font);
   color: var(--ink);
   background: var(--paper);
 }
@@ -112,10 +108,12 @@ h2 {
   flex: 1;
   min-width: 0;
 }
+/* The name as the site's header sets it: wide and heavy. */
 .brand h1 {
   font-size: 19px;
-  font-weight: 800;
-  letter-spacing: 0.005em;
+  font-weight: 820;
+  font-stretch: 112%;
+  letter-spacing: -0.01em;
 }
 .brand p {
   margin: 0;
@@ -132,24 +130,23 @@ h2 {
 }
 
 /* The theme toggle shows the theme it switches to: a moon in light, a sun in dark. */
+/* As the site's theme toggle: a square with the system's corners, no edge, grey under the pointer. */
 .icon-button {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   flex: none;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--muted);
+  padding: 0;
+  border-radius: var(--radius);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
   cursor: pointer;
-  transition:
-    color 0.15s,
-    border-color 0.15s;
+  transition: background-color 0.15s;
 }
 .icon-button:hover {
-  color: var(--ink);
-  border-color: var(--line-strong);
+  background: var(--sunken);
 }
 .icon-button svg {
   width: 18px;
@@ -276,7 +273,9 @@ fieldset:disabled {
   gap: 2px;
   min-width: 0;
 }
+/* A ball's name as the video writes it: Rubik, in capitals (the one place the studio uses them). */
 .contender-text strong {
+  font-family: var(--font-video);
   font-size: 15px;
   font-weight: 800;
   text-transform: uppercase;
@@ -291,7 +290,7 @@ fieldset:disabled {
   align-items: baseline;
   column-gap: 7px;
   row-gap: 3px;
-  color: var(--faint);
+  color: var(--muted);
   font-size: 12px;
 }
 .contender-rule > span:first-child {
@@ -640,9 +639,11 @@ body[data-game]:not([data-game='ball-race']) .race-only {
   padding: 7px;
   background: radial-gradient(circle at 50% 40%, #ffffff 55%, #e3e8f0);
 }
+/* A side's name as the video writes it: Rubik, in capitals. */
 .fixture-side b {
   max-width: 100%;
   overflow: hidden;
+  font-family: var(--font-video);
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.02em;
@@ -818,14 +819,14 @@ body[data-game]:not([data-game='ball-race']) .race-only {
   justify-content: space-between;
   padding-top: 2px;
 }
-/* Classics: a ghost pill, as the buttons around it. */
+/* Classics: an outlined control, as the buttons around it. */
 .deal-options select {
   width: auto;
   min-width: 0;
   flex: 0 1 150px;
   height: 34px;
   padding-left: 14px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background-color: transparent;
   font-size: 13px;
   font-weight: 600;
@@ -854,14 +855,13 @@ body[data-game]:not([data-game='ball-race']) .race-only {
   padding-top: 16px;
   border-top: 1px solid var(--line);
 }
-/* A section's title is a small label under its hairline: the fields are what the eye reads. */
+/* A section's title: its name in sentence case, as every heading in the system (no tracked capitals). */
 .video h2,
 .group h2 {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 760;
+  letter-spacing: 0;
 }
 
 .looks {
@@ -1237,10 +1237,8 @@ a.upgrade {
   padding-top: 16px;
   border-top: 1px solid color-mix(in srgb, var(--team) 30%, var(--line));
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12.5px;
   font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
 }
 .group[data-team] h2::before {
   content: '';
@@ -1371,7 +1369,7 @@ textarea:focus-visible {
   border-color: var(--focus);
   box-shadow: 0 0 0 3px var(--focus-soft);
 }
-/* One focus ring, as on the site: 2 px of violet around whatever the keyboard is on; text fields keep their border and soft ring (above). */
+/* One focus ring, as on the site: 2 px of the system's violet around whatever the keyboard is on; text fields keep their border and soft ring (above). */
 a:focus-visible,
 .button:focus-visible,
 .icon-button:focus-visible,
@@ -1508,6 +1506,7 @@ input[type='color'].swatch-any::-webkit-color-swatch {
 }
 .switch input:checked::after {
   translate: 14px 0;
+  background: var(--ink-inverse);
 }
 .switch input:focus-visible {
   outline: 2px solid var(--focus);
@@ -1622,7 +1621,7 @@ input[type='color'].swatch-any::-webkit-color-swatch {
   color: var(--focus);
 }
 
-/* ── Buttons: pills, as on the site. Violet is the way forward; the ghost is everything else. ── */
+/* ── Buttons, as on the site: ink is the way forward, an outline the rest, Record the camera's red. ── */
 
 .button {
   display: inline-flex;
@@ -1631,9 +1630,9 @@ input[type='color'].swatch-any::-webkit-color-swatch {
   gap: 8px;
   height: var(--control);
   background: var(--accent);
-  color: #fff;
-  border: 1px solid transparent;
-  border-radius: 999px;
+  color: var(--ink-inverse);
+  border: 1.5px solid transparent;
+  border-radius: var(--radius);
   font: inherit;
   font-weight: 600;
   padding: 0 18px;
@@ -1651,7 +1650,7 @@ a.button {
   background: var(--accent-hover);
 }
 .button:active {
-  translate: 0 1px;
+  scale: 0.98;
 }
 .button.ghost {
   background: transparent;
@@ -1660,6 +1659,7 @@ a.button {
 }
 .button.ghost:hover {
   border-color: var(--ink);
+  background: var(--sunken);
 }
 .button.small {
   height: 32px;
@@ -1696,7 +1696,7 @@ a.button {
   display: none;
 }
 /*
- * The dice: the panel's first action, taller than the rest. Violet while nothing is ready to
+ * The dice: the panel's first action, taller than the rest. Ink while nothing is ready to
  * record, a ghost once Record is (app.ts syncPrimary).
  */
 .button.dice {
@@ -1707,7 +1707,14 @@ a.button {
   width: 20px;
   height: 20px;
 }
-/* Record: violet when the race is ready (syncPrimary), red only while it records. */
+/* Record: the camera's red once the video is ready (syncPrimary takes its ghost away), and while it records. */
+.button.record:not(.ghost) {
+  background: var(--rec-fill);
+  color: #ffffff;
+}
+.button.record:not(.ghost):hover {
+  background: color-mix(in srgb, var(--rec-fill) 86%, black);
+}
 .recording .button.record {
   background: var(--rec-fill);
   border-color: transparent;
@@ -1723,36 +1730,38 @@ a.button {
 /* ── Stage ─────────────────────────────────────────────────────────────── */
 
 /*
- * The site's ink stage (src/site/site.css .stage) with the preview as its hero. It re-declares the
- * tokens, so the toolbar, the status, the timeline and the toast on it read right with no rules of
+ * The black field with the preview as its hero (no light behind it: the video's colours are the
+ * only ones here). It re-declares the tokens, so the toolbar, the status, the timeline and the toast on it read right with no rules of
  * their own. Narrower than 1200 px the toolbar is a row above the preview; from 1200 px it is a
  * column on its right (row-reverse: it stays first in the tab order), so the preview takes the
  * whole height but its timeline's.
  */
 .stage {
   color-scheme: dark;
-  --ink: #f2f4f8;
-  --ink-inverse: #0b0e16;
-  --muted: #a6adbb;
-  --faint: #6b7384;
-  --line: rgb(255 255 255 / 0.1);
-  --line-strong: rgb(255 255 255 / 0.2);
-  --surface: #141924;
+  --ink: #ffffff;
+  --ink-inverse: #000000;
+  --muted: #a2a6ae;
+  --faint: #6e727a;
+  --line: #26272c;
+  --line-strong: #5a5d64;
+  --surface: #121316;
   --sunken: rgb(255 255 255 / 0.06);
-  --raised: #1b2030;
-  --focus: #b4a3ff;
-  --focus-soft: rgb(180 163 255 / 0.3);
-  --rec: #ff7a8b;
+  --raised: #1c1d21;
+  --focus: #a98bff;
+  --focus-soft: rgb(169 139 255 / 0.3);
+  --rec: #ff453a;
   --warn: #ffc861;
   --warn-soft: rgb(255 200 97 / 0.1);
   --warn-line: rgb(255 200 97 / 0.35);
-  --accent-text: #ab98ff;
+  --accent: #ffffff;
+  --accent-hover: #e6e7ea;
+  --accent-text: #ffffff;
+  --accent-soft: #1c1d21;
 
   position: relative;
   /*
-   * The balls' light (.stage-preview::before) sits behind the preview, above this background, and is cut
-   * at the stage's sides. Only the sides: content taller than the screen (the format warning in a
-   * browser that writes WebM) must make the page scroll, not vanish under a clip.
+   * Cut at the stage's sides only: content taller than the screen (the format warning in a browser
+   * that writes WebM) must make the page scroll, not vanish under a clip.
    */
   isolation: isolate;
   overflow-x: clip;
@@ -1762,12 +1771,8 @@ a.button {
   gap: 12px;
   min-width: 0;
   padding: 16px 20px 22px;
-  background: #0b0e16;
+  background: #000000;
   color: var(--ink);
-}
-/* Night: a step above the page's ground, as on the site. */
-:root[data-theme='dark'] .stage {
-  background: #0f131d;
 }
 
 /*
@@ -1875,16 +1880,6 @@ a.button {
   justify-items: center;
 }
 /* No higher or lower than the preview: below it the page would grow taller than the screen. */
-.stage-preview::before {
-  content: '';
-  position: absolute;
-  inset: 0 -60%;
-  z-index: -1;
-  background:
-    radial-gradient(45% 34% at 30% 26%, color-mix(in srgb, var(--team-a) 32%, transparent), transparent 70%),
-    radial-gradient(45% 34% at 70% 74%, color-mix(in srgb, var(--team-b) 26%, transparent), transparent 70%);
-  pointer-events: none;
-}
 /*
  * As tall as the screen allows: 100vh less the stage's padding (16 + 22), the timeline (28 and a
  * 10 px gap) and, below 1200 px, the toolbar's row (40 and a 12 px gap). 464×824 at 1440×900,
@@ -2164,7 +2159,7 @@ a.button {
 .start small[hidden] {
   display: none;
 }
-/* Ink, not violet: the panel's one action keeps the accent (syncPrimary). */
+/* The big play button over the preview: ink, a quiet second to Record's red (syncPrimary). */
 .start span {
   display: grid;
   place-items: center;
@@ -2374,7 +2369,7 @@ a.button {
 .button.danger:hover {
   background: color-mix(in srgb, var(--rec-fill) 85%, #000);
 }
-/* Off, as on the site: grey, not a faded violet that still reads as the way forward. */
+/* Off, as on the site: grey, not a faded ink that still reads as the way forward. */
 .button:disabled {
   cursor: not-allowed;
   background: var(--sunken);
@@ -2422,18 +2417,44 @@ a.button {
   }
 }
 
+/*
+ * The colour pass (docs/website.md §3): the panel on a whisper of the game's tint, so the white cards
+ * stand on colour, and the stage the game's own night instead of plain black: the race's dusk
+ * violet, the arena's deep sky, the pitch's dark turf. app.ts sets the game on the body.
+ */
+body[data-game='ball-race'] .panel {
+  background: light-dark(#f6f3ff, #0e0a26);
+}
+body[data-game='arena-clash'] .panel {
+  background: light-dark(#eff7fd, #04121f);
+}
+body[data-game='goal-rush'] .panel {
+  background: light-dark(#eff8f2, #04140b);
+}
+body[data-game='ball-race'] .stage {
+  background: #130b38;
+}
+body[data-game='arena-clash'] .stage {
+  background: #03192d;
+}
+body[data-game='goal-rush'] .stage {
+  background: #041f11;
+}
+
+/*
+ * Asked for less motion: nothing in the page around the video moves (the studio and the console:
+ * no press, no pulse, no colour or border easing on focus or hover). The video's canvas is drawn by
+ * the engine, not by CSS, so this never touches it.
+ */
 @media (prefers-reduced-motion: reduce) {
-  .button.dice:active,
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
   .button:active {
-    translate: none;
-  }
-  .recording .button.record {
-    animation: none;
-  }
-  .switch input,
-  .switch input::after,
-  .look canvas {
-    transition: none;
+    scale: none;
   }
 }
 

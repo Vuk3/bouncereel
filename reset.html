@@ -5,10 +5,11 @@
     <title>Set a new password · BounceReel</title>
     <meta name="description" content="Set a new password for your BounceReel account." />
   </head>
-  <body>
+  <body class="rd">
     <!-- site:header -->
 
-    <main id="main" class="auth">
+    <main id="main" class="band band-first">
+      <div class="band-inner auth">
       <section class="auth-box" aria-labelledby="auth-title">
         <h1 id="auth-title">Set a new password</h1>
         <p id="for" hidden></p>
@@ -16,15 +17,18 @@
         <p class="form-ok" id="ok" role="status" hidden></p>
         <form class="form" id="form" data-action="reset" novalidate hidden>
           <input id="username" name="username" type="email" autocomplete="username" hidden />
-          <div class="field">
+          <div class="form-field">
             <label for="password">New password</label>
-            <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="password-hint" />
-            <small id="password-hint">At least 8 characters. Setting it signs you out everywhere else.</small>
+            <input class="input" id="password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="password-hint" />
+            <p class="field-hint" id="password-hint">At least 8 characters. Setting it signs you out everywhere else.</p>
           </div>
-          <button class="btn btn-primary btn-wide" type="submit">Set the password</button>
+          <button class="button button-primary button-large button-wide" type="submit">Set the password</button>
         </form>
         <p class="auth-alt"><a href="/forgot">Ask for a new link</a></p>
       </section>
+        <!-- A frame of a game beside the form on a laptop: the product, not a picture of a person; lazy, so a phone, where it is hidden, never fetches it. -->
+        <aside class="auth-show" data-game="goal-rush" aria-hidden="true"><img src="/games/goal-rush.webp" srcset="/games/goal-rush-270.webp 270w, /games/goal-rush.webp 540w" sizes="340px" width="540" height="960" loading="lazy" alt="" /></aside>
+      </div>
     </main>
 
     <!-- site:footer -->

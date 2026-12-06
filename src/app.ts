@@ -1867,7 +1867,7 @@ export class App {
   }
 
   /**
-   * One violet action on screen: Record when this race can be recorded as it is (it ends as
+   * One way forward on screen: Record (red) when this race can be recorded as it is (it ends as
    * asked, the plan records it, a video is left today, the browser writes a file), the dice
    * otherwise. While recording, Record is red (style.css) and the dice is off with the panel.
    */

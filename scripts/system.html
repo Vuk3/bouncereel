@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- site:head /scripts/system noindex -->
+    <title>Design system · BounceReel</title>
+    <meta name="description" content="The parts of BounceReel's design system, in both themes, for checking them." />
+    <style>
+      /* This page's own layout only: everything it shows is src/ui/base.css as the site uses it. */
+      .sys {
+        width: min(100%, var(--page-max));
+        margin-inline: auto;
+        padding: 40px var(--page-pad) 80px;
+      }
+      .sys section {
+        display: grid;
+        gap: 18px;
+        padding: 36px 0;
+        border-top: 1px solid var(--line);
+      }
+      .sys h1 {
+        color: var(--ink);
+        font: 860 var(--h1) / 0.98 var(--font);
+        font-stretch: var(--wide);
+        letter-spacing: -0.022em;
+      }
+      .sys h2 {
+        color: var(--ink);
+        font: 820 var(--h2) / 1 var(--font);
+        font-stretch: 110%;
+        letter-spacing: -0.02em;
+      }
+      .sys .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px 18px;
+      }
+      .sys .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+        gap: 18px;
+      }
+      .sys .swatch {
+        display: grid;
+        gap: 6px;
+        font: 500 var(--micro) / 1.3 var(--font);
+        color: var(--muted);
+      }
+      .sys .swatch i {
+        height: 56px;
+        border-radius: var(--r-control);
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      .sys .type > * + * {
+        margin-top: 14px;
+      }
+      .sys .figures {
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- site:header -->
+    <main id="main" class="rd sys">
+      <h1>Design system</h1>
+      <p style="margin-top: 12px; max-width: 40rem; color: var(--muted)">
+        Every part of src/ui/base.css as a page would use it. Switch the theme in the header to check both. Built only with STILLS=1, like the stills page.
+      </p>
+
+      <section aria-labelledby="sys-colour">
+        <h2 id="sys-colour">Colour</h2>
+        <div class="grid">
+          <div class="swatch"><i style="background: var(--bg)"></i>--bg</div>
+          <div class="swatch"><i style="background: var(--surface)"></i>--surface</div>
+          <div class="swatch"><i style="background: var(--surface-2)"></i>--surface-2</div>
+          <div class="swatch"><i style="background: var(--ink)"></i>--ink</div>
+          <div class="swatch"><i style="background: var(--text)"></i>--text</div>
+          <div class="swatch"><i style="background: var(--muted)"></i>--muted</div>
+          <div class="swatch"><i style="background: var(--faint)"></i>--faint</div>
+          <div class="swatch"><i style="background: var(--line)"></i>--line</div>
+          <div class="swatch"><i style="background: var(--field-line)"></i>--field-line</div>
+          <div class="swatch"><i style="background: var(--focus)"></i>--focus</div>
+          <div class="swatch"><i style="background: var(--rec)"></i>--rec</div>
+          <div class="swatch"><i style="background: var(--race)"></i>--race (Ball Race)</div>
+          <div class="swatch"><i style="background: var(--arena)"></i>--arena (Arena Clash)</div>
+          <div class="swatch"><i style="background: var(--rush)"></i>--rush (Goal Rush)</div>
+          <div class="swatch"><i style="background: var(--ok)"></i>--ok</div>
+          <div class="swatch"><i style="background: var(--danger)"></i>--danger</div>
+        </div>
+      </section>
+
+      <section aria-labelledby="sys-type" class="type">
+        <h2 id="sys-type">Type</h2>
+        <p style="color: var(--ink); font: 860 var(--display) / 0.94 var(--font); font-stretch: var(--wide); letter-spacing: -0.025em">Game videos, ready to post.</p>
+        <p style="color: var(--ink); font: 840 var(--h1) / 0.98 var(--font); font-stretch: var(--wide); letter-spacing: -0.022em">A page's title</p>
+        <p style="color: var(--ink); font: 820 var(--h2) / 1 var(--font); font-stretch: 110%; letter-spacing: -0.02em">A section's heading</p>
+        <p style="color: var(--ink); font: 720 var(--h3) / 1.2 var(--font); letter-spacing: -0.01em">A heading inside a section</p>
+        <p style="font: 450 var(--lede) / 1.45 var(--font); max-width: 36rem">A lede: ball races, flag battles and football derbies, balanced to end on time.</p>
+        <p style="font: 420 var(--body) / 1.6 var(--font); max-width: 36rem">
+          Body text at 17 px. Record makes the MP4 in real time, so a 30-second video is ready 30 seconds later, as it plays. <a class="text-link" href="#sys-type">A text link</a>.
+        </p>
+        <p style="font: 480 var(--small) / 1.45 var(--font); color: var(--muted)">Small, secondary text.</p>
+        <p style="color: var(--ink); font: 700 1.25rem / 1.2 var(--font)">1080×1920, 60 fps, 30 s, 5 a day, $7 a month</p>
+        <p class="figures">Tabular, where figures line up or change in place: 0.0 / 30.0 s 12:04 100,000,000,000,000</p>
+      </section>
+
+      <section aria-labelledby="sys-actions">
+        <h2 id="sys-actions">Actions</h2>
+        <div class="row">
+          <a class="button button-primary button-large" href="#sys-actions">Start free</a>
+          <a class="button button-large" href="#sys-actions">See the plans</a>
+          <a class="text-link" href="#sys-actions">See how it works</a>
+          <span class="status-tag">Coming soon</span>
+        </div>
+        <div class="row">
+          <button class="button button-primary" type="button">Primary</button>
+          <button class="button" type="button">Outline</button>
+          <button class="button button-quiet" type="button">Quiet</button>
+          <button class="button button-rec" type="button">Record 30 s</button>
+          <button class="button" type="button" disabled>Disabled</button>
+        </div>
+        <div class="row">
+          <button class="button button-primary button-small" type="button">Small primary</button>
+          <button class="button button-small" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" fill="none" stroke="currentColor" stroke-width="2" />
+              <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" />
+              <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+              <circle cx="15.5" cy="15.5" r="1.5" fill="currentColor" />
+            </svg>
+            Roll the dice
+          </button>
+          <span class="tag">5 a day</span>
+          <span class="tag" data-game="ball-race">Ball Race</span>
+          <span class="tag" data-game="arena-clash">Arena Clash</span>
+          <span class="tag" data-game="goal-rush">Goal Rush</span>
+        </div>
+      </section>
+
+      <section aria-labelledby="sys-fields">
+        <h2 id="sys-fields">Fields</h2>
+        <div class="grid">
+          <div class="form-field">
+            <label for="sys-email">Email</label>
+            <input class="input" id="sys-email" type="email" placeholder="you@example.com" autocomplete="off" />
+            <p class="field-hint">We send the link to this address.</p>
+          </div>
+          <div class="form-field">
+            <label for="sys-password">Password</label>
+            <input class="input" id="sys-password" type="password" value="short" aria-invalid="true" aria-describedby="sys-password-error" />
+            <p class="field-error" id="sys-password-error">At least 10 characters.</p>
+          </div>
+          <div class="form-field">
+            <label for="sys-look">Look</label>
+            <span class="select">
+              <select class="input" id="sys-look">
+                <option>Paper</option>
+                <option>Night</option>
+                <option>Cards</option>
+              </select>
+            </span>
+          </div>
+          <div class="form-field">
+            <label for="sys-words">Your words</label>
+            <textarea class="input" id="sys-words" placeholder="Who wins this one?"></textarea>
+          </div>
+          <div class="form-field">
+            <label for="sys-disabled">Disabled</label>
+            <input class="input" id="sys-disabled" value="Not on this plan" disabled />
+          </div>
+          <div class="form-field">
+            <label for="sys-length">Length</label>
+            <input class="slider" id="sys-length" type="range" min="20" max="90" step="5" value="30" />
+          </div>
+        </div>
+        <div class="row">
+          <label class="check"><input type="checkbox" checked />Ask viewers to follow</label>
+          <label class="check"><input type="checkbox" />Powers in random matchups</label>
+          <label class="check"><input type="radio" name="sys-sound" checked />Music only</label>
+          <label class="check"><input type="radio" name="sys-sound" />Silent</label>
+          <label class="switch"><input type="checkbox" role="switch" checked />Play with the narrator</label>
+          <label class="switch"><input type="checkbox" role="switch" />Powers</label>
+        </div>
+        <fieldset class="segmented" aria-label="Billing">
+          <label><input type="radio" name="sys-period" checked />Yearly <span class="tag">Save up to 22%</span></label>
+          <label><input type="radio" name="sys-period" />Monthly</label>
+        </fieldset>
+      </section>
+
+      <section aria-labelledby="sys-panels">
+        <h2 id="sys-panels">Panels and notices</h2>
+        <div class="grid">
+          <div class="panel">
+            <p style="color: var(--ink); font: 720 var(--h3) / 1.2 var(--font)">A panel</p>
+            <p style="margin-top: 8px">A group of things on the page's grey.</p>
+          </div>
+          <div class="panel panel-outline">
+            <p style="color: var(--ink); font: 720 var(--h3) / 1.2 var(--font)">An outlined panel</p>
+            <p style="margin-top: 8px">For a list or a table on the page itself.</p>
+          </div>
+        </div>
+        <p class="notice">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2.5" /><path d="M8 21h8M12 17v4" /></svg>
+          <span>Records in Chrome or Edge on a computer: only those two write the MP4 the apps take as it is.</span>
+        </p>
+      </section>
+    </main>
+    <!-- site:footer -->
+    <script type="module" src="/src/site/chrome.ts"></script>
+  </body>
+</html>

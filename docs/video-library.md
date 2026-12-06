@@ -318,3 +318,4 @@ every club and player played and won). A fourth game adds its own the same way.
 - 2026-11-14 - each platform's texts in the drawer in its own colours: YouTube a red tint, TikTok black with cyan and pink, Instagram its gradient.
 - 2026-11-23 - Goal Rush in the library: `game` `goal-rush`, its `match_result` column (0012), `MatchSummary` in the list, checked on save; the Videos page's line, winner, kit thumbnail and totals; its text for posts (`BounceReel goal rush:`).
 - 2026-12-05 - a superadmin previewing a plan sees the Videos page as an account on it: its limits, no texts for posting.
+- 2026-12-06 - the Videos page in the redesign's design system with the rest of the console (docs/accounts-and-billing.md §9): ink and paper, BounceReel Sans, the thumbnails on black; its parts and what they do are unchanged.

@@ -10,7 +10,7 @@ the legal pages. Accounts, plans and the admin area are in
 | a page's words | its HTML file at the root: [index.html](../index.html), [pricing.html](../pricing.html), [games.html](../games.html), [signup.html](../signup.html), [login.html](../login.html), [forgot.html](../forgot.html), [reset.html](../reset.html), [verify.html](../verify.html), [terms.html](../terms.html), [privacy.html](../privacy.html), [refunds.html](../refunds.html), [404.html](../404.html) |
 | the header, the footer, the shared head | [src/site/partials/](../src/site/partials/) (`header.html`, `footer.html`, `head.html`) |
 | a new page | its HTML file, its line in `PAGES` in [vite.config.ts](../vite.config.ts), and its address in [public/sitemap.xml](../public/sitemap.xml) if search engines should list it (§7) |
-| the look: colours, type, components | [src/site/site.css](../src/site/site.css) (tokens at the top) |
+| the look: colours, type, components | the design system: [src/ui/tokens.css](../src/ui/tokens.css) (every token, both themes, the faces) and [src/ui/base.css](../src/ui/base.css) (the parts), shown on `scripts/system.html` (§5); the sections not converted yet: [src/site/site.css](../src/site/site.css) (their tokens at the top, `--old-*` where a name is the system's) |
 | the live race in the hero | [src/site/hero.ts](../src/site/hero.ts); when it loads: [src/site/home.ts](../src/site/home.ts) |
 | the live Arena Clash and Goal Rush in the hero, on /games, on the game pages and in How it works | [src/site/arena.ts](../src/site/arena.ts) `ArenaDemo`, [src/site/pitch.ts](../src/site/pitch.ts) `PitchDemo` (§4) |
 | a game's own page | [games/ball-race.html](../games/ball-race.html), [games/arena-clash.html](../games/arena-clash.html), [games/goal-rush.html](../games/goal-rush.html); its phones and clips [src/site/game-page.ts](../src/site/game-page.ts) (§4, The game pages) |
@@ -22,7 +22,7 @@ the legal pages. Accounts, plans and the admin area are in
 | BounceReel's own accounts (TikTok, Instagram, YouTube) | `SOCIAL` in [shared/site.ts](../shared/site.ts): the footer's marks, the follow cards under the gallery and `sameAs` in the home page's structured data all come from it (§2, §4, §7) |
 | an old address that moved | [public/_redirects](../public/_redirects) |
 | the contact address, the canonical origin, who runs the site (the legal pages) | [shared/site.ts](../shared/site.ts) `CONTACT_EMAIL`, `SITE_URL`, `OPERATOR_NAME`, `OPERATOR_PLACE` |
-| a game's icon, its card on the home page and on /games | [public/games/](../public/games/) `<id>.svg` (written into a page by `<!-- game:icon <id> -->`), `.game-card` in [site.css](../src/site/site.css), which plans make it `fillGamePlans` in [src/site/pricing.ts](../src/site/pricing.ts) (§4) |
+| a game's icon, its row on the home page and its band on /games | [public/games/](../public/games/) `<id>.svg` (written into a page by `<!-- game:icon <id> -->`), `.game-row` and `.game-band` in [site.css](../src/site/site.css), which plans make it `fillGamePlans` in [src/site/pricing.ts](../src/site/pricing.ts) (§4) |
 | the logo | [public/mark.svg](../public/mark.svg) (`.mark` in site.css, `.logo` in src/style.css), [public/favicon.svg](../public/favicon.svg) and the PNG icons drawn from it (§5); on a canvas `drawMark` in [src/render/draw.ts](../src/render/draw.ts) |
 
 ## 1. Pages and addresses
@@ -90,184 +90,175 @@ where it has one.
 
 ## 3. The look
 
-A product site, quiet around one thing: the games playing live on a dark stage. The identity is its own,
-modern and plain, so the videos (which have looks of their own) are what stands out:
+**One wide heavy typeface, and colour from the games in large planes.** BounceReel makes
+game videos for Shorts, TikTok and Reels, for short-form creators who post every day and do not
+want to edit (faceless football and sports pages, flag and country rivalry pages, number and
+simulation pages); they arrive on a phone and make the videos on a computer. The videos are loud
+(saturated balls, flags and kits, heavy rounded capitals, scoreboards), so the site does not
+compete with them: it is the frame around them, the network around the programmes, black and
+white, with the games playing live as the thing to look at and each game owning one colour, like
+a channel. The boldness is spent in one place, the hero's live screen with the three games as
+channels; everything else is quiet, on the left, in few words, with no eyebrow labels, no card
+grids by default and no fade-ups on scroll.
 
-- **The ground** is cool paper grey (`#eff1f5`) with **white tiles** (22 px corners, a 1 px
-  edge, no resting shadow); a block inside a tile (the drawings) is a step back towards the
-  ground. **The dark theme** is the same place at night: `#07090e`, tiles a step above it.
-- **The stage** (`.stage`) is the ink (`#0b0e16`, 32 px corners): the hero, what the studio
-  does, and the close of the page, so the page alternates ink and grey. It re-declares the
-  colour tokens, so buttons, chips and text on it read right with no rule of their own.
-- **One accent**, the violet of the Fibonacci ball (`#6a46ff`; white on it is 5.1:1), for the
-  action that matters on a page (a pill button) and for links. The sky blue of its rival
-  (`#0ea5e9`) appears only beside it, in the drawings, as the second team, and in the light
-  behind the phone.
-- **Rubik**, the video's lettering, sets everything: 700 with tight tracking (−0.035 to −0.04 em)
-  for headings, 400 at 17 px for text, muted grey (5.5:1) for what is secondary.
-- **Buttons are pills**: violet for the way forward, a hairline outline for the rest. Disabled
-  ones (an upgrade before billing exists) go grey.
-- **The mark** ([public/mark.svg](../public/mark.svg)): the violet ball with a fading comet
-  trail, falling onto three sky-blue layers, the top one broken: the video's own picture in
-  one shape. It sits before the name in the header, the studio and the admin area, with no
-  tile behind it; the favicon is the same mark on an ink tile, so it reads on any tab.
+- **The system** is two sheets: [src/ui/tokens.css](../src/ui/tokens.css) (every colour in both
+  themes, the type scale, space, radii, shadows and motion, at zero specificity) and
+  [src/ui/base.css](../src/ui/base.css) (the parts: buttons, text link, status tag, theme toggle,
+  fields, check and radio, switch, slider, segmented control, panel, tag, notice).
+  [site.css](../src/site/site.css) imports base.css; the studio's and the console's sheets import
+  the tokens. A page drawn in the system carries `.rd` on its body, which sets its lettering,
+  colours and plain elements: every public page and sign-in page does. `scripts/system.html`
+  (built with `STILLS=1`) shows every part in both themes.
+- **Colour in planes** (the owner's colour pass: white alone read as empty next to the videos):
+  the page is a rhythm of grounds. The hero is the deep field of the game on air (`--race-deep`
+  #2b1680, `--arena-deep` #07335a, `--rush-deep` #0b4a2a; `data-air` on `.home-hero`, set by
+  home.ts at the cut, eases the colour with the screen's slide), each with a faint texture from its
+  video (the race's layers, the arena's fans of strings, the pitch's mown stripes) and a finish line
+  along its foot. Quiet bands take a game's light tint (`--race-tint`, `--arena-tint`,
+  `--rush-tint`; `.band-tint`, or each game row on the home page, out to the screen's edges); the
+  mini studio and the recordings sit on the night (`--night` #0d0b26, `.band-night`); "Made for the
+  first second" on the videos' question yellow (`--sun` #ffd23f, `.band-sun`, a dark amber at
+  night); the plans on the race's tint with the recommended card in its deep violet; the end card
+  deep violet with the three channels' colours along its top; the footer on the night. On a deep
+  field (`.deep` in base.css) words are white and the way forward is the yellow; on the yellow
+  they are ink. White stays where reading is the point (the questions, the legal pages).
+- **The paper and ink.** Paper `#ffffff` and ink `#000000`, greys for surfaces (`--surface`, `--surface-2`)
+  and secondary text (`--muted`, 6.1:1); the night theme is true black with white ink, the arena's
+  and the pitch's own stage, so a screen melts into the page. **Each game owns a colour**: Ball
+  Race violet (`--race`), Arena Clash sky (`--arena`), Goal Rush green (`--rush`), with a darker
+  `-text` of each for words on the page; they mark a game's rules, numbers, channels and dots,
+  nothing else. **One red** (`--rec`) is what is live or recording. No gradients, glows or glass.
+- **The values** (light / night, contrast against the page): `--ink` #000000 / #ffffff (21:1),
+  `--text` #26272c / #e6e7ea, `--muted` #5e626b / #a2a6ae (6.1 / 8.6:1), `--faint` #8b8f98 /
+  #6e727a (never alone for meaning), `--line` #e3e4e8 / #26272c (decorative), `--field-line`
+  #8e929b / #5a5d64 (a control's edge, 3.1 / 3.2:1), `--focus` #6a3df0 / #a98bff, `--rec` #d91f1a
+  (white on it 5.1:1; #ff453a as a dot at night), `--race` #7c4dff / #9b7bff, `--arena` #0ea5e9 /
+  #38bdf8 (marks only by day; words in `--arena-text` #0369a1, 5.9:1), `--rush` #16a34a / #22c55e.
+  The type scale runs display 36 → 72 px, h1 36 → 64, h2 30 → 52, h3 20 → 24, lede 17 → 22, body
+  17, interface 15, small 14; space on a 4 px base (sections 64 → 128 px apart).
+- **Type: BounceReel Sans** for everything (Mona Sans, SIL OFL, instanced and renamed:
+  [public/fonts/README.md](../public/fonts/README.md)). Width is the hierarchy: headings wide
+  (112 %) and heavy (820–860), text at normal width (420, 17 px). Sentence case, no tracked
+  capitals, no monospace. Tabular figures only where figures line up or change in place (tables,
+  timers). **Rubik** stays the videos' lettering, in the canvases only.
+- **Shapes by what a thing is**: a screen (a video, live or recorded) 20 px corners, a panel 18, a
+  control 12, a tag round. Flat: a screen in the light theme has one long shadow, in the night one
+  a 1 px edge; nothing else has a resting shadow.
+- **Actions**: one primary (ink) button a screen, an outline for the rest, words underlined
+  (`.text-link`). What cannot be had yet is a state, never a disabled button: the "Coming soon"
+  tag (`.status-tag`) while sign-ups are closed, a dashed status on a plan card.
+- **Bands**: a public page is a column of `.band` sections, each opening on `.band-head` (a wide
+  heavy heading on the left and a line under it) inside `.band-inner` (the page's measure, 90rem
+  at most, 16–64 px gutters); `.band-first` starts closer under the header, `.band-close` holds the
+  end card. No rules between them, no tiles around them.
+- **The mark** ([public/mark.svg](../public/mark.svg)): the violet ball with a fading comet trail,
+  falling onto three sky-blue layers, the top one broken: the video's own picture in one shape.
+  It sits before the name in the header, the footer, the studio and the admin area; the favicon is
+  the same mark on an ink tile, so it reads on any tab.
 
 The phone's browser bar takes the page's colour (`<meta name="theme-color">` in every head:
-`#eff1f5`, and `#07090e` in the dark theme, from its `data-dark`): the head's boot script sets
-it before first paint, and the theme toggle with the theme
-([src/ui/theme.ts](../src/ui/theme.ts)). ⚠️ It repeats `--bg` (site.css) and `--paper`
-(style.css) and has to change with them.
+`#ffffff` and `#000000` on every page: the system's `--bg` on the public pages, style.css's
+`--paper` behind the sign-in), from its `data-light` and `data-dark`: the head's
+boot script sets it before first paint, and the theme toggle with the theme
+([src/ui/theme.ts](../src/ui/theme.ts)). ⚠️ It repeats those tokens and has to change with them.
 
-The pieces, each used where it carries information:
+**The sign-in pages** (signup, login, forgot, reset, verify) are one band each: the form in a
+narrow column (the system's fields and one wide primary button), the other ways (sign in, start
+free, forgot) as text links, an error or a confirmation as a line on its state's colour, and on a
+laptop a frame of a game beside it (a lazy image, so a phone, where it is hidden, never fetches
+it). Both sides of each switch are drawn: /signup closed is a "Sign-ups closed" tag, "Coming soon"
+and See how it works; Google's button ("Continue with Google", its own mark on a neutral button)
+and the "or with your email" line come only with `GOOGLE_LOGIN`.
 
-- **the phones**: a game playing live in a dark bezel. The hero has three, a race, a Goal Rush and
-  an Arena Clash, fanned from 640 px (the two outer ones 48 px lower, so the three read as a set
-  and not a wall), in a row that scrolls sideways a phone at a time under 640 px, in the balls'
-  light (violet, green, sky), each with its game's icon, name and what it plays under it;
-  the one beside How it works plays what the steps set; each section of /games has its game's;
-- **pieces of the studio** in the step tiles, each a small screen with an edge and the accent's
-  light from above, and real (section 4): the dice with the matchup it rolled and how it ends;
-  Length, Finish gap, Look and Sound; the video as it will be posted, its first frame under an
-  app's buttons beside its length, the loop and the file;
-- **the gallery**: three real recordings in phones, one per look, each playing while it is half
-  on screen, a button in its corner to pause it;
-- **the cards on the stage**, under their words, and the ones that look like a control are one
-  (section 4): the four power tags, each picking a small sketch of what it does; the narrator's
-  real opening and a player that says it; the dice's fifteen sequences with their first numbers;
-  and drawings, HTML and CSS with the site's own images, `aria-hidden` where the card's words say
-  the same: flags running past in two rows over the dice's regions; two flags' strings over a
-  battle, the winner under its rival until late; a flag with its count red and beating and the
-  slow motion tag; the video's red follow button and the hand that taps it; library rows with a
-  thumbnail and, as a dot filled or not, which links are pasted;
-- **the three looks** side by side, as the renderer draws them, each opening larger, playing.
+Mobile first: one column, the header keeps the name, Sign in (or Studio) and the theme on a phone
+(Games, How it works and Pricing are in the footer there). Nothing scrolls sideways at 360 px.
+Focus is a visible 2 px ring in `--focus` (white or ink on the ink cards). Under
+`prefers-reduced-motion`, nothing moves.
 
-Every colour is a token on `:root`, redefined under `html[data-theme='dark']` (the toggle,
-[src/ui/theme.ts](../src/ui/theme.ts); light by default). Mobile first: one column, the header
-keeps the name, Sign in (or Studio) and the theme below 480 px (How it works and Pricing below
-720 px are in the footer, Start free is the hero's first button). Nothing scrolls sideways at
-360 px. Focus is a visible 2 px outline; under `prefers-reduced-motion`, nothing moves.
+**Motion does a job, or there is none**, in CSS where it can be:
 
-**Motion** (the end of [site.css](../src/site/site.css)) is a system in three registers, as on
-vukcvetkovic-web, in CSS:
-
-| Register | What moves |
+| What | How |
 | --- | --- |
-| arrive | the hero's words rise in one after another at load, the phones settle into place (moved, never faded: the race's still frame is the LCP) |
-| scroll | on `view()` and `scroll()` timelines: a line under the header fills as the page goes down and the header lifts off it; the hero steps back (smaller) as it leaves; headings, feature cards, plans, questions and the close rise in as they arrive, from their top 85 % of the way down the screen to the middle, side by side a step apart; the looks rise, library rows and the matchup's rows in step 1 slide in |
-| answer | the violet button lifts under the pointer; an answer in the questions opens to its height instead of jumping (`::details-content`) |
+| the cut | the hero's screen slides up to the next game when the one on air starts its next video, 640 ms, `--ease-cut` (§4) |
+| live | the red dot by "Playing live in your browser" breathes (2 s) |
+| answers | a button presses (scale 0.98); a segment's mark moves; a question opens to its height (`::details-content`, where the browser can); the narrator's wave moves while the opening plays |
 
-And the drawings at work, small and composited: a voice's wave, the flags running past, a
-count beating, the hand tapping the follow button; the voice's wave moves only while the
-opening plays. The gallery's videos play while half on screen, but not under reduced motion, where only their
-button starts one.
-
-- **Nothing is hidden by default.** Every rule is inside `prefers-reduced-motion:
-  no-preference`, the scroll-driven ones inside `@supports (animation-timeline: view())` too, so
-  Firefox, a page without JS, or a reader who asked for less motion sees the whole page, still.
-- ⚠️ **`overflow: clip`, never `hidden`, around anything animated on the scroll.** `hidden` makes
-  a scroll container, the element's `view()` timeline measures against that box instead of the
-  page, and the animation never moves: hence `clip` on `.features` and `.piece`.
-- Keyframes use `translate`, `scale` and `rotate`, never `transform`. A rise's range is in
-  `cover` svh, so it lands at the same place on any screen and for any height: from
-  `cover 15svh` (its top 85 % of the way down) to `cover min(50svh, 640px)` (its top at the
-  middle). The 640 px is the foot: the least page under the close's top is 757 px (at 1920 wide),
-  and a range that ends past the page leaves the element half-way. Measured at 1440×900,
-  1280×720 and 1920×1200: every rise starts at 0.84–0.85 of the screen's height and ends at
-  0.49–0.50. LCP 2.08 s and CLS 0 on a
-  slowed phone with it all running.
+Nothing rises in on scroll, nothing parallaxes, and the flags and kits on the game pages stand
+still. Under reduced motion none of it moves: the hero's channels swap in place, the engines stay
+still frames until a press asks for one, the gallery's videos start only on their button.
 
 ## 4. The home page
 
-In order, each thing said once: the hero on its stage (the headline **"Game videos, ready to
-post."**, what they are in two sentences: balls racing through ever bigger numbers, flags
-cutting each other's strings and football matches with a spinning goal, balanced to end at the
-length you pick, recorded as a vertical MP4 with nothing to edit; Start free and See the games, a
-line saying it records in Chrome or Edge on a computer, whose Why opens that answer in the
-questions, three specs, and **the three games playing**, a phone each, with one dice for all
-three); **the games** (`#games`) in words, a card each
-(below); **how it works**, a small working studio shown with a race (below): three steps (roll a
-matchup → choose length, look, sound and narrator → post it as it is), each a card with its
-words beside the piece of the studio it is about, and the phone that plays what they set; **the
-gallery**, three recordings from the studio (below); what the studio does, **on the stage, in
-four groups**, each under its name (a game's under its icon) and a line, one card across the
-width (the group's main drawing) and two side by side under it: **Ball Race** (the three looks;
-fifteen sequences, 79 pairings; powers, for a twist), **Arena Clash** (199 flags, any matchup:
-flags running past and the dice's regions; it ends on a comeback; slow motion and a heartbeat),
-**Goal Rush** (157 clubs and 453 players: the clubs' kits running past, with "Drawn in their
-colours: no crests or photos." under them; the derbies and classics as the studio names them;
-GOAL! over a scoreboard, with players' shirts and numbers) and **in every game** (a narrator who
-asks for a pick; a follow button in the video; the library); the plans (from `GET /api/plans`);
-questions, nine, under their heading in two columns
-of their own (one list on a phone); the last call to action on the stage; the footer. What only a
-paid plan makes is said where it comes up: the narrator's, the follow button's and the powers'
-cards say "the paid plans", never a plan's name, and step 2's line says what the free plan makes.
-The length, the loop, the file and the apps' buttons are step 3's alone; no card says them again.
+In order, each thing said once, eight bands (13 phone screens at 390 px):
 
-**A game card** (`.game-card` in [site.css](../src/site/site.css)), on the home page, is the
-game in words, with no picture (the hero's phones are a screen above): its icon and name, which
-plans make it, a line on what it is, its three rules numbered (what happens in bold, how under
-it), and the way to its part of /games, under a strip in its own colours (the race's two balls,
-the arena's strings, the pitch's green). The cards stand two to a row, Goal Rush across both,
-and three to a row from 1080 px. Goal Rush's card and section say under the rules that clubs and
-players are drawn in their colours, with no crests or photos (`.game-note`): the real ones are the
-owner's alone ([goal-rush](./goal-rush.md#3-the-sides-and-their-pictures)), and nothing on the
-site asks for them. On [/games](../games.html) each game has a section instead: its phone
-playing it ([src/site/games-page.ts](../src/site/games-page.ts): `Hero` from hero.ts for the
-race, `ArenaDemo` from arena.ts for the arena, `PitchDemo` from pitch.ts for the match) on a
-stage of its own in its colours, beside its icon, name and plans, a line on what it is, **how it
-plays** (the three rules, each on a tile), four numbers (the race: 15 sequences, 79 pairings, 3
-looks, 4 powers; the arena: 199 flags, 2–12 a battle, 6 regions for the dice, 4 in 5 on a
-comeback; the match: 157 clubs, 453 players, 201 classics, 4 in 5 a comeback or a late winner) and
-**what you choose**, as chips; the arena's the other way round, with its flags running past under
-both, and the match's clubs' kits under its own. The page opens on its stage (what the games are,
-a tile linking to each) and ends on **in every game**, six tiles (the length
-you pick, a narrator, a follow button, a loop with no cut, the library, ready to post), then the
-close. A game's icon is [public/games/](../public/games/)`<id>.svg` written into the page at
-build time (`<!-- game:icon <id> -->`, `gameIcon` in [vite.config.ts](../vite.config.ts)), so it
-needs no request and scales with its box; the Videos page and anything else that builds its
-markup in a script shows the same file in an `<img>`. Which plans make a game is written in the
-page ("Every plan", "Paid plans") and filled in from `GET /api/plans` once it answers
-(`fillGamePlans` in [pricing.ts](../src/site/pricing.ts), `gamePlans` in
+1. **The hero**: the headline **"Game videos for Shorts, TikTok and Reels."**, a line (ball races,
+   flag battles and football derbies, balanced to end on time; the MP4 ready when the game ends),
+   the one primary button (Start free; while sign-ups are closed See how it works with a "Coming
+   soon" tag; signed in Open studio), "Free to start. Records in Chrome or Edge on a computer." with
+   its Why, and **one large screen playing the games live**, no bezel, as tall as the window leaves
+   on a laptop, with **the three games as channels** beside it (icon, name, what it plays, the one
+   on air marked in its colour) and a dice for the one on air.
+2. **The games** (`#games`, "Three games, a new matchup every roll."): a row a game (below).
+3. **How it works** (`#how`, "Roll it. Set it. Record it."): a small working studio (below).
+4. **The gallery** (`#gallery`, "Straight from the studio."): three recordings, and where
+   BounceReel posts its own (below).
+5. **Made for the first second** (`#feed`): the narrator's real opening on a black card with its
+   voice on a press, beside six lines of what keeps people watching (a question on the first
+   frame, the narrator, the follow button, the loop, your own words, the library), each with a tag
+   of the plans that have it, written from the plans (`fillFeaturePlans` in
+   [pricing.ts](../src/site/pricing.ts), `data-feature-plans`).
+6. **The plans** (`#pricing`, "Free to start."): the cards from `GET /api/plans` (below) and a link
+   to compare them on /pricing.
+7. **The questions** (`#faq`, "Questions, answered."): six, the objections first: which browsers
+   (`#browsers`), the watermark, posting and earning with the videos (the terms, §8), editing,
+   choosing who wins, cancelling; the heading and the address beside them on a laptop.
+8. **The end card**: "Your first video is one roll away." in ink (white on the night page), the one
+   way in again on each side of the switch.
+
+**A game row** (`.game-row` in [site.css](../src/site/site.css)) is a frame from the middle of a
+video (`public/games/<id>/last|out|goal.webp`) beside the game's icon and name, one line, its three
+rules (the point in bold, a bar in the game's colour), three numbers from the code in the game's
+colour (§4, the facts), which plans make it (a tick and `data-game-plans`) and a text link to its
+page. All three rows have the frame on the left, so the eye goes down one edge, as in a channel
+guide. On a phone the frame stands small beside the name and the line and the rest runs under
+both. Goal Rush's row says that clubs and players are drawn in their colours, with no crests or
+photos (`.game-note`): the real ones are the owner's alone
+([goal-rush](./goal-rush.md#3-the-sides-and-their-pictures)), and nothing on the site asks for
+them.
+
+**/games** ([games.html](../games.html), [src/site/games-page.ts](../src/site/games-page.ts)) opens
+on "Three games, one studio." and the three games as channels (`.games-jump`, a link each with its
+plans), then a band a game: its screen playing it live (`Hero` from hero.ts for the race,
+`ArenaDemo` from arena.ts, `PitchDemo` from pitch.ts), staying in view on a laptop beside its name,
+plans, line, **how it plays** (three rules), four numbers (the race: 15 sequences, 79 pairings, 3
+looks, 4 powers; the arena: 199 flags, 2–12 a battle, 6 regions for the dice, 4 in 5 on a comeback;
+the match: 157 clubs, 453 players, 201 classics, 4 in 5 a comeback or a late winner), **what you
+choose** (what only some plans have carries a tag filled from the data) and a link to the game's
+page; then **"In every game."**, six facts (`.facts`: the length you pick, a narrator, a follow
+button, a loop with no cut, the library, ready to post), and the end card. A game's icon is
+[public/games/](../public/games/)`<id>.svg` written into the page at build time
+(`<!-- game:icon <id> -->`, `gameIcon` in [vite.config.ts](../vite.config.ts)), so it needs no
+request and scales with its box. Which plans make a game is written in the page ("Every plan",
+"Paid plans") and filled in from `GET /api/plans` once it answers (`fillGamePlans`, `gamePlans` in
 [shared/features.ts](../shared/features.ts)): "Every plan", or the plans and the least they cost
 a month paid by the year ("Pro and Champion, from $7 a month"; "Every paid plan, from $4 a month"
-when every plan but the free one makes it), so it follows what the admin area sets. Four plans
-sit two by two, and in one row from 1100 px (`data-count` on the list). A new game is a card on the home page, a section on /games, a phone in the hero, its icon,
-its frame (§5) and its line in `GAMES`.
-
-**A feature card** (`.fcard` in [site.css](../src/site/site.css)) sits on the stage in the balls'
-light, lit along its top edge: its title and a line or two first, then its drawing filling the
-rest. Nine things in one grid read as a pile, and a group's name in a column of its own left a
-hole under it; a tall card beside two short ones left one above its drawing. So every group has
-the same shape, and a drawing gets the width it needs (the three looks at a third of the stage
-each, the flags the whole card).
-
-**The cards that look like controls are controls** ([src/site/home.ts](../src/site/home.ts)),
-working on the steps' matchup where they share something with the steps:
-
-- **The three looks** are buttons: one opens a dialog (`#look-dialog`, under the sections) with a
-  phone playing the steps' matchup in that look, and the next or previous look; only that phone
-  plays while it is open. Escape, Close or a press outside closes it.
-- **The powers** are a radio group of the four tags; the picked one plays in a small box, a ball
-  hitting a floor and doing what the tag says (`powerDemo`): a sketch on a canvas, not the
-  engine, running only while the card is on screen; a still under reduced motion.
-- **The narrator** card quotes the classic's real opening (`autoScript`) and plays it as Kokoro
-  says it in Heart, a file made once (section 5) and fetched whole on the first press (see the
-  gallery for why); the press pauses it again, and the wave moves only while it plays.
+when every plan but the free one makes it), so it follows what the admin area sets. A new game is
+a row on the home page, a band on /games, a channel in the hero, its icon, its frames (§5) and its
+line in `GAMES`.
 
 **The gallery** (`gallery` in [gallery.ts](../src/site/gallery.ts)) shows a recording of each
 game, made smaller and silent (section 5): El Clásico (Goal Rush), the four biggest countries
-(Arena Clash) and Tribonacci against Tripling (Ball Race, night), each in a phone with its game,
-its length and a link to the game's page under it. A video plays, muted and looping, only while it is half on screen, and pauses when
-it leaves; its button pauses it, and the screen then leaves it paused until the button plays it
-again. Under reduced motion nothing starts by itself: the button plays it. Without JS each keeps
-the browser's own controls and its poster.
+(Arena Clash) and Tribonacci against Tripling (Ball Race, night), each a screen with its title and
+its game (a link to the game's page) and length under it; a row to swipe on a phone. A video plays,
+muted and looping, only while it is half on screen, and pauses when it leaves; its button pauses
+it, and the screen then leaves it paused until the button plays it again. Under reduced motion
+nothing starts by itself: the button plays it. Without JS each keeps the browser's own controls and
+its poster. The game pages' galleries share the rules.
 
-**Under it, where the videos are posted** (`.follow`): "Watch more." and a line, then a card
-for each of BounceReel's accounts (`<!-- site:follow -->`): the network's mark on an inset
-square, its name and handle, and a Follow pill; three across from 760 px, one under another on a
-phone. The marks are in the ink rather than the brand colours, and a card turns to the accent on
-hover (the border, the mark, the filled pill), as the page points with one colour. It rises in
-with the section heads.
+**Beside it, where the videos are posted** (`.follow`, a fourth column from 1100 px, under the
+recordings otherwise): "Watch more", a line, and a row for each of BounceReel's accounts
+(`<!-- site:follow -->`): the network's mark in the ink on a white square, its name and handle,
+and Follow.
 
 ⚠️ **The page fetches its media whole and plays it from a blob URL** (`wholeFile` in home.ts):
 the gallery's videos when one is first wanted, the narrator's opening on the first press.
@@ -295,15 +286,24 @@ into the first frame; then it fades into the next built-in matchup **in the next
 (`HERO_LOOKS`: night, paper, cards). **Roll a new matchup** calls the studio's dice
 (`randomMatchup`, balanced like any roll). Both stay without powers: the hero plays only the
 built-in matchups that have none (nor a crowd), and rolls with powers and crowds off, so it shows the format itself,
-sequence against sequence, with nothing the opening would have to explain. Under the phone,
+sequence against sequence, with nothing the opening would have to explain. Under its channel,
 the look and the two sequences.
+
+- **One screen, three channels** ([src/site/home.ts](../src/site/home.ts) `cut`, `loadedOn`): the
+  race, the Arena Clash and the Goal Rush are three layers of the screen, one on air. When the one
+  on air starts its next video (not its first, nor one a roll made), the screen slides up to the
+  next game, as a feed swipes to the next video; a press on a channel cuts to it. Only the game on
+  air runs (`share`). Under reduced motion nothing cuts by itself and a press swaps the layer in
+  place.
 
 - **The first paint is a still frame** ([public/hero/first-frame-4.webp](../public/hero/first-frame-4.webp),
   540×960, ~34 KB, the night look, the video's opening title over it), an `<img>` with `fetchpriority="high"`: the LCP. The engine loads after the
   page has (`requestIdleCallback`), waits for Rubik (a canvas never loads a web font itself),
   draws the same first frame over the still and fades it in, so the swap does not show.
-- It draws **at half the video's size** (540×960 under a 0.5 scale): the hero's phones show it at
-  most 232 px wide, /games' 270 (less on a short screen), and a quarter of the pixels is a quarter of the fill work. Nothing in
+- It draws **at half the video's size** (540×960 under a 0.5 scale), or at three quarters where the
+  hero's screen is 300 px wide or more on a sharp screen (`heroScale` in home.ts: a laptop's,
+  where half would be soft); a phone and /games (270 px) keep half, since a quarter of the pixels
+  is a quarter of the fill work. Nothing in
   [src/render](../src/render/) or [src/sim](../src/sim/) changes for it; nothing had to be
   extracted from the studio's [app.ts](../src/app.ts), which drives the same renderer.
 - It runs **only while the phone is on screen and the tab is visible** (an
@@ -328,8 +328,8 @@ names a region; the hero's dice gives it three or four of the countries anyone k
 world's best known, Europe, the Balkans, the Americas, Asia, Africa; never four from deep in the
 list, the owner's call), from one group so the title names it (`dealFlags`). A
 battle is balanced as the studio balances it, a seed at a time, 8 ms a frame (`balanceSoon`), and
-the next one while the one on screen plays, so it never holds the page. It plays when the hero's
-race does (`share` in home.ts), loads with it, and never under reduced motion; under the phone,
+the next one while the one on screen plays, so it never holds the page. It plays while it is on
+air (`share` in home.ts), loads with the race, and never under reduced motion; under its channel,
 its flags, the region first when they share one (`describeBattle`).
 
 **The hero's Goal Rush is the real engine too** ([src/site/pitch.ts](../src/site/pitch.ts),
@@ -341,35 +341,38 @@ its first paint), the Eternal Derby, Messi against Ronaldo, Der Klassiker, the O
 Manchester derby, the Superclásico, Mbappé against Haaland and on; the hero's dice deals another
 of them on a new seed, never two names from deep in the list (the owner's call). Its balls
 are the drawn kits every customer's videos have: the file never asks for the owner's crests or
-photos. Balanced a seed at a time, 8 ms a frame (`balanceSoon`), it plays when the hero's race
-does; under the phone, the derby's name and the two sides (`describeMatch`).
+photos. Balanced a seed at a time, 8 ms a frame (`balanceSoon`), it plays while it is on air;
+under its channel, the derby's name and the two sides (`describeMatch`).
 
 **The game pages** ([games/](../games/), [src/site/game-page.ts](../src/site/game-page.ts)), one
-a game, everything about it, linked from the cards (Everything about it), the stage's groups, the
-gallery, the footer's Games column and the sitemap. Each is built the same way, its own words:
+a game, everything about it, linked from the game rows, /games, the gallery, the footer's Games
+column and the sitemap. Each is built the same way, in its own words, the page's body carrying the
+game (`data-game`), so its colour is everywhere the page means the game:
 
-- **The stage**: the game's icon and name, what it is, four numbers, the way in (Start free or
-  Open studio, See the plans), which plans make it (`data-game-plans`), and the game playing in a
-  phone in its own light (`--game-glow-a`, `--game-glow-b` on the page's main).
-- **A video, moment by moment**: five frames of its first showcase from the renderer (four for the
-  race), each with the second it shows and what happens there (public/games/<game>/, section 5);
-  a row to swipe under 1100 px.
-- **How it plays**: six rules beside the game playing on its stage, another showcase than the
-  stage's (`data-first`); on a phone the stage comes first.
+- **The head**: an "All games" crumb, the game's icon and name set as large as the home page's
+  headline, what it is, four numbers, the way in (each side of the sign-ups switch, as on the home
+  page, and See the plans), which plans make it (`data-game-plans`), and the game playing on its
+  screen beside it.
+- **A video, moment by moment**: the frames of its first showcase from the renderer (four for the
+  race and the arena, five for the match), each with the second it shows in the game's colour and
+  what happens there (public/games/<game>/, section 5); one row on a laptop, a row to swipe on a
+  phone.
+- **How it plays**: six rules, two abreast, beside a second screen playing another showcase
+  (`data-first`), which stays in view on a laptop.
 - **Watch it played**: three recorded clips (section 5).
-- **What you choose**: six tiles, then the flags or the kits running past, or the race's looks; on
-  Goal Rush's, the line that there are no crests or photos.
-- **Questions** about the game, **the other games** (a card each with its frame), and the close.
+- **What you choose**: six facts with their drawings, then the race's three looks, or the flags or
+  the clubs' kits in two rows standing still, fading at the edges.
+- **Questions** about the game, **the other games** (a card each with its frame), and the end card.
 
-Every phone (`data-play`: `race`, `battle`, `match`) is the studio's engine, as the hero's: each
+Every screen marked `data-play` (`race`, `battle`, `match`) is the studio's engine, as the hero's: each
 runs only while it is on screen, loads after the page has, never under reduced motion (the stills
 stay); `data-first` the showcase it opens on, so no two on a page play the same.
 
 **How it works is a working studio, not pictures of one** ([src/site/home.ts](../src/site/home.ts),
 the engine's side in [src/site/hero.ts](../src/site/hero.ts), arena.ts and pitch.ts). A choice of
 game over the steps (the studio's segments, each game's icon and name) shows the steps of one game
-at a time: every step has a version a game (`data-how`), and the phone beside them is that game's.
-The steps set a matchup and the phone plays it, replaying it until the steps change it. For an
+at a time: every step has a version a game (`data-how`), and the screen beside them is that game's.
+The steps set a matchup and the screen plays it, replaying it until the steps change it. For an
 Arena Clash, step 1 rolls three, four or six of the site's known countries (`dealFlags`) and lists
 their flags, regions and the last flag standing (`battleFacts`); step 2 sets the length, how many
 flags and the winner (each flag, or let it play). For a Goal Rush, step 1 rolls another of the big
@@ -394,12 +397,15 @@ a still (public/games/arena-clash/start.webp, goal-rush/kickoff.webp). For a Bal
   generically with no app's logo or colours, switched between Shorts, TikTok and Reels by CSS
   alone (`:has()` on the radios). The zones are the studio's (`.zone` in
   [src/style.css](../src/style.css)), so the drawing is honest about what sits under them.
-- **One race at a time**: of the two phones on screen, the more visible plays and the other holds
-  its frame (`share` in home.ts). Under reduced motion the engine loads on the first roll or
+- **One game at a time**: of the screens on screen, the most visible plays and the others hold
+  their frame (`share` in home.ts). Under reduced motion the engine loads on the first roll or
   change, draws that first frame and stops; every control still works.
-- From 64rem wide the phone is sticky beside the steps; narrower it comes after step 2, under
-  the controls that change it, which is why the steps are two lists. The cards follow each
-  other: a deck that slid each card over the one before hid the covered card's controls.
+- **Laid out as the studio is**, on a panel: the steps' controls, the screen in the middle, step 3
+  where the studio has its Record rail. From 820 px the screen stands beside the steps, sticky
+  under the header, step 3 under them; from 1200 px step 3 is a third column. On a phone the screen
+  comes after step 2, under the controls that change it, which is why the steps are two lists, and
+  the game picker is a tab bar (icon over name). The steps are numbered (a sequence); every choice
+  is the system's segmented control, wrapping when its names do not fit.
 
 **The facts are the code's**: 1080×1920 at 60 fps, MP4 with H.264 and AAC; balanced to the
 length to a tenth of a second; a photo finish (0.15–1.1 s between the two) or a 1–10 s gap; the
@@ -425,47 +431,27 @@ no card needed". **A card shows everything its plan has and has not**, the same 
 places on every card, so the cards compare at a glance. **Compare the plans** (on /pricing, `#compare`, `compareTable`) is every plan
 side by side, a row a thing a plan decides, ticks and dashes for what is one or the other, its
 first column fixed while a phone scrolls; the home page links to it under its cards. Nothing can
-be bought yet: sign-ups and payments stay off, every button says Coming soon. **Each card has its plan's tone**
-(set in the admin area, [accounts and billing](./accounts-and-billing.md#6-plans-and-features)),
-and the tone colours the card's panel and brings its drawing (`planEmblem` in
-[src/site/pricing.ts](../src/site/pricing.ts)), so the plans climb as a race does:
+be bought yet: sign-ups and payments stay off.
 
-- `plain`, for the free plan: a quiet grey panel, an outline button, a ball on its first layer;
-- `soft`: a violet wash, the ball cracking its layer;
-- `bold`, the plan the page points at: the violet panel, a white button, the BounceReel mark on a
-  white tile, and the card ringed in the accent over a violet glow;
-- `dark`, the top plan: the ink stage in the two balls' light, the winner's trophy, and the
-  balls' colours as the card's ring.
-
-**A card is landscape** (`planCard`): on the left, an inset panel in the plan's tone with the
-drawing and the name, one line on who the plan is for (two lines' room, so prices side by side
-start level), the price (the number large with its sign small, "/ month" after it), the deal and
-what is billed, and **the button** at the panel's foot, level on cards side by side. On the right,
-on the card's white and alike on every card: **Limits**, three tiles with the number large (videos
-a day, the longest video, videos kept; "No limit", "All"); **Games**, a tile each with its icon,
-grey, faded and dashed where the plan does not make it, and "Every new game, first" ticked or
-dashed beside the title; then **Video** (the looks as chips, the plan's in the accent and the
-others struck through; music or silent; the narrator; the watermark) and **Extras** (powers, the
-follow button, picking who wins, your own words), a tick for what the plan has and a dash and grey
-for what it has not. Nothing is behind a tooltip; a screen reader hears "(not included)". The
-badge ("Everything") sits on the card's top edge. The cards are the one tile on the site with a
-resting shadow: they are what the page sells.
-
-**From 1300 px the four are two by two**, a little wider than the page (up to 1280 px), each
-about 630 × 340. **Under 1300 px they are a row to swipe** a card at a time, out to the screen's
-edges with the next card's edge in view, and under it a button a plan (the one in view marked)
-between a back and a next arrow (`planNav`; the arrows go under 520 px, where the names fill the
-width). A card narrower than both its halves (a phone's) puts the panel over the rest
-(`flex-wrap`), and a container query (`@container plan`) packs it: the price under the
-description with the deal beside it, the looks on one line beside their title, the video's and
-the extras' lines two by two. Two by two each card rises in as it arrives; the row to swipe
-rises as one, since a card's `view()` would measure against the row.
-A plan without a price says "Coming soon" in the price's place, quieter than a price. The
-default plan's button is Start free (or Open studio); every other one reads "Upgrades open
-soon", disabled, while billing is off. A signed-in visitor sees "Your plan" on theirs; a
-superadmin, on no plan, on none ([accounts and billing](./accounts-and-billing.md#7-subscriptions)), but on the
-plan it previews. On the violet and the ink cards "Your plan" is white on a light veil of white. The
-admin area draws each plan with the same drawing, price, list, tone and badge. Until the plans
+**A card** (`planCard`) is built the same way for every plan, its parts sharing rows with its
+neighbours' (subgrid), so the prices, the buttons and the figures line up across a row: the name
+and its badges ("Recommended" on the `bold` tone, and the data's own badge, "Everything"), the
+plan's description (written in the admin area, [accounts and billing](./accounts-and-billing.md#6-plans-and-features)),
+the price (the number large with its sign small, "/ month" after it), the deal and what is billed,
+the way in, three figures (videos a day, the longest video, games; "No limit", "All"), then
+"Everything in <the plan before>, plus" and **what it adds** (`planAdds`: its new games, looks,
+sounds and extras, and the videos it keeps; the first plan lists what it has, its watermark marked
+as a limit with a dash). **The recommended plan (`bold`) is drawn in ink**, everything on it from
+the other side of the palette; the other tones are the same grey panel (`planEmblem` stays for the
+admin area's tiles). **The way in**: the free plan's button is Start free (or Open studio); another
+plan's is "Choose <plan>" once billing is on, the recommended one's the primary; while sign-ups are
+closed every card says "Coming soon", and while billing is off a paid plan says "Upgrades open
+soon", each a dashed status rather than a dead button; a signed-in visitor sees "Your plan" on
+theirs, a superadmin on none but the plan it previews
+([accounts and billing](./accounts-and-billing.md#7-subscriptions)). A plan without a price says
+"Price to come". **On a phone the cards are a row to swipe**, a card at a time, the plans' names
+under it marking the one in view, between a back and a next arrow (`planNav`; no arrows under
+480 px); two by two from 700 px; the four abreast from 1180 px. Until the plans
 arrive the list keeps 80 % of a screen, so what follows starts below the fold and does not jump
 (layout shift). Without JavaScript they never arrive: under `@media (scripting: none)` that space
 goes, and a `<noscript>` line under the list says the plans need it (here and on /pricing).
@@ -482,7 +468,7 @@ All drawn by the studio's renderer, so they are what a video looks like, by
 | [public/games/](../public/games/) `ball-race.webp`, `arena-clash.webp`, and each at `-270.webp` | each game's frame for its card (§4): the race in the night look 55 % of the way, as the looks have it; an Arena Clash of China, India, the United States and Russia (the four biggest countries, the owner's pick) balanced to 30 s, an eighth of the way and then on to a moment with no "+10" or "-34" in the air (`QUIET`: on a still card they read as stuck to the balls), with its title (`SHOWCASE` in stills.ts). Each halved from the full frame step by step (`halved`), and the card's `srcset` picks the size nearest the one it shows: scaled down in one step, by the canvas or by the browser to a 122 px card, an Arena Clash's hundreds of strings beat into waves (moiré), averaged step by step they make the wedge they are. Made again when either game's look changes | 540×960 (30 and 60 KB) and 270×480 (13 and 17 KB) |
 | [public/games/](../public/games/) `goal-rush.webp` and `goal-rush-270.webp` | the Goal Rush card's and the hero's frame: El Clásico (Real Madrid against Barcelona, the drawn kits) balanced to 30 s, at a moment with no goal being celebrated and no POST! in the air (`midMatch`, `QUIET_GOAL` in stills.ts), its title and board, the turf and the crowd; halved as the others are | 540×960 (38 KB) and 270×480 (14 KB) |
 | [public/games/](../public/games/) `ball-race.svg`, `arena-clash.svg`, `goal-rush.svg` | not from the stills page: each game's icon, drawn by hand on a 48-unit grid as a tile in one of the site's colours, so it reads on the dark thumbnails and at 22 px (the race's ball falling on its layers on violet; the arena's white ring with a white and a dark ball and their fans on sky blue: on the stage's ink it was lost on a dark thumbnail; the match's ring with its goal at the edge and a ball flying in on green). Written into the pages (§4) and shown as an `<img>` on the Videos page | 1–2 KB |
-| [public/og.png](../public/og.png) | the Open Graph and Twitter image, as the hero: the ink, the mark and the name, the headline, one line on what it makes, and at the bottom the address (`SITE_HOST`, narrowed if it would reach the phones), then a violet rule and "Free to start"; two phones (night, paper) in the balls' light. Made again when the address changes | 1200×630, ~300 KB |
+| [public/og.png](../public/og.png) | the Open Graph and Twitter image, as the home page's hero: the race's deep violet with its faint layers, the mark and the name, the headline "Game videos for Shorts, TikTok and Reels." wide and heavy in BounceReel Sans (added on the stills page with `FontFace`, which has no stylesheet), a line on what it makes, the address (`SITE_HOST`, narrowed if it would reach the screens), and the three games as screens with no bezel, each with its channel's bar | 1200×630, ~200 KB |
 | [public/favicon-32.png](../public/favicon-32.png), [public/favicon.png](../public/favicon.png), [public/apple-touch-icon.png](../public/apple-touch-icon.png) | the icons every head links (the app's too), one drawing at three sizes: [public/favicon.svg](../public/favicon.svg) drawn from the vector at each size, never scaled down from a bigger PNG (that is what makes a favicon soft in the tab strip). 32 px for the tab, with the tile's rounded corners; 512 px for Google's results and Search Console and 180 px for the iOS home screen, filled to the edge with the ink, since those crop or round the square themselves and iOS turns a transparent corner black. The SVG is no longer linked: the PNGs are what every browser and Google read | 32, 512 and 180 px square |
 | [brand/profile.png](../brand/profile.png) | not for the site: the profile picture for Instagram, YouTube and TikTok, the mark on the ink in the balls' light, sized to stay inside the circle each shows it in (offered at `./brand/profile.png` on the stills page) | 1080×1080, ~940 KB |
 | [public/voice/opening-heart.m4a](../public/voice/opening-heart.m4a) | not an image: the narrator card's opening, the classic's `introLine` said by Kokoro in Heart, the studio's own narrator (the page's "Make the opening" button; a WAV, then `ffmpeg -i opening-heart.wav -ac 1 -c:a aac -b:a 48k -movflags +faststart opening-heart.m4a`) | 16.8 s, AAC 48 kb/s mono, ~95 KB |
@@ -506,6 +492,7 @@ The page that draws the images is only built on request:
 STILLS=1 npx vite build && npx vite preview --port 4199 --strictPort
 # open http://localhost:4199/scripts/stills, download each image into public/ at the path under it
 # the clips: open http://localhost:4199/scripts/clips and run recordClip(game, showcase) in the console
+# the design system's parts in both themes: open http://localhost:4199/scripts/system
 ```
 
 ## 6. Speed
@@ -668,3 +655,9 @@ used for.
 - 2026-12-05 - a superadmin's plan preview on the public site: the head draws its frame from `br_preview`, chrome.ts adds its tab (at the bottom edge, clear of the header's links), the pricing page marks the previewed plan "Your plan"; "Your plan" on the violet card reads again (it was white on the light inset).
 - 2026-12-05 - Rookie on the site: four plan cards (two by two, one row from 1100 px), its `soft` card and drawing (the ball cracking its layer), "Every paid plan" for a game on every paid plan, the pricing page's questions and description, the home page's and Ball Race's words on the plans.
 - 2026-12-05 - the plan cards remade as landscape cards: a panel in the plan's tone (name, price, button) beside everything the plan has and has not (limits as numbers, games as icons, the video and the extras with ticks and dashes); two by two from 1300 px, a row to swipe with a button a plan under it below that; a packed phone layout; the badge on the card's edge; `planGains` gone.
+- 2026-12-06 - the redesign's first part (docs/redesign/): the header and the home page's hero in the new look (ink and paper, BounceReel Sans self-hosted in public/fonts, the games' colours, a red for live): one large screen with the three games as channels and a cut to the next game when a video ends, the primary action always a working button (See how it works while sign-ups are closed, beside a Coming soon tag instead of a disabled button); `theme-color` white and black on the public pages; the header's scroll line and lift and the old hero's phones gone; the demos take a `scale`.
+- 2026-12-06 - the redesign's design system: src/ui/tokens.css (every token in both themes, BounceReel Sans and Rubik, at zero specificity) imported by site.css (through src/ui/base.css, the parts: buttons, text links, the status tag, the theme toggle, fields, checks, switches, sliders, segmented controls, panels, tags, notices, and the plain elements of a part marked `.rd`) and by style.css; the footer redrawn in it; site.css's own colliding tokens renamed `--old-*`; the preview tab in BounceReel Sans; `scripts/system.html`, built with STILLS=1, shows every part in both themes.
+- 2026-12-06 - the redesign's public pages: every public page in the system (`body.rd`, bands); the home page in eight bands (the games as rows, How it works laid out as the studio, the gallery with the follow links, "Made for the first second.", the new plan cards with what each adds, six questions, the end card), 13 phone screens from 19.5; /pricing, /games, the three game pages, 404 and the legal pages converted; the features stage, its drawings, the looks dialog, the power sketch and every scroll-driven rise-in deleted; `fillFeaturePlans` tags what only some plans have.
+- 2026-12-06 - the sign-in pages in the redesign's look (a band each, the form beside a frame of a game on a laptop, both sides of the sign-ups and Google switches); the older look's tokens, pill buttons and forms deleted from site.css; Rubik no longer preloaded on the public pages (only the canvases use it, and load it themselves).
+- 2026-12-06 - the share image (og.png) redrawn in the design system: black, BounceReel Sans, the hero's headline, the three games as screens with their channels' bars; the look's reasons and values written into §3, so they no longer depend on docs/redesign/.
+- 2026-12-06 - colour in planes, at the owner's asking ("too white, too monotonous"): the hero in the deep field of the game on air (changing with the cut, a texture each), the game rows and quiet bands on the games' tints, the mini studio and recordings on the night, "Made for the first second" on the videos' yellow, the plans on the race's tint with the recommended card deep violet, the end card deep violet with the three channels' colours, the footer on the night; the way forward yellow on deep fields; Goal Rush's text green darkened to #12703a for AA on its tint; the share image on the deep violet.

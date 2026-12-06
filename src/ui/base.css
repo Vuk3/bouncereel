@@ -1,0 +1,688 @@
+/*
+ * The design system's parts (docs/redesign/DIRECTION.md §6), for every page drawn in it: the focus
+ * ring, the skip link, the actions (buttons, text links, the status tag, the theme toggle), the
+ * fields (text, select, check, radio, switch, range, segmented), panels, tags and notices.
+ *
+ * src/site/site.css imports it. The studio's and the console's sheets import only the tokens
+ * (src/ui/tokens.css): their own parts (`.button`, `.switch`, `.field`, `.icon-button`) keep
+ * their names, which these would collide with, and take the same values from the tokens. Every
+ * part sets its own type.
+ *
+ * Shapes by what a thing is: a control has 12 px corners, a panel 18, a tag is round. Ink is the
+ * way forward (one primary button a screen), an outline the rest, words underlined; the rec red
+ * only for Record. Nothing has a shadow but what floats.
+ */
+@import './tokens.css';
+
+/*
+ * ── A part drawn in the system ─────────────────────────────────────────
+ *
+ * `.rd` on a page's body (every public and sign-in page) gives it its lettering, colours and
+ * plain elements from here; some bands carry it too, harmlessly. At zero specificity inside, so a
+ * part's own classes always win.
+ */
+.rd {
+  color: var(--text);
+  background: var(--bg);
+  font-family: var(--font);
+  font-size: var(--body);
+  font-weight: 420;
+  line-height: 1.6;
+}
+:where(.rd) :where(h1, h2, h3, h4, p, ul, ol, figure, blockquote) {
+  margin: 0;
+}
+:where(.rd) :where(h1, h2, h3, h4) {
+  color: var(--ink);
+  font-family: var(--font);
+  text-wrap: balance;
+}
+:where(.rd) :where(h1) {
+  font-size: var(--h1);
+  font-weight: 840;
+  font-stretch: var(--wide);
+  line-height: 0.98;
+  letter-spacing: -0.022em;
+}
+:where(.rd) :where(h2) {
+  font-size: var(--h2);
+  font-weight: 820;
+  font-stretch: 110%;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+:where(.rd) :where(h3) {
+  font-size: var(--h3);
+  font-weight: 720;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+:where(.rd) :where(h4) {
+  font-size: var(--body);
+  font-weight: 700;
+  line-height: 1.3;
+}
+:where(.rd) :where(p, li) {
+  text-wrap: pretty;
+}
+:where(.rd) :where(strong, b) {
+  color: var(--ink);
+  font-weight: 680;
+}
+:where(.rd) :where(a) {
+  color: inherit;
+}
+:where(.rd) :where(img, svg, video, canvas) {
+  display: block;
+  max-width: 100%;
+}
+:where(.rd) :where(img) {
+  height: auto;
+}
+/* A part's own display (grid, flex) would otherwise show what the page hides with the attribute. */
+.rd [hidden] {
+  display: none !important;
+}
+.rd ::selection {
+  background: color-mix(in srgb, var(--race) 32%, transparent);
+}
+.rd :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ── Focus, the skip link, words for a screen reader ─────────────────── */
+
+:where(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 20;
+  padding: 10px 14px;
+  border-radius: var(--r-control);
+  background: var(--ink);
+  color: var(--on-ink);
+  font: 640 var(--ui) / 1.2 var(--font);
+  text-decoration: none;
+}
+.skip-link:focus {
+  top: 12px;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Actions ─────────────────────────────────────────────────────────── */
+
+/* The outline is the default; `-primary` is the one way forward on a screen. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font);
+  font-weight: 640;
+  font-size: 1rem;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-press) var(--ease-out),
+    border-color var(--dur-press) var(--ease-out),
+    color var(--dur-press) var(--ease-out),
+    scale var(--dur-press) var(--ease-out);
+}
+.button:hover {
+  background: var(--surface);
+}
+.button:active {
+  scale: 0.98;
+}
+.button svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.button-primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.button-primary:hover {
+  border-color: var(--text);
+  background: var(--text);
+}
+/* No edge: a toolbar's or a list's action, where an outline on each would be noise. */
+.button-quiet {
+  border-color: transparent;
+}
+.button-quiet:hover {
+  border-color: transparent;
+}
+/* Record, and only Record: a white dot on the camera's red. */
+.button-rec {
+  border-color: var(--rec);
+  background: var(--rec);
+  color: #ffffff;
+}
+.button-rec:hover {
+  border-color: color-mix(in srgb, var(--rec) 86%, black);
+  background: color-mix(in srgb, var(--rec) 86%, black);
+}
+.button-rec::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.button-small {
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: var(--ui);
+}
+.button-large {
+  min-height: 56px;
+  padding: 0 28px;
+  font-size: 1.0625rem;
+}
+.button-wide {
+  width: 100%;
+}
+.button:disabled,
+.button[aria-disabled='true'] {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--faint);
+  cursor: not-allowed;
+  scale: none;
+}
+
+.text-link {
+  color: var(--ink);
+  font-weight: 620;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 5px;
+}
+.text-link:hover {
+  text-decoration-thickness: 3px;
+}
+
+/* What is not open yet, as a state rather than a dead button: an open ring, "not yet". */
+.status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 12px 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--text);
+  font: 600 var(--small) / 1 var(--font);
+  white-space: nowrap;
+}
+.status-tag::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+/* The theme toggle (src/ui/theme.ts): a moon in the light, a sun in the dark. */
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.theme-toggle:hover {
+  background: var(--surface);
+}
+.theme-toggle svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.theme-toggle .sun,
+:root[data-theme='dark'] .theme-toggle .moon {
+  display: none;
+}
+:root[data-theme='dark'] .theme-toggle .sun {
+  display: block;
+}
+
+/* ── Fields ──────────────────────────────────────────────────────────── */
+
+/* A label, its control, a hint or an error under it. */
+/* Stretched by a taller neighbour in a row, it keeps its parts at their height, the rest below. */
+.form-field {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  font-family: var(--font);
+}
+.form-field > label,
+.field-label {
+  color: var(--ink);
+  font-weight: 620;
+  font-size: var(--ui);
+}
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--field-line);
+  border-radius: var(--r-control);
+  background: var(--bg);
+  color: var(--ink);
+  font: 450 1rem / 1.3 var(--font);
+  transition: border-color var(--dur-press) var(--ease-out);
+}
+textarea.input {
+  min-height: 112px;
+  padding-block: 12px;
+  resize: vertical;
+}
+.input::placeholder {
+  color: var(--faint);
+}
+.input:hover {
+  border-color: var(--muted);
+}
+.input:focus {
+  border-color: var(--ink);
+}
+.input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.input:disabled {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--faint);
+}
+/* A select keeps the field's look; its chevron is drawn by the wrapper, in the text's colour. */
+.select {
+  position: relative;
+  display: block;
+}
+/* A select ignores min-height once its own look is off: its height is set outright. */
+.select .input {
+  display: block;
+  height: 48px;
+  padding-right: 40px;
+  appearance: none;
+  cursor: pointer;
+}
+.select::after {
+  content: '';
+  position: absolute;
+  right: 17px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  rotate: 45deg;
+  translate: 0 -70%;
+  pointer-events: none;
+}
+.field-hint {
+  color: var(--muted);
+  font-size: var(--small);
+  line-height: 1.45;
+}
+.field-error {
+  color: var(--danger);
+  font-weight: 560;
+  font-size: var(--small);
+  line-height: 1.45;
+}
+
+/* A checkbox or a radio with its words: the box is the control, the words are its label. */
+.check {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--text);
+  font: 450 var(--ui) / 1.45 var(--font);
+  cursor: pointer;
+}
+.check input {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  border: 1.5px solid var(--field-line);
+  border-radius: 6px;
+  background: var(--bg);
+  appearance: none;
+  cursor: pointer;
+}
+.check input[type='radio'] {
+  border-radius: 50%;
+}
+.check input:checked {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.check input[type='checkbox']:checked::after {
+  content: '';
+  width: 5px;
+  height: 10px;
+  border-right: 2px solid var(--on-ink);
+  border-bottom: 2px solid var(--on-ink);
+  rotate: 45deg;
+  translate: 0 -1px;
+}
+.check input[type='radio']:checked::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--on-ink);
+}
+
+/* On or off, said at once: a track and a knob. The input keeps role="switch". */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+  font: 500 var(--ui) / 1.3 var(--font);
+  cursor: pointer;
+}
+.switch input {
+  flex: none;
+  position: relative;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  border: 1.5px solid var(--field-line);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  appearance: none;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-ui) var(--ease-out),
+    border-color var(--dur-ui) var(--ease-out);
+}
+.switch input::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: translate var(--dur-ui) var(--ease-out);
+}
+.switch input:checked {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.switch input:checked::after {
+  translate: 16px 0;
+}
+
+/* A slider: a thin track and an ink knob. The track is the field line, faded, so it reads on the page and on a panel. */
+.slider {
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+.slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--field-line) 70%, transparent);
+}
+.slider::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--field-line) 70%, transparent);
+}
+.slider::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  appearance: none;
+}
+.slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+/* One of a few, side by side (the pricing's Yearly / Monthly, the studio's choices). */
+.segmented {
+  display: inline-flex;
+  width: fit-content;
+  gap: 2px;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: var(--surface);
+  font-family: var(--font);
+}
+.segmented label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 9px;
+  color: var(--muted);
+  font-weight: 620;
+  font-size: var(--ui);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-ui) var(--ease-out),
+    color var(--dur-ui) var(--ease-out);
+}
+.segmented label:hover {
+  color: var(--ink);
+}
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.segmented label:has(input:checked) {
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+.segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/*
+ * ── Grounds: a part on colour ──────────────────────────────────────────
+ *
+ * `.deep` is a part on a deep field (a game's colour, the night): the tokens from the night side,
+ * so everything in it reads white, and the way forward in the videos' yellow, as their questions
+ * are. `.sunny` is a part on that yellow: ink words, and the surfaces a shade of the ink. Each sets
+ * only the tokens; the part sets its own background.
+ */
+.deep {
+  color-scheme: dark;
+  --ink: #ffffff;
+  --text: #f2f0fa;
+  --muted: rgb(255 255 255 / 0.76);
+  --faint: rgb(255 255 255 / 0.52);
+  --line: rgb(255 255 255 / 0.16);
+  --field-line: rgb(255 255 255 / 0.52);
+  --surface: rgb(255 255 255 / 0.08);
+  --surface-2: rgb(255 255 255 / 0.14);
+  --on-ink: #000000;
+  --focus: #ffd23f;
+  --race-text: #c4b5ff;
+  --arena-text: #7dd3fc;
+  --rush-text: #86efac;
+  --shadow-screen:
+    0 0 0 1px rgb(255 255 255 / 0.16),
+    0 32px 64px -28px rgb(0 0 0 / 0.7);
+  color: var(--text);
+}
+.deep .button-primary {
+  border-color: var(--sun);
+  background: var(--sun);
+  color: #15120a;
+}
+.deep .button-primary:hover {
+  border-color: #ffe17a;
+  background: #ffe17a;
+}
+.deep .status-tag {
+  background: rgb(255 255 255 / 0.14);
+  color: var(--ink);
+}
+.sunny {
+  --ink: #000000;
+  --text: #1c1704;
+  --muted: rgb(0 0 0 / 0.7);
+  --faint: rgb(0 0 0 / 0.5);
+  --line: rgb(0 0 0 / 0.14);
+  --field-line: rgb(0 0 0 / 0.5);
+  --surface: rgb(255 255 255 / 0.6);
+  --surface-2: rgb(255 255 255 / 0.85);
+  --on-ink: #ffffff;
+  color: var(--text);
+}
+
+/* ── Panels, tags, notices ───────────────────────────────────────────── */
+
+/* A group of things on the page's grey; `-outline` on the page itself, for a list or a table. */
+.panel {
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: var(--r-panel);
+  background: var(--surface);
+  color: var(--text);
+}
+.panel-outline {
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+/* A small fact: a plan, a count, a game (its dot in the game's colour with data-game). */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--text);
+  font: 600 var(--micro) / 1 var(--font);
+  white-space: nowrap;
+}
+.tag[data-game]::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--game, var(--race));
+}
+[data-game='ball-race'] {
+  --game: var(--race);
+  --game-text: var(--race-text);
+  --game-tint: var(--race-tint);
+  --game-deep: var(--race-deep);
+}
+[data-game='arena-clash'] {
+  --game: var(--arena);
+  --game-text: var(--arena-text);
+  --game-tint: var(--arena-tint);
+  --game-deep: var(--arena-deep);
+}
+[data-game='goal-rush'] {
+  --game: var(--rush);
+  --game-text: var(--rush-text);
+  --game-tint: var(--rush-tint);
+  --game-deep: var(--rush-deep);
+}
+
+/* A line the reader needs before going on (which browsers record): an icon and the words. */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--text);
+  font: 450 var(--small) / 1.5 var(--font);
+}
+.notice svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .input,
+  .switch input,
+  .switch input::after,
+  .segmented label {
+    transition: none;
+  }
+  .button:active {
+    scale: none;
+  }
+}

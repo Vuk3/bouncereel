@@ -4,23 +4,34 @@ import type { Config, Skin } from '../config.ts';
 import './chrome.ts';
 import { gallery, wholeFile } from './gallery.ts';
 import type { Settings } from './hero.ts';
-import { fillGamePlans, renderPlans } from './pricing.ts';
+import { fillFeaturePlans, fillGamePlans, renderPlans } from './pricing.ts';
 
-// The home page. The still frames in the phones are the first paint; the race engine
+// The home page. The still frames in the screens are the first paint; the race engine
 // (src/site/hero.ts, the simulation and the renderer) loads only after the page has, so it never
 // delays it. Under prefers-reduced-motion it loads only when the dice is rolled or a step is
 // changed, to draw that matchup's first frame.
 //
-// The hero plays the three games, a phone each: a race (hero.ts), a Goal Rush (pitch.ts) and an
-// Arena Clash (arena.ts), and its dice rolls all three. How it works is a small working studio, a
+// The hero is one screen with the three games as channels: a race (hero.ts), an Arena Clash
+// (arena.ts) and a Goal Rush (pitch.ts), a layer each, one on air at a time. When the one on air
+// starts its next video, the screen cuts to the next game, as a feed swipes on; a press on a channel
+// cuts to it, and the dice rolls the one on air. How it works is a small working studio, a
 // game at a time (picked over the steps): step 1 rolls the dice, step 2 sets the video, step 3
-// shows the video as it will be posted, and the phone beside them plays what they set. A look on the stage below plays the same matchup larger; a power's sketch and the
-// narrator's opening are their own. The gallery's videos play only while they are on screen.
+// shows the video as it will be posted, and the screen beside them plays what they set. The
+// narrator's opening plays on a press; the gallery's videos only while they are on screen.
 
-const phone = document.querySelector<HTMLElement>('#phone')!;
-const canvas = phone.querySelector('canvas')!;
-const arenaCanvas = document.querySelector<HTMLElement>('#arena-phone')!.querySelector('canvas')!;
-const pitchCanvas = document.querySelector<HTMLElement>('#pitch-phone')!.querySelector('canvas')!;
+type Channel = 'race' | 'arena' | 'match';
+const CHANNELS: Channel[] = ['race', 'arena', 'match'];
+const screen = document.querySelector<HTMLElement>('#hero-screen')!;
+/** The hero's band: `data-air` names the game on air, so the band can take that game's colour (site.css). */
+const heroBand = screen.closest<HTMLElement>('.home-hero')!;
+const layers: Record<Channel, HTMLElement> = {
+  race: document.querySelector<HTMLElement>('#hero-race')!,
+  arena: document.querySelector<HTMLElement>('#hero-arena')!,
+  match: document.querySelector<HTMLElement>('#hero-match')!,
+};
+const canvas = layers.race.querySelector('canvas')!;
+const arenaCanvas = layers.arena.querySelector('canvas')!;
+const pitchCanvas = layers.match.querySelector('canvas')!;
 const roll = document.querySelector<HTMLButtonElement>('#roll')!;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -40,8 +51,6 @@ const how = {
   soundHint: $('#how-sound-hint'),
   free: $('#how-free'),
 };
-const lookDialog = $<HTMLDialogElement>('#look-dialog');
-const lookCanvas = lookDialog.querySelector('canvas')!;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
   return Object.assign(document.createElement(tag), { className, textContent: text });
@@ -62,28 +71,65 @@ let engine: Promise<{ module: HeroModule; hero: Phone; arena: Arena; pitch: Pitc
 /** The matchup the steps have set; null until the engine has made the first one. */
 let steps: Config | null = null;
 
-/** Under each of the hero's phones, what it is playing. */
-const showMatchup = (text: string) => ($('#matchup-note').textContent = text);
-const showBattle = (text: string) => ($('#battle-note').textContent = text);
-const showMatch = (text: string) => ($('#match-note').textContent = text);
+/**
+ * The hero's channels: which game is on air, and how many videos each has loaded, so the screen
+ * cuts on when the one on air starts its next video and not on its first, nor on a roll (`aired`
+ * is the count at which it went on air, or was rolled).
+ */
+let onAir: Channel = 'race';
+const loaded: Record<Channel, number> = { race: 0, arena: 0, match: 0 };
+const aired: Record<Channel, number> = { race: 1, arena: 1, match: 1 };
+const channelItems = [...document.querySelectorAll<HTMLElement>('.channel-item')];
+
+/** A game on the hero's screen started a video: under its channel, what it is; on air and past its first, the cut to the next game. */
+function loadedOn(channel: Channel, note: string, text: string): void {
+  $(note).textContent = text;
+  loaded[channel]++;
+  if (channel === onAir && loaded[channel] > aired[channel] && !reducedMotion) cut(CHANNELS[(CHANNELS.indexOf(channel) + 1) % CHANNELS.length]);
+}
+
+/** The screen slides up to `to`, as a feed does to the next video; under reduced motion it swaps in place (site.css). */
+function cut(to: Channel): void {
+  if (to === onAir) return;
+  const from = onAir;
+  onAir = to;
+  aired[to] = Math.max(loaded[to], 1);
+  const next = layers[to];
+  // In from just under the frame, wherever it was left.
+  next.style.transition = 'none';
+  next.dataset.state = 'below';
+  void next.offsetHeight;
+  next.style.transition = '';
+  next.dataset.state = 'on';
+  layers[from].dataset.state = 'above';
+  heroBand.dataset.air = to;
+  for (const item of channelItems) {
+    const on = item.dataset.channel === to;
+    item.classList.toggle('is-on', on);
+    item.querySelector('button')!.setAttribute('aria-pressed', String(on));
+  }
+  share();
+}
+
+for (const item of channelItems) item.querySelector('button')!.addEventListener('click', () => cut(item.dataset.channel as Channel));
 
 /**
- * Only one place plays at a time: of the phones on screen, the most visible plays and the others
- * hold their frame; with a look open larger, only that one. The hero's three phones are one place,
- * side by side: the arena and the match play when the hero's race does (each only while it is on
- * screen itself, which the swiped row of a phone's screen decides). Ratios are kept from the start, so each
- * phone has its turn as soon as the engine is there.
+ * Only one place plays at a time: of the screens on screen, the most visible plays and the others
+ * hold their frame. The hero's screen is one place, and of its three games only the one on air
+ * plays. Ratios are kept from the start, so each screen has its turn as soon as the engine is there.
  */
 const shown = new Map<Element, number>();
 let phones: [Element, Phone][] = [];
+let racePhone: Phone | null = null;
 let arenaPhone: Arena | null = null;
 let pitchPhone: Pitch | null = null;
 function share(): void {
-  let best: Element | null = lookDialog.open ? lookCanvas : null;
-  if (!best) for (const [target, ratio] of shown) if (ratio > 0 && (!best || ratio > shown.get(best)!)) best = target;
+  let best: Element | null = null;
+  for (const [target, ratio] of shown) if (ratio > 0 && (!best || ratio > shown.get(best)!)) best = target;
   for (const [target, p] of phones) p.setActive(target === best);
-  arenaPhone?.setActive(best === canvas);
-  pitchPhone?.setActive(best === canvas);
+  racePhone?.setActive(best === screen && onAir === 'race');
+  arenaPhone?.setActive(best === screen && onAir === 'arena');
+  pitchPhone?.setActive(best === screen && onAir === 'match');
   howArena?.setActive(best === howArenaCanvas);
   howPitch?.setActive(best === howPitchCanvas);
 }
@@ -94,8 +140,15 @@ const sharing = new IntersectionObserver(
   },
   { threshold: [0, 0.25, 0.5, 0.75, 1] },
 );
-sharing.observe(canvas);
+sharing.observe(screen);
 sharing.observe(how.phone);
+
+/**
+ * The hero's screen drawn at half the video's size, or at three quarters where it stands large on a
+ * sharp screen (a laptop's): half of 1080 shown 400 px wide at 2× would be soft. A phone keeps half,
+ * for its CPU.
+ */
+const heroScale = () => (screen.clientWidth >= 300 && screen.clientWidth * devicePixelRatio > 760 ? 0.75 : 0.5);
 
 /** A task of its own for what follows: two phones and a first frame in one would be a long task on a slow phone. */
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -106,17 +159,18 @@ function start(): NonNullable<typeof engine> {
     // fallback font over a still frame drawn in Rubik.
     await Promise.all([600, 700, 800, 900].map((w) => document.fonts.load(`${w} 40px Rubik`)));
     const [module, arenaModule, pitchModule] = await Promise.all([import('./hero.ts'), import('./arena.ts'), import('./pitch.ts')]);
-    const hero = timed('hero', () => new module.Hero(canvas, (cfg) => showMatchup(module.describeRace(cfg))));
-    phones = [[canvas, hero]];
+    const scale = heroScale();
+    const hero = timed('hero', () => new module.Hero(canvas, (cfg) => loadedOn('race', '#matchup-note', module.describeRace(cfg)), null, scale));
+    racePhone = hero;
     share();
     await nextTask();
     // The arena balances its battle a seed at a time between frames (arena.ts), so it never holds the page.
-    const arena = timed('arena', () => new arenaModule.ArenaDemo(arenaCanvas, (cfg) => showBattle(arenaModule.describeBattle(cfg))));
+    const arena = timed('arena', () => new arenaModule.ArenaDemo(arenaCanvas, (cfg) => loadedOn('arena', '#battle-note', arenaModule.describeBattle(cfg)), 0, scale));
     arenaPhone = arena;
     share();
     await nextTask();
     // The match balances the same way (pitch.ts), a seed at a time between frames.
-    const pitch = timed('pitch', () => new pitchModule.PitchDemo(pitchCanvas, (cfg) => showMatch(pitchModule.describeMatch(cfg))));
+    const pitch = timed('pitch', () => new pitchModule.PitchDemo(pitchCanvas, (cfg) => loadedOn('match', '#match-note', pitchModule.describeMatch(cfg)), 0, scale));
     pitchPhone = pitch;
     share();
     await nextTask();
@@ -134,13 +188,14 @@ function start(): NonNullable<typeof engine> {
   return engine;
 }
 
+// The dice rolls the game on air; the video that roll loads is not a cut (`aired`).
 roll.addEventListener('click', async () => {
   roll.disabled = true;
   try {
     const { hero, arena, pitch } = await start();
-    hero.roll();
-    arena.roll();
-    pitch.roll();
+    const channel = onAir;
+    aired[channel] = loaded[channel] + 1;
+    ({ race: hero, arena, match: pitch })[channel].roll();
   } finally {
     roll.disabled = false;
   }
@@ -453,167 +508,7 @@ $('#how-roll-match').addEventListener('click', () => {
 for (const input of document.querySelectorAll<HTMLInputElement>('input[name="how-match-winner"]')) input.addEventListener('change', () => void showHowMatch());
 lengthSlider(howLengths['goal-rush'], $('#how-match-length-out'), () => void showHowMatch());
 
-// ── The cards on the stage ───────────────────────────────────────────────
-
-const LOOK_WORDS: Record<Skin, string> = {
-  paper: "Cream boxes in ink frames, glossy layers and glowing balls with trails, as the format's biggest channels draw it.",
-  cards: "White cards with hard shadows, name pills and chips on a pastel page: BounceReel's own.",
-  night: 'The same cards after dark: dark cards on a dusk-blue page.',
-};
-let lookShown: Skin = 'paper';
-let lookPhone: Phone | null = null;
-
-function writeLook(skin: Skin): void {
-  lookShown = skin;
-  $('#look-dialog-title').textContent = `The ${LOOK_LABELS[skin].toLowerCase()} look`;
-  $('#look-dialog-text').textContent = LOOK_WORDS[skin];
-}
-
-/** A look larger, the steps' matchup playing in it; the phones behind wait (share). */
-async function openLook(skin: Skin): Promise<void> {
-  writeLook(skin);
-  lookDialog.showModal();
-  share();
-  const { module } = await start();
-  if (!steps || !lookDialog.open) return;
-  const cfg = module.withLook(steps, skin);
-  if (lookPhone) lookPhone.show(cfg);
-  else {
-    lookPhone = new module.Hero(lookCanvas, () => {}, cfg);
-    phones.push([lookCanvas, lookPhone]);
-  }
-  share();
-}
-
-for (const tile of document.querySelectorAll<HTMLButtonElement>('.look-tile')) {
-  tile.addEventListener('click', () => void openLook(tile.dataset.look as Skin));
-}
-for (const step of lookDialog.querySelectorAll<HTMLButtonElement>('[data-step]')) {
-  step.addEventListener('click', () => {
-    writeLook(LOOKS[(LOOKS.indexOf(lookShown) + Number(step.dataset.step) + LOOKS.length) % LOOKS.length]);
-    lookPhone?.setLook(lookShown);
-  });
-}
-$('#look-close').addEventListener('click', () => lookDialog.close());
-lookDialog.addEventListener('close', share);
-// A press on the backdrop closes it, as Escape does: outside the box, not on its padding (and not
-// a key's click on a button inside, which comes at 0, 0).
-lookDialog.addEventListener('click', (e) => {
-  const box = lookDialog.getBoundingClientRect();
-  const outside = e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
-  if (e.target === lookDialog && outside) lookDialog.close();
-});
-
-const POWER_WORDS: Record<string, string> = {
-  faster: 'Every floor hit makes it faster.',
-  slower: 'Every floor hit makes it slower.',
-  grow: 'Every floor hit makes it bigger.',
-  split: 'Every floor hit splits off another ball.',
-};
-
-/**
- * What a power does, sketched: a ball in a box hits the floor again and again, and every floor hit
- * does what the picked tag says. A few circles on a small canvas, not the engine: the race engine
- * is the phones'. It runs only while the card is on screen and starts over every few seconds;
- * under reduced motion it is one still, the ball a few hits in.
- */
-function powerDemo(): void {
-  const canvas = $<HTMLCanvasElement>('#power-demo');
-  const ctx = canvas.getContext('2d')!;
-  const { width, height } = canvas;
-  const floor = height - 40;
-  let power = checked('power');
-  let balls: { x: number; y: number; vx: number; vy: number; r: number }[] = [];
-  let age = 0;
-  const reset = () => {
-    balls = [{ x: 110, y: 70, vx: 210, vy: 260, r: 15 }];
-    age = 0;
-  };
-  const hit = (ball: (typeof balls)[number]) => {
-    const k = power === 'faster' ? 1.16 : power === 'slower' ? 0.86 : 1;
-    ball.vx *= k;
-    ball.vy *= k;
-    if (power === 'grow') ball.r = Math.min(42, ball.r + 4);
-    // A twin the other way, as a split ball's newborn leaves in its own direction.
-    if (power === 'split' && balls.length < 8) balls.push({ ...ball, vx: -ball.vx * 0.9 });
-  };
-  const advance = (dt: number) => {
-    age += dt;
-    for (const ball of [...balls]) {
-      ball.x += ball.vx * dt;
-      ball.y += ball.vy * dt;
-      if (ball.x < ball.r || ball.x > width - ball.r) ball.vx = Math.sign(width / 2 - ball.x) * Math.abs(ball.vx);
-      if (ball.y < ball.r) ball.vy = Math.abs(ball.vy);
-      if (ball.y > floor - ball.r) {
-        ball.vy = -Math.abs(ball.vy);
-        hit(ball);
-      }
-      ball.x = Math.min(width - ball.r, Math.max(ball.r, ball.x));
-      ball.y = Math.min(floor - ball.r, Math.max(ball.r, ball.y));
-    }
-    if (age > 6.5) reset();
-  };
-  const draw = () => {
-    ctx.clearRect(0, 0, width, height);
-    // The floor: a layer in the rival's sky blue, as the video draws it.
-    ctx.fillStyle = '#0ea5e9';
-    ctx.beginPath();
-    ctx.roundRect(18, floor, width - 36, 18, 6);
-    ctx.fill();
-    for (const ball of balls) {
-      ctx.shadowColor = 'rgb(124 77 255 / 0.8)';
-      ctx.shadowBlur = 18;
-      ctx.fillStyle = '#7c4dff';
-      ctx.beginPath();
-      ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = 'rgb(255 255 255 / 0.55)';
-      ctx.beginPath();
-      ctx.arc(ball.x - ball.r * 0.35, ball.y - ball.r * 0.35, ball.r * 0.28, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  };
-  const still = () => {
-    reset();
-    for (let i = 0; i < 150; i++) advance(1 / 60);
-    draw();
-  };
-
-  let visible = false;
-  let last = 0;
-  const frame = (now: number) => {
-    if (!visible || document.hidden) {
-      last = 0;
-      return;
-    }
-    advance(last ? Math.min(0.05, (now - last) / 1000) : 0);
-    last = now;
-    draw();
-    requestAnimationFrame(frame);
-  };
-  for (const input of document.querySelectorAll<HTMLInputElement>('input[name="power"]')) {
-    input.addEventListener('change', () => {
-      power = input.value;
-      $('#power-hint').textContent = POWER_WORDS[power];
-      if (reducedMotion) still();
-      else reset();
-    });
-  }
-  if (reducedMotion) return still();
-  reset();
-  draw();
-  new IntersectionObserver(([entry]) => {
-    const was = visible;
-    visible = entry.isIntersecting;
-    if (visible && !was) requestAnimationFrame(frame);
-  }).observe(canvas);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && visible) requestAnimationFrame(frame);
-  });
-}
-
-
+// ── The narrator's opening, the plans ─────────────────────────────────
 
 /** The opening as Kokoro says it, a file made once (public/voice/), fetched on the first press. */
 function voicePlayer(): void {
@@ -662,11 +557,13 @@ function freeLine(plans: PublicPlan[]): string | null {
   );
 }
 
-powerDemo();
 voicePlayer();
 gallery();
 void renderPlans().then((data) => {
   const line = data && freeLine(data.plans);
   if (line) how.free.textContent = line;
-  if (data) fillGamePlans(data);
+  if (data) {
+    fillGamePlans(data);
+    fillFeaturePlans(data);
+  }
 });
