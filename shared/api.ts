@@ -187,7 +187,15 @@ export interface YoutubeResponse {
   privacy: string;
   /** null: its texts have no pinned comment to post. */
   commented: boolean | null;
+  /** Its first frame is on the server, to be set as the thumbnail once YouTube has processed it (`…/youtube/thumbnail`). */
+  thumbnail: boolean;
 }
+
+/**
+ * POST /api/admin/videos/:id/youtube/thumbnail, asked every few seconds after the upload: YouTube is
+ * still processing the video; its first frame is now the thumbnail; or it was not set, and why.
+ */
+export type ThumbnailResponse = { state: 'processing' } | { state: 'set' } | { state: 'failed'; message: string };
 
 /**
  * POST /api/admin/videos/:id/instagram/check `{ container }`: still being prepared; published, with

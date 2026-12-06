@@ -13,7 +13,8 @@ import { errorFields, log } from './lib/log.ts';
 // keeps every video it uploads private, whatever it asks for: the answer says which it got, and
 // the Videos page says to make it public in YouTube Studio meanwhile.
 //
-// Quota: 10,000 units a day; an upload costs 1,600 and a comment 50, so about six Shorts a day.
+// Quota: 10,000 units a day; an upload costs 1,600, a comment and a thumbnail 50 each, and each
+// look at whether YouTube has processed it 1: about five Shorts a day.
 
 interface Credentials {
   clientId: string;
@@ -62,7 +63,19 @@ async function call(what: string, url: string, init: RequestInit): Promise<Respo
   }
 }
 
-/** A token for the next hour, from the channel's refresh token. Asked for each publish: one a request is plenty. */
+/**
+ * A token for the next hour, kept while it lasts: the Videos page asks every few seconds whether a
+ * Short is processed, and one token serves them all. An isolate that starts again simply asks anew.
+ */
+let held: { token: string; until: number } | null = null;
+
+async function token(env: Env): Promise<string> {
+  if (held && held.until > Date.now()) return held.token;
+  const fresh = await accessToken(credentials(env));
+  held = { token: fresh, until: Date.now() + 50 * 60_000 };
+  return fresh;
+}
+
 async function accessToken(c: Credentials): Promise<string> {
   const res = await call('token', 'https://oauth2.googleapis.com/token', {
     method: 'POST',
@@ -89,17 +102,45 @@ export interface ShortDetails {
  * as Instagram's do.
  */
 export async function publishShort(env: Env, details: ShortDetails, file: R2ObjectBody, comment: string): Promise<{ id: string; privacy: string; commented: boolean | null }> {
-  const token = await accessToken(credentials(env));
-  const { id, privacy } = await upload(token, details, file);
+  const bearer = await token(env);
+  const { id, privacy } = await upload(bearer, details, file);
   log('info', 'Published to YouTube', { youtubeId: id, privacy });
-  return { id, privacy, commented: comment ? await commentOn(token, id, comment) : null };
+  return { id, privacy, commented: comment ? await commentOn(bearer, id, comment) : null };
 }
 
-async function upload(token: string, details: ShortDetails, file: R2ObjectBody): Promise<{ id: string; privacy: string }> {
+/** Where YouTube is with a video it took: still processing, done (a thumbnail may be set now, not before), or failed. */
+export async function shortState(env: Env, id: string): Promise<{ state: 'processing' } | { state: 'ready' } | { state: 'failed'; message: string }> {
+  const res = await call('state', `https://www.googleapis.com/youtube/v3/videos?part=processingDetails&id=${encodeURIComponent(id)}`, {
+    headers: { Authorization: `Bearer ${await token(env)}` },
+    signal: AbortSignal.timeout(15_000),
+  });
+  const data = (await res.json().catch(() => null)) as ({ items?: { processingDetails?: { processingStatus?: string; processingFailureReason?: string } }[] } & GoogleError) | null;
+  if (!res.ok || !data) throw refused('state', res.status, data);
+  const details = data.items?.[0]?.processingDetails;
+  if (!data.items?.length) return { state: 'failed', message: 'YouTube no longer has the video.' };
+  if (details?.processingStatus === 'succeeded') return { state: 'ready' };
+  if (details?.processingStatus === 'failed' || details?.processingStatus === 'terminated') {
+    return { state: 'failed', message: `YouTube could not process it (${details.processingFailureReason ?? details.processingStatus}).` };
+  }
+  return { state: 'processing' };
+}
+
+/** Sets a video's thumbnail: its first frame, as the page drew it from the file. */
+export async function setThumbnail(env: Env, id: string, image: R2ObjectBody): Promise<void> {
+  const res = await call('thumbnail', `https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(id)}&uploadType=media`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await token(env)}`, 'Content-Type': 'image/jpeg' },
+    body: await image.arrayBuffer(),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) throw refused('thumbnail', res.status, (await res.json().catch(() => null)) as GoogleError | null);
+}
+
+async function upload(bearer: string, details: ShortDetails, file: R2ObjectBody): Promise<{ id: string; privacy: string }> {
   const start = await call('upload', 'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${token}`,
+      Authorization: `Bearer ${bearer}`,
       'Content-Type': 'application/json; charset=UTF-8',
       'X-Upload-Content-Length': String(file.size),
       'X-Upload-Content-Type': 'video/mp4',
@@ -117,7 +158,7 @@ async function upload(token: string, details: ShortDetails, file: R2ObjectBody):
   const piped = file.body.pipeTo(writable).catch(() => undefined);
   const res = await call('upload', session, {
     method: 'PUT',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'video/mp4' },
+    headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'video/mp4' },
     body: readable,
     signal: AbortSignal.timeout(300_000),
   });
@@ -132,11 +173,11 @@ async function upload(token: string, details: ShortDetails, file: R2ObjectBody):
  * it waits for a click in YouTube Studio; on a private video it may not go up at all. False when it
  * does not, and the post stays as it is.
  */
-async function commentOn(token: string, videoId: string, text: string): Promise<boolean> {
+async function commentOn(bearer: string, videoId: string, text: string): Promise<boolean> {
   try {
     const res = await fetch('https://www.googleapis.com/youtube/v3/commentThreads?part=snippet', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json; charset=UTF-8' },
+      headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json; charset=UTF-8' },
       body: JSON.stringify({ snippet: { videoId, topLevelComment: { snippet: { textOriginal: text } } } }),
       signal: AbortSignal.timeout(15_000),
     });

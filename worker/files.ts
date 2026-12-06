@@ -5,7 +5,8 @@ import { errorFields, log } from './lib/log.ts';
 
 // Files that are not rows, in R2 (the FILES bucket, wrangler.jsonc): profile pictures under
 // avatars/<account id>/<random name>, and a superadmin's recordings under
-// clips/<account id>/<video id>.mp4 for a week, to publish to Instagram (worker/instagram.ts).
+// clips/<account id>/<video id>.mp4 for a week, with their first frame beside them (.jpg), to
+// publish to Instagram and YouTube (worker/instagram.ts, worker/youtube.ts).
 // Nothing in the bucket is public: GET /api/avatars/… serves a picture to its own account and to
 // a superadmin (routes/account.ts getAvatar), and a clip leaves only for Instagram, sent by the
 // Worker itself.
@@ -64,6 +65,26 @@ export const CLIP_MAX_PARTS = Math.ceil(CLIP_MAX_BYTES / CLIP_PART_BYTES);
 /** Where a video's clip is: one per video, a new upload replacing the last. */
 export function clipKey(userId: number, videoId: number): string {
   return `clips/${userId}/${videoId}.mp4`;
+}
+
+/** Where its first frame is, the thumbnail YouTube is given: beside the clip, swept and deleted with it. */
+export function coverKey(userId: number, videoId: number): string {
+  return `clips/${userId}/${videoId}.jpg`;
+}
+
+/**
+ * A first frame as the page draws it is a 1080×1920 JPEG of 0.2–0.6 MB. YouTube takes a thumbnail
+ * of 2 MB at most (the limit its older documents give; the newer say 50): what passes here passes
+ * there.
+ */
+export const COVER_MAX_BYTES = 2_000_000;
+
+/** Stores a clip's first frame, a JPEG by its bytes, replacing any before. */
+export async function storeCover(env: Env, key: string, bytes: Uint8Array): Promise<void> {
+  if (bytes.length === 0) throw new HttpError(400, 'invalid_cover', 'The first frame is empty.');
+  if (bytes.length > COVER_MAX_BYTES) throw new HttpError(413, 'cover_too_large', 'The first frame is too large: 2 MB at most.');
+  if (sniff(bytes) !== 'image/jpeg') throw new HttpError(415, 'invalid_cover', 'The first frame must be a JPEG.');
+  await env.FILES.put(key, bytes, { httpMetadata: { contentType: 'image/jpeg' } });
 }
 
 /** Starts a clip's upload in parts; answers R2's id for it, which each part names. */

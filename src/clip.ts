@@ -7,7 +7,9 @@ import { api, ApiError } from './api.ts';
 //
 // In parts the server sizes (worker/files.ts CLIP_PART_BYTES: a request body has a limit the
 // longest take is over), one after another, each tried again on a dropped connection or a server
-// error. A part goes with XMLHttpRequest rather than api.ts's fetch, for its upload progress.
+// error. A part goes with XMLHttpRequest rather than api.ts's fetch, for its upload progress. Then
+// the file's first frame, drawn here, goes up beside it: YouTube's thumbnail (the cover every
+// BounceReel post has), which the server cannot cut from the file itself.
 
 /** One part; answers its etag. `sent` is called with the bytes of it sent so far. */
 function sendPart(path: string, blob: Blob, sent: (bytes: number) => void): Promise<string> {
@@ -54,6 +56,50 @@ export async function uploadClip(videoId: number, file: Blob, progress: (fractio
     parts.push({ part, etag });
   }
   const { clip } = await retried(() => api<ClipResponse>('POST', `${base}/complete`, { uploadId, parts }));
+  // The clip is up whatever happens to its first frame: without one, YouTube's thumbnail is set by hand.
+  try {
+    await api('PUT', `${base}/cover`, await firstFrame(file));
+  } catch (err) {
+    console.warn('BounceReel: the first frame did not go up', err instanceof Error ? err.message : err);
+  }
   progress(1);
   return clip;
+}
+
+/**
+ * The video's first frame as a JPEG: the title frame it opens on (both sides, VS, the question), the
+ * same one the bouncereel-post skill saves as the thumbnail. Drawn from the file in a video element
+ * that is never shown, at the file's own size, 1080×1920.
+ */
+async function firstFrame(file: Blob): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    const loaded = new Promise<void>((resolve, reject) => {
+      video.addEventListener('loadeddata', () => resolve(), { once: true });
+      video.addEventListener('error', () => reject(new Error('The file could not be read as a video')), { once: true });
+    });
+    video.src = url;
+    await loaded;
+    // Seeking to the start makes sure the frame on show is the first one decoded; two seconds at most.
+    await new Promise<void>((resolve) => {
+      video.addEventListener('seeked', () => resolve(), { once: true });
+      setTimeout(resolve, 2000);
+      video.currentTime = 0;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx || !canvas.width) throw new Error('The first frame could not be drawn');
+    ctx.drawImage(video, 0, 0);
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('The first frame could not be drawn'))), 'image/jpeg', 0.9),
+    );
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

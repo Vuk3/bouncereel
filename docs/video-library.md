@@ -96,9 +96,11 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 | POST | `/api/admin/videos/:id/clip` | starts the upload of the video's file in parts, replacing any before → `{ uploadId, partBytes }` (section 7) |
 | PUT | `/api/admin/videos/:id/clip/parts/:part?upload=…` | one part, its bytes as the body (with their length, `partBytes` at most) → `{ etag }` |
 | POST | `/api/admin/videos/:id/clip/complete` | `{ uploadId, parts: [{ part, etag }] }`: the file put together, checked (an MP4, Instagram's 300 MB) and kept a week → `{ clip }` |
+| PUT | `/api/admin/videos/:id/clip/cover` | the file's first frame, a JPEG of 2 MB at most, drawn by the page → 204 |
 | POST | `/api/admin/videos/:id/instagram` | hands the file to Instagram as a Reel with its Instagram caption → `{ container }` |
 | POST | `/api/admin/videos/:id/instagram/check` | `{ container }` → `{ state: 'processing' }`, `{ state: 'published', post, commented }` once ready (published, the post stored with its link, the pinned comment posted; `commented` null when there is none), or `{ state: 'failed', message }` |
-| POST | `/api/admin/videos/:id/youtube` | publishes the file as a Short with its YouTube title, description and tags → `{ post, privacy, commented }` (`privacy` `private` until the project's audit is approved) |
+| POST | `/api/admin/videos/:id/youtube` | publishes the file as a Short with its YouTube title, description and tags → `{ post, privacy, commented, thumbnail }` (`privacy` `private` until the project's audit is approved; `thumbnail`: its first frame is there to set) |
+| POST | `/api/admin/videos/:id/youtube/thumbnail` | → `{ state: 'processing' }` while YouTube processes the Short, `{ state: 'set' }` once its first frame is the thumbnail, or `{ state: 'failed', message }` |
 
 | Code | When |
 | --- | --- |
@@ -111,6 +113,8 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 | `library_full` (403) | the account's library holds as many videos as its plan keeps |
 | `no_texts`, `no_clip`, `already_posted` (409) | publishing a video with no texts pasted, with no file on the server (never sent, or its week over), or already marked posted on Instagram (by hand or by Publish): untick it first |
 | `upload_gone` (409) | a part or the end of an upload R2 no longer has open (finished, or started again) |
+| `not_on_youtube` (409) | a thumbnail for a video with no YouTube post |
+| `invalid_cover` (400, 415), `cover_too_large` (413) | the first frame is empty, not a JPEG, or over 2 MB |
 | `invalid_clip` (415), `clip_too_large` (413), `part_too_large` (413), `length_required` (411) | the file is not an MP4, is over 300 MB, a part is over `partBytes`, or came without its length |
 | `instagram_off` (503), `instagram_error`, `instagram_unreachable` (502) | the Worker has no `INSTAGRAM_TOKEN`; Instagram refused a call (its words in the message), or could not be reached |
 | `youtube_off` (503), `youtube_error`, `youtube_unreachable`, `youtube_grant` (502), `youtube_quota` (429) | the Worker lacks the YouTube secrets; YouTube refused (its words), could not be reached, no longer takes the refresh token (get a new one, section 7), or today's quota is used |
@@ -313,7 +317,11 @@ it (section 4); [src/clip.ts](../src/clip.ts) sends it in parts the server sizes
 one after another, each tried again on a dropped connection or a server error. Each part streams
 into an R2 multipart upload ([worker/files.ts](../worker/files.ts)); the end of it checks the bytes
 (an MP4's `ftyp`) and Instagram's 300 MB, and keeps the file under `clips/<account id>/<video id>.mp4`
-for a week (`CLIP_DAYS`), `clip_at` and `clip_bytes` on its row. Nothing runs on a schedule, so a
+for a week (`CLIP_DAYS`), `clip_at` and `clip_bytes` on its row. Then the page draws the file's
+first frame (a video element never shown, at 1080×1920, a JPEG of about 0.2 MB: the title frame the
+bouncereel-post skill saves too) and sends it beside it, `clips/<account id>/<video id>.jpg`, for
+YouTube's thumbnail: the Worker cannot cut a frame from a file. One that does not go up leaves the
+clip as it is, and YouTube's thumbnail to be set by hand. Nothing runs on a schedule, so a
 file's week ends when it is read: the drawer and Publish treat an older one as gone, and each
 finished upload deletes the account's files older than a week from the bucket. Deleting a video
 deletes its file; deleting the account, all of them. The bucket is private: a file leaves only for
@@ -343,12 +351,18 @@ token for the hour from the channel's refresh token, a resumable upload started 
 description and tags, Entertainment, not made for kids, no altered content (a vertical video under
 three minutes is a Short by itself), then the bytes streamed from the bucket into it; YouTube
 answers with the video and prepares it on its own. The post is stored as `youtube.com/shorts/<id>`
-and the pinned comment commented under it (YouTube lets no app pin one either). ⚠️ Until Google
+and the pinned comment commented under it (YouTube lets no app pin one either). Then the
+thumbnail: YouTube applies one only once it has processed the video, so the page asks
+`…/youtube/thumbnail` every 5 s ("Thumbnail…" in the button), which reads the video's
+`processingDetails` and, once they say `succeeded`, sets the first frame (`thumbnails.set`); ten
+minutes at most. The Short is up either way, and the note says whether the thumbnail is set or to set
+it in YouTube Studio. The channel needs custom thumbnails allowed (a verified account), as it does by
+hand. A token for the hour is kept between those questions. ⚠️ Until Google
 approves the project's audit (the "YouTube API Services Audit and Quota Extension" form), YouTube
 keeps every upload private whatever it asks for: the answer says `private`, and the page says to
 make it public in YouTube Studio; a private video may take no comment, which it says too. The
-quota is 10,000 units a day: an upload is 1,600 and a comment 50, about six Shorts a day
-(`youtube_quota` past it).
+quota is 10,000 units a day: an upload is 1,600, a comment and a thumbnail 50 each and each look at
+its processing 1, about five Shorts a day (`youtube_quota` past it).
 
 **Never twice.** Publish refuses a video already marked posted there, by hand or by an earlier
 Publish (`already_posted`: untick it first), and an Instagram check that finds the post stored
@@ -447,3 +461,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-06 - publishing to Instagram (section 7): a superadmin's take goes to the server after the take (`clip_at`, `clip_bytes`, 0018) for a week; Publish to Instagram in the drawer puts it up as a Reel with its caption and comments its pinned comment.
 - 2026-12-06 - publishing to YouTube (`POST /api/admin/videos/:id/youtube`, its own Google Cloud project and refresh token); Publish under each tick of a superadmin's row and Publish all under All, on phones too; the file's state in the list (`clip` on every video); section 7 is Publishing to Instagram and YouTube.
 - 2026-12-06 - each game's statistics fold away and back from its name, remembered in the browser.
+- 2026-12-06 - YouTube's thumbnail: the page draws the file's first frame and sends it beside the clip (`PUT …/clip/cover`); once YouTube has processed the Short, `…/youtube/thumbnail` sets it.

@@ -10,6 +10,7 @@ import {
   type ReelCheckResponse,
   type ReelResponse,
   type TextsResponse,
+  type ThumbnailResponse,
   type VideoDetail,
   type VideoResponse,
   type VideoSummary,
@@ -931,12 +932,15 @@ function paintPublish(node: HTMLElement, video: VideoSummary): void {
   button.title = why ?? `Publish it to ${SHOWN_AS[platform]} now${video.clip ? '' : ': it asks for the file first'}`;
 }
 
-/** Says where a publish stands wherever it shows; null when it is over. */
+/**
+ * Says where a publish stands wherever it shows; null when it is over. Every button and line of the
+ * video is drawn again, not only that platform's: a file sent for one is there for the others too.
+ */
 function say(video: VideoSummary, platform: Platform, text: string | null): void {
   const key = keyOf(video, platform);
   if (text === null) publishing.delete(key);
   else publishing.set(key, text);
-  for (const node of document.querySelectorAll<HTMLElement>(`[data-publish="${key}"], [data-publish="${video.id}:all"]`)) paintPublish(node, video);
+  for (const node of document.querySelectorAll<HTMLElement>(`[data-publish^="${video.id}:"]`)) paintPublish(node, video);
 }
 
 /** A Publish button: under a row's tick (`label` "Publish") or All ("Publish all"), or in the drawer. */
@@ -1072,13 +1076,39 @@ function commentNote(commented: boolean | null, where: string): string {
   return commented ? ` Its comment is under it: pin it in ${where}.` : ' Its comment did not go up: post it by hand.';
 }
 
-/** One request: YouTube answers with the video once its bytes are in. */
+/**
+ * YouTube answers with the video once its bytes are in; then, once it has processed it, the server
+ * sets the first frame as its thumbnail, which the page asks for every few seconds. The video is up
+ * either way: a thumbnail that is not set only says so.
+ */
 async function toYoutube(video: VideoSummary): Promise<{ post: Post; note: string }> {
   say(video, 'youtube', 'Publishing…');
   const answer = await api<YoutubeResponse>('POST', `/api/admin/videos/${video.id}/youtube`);
   const first =
     answer.privacy === 'public' ? 'Published.' : 'Uploaded as private: until Google approves the audit, make it public in YouTube Studio.';
-  return { post: answer.post, note: first + commentNote(answer.commented, 'YouTube Studio') };
+  let thumbnail = ' Its first frame was not on the server: set the thumbnail in YouTube Studio.';
+  if (answer.thumbnail) {
+    say(video, 'youtube', 'Thumbnail…');
+    thumbnail = await youtubeThumbnail(video);
+  }
+  return { post: answer.post, note: first + thumbnail + commentNote(answer.commented, 'YouTube Studio') };
+}
+
+/** Asks until YouTube has processed the Short and the first frame is its thumbnail: ten minutes at most. */
+async function youtubeThumbnail(video: VideoSummary): Promise<string> {
+  const until = Date.now() + 10 * 60_000;
+  while (Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    try {
+      const answer = await api<ThumbnailResponse>('POST', `/api/admin/videos/${video.id}/youtube/thumbnail`);
+      if (answer.state === 'set') return ' The first frame is its thumbnail.';
+      if (answer.state === 'failed') return ` Thumbnail not set (${answer.message.replace(/\.$/, '')}): set it in YouTube Studio.`;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 0) continue;
+      return ` Thumbnail not set (${errorText(err)}): set it in YouTube Studio.`;
+    }
+  }
+  return ' YouTube took more than ten minutes to process it, so the thumbnail was not set: set it in YouTube Studio.';
 }
 
 /**

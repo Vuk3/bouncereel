@@ -11,6 +11,7 @@ import {
   type ReelCheckResponse,
   type ReelResponse,
   type TextsResponse,
+  type ThumbnailResponse,
   type VideoResponse,
   type VideosResponse,
   type YoutubeResponse,
@@ -18,14 +19,14 @@ import {
 import { GAME_LABELS, gameAllowed, SOUNDS, soundAllowed, type Features, type Look, type Sound } from '../../shared/features.ts';
 import { parsePostLink } from '../../shared/links.ts';
 import { parseTexts } from '../../shared/texts.ts';
-import { CLIP_MAX_PARTS, CLIP_PART_BYTES, clipKey, deleteFile, finishClip, putClipPart, startClip, sweepClips } from '../files.ts';
+import { CLIP_MAX_PARTS, CLIP_PART_BYTES, COVER_MAX_BYTES, clipKey, coverKey, deleteFile, finishClip, putClipPart, startClip, storeCover, sweepClips } from '../files.ts';
 import { commentOn, instagramAccount, publishReel, reelState, startReel } from '../instagram.ts';
 import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
 import { errorFields, log } from '../lib/log.ts';
 import { entitlements } from '../plans.ts';
 import { clipPart, clipParts, containerValue, parseNewVideo, platformParam, videoId } from '../validate.ts';
 import { clearClip, deletePost, deleteVideo, insertVideo, postOwner, selectForPublish, selectVideo, selectVideos, updateClip, updateTexts, upsertPost, videoExists } from '../videos.ts';
-import { publishShort } from '../youtube.ts';
+import { publishShort, setThumbnail, shortState } from '../youtube.ts';
 import { signedIn, type RouteContext } from './context.ts';
 
 // The video library, each account its own: every handler passes the signed-in account to the
@@ -126,8 +127,8 @@ export async function removeVideo(context: RouteContext): Promise<Response> {
   const id = videoId(context.params);
   const deleted = await deleteVideo(context.env.DB, id, user.id);
   if (!deleted) throw noVideo(id);
-  // Its file goes with it, past a week or not: a key already swept is fine.
-  if (deleted.clip) context.ctx.waitUntil(deleteFile(context.env, clipKey(user.id, id)));
+  // Its file and its first frame go with it, past a week or not: a key already swept is fine.
+  if (deleted.clip) context.ctx.waitUntil(Promise.all([deleteFile(context.env, clipKey(user.id, id)), deleteFile(context.env, coverKey(user.id, id))]));
   return noContent();
 }
 
@@ -251,6 +252,20 @@ export async function completeClipUpload(context: RouteContext): Promise<Respons
 }
 
 /**
+ * PUT /api/admin/videos/:id/clip/cover: the clip's first frame as a JPEG, drawn by the page from the
+ * file it sent (src/clip.ts), for YouTube's thumbnail. Sent after the clip, replacing any before.
+ */
+export async function putClipCover(context: RouteContext): Promise<Response> {
+  const user = signedIn(context);
+  const { env, params, request } = context;
+  const id = videoId(params);
+  if (Number(request.headers.get('Content-Length') ?? 0) > COVER_MAX_BYTES) throw new HttpError(413, 'cover_too_large', 'The first frame is too large: 2 MB at most.');
+  if (!(await videoExists(env.DB, id, user.id))) throw noVideo(id);
+  await storeCover(env, coverKey(user.id, id), new Uint8Array(await request.arrayBuffer()));
+  return noContent();
+}
+
+/**
  * POST /api/admin/videos/:id/instagram: hands the video's file to Instagram as a Reel with its
  * Instagram caption. Not for a video already marked posted there, by this or by hand: untick it
  * first, so one take is never published twice by a slip.
@@ -318,5 +333,28 @@ export async function publishYoutube(context: RouteContext): Promise<Response> {
   if (!file) throw noClip();
   const short = await publishShort(env, { title: texts.title, description: texts.description, tags: texts.tags }, file, texts.pinnedComment);
   const post = await upsertPost(env.DB, id, user.id, 'youtube', parsePostLink('youtube', `https://www.youtube.com/shorts/${short.id}`), now);
-  return json({ post, privacy: short.privacy, commented: short.commented } satisfies YoutubeResponse);
+  const thumbnail = (await env.FILES.head(coverKey(user.id, id))) !== null;
+  return json({ post, privacy: short.privacy, commented: short.commented, thumbnail } satisfies YoutubeResponse);
+}
+
+/**
+ * POST /api/admin/videos/:id/youtube/thumbnail: asked by the Videos page every few seconds after the
+ * upload. YouTube applies a thumbnail only once it has processed the video, so until then this
+ * answers that it is processing; then it sets the clip's first frame. The Short is the one its post
+ * names, so nothing but the video's id is sent.
+ */
+export async function setYoutubeThumbnail(context: RouteContext): Promise<Response> {
+  const user = signedIn(context);
+  const { env, params, now } = context;
+  const id = videoId(params);
+  const video = await selectForPublish(env.DB, id, user.id, 'youtube', now);
+  if (!video) throw noVideo(id);
+  const short = video.posted?.externalId;
+  if (!short) throw new HttpError(409, 'not_on_youtube', 'This video has no YouTube post to give a thumbnail.');
+  const state = await shortState(env, short);
+  if (state.state !== 'ready') return json(state satisfies ThumbnailResponse);
+  const image = await env.FILES.get(coverKey(user.id, id));
+  if (!image) return json({ state: 'failed', message: 'Its first frame is no longer on the server.' } satisfies ThumbnailResponse);
+  await setThumbnail(env, short, image);
+  return json({ state: 'set' } satisfies ThumbnailResponse);
 }
