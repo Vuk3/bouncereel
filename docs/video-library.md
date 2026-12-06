@@ -99,7 +99,7 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 | PUT | `/api/admin/videos/:id/clip/cover` | the file's first frame, a JPEG of 2 MB at most, drawn by the page → 204 |
 | POST | `/api/admin/videos/:id/instagram` | hands the file to Instagram as a Reel with its Instagram caption → `{ container }` |
 | POST | `/api/admin/videos/:id/instagram/check` | `{ container }` → `{ state: 'processing' }`, `{ state: 'published', post, commented }` once ready (published, the post stored with its link, the pinned comment posted; `commented` null when there is none), or `{ state: 'failed', message }` |
-| POST | `/api/admin/videos/:id/youtube` | publishes the file as a Short with its YouTube title, description and tags → `{ post, privacy, commented, thumbnail }` (`privacy` `private` until the project's audit is approved; `thumbnail`: its first frame is there to set) |
+| POST | `/api/admin/videos/:id/youtube` | publishes the file as a Short with its YouTube title, description and tags → `{ post, privacy, commented, thumbnail }` (`privacy` `public`, as asked, unless YouTube held it back; `thumbnail`: its first frame is there to set) |
 | POST | `/api/admin/videos/:id/youtube/thumbnail` | → `{ state: 'processing' }` while YouTube processes the Short, `{ state: 'set' }` once its first frame is the thumbnail, or `{ state: 'failed', message }` |
 
 | Code | When |
@@ -359,12 +359,13 @@ thumbnail: YouTube applies one only once it has processed the video, so the page
 `processingDetails` and, once they say `succeeded`, sets the first frame (`thumbnails.set`); ten
 minutes at most. The Short is up either way, and the note says whether the thumbnail is set or to set
 it in YouTube Studio. The channel needs custom thumbnails allowed (a verified account), as it does by
-hand. A token for the hour is kept between those questions. ⚠️ Until Google
-approves the project's audit (the "YouTube API Services Audit and Quota Extension" form), YouTube
-keeps every upload private whatever it asks for: the answer says `private`, and the page says to
-make it public in YouTube Studio; a private video may take no comment, which it says too. The
-quota is 10,000 units a day: an upload is 1,600, a comment and a thumbnail 50 each and each look at
-its processing 1, about five Shorts a day (`youtube_quota` past it).
+hand. A token for the hour is kept between those questions. A Short goes up **public**: Google's
+quota and compliance guide (read December 2026) says uploads from a project that was never audited
+are not held private, so nothing waits on the audit form; should YouTube put one up otherwise, the
+note says so and to make it public in YouTube Studio. The quota, per project and day: **100
+uploads**, a bucket of their own, and 10,000 units for the rest (a comment or a thumbnail 50, a
+look at its processing 1); `youtube_quota` past it. The audit ("YouTube API Services Audit and Quota
+Extension" form) is only for more.
 
 **Never twice.** Publish refuses a video already marked posted there, by hand or by an earlier
 Publish (`already_posted`: untick it first), and an Instagram check that finds the post stored
@@ -465,3 +466,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-06 - each game's statistics fold away and back from its name, remembered in the browser.
 - 2026-12-06 - YouTube's thumbnail: the page draws the file's first frame and sends it beside the clip (`PUT …/clip/cover`); once YouTube has processed the Short, `…/youtube/thumbnail` sets it.
 - 2026-12-06 - a superadmin's row says until when its file is on the server, the hour on its last day.
+- 2026-12-06 - YouTube: a Short goes up public with no audit (Google's quota guide), 100 uploads a day in their own bucket; the notes that said private until the audit, and five a day, corrected.

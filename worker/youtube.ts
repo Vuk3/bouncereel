@@ -9,12 +9,13 @@ import { errorFields, log } from './lib/log.ts';
 // whenever one is needed. Google keeps a refresh token until it is revoked or goes six months
 // unused. docs/video-library.md §7 has the flow and how the project is set up.
 //
-// ⚠️ Until Google approves the project's audit (the YouTube API Services audit form), YouTube
-// keeps every video it uploads private, whatever it asks for: the answer says which it got, and
-// the Videos page says to make it public in YouTube Studio meanwhile.
+// A Short goes up public: Google's quota and compliance guide (read December 2026) says uploads
+// from a project that was never audited are not held private. The answer still says what YouTube
+// made of it, and the Videos page says so if it is ever anything else.
 //
-// Quota: 10,000 units a day; an upload costs 1,600, a comment and a thumbnail 50 each, and each
-// look at whether YouTube has processed it 1: about five Shorts a day.
+// Quota, per project and day: 100 uploads, a bucket of their own (the audit, YouTube's form, is only
+// for more), and 10,000 units for the rest, of which a comment or a thumbnail is 50 and a look at
+// whether a video is processed 1.
 
 interface Credentials {
   clientId: string;
@@ -97,7 +98,7 @@ export interface ShortDetails {
  * Publishes a clip as a Short with its title, description and tags, set as every BounceReel video
  * is: Entertainment, not made for kids, no altered content (a vertical video under three minutes is
  * a Short by itself), then comments its pinned comment under it. Answers its id, what YouTube made
- * of it (`public`, or `private` while the project's audit is pending), and whether the comment
+ * of it (`public`, as asked, unless YouTube holds it back), and whether the comment
  * went up. The bytes stream from the bucket to YouTube without passing through the Worker's code,
  * as Instagram's do.
  */

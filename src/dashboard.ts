@@ -1102,7 +1102,7 @@ async function toYoutube(video: VideoSummary): Promise<{ post: Post; note: strin
   say(video, 'youtube', 'Publishing…');
   const answer = await api<YoutubeResponse>('POST', `/api/admin/videos/${video.id}/youtube`);
   const first =
-    answer.privacy === 'public' ? 'Published.' : 'Uploaded as private: until Google approves the audit, make it public in YouTube Studio.';
+    answer.privacy === 'public' ? 'Published.' : `YouTube put it up as ${answer.privacy}: make it public in YouTube Studio.`;
   let thumbnail = ' Its first frame was not on the server: set the thumbnail in YouTube Studio.';
   if (answer.thumbnail) {
     say(video, 'youtube', 'Thumbnail…');

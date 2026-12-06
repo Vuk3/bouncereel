@@ -179,7 +179,7 @@ export interface ReelResponse {
 
 /**
  * POST /api/admin/videos/:id/youtube: the clip published as a Short, with its post and what YouTube
- * made of it: `public`, or `private` until the project's audit is approved; and whether the pinned
+ * made of it (`public`, as asked, unless YouTube held it back); and whether the pinned
  * comment went up under it (null when there is none).
  */
 export interface YoutubeResponse {
