@@ -2,6 +2,10 @@
 <html lang="en">
   <head>
     <!-- app:head -->
+    <!-- The admin as a home-screen app of its own, opening on /admin (docs/accounts-and-billing.md §9).
+         Outside /admin, so a browser fetches it without the session the pages there ask for. -->
+    <link rel="manifest" href="/admin.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="BR admin" />
     <link rel="stylesheet" href="/src/console.css" />
     <title>Admin · BounceReel</title>
   </head>

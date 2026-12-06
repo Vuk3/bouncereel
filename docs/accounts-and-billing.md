@@ -474,6 +474,14 @@ sheet, with a bar of its own instead of the side nav. **A note that comes and go
 `flash()`, `#toast` in style.css) is on the night in either theme, with a round mark for its kind
 (`data-kind`: `ok` green, `error` red, `info` violet) and a bold title when it has one.
 
+**The admin is a home-screen app of its own**: [admin.html](../admin.html) names
+[public/admin.webmanifest](../public/admin.webmanifest) ("BounceReel admin", "BR admin" under the
+icon, opening on `/admin`), apart from the site's ([website §2](./website.md#2-the-shared-parts)).
+Added from a fresh load of any admin page (Share → Add to Home Screen on an iPhone, Install app
+in Chrome on Android), it opens without the browser's bars, on the sign-in first if that app has
+no session yet; the narrow-screen layout is the one it shows. The manifest is public and outside
+`/admin` (a browser fetches it without cookies); the pages themselves stay the superadmin's.
+
 **The account page** opens on **its plan** (`#plan-card`, `renderPlan` in
 [src/account.ts](../src/account.ts)): the plan's name large on its card tone's colour (Free on the
 race's tint; Rookie the arena's deep blue, Pro the race's deep violet, Champion the night, the way
@@ -780,3 +788,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-06 - security review: `safeNext` checks the path once resolved (`/.//evil.example` sent a signed-in visitor of /login, and a sign-in, to another site); a checkout's `custom_data` carries `account_sig` and the webhook finds an account by the subscription's id first, else by a signed `account_id` only (a checkout opened through Paddle.js with someone else's id could replace their subscription).
 - 2026-12-06 - Google sign-in tying an account whose address was never confirmed removes its password and ends its sessions (someone who signed up with another person's address kept a way in after the owner arrived with Google), at Vuk's word.
 - 2026-12-06 - per-account limits on the calls that reach Paddle (checkout 10, a switch's price and the switch 30, the portal 20, an hour) and on new profile pictures (20 an hour); every text body 256 KB at most (413 `body_too_large`); §4 lists the Google sign-in's limit too.
+- 2026-12-06 - the admin as a home-screen app of its own (public/admin.webmanifest, "BR admin", opening on /admin).

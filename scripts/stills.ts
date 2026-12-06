@@ -429,6 +429,17 @@ async function main(): Promise<void> {
   offer(icon(32, false), 'favicon-32.png', 'image/png');
   offer(icon(512, true), 'favicon.png', 'image/png');
   offer(icon(180, true), 'apple-touch-icon.png', 'image/png');
+  // The home-screen apps' icons (public/site.webmanifest, public/admin.webmanifest): Android wants a
+  // 192 px one beside the 512, and a maskable one, which it cuts to a circle or a squircle keeping
+  // only the middle 80 %; the mark reaches the corners of its tile, so there it is drawn at 76 %.
+  offer(icon(192, true), 'icon-192.png', 'image/png');
+  const maskable = Object.assign(document.createElement('canvas'), { width: 512, height: 512 });
+  const masked = maskable.getContext('2d')!;
+  const inset = (512 * (1 - 0.76)) / 2;
+  masked.fillStyle = '#0b0e16';
+  masked.fillRect(0, 0, 512, 512);
+  masked.drawImage(tab, inset, inset, 512 - 2 * inset, 512 - 2 * inset);
+  offer(maskable, 'icon-maskable-512.png', 'image/png');
 
   // 6. The classic's opening in the default voice, for the home page's narrator card: a WAV here,
   // an AAC file under public/voice/ after ffmpeg (docs/website.md). On a press, since Kokoro

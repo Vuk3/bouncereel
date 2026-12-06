@@ -23,6 +23,7 @@ the legal pages. Accounts, plans and the admin area are in
 | an old address that moved | [public/_redirects](../public/_redirects) |
 | the contact address, the canonical origin, who runs the site (the legal pages) | [shared/site.ts](../shared/site.ts) `CONTACT_EMAIL`, `SITE_URL`, `OPERATOR_NAME`, `OPERATOR_PLACE` |
 | a game's icon, its row on the home page and its band on /games | [public/games/](../public/games/) `<id>.svg` (written into a page by `<!-- game:icon <id> -->`), `.game-row` and `.game-band` in [site.css](../src/site/site.css), which plans make it `fillGamePlans` in [src/site/pricing.ts](../src/site/pricing.ts) (§4) |
+| the home-screen apps (the site's, the admin's) | [public/site.webmanifest](../public/site.webmanifest), [public/admin.webmanifest](../public/admin.webmanifest), linked by [src/site/partials/head.html](../src/site/partials/head.html) and [admin.html](../admin.html) (§2) |
 | the logo | [public/mark.svg](../public/mark.svg) (`.mark` in site.css, `.logo` in src/style.css), [public/favicon.svg](../public/favicon.svg) and the PNG icons drawn from it (§5); on a canvas `drawMark` in [src/render/draw.ts](../src/render/draw.ts) |
 
 ## 1. Pages and addresses
@@ -88,6 +89,20 @@ imported first by site.css as by the studio's sheet).
 Every public page loads [src/site/chrome.ts](../src/site/chrome.ts) (the theme toggle, and during
 a plan preview its tab, the one time a public page asks for the account), and its own script
 where it has one.
+
+**Two home-screen apps.** Every public page's head names
+[public/site.webmanifest](../public/site.webmanifest) ("BounceReel", opening on the home page),
+and [admin.html](../admin.html) names [public/admin.webmanifest](../public/admin.webmanifest)
+("BounceReel admin", "BR admin" under the icon, opening on `/admin`; [accounts-and-billing](./accounts-and-billing.md#9-the-admin-area)).
+Each has its own `id`, so a phone keeps them as two apps; both have the scope `/`, so signing in
+(/login, Google's return) stays inside the app. Standalone, the icons drawn for them (§5), and
+`apple-mobile-web-app-title` for the name iOS offers. Each HTML names its manifest itself, as
+Safari reads only that (Hoops learned it: a manifest swapped by script reached no iPhone). The
+admin's is outside `/admin` on purpose: a browser fetches a manifest without the session cookie,
+and under `/admin` it would get the login redirect. No service worker: a page that loads is
+always the latest build, and none is needed to install. ⚠️ An iPhone's home-screen app keeps its
+own cookies, so it signs in once on its own; Google's sign-in, which leaves the site, may not
+come back into it there, and the password does.
 
 ## 3. The look
 
@@ -475,6 +490,7 @@ All drawn by the studio's renderer, so they are what a video looks like, by
 | [public/games/](../public/games/) `ball-race.svg`, `arena-clash.svg`, `goal-rush.svg` | not from the stills page: each game's icon, drawn by hand on a 48-unit grid as a tile in one of the site's colours, so it reads on the dark thumbnails and at 22 px (the race's ball falling on its layers on violet; the arena's white ring with a white and a dark ball and their fans on sky blue: on the stage's ink it was lost on a dark thumbnail; the match's ring with its goal at the edge and a ball flying in on green). Written into the pages (§4) and shown as an `<img>` on the Videos page | 1–2 KB |
 | [public/og.png](../public/og.png) | the Open Graph and Twitter image, as the home page's hero: the race's deep violet with its faint layers, the mark and the name, the headline "Game videos for Shorts, TikTok and Reels." wide and heavy in BounceReel Sans (added on the stills page with `FontFace`, which has no stylesheet), a line on what it makes, the address (`SITE_HOST`, narrowed if it would reach the screens), and the three games as screens with no bezel, each with its channel's bar | 1200×630, ~200 KB |
 | [public/favicon-32.png](../public/favicon-32.png), [public/favicon.png](../public/favicon.png), [public/apple-touch-icon.png](../public/apple-touch-icon.png) | the icons every head links (the app's too), one drawing at three sizes: [public/favicon.svg](../public/favicon.svg) drawn from the vector at each size, never scaled down from a bigger PNG (that is what makes a favicon soft in the tab strip). 32 px for the tab, with the tile's rounded corners; 512 px for Google's results and Search Console and 180 px for the iOS home screen, filled to the edge with the ink, since those crop or round the square themselves and iOS turns a transparent corner black. The SVG is no longer linked: the PNGs are what every browser and Google read | 32, 512 and 180 px square |
+| [public/icon-192.png](../public/icon-192.png), [public/icon-maskable-512.png](../public/icon-maskable-512.png) | the home-screen apps' icons (§2), with favicon.png as their 512: the same drawing on the ink at 192 px, which Android asks for beside the 512, and a maskable one, which Android cuts to a circle or a squircle keeping only the middle 80 %; the mark reaches its tile's corners, so there it is drawn at 76 % | 192 and 512 px square |
 | [brand/profile.png](../brand/profile.png) | not for the site: the profile picture for Instagram, YouTube and TikTok, the mark on the ink in the balls' light, sized to stay inside the circle each shows it in (offered at `./brand/profile.png` on the stills page) | 1080×1080, ~940 KB |
 | [public/voice/opening-heart.m4a](../public/voice/opening-heart.m4a) | not an image: the narrator card's opening, the classic's `introLine` said by Kokoro in Heart, the studio's own narrator (the page's "Make the opening" button; a WAV, then `ffmpeg -i opening-heart.wav -ac 1 -c:a aac -b:a 48k -movflags +faststart opening-heart.m4a`) | 16.8 s, AAC 48 kb/s mono, ~95 KB |
 | [public/gallery/](../public/gallery/) `primes-vs-squares-3`, `doubling-vs-fibonacci-3`, `tribonacci-vs-tripling-3`, each `.mp4` and `.webp` (`-3` for the same reason as the still: recorded again when the first frame changed) | not from the stills page: the gallery, three takes made with Record on an account with every look (the built-in matchup of that name, 30 s, music only or silent, since the file drops its sound; paper, cards and night; ⚠️ Chrome holds a page's second download until it is allowed, so take each file as it lands), then `ffmpeg -i take.mp4 -an -vf fps=30,scale=540:960:flags=lanczos -c:v libx264 -profile:v high -preset veryslow -tune animation -crf 30 -pix_fmt yuv420p -movflags +faststart <name>.mp4`; the poster is the take's first frame as a WebP at 0.86, made through a canvas in the browser (this ffmpeg has no WebP encoder). Check a take's frame 0 before using it: it must be the race's first, the opening title over it | 540×960, 30 fps, no sound, 0.87–1.03 MB; posters 31–36 KB |
@@ -695,3 +711,4 @@ used for.
 - 2026-12-06 - sign-ups open: every "Start free" is back, /signup has the form; the closed sides stay in the HTML for closing them again.
 - 2026-12-06 - Google sign-in on: the "Continue with Google" buttons on /login and /signup and the privacy page's Google lines are built in.
 - 2026-12-06 - the legal pages reviewed against Serbian (ZET, ZZP 2026), EU, UK and US law: the terms' change, liability, courts, out-of-court and transfer clauses, Paddle's three companies and the Supplier Agreement; refunds' EU withdrawal and UK renewal; the privacy page's processors and transfers; the renewal note under the plan cards, two more plan questions, /signup's line.
+- 2026-12-06 - two home-screen apps: the site (public/site.webmanifest, from every public page, opening on the home page) and the admin (public/admin.webmanifest, "BR admin", opening on /admin), with a 192 px and a maskable icon drawn by scripts/stills.ts.
