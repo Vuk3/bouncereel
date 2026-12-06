@@ -1,6 +1,7 @@
 import { PLAN_TONES, type AdminPlan, type Day, type LogEntry, type PaddlePrices, type PlanBody, type PlanPreview, type PlanTone, type Price, type PublicPlan, type Subscription, type SubscriptionStatus } from '../shared/api.ts';
 import { EVERYTHING, readFeatures, type Features } from '../shared/features.ts';
 import type { AuthUser } from './auth/session.ts';
+import { avatarUrl } from './files.ts';
 
 // Plans, subscriptions and the change log (migrations/0003_plans.sql), and the day of a plan's
 // daily allowance (0004_daily_videos.sql): every query, the mappers to the API's shapes, and
@@ -396,9 +397,15 @@ interface LogRow {
   at: string;
   actor_id: number | null;
   actor_email: string | null;
+  actor_first: string | null;
+  actor_last: string | null;
+  actor_avatar: string | null;
   subject: LogEntry['subject'];
   user_id: number | null;
   user_email: string | null;
+  user_first: string | null;
+  user_last: string | null;
+  user_avatar: string | null;
   plan_id: number | null;
   plan_name: string | null;
   action: string;
@@ -419,9 +426,15 @@ function toLogEntry(row: LogRow): LogEntry {
   return {
     id: row.id,
     at: row.at,
-    actor: row.actor_id === null ? null : { id: row.actor_id, email: row.actor_email },
+    actor:
+      row.actor_id === null
+        ? null
+        : { id: row.actor_id, email: row.actor_email, firstName: row.actor_first, lastName: row.actor_last, avatarUrl: avatarUrl(row.actor_avatar) },
     subject: row.subject,
-    user: row.user_id === null ? null : { id: row.user_id, email: row.user_email },
+    user:
+      row.user_id === null
+        ? null
+        : { id: row.user_id, email: row.user_email, firstName: row.user_first, lastName: row.user_last, avatarUrl: avatarUrl(row.user_avatar) },
     plan: row.plan_id === null ? null : { id: row.plan_id, name: row.plan_name },
     action: row.action,
     before: parseJson(row.before),
@@ -429,8 +442,11 @@ function toLogEntry(row: LogRow): LogEntry {
   };
 }
 
-const LOG_SELECT = `SELECT l.id, l.at, l.actor_id, a.email AS actor_email, l.subject, l.user_id, u.email AS user_email,
-    l.plan_id, p.name AS plan_name, l.action, l.before, l.after
+// Who made a change and whom it was about, with their names and pictures: a deleted account has
+// none of them (its row is gone), and the page says "account 12 (deleted)".
+const LOG_SELECT = `SELECT l.id, l.at, l.actor_id, a.email AS actor_email, a.first_name AS actor_first, a.last_name AS actor_last,
+    a.avatar_key AS actor_avatar, l.subject, l.user_id, u.email AS user_email, u.first_name AS user_first, u.last_name AS user_last,
+    u.avatar_key AS user_avatar, l.plan_id, p.name AS plan_name, l.action, l.before, l.after
   FROM change_log l
   LEFT JOIN users a ON a.id = l.actor_id
   LEFT JOIN users u ON u.id = l.user_id

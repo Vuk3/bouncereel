@@ -10,6 +10,7 @@ import {
   type AdminUserResponse,
   type AdminUsersResponse,
   type LogEntry,
+  type LogPerson,
   type LogResponse,
   type MailResult,
   type PlanBody,
@@ -936,13 +937,26 @@ interface LogLine {
 const fields = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const planOfFields = (f: Record<string, unknown>) => (typeof f.plan === 'string' ? f.plan : typeof f.planId === 'number' ? (planNames.get(f.planId) ?? `plan ${f.planId}`) : null);
 
+/** A person in the log by name (first and last, else the address); a deleted account by its number. */
+function personName(p: LogPerson): string {
+  return p.email === null && !p.firstName && !p.lastName ? `account ${p.id} (deleted)` : displayName(p);
+}
+
+/** A person in a sentence: the name, to their page while the account exists, the address on hover. */
+function who(p: LogPerson): Child {
+  if (p.email === null) return personName(p);
+  const a = link(`/admin/user?id=${p.id}`, personName(p));
+  a.title = p.email;
+  return a;
+}
+
 /** A log line as a sentence: who did what to whom, in the words of the admin area. */
 function describe(e: LogEntry): LogLine {
-  const user: Child = e.user ? (e.user.email ? link(`/admin/user?id=${e.user.id}`, e.user.email) : `account ${e.user.id} (deleted)`) : 'an account';
+  const user: Child = e.user ? who(e.user) : 'an account';
   const self = Boolean(e.actor && e.user && e.actor.id === e.user.id);
-  const actor = e.actor ? (self ? 'The account itself' : (e.actor.email ?? `Account ${e.actor.id} (deleted)`)) : 'The server';
+  const actor: Child = e.actor ? (self ? 'The account itself' : who(e.actor)) : 'The server';
   const plan = el('strong', '', planOfFields(fields(e.after)) ?? e.plan?.name ?? planOfFields(fields(e.before)) ?? 'a plan');
-  const by = self ? 'by the account itself' : e.actor ? `by ${actor}` : 'by the server';
+  const by = self ? 'by the account itself' : e.actor ? `by ${personName(e.actor)}` : 'by the server';
   if (e.action.startsWith('paddle ')) {
     const lines: Record<string, Omit<LogLine, 'by'>> = {
       created: { tone: 'pay', icon: 'card', text: [user, ' subscribed to ', plan, ' through Paddle'] },
@@ -992,28 +1006,83 @@ function describe(e: LogEntry): LogLine {
 
 const FIELD_LABELS: Record<string, string> = { plan: 'Plan', status: 'Status', endsAt: 'Ends', role: 'Role', source: 'Billing' };
 
+/** A plan's price in a few words: "$9 a month or $84 a year", "Free". */
+function priceWords(v: unknown): string {
+  const p = v as Price | null;
+  if (!p) return 'no price';
+  if (p.amount === 0) return 'Free';
+  const year = p.yearly != null && p.interval === 'month' ? ` or ${formatPrice({ ...p, amount: p.yearly })} a year` : '';
+  return `${formatPrice(p)}${p.interval ? ` a ${p.interval}` : ''}${year}`;
+}
+
+/** A Paddle price id cut to its tail, enough to tell two apart: "…mkt5c2j2ea". */
+const priceId = (v: unknown) => (typeof v === 'string' && v ? `…${v.slice(-10)}` : '—');
+const onOff = (v: unknown) => (v ? 'on' : 'off');
+const list = (v: unknown, labels: Record<string, string>) => (Array.isArray(v) && v.length ? v.map((x) => labels[x as string] ?? String(x)).join(', ') : 'none');
+
+/** What a plan's features change into, a line each, in the plan editor's words. */
+const FEATURE_WORDS: Record<string, [string, (v: unknown) => string]> = {
+  perDay: ['Videos a day', (v) => (v === null ? 'no limit' : String(v))],
+  maxSeconds: ['Longest video', (v) => `${v} s`],
+  library: ['Videos kept', (v) => (v === null ? 'all' : String(v))],
+  games: ['Games', (v) => list(v, GAME_LABELS)],
+  allGames: ['Every new game first', onOff],
+  looks: ['Looks', (v) => list(v, LOOK_LABELS)],
+  sounds: ['Sounds', (v) => list(v, SOUND_LABELS)],
+  narrator: ['Narrator', onOff],
+  powers: ['Powers', onOff],
+  watermark: ['Watermark', onOff],
+  follow: ['Follow button', onOff],
+  chooseWinner: ['Pick who wins', onOff],
+  customText: ['Your own words', onOff],
+};
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
 /**
- * What changed, as chips: "Plan Free → Rookie", "Ends — → 31 Dec 2026". The plan's id is read as
- * its name; a plan edit names the parts that changed (its full snapshot is long).
+ * What changed, as chips: "Plan Free → Rookie", "Ends — → 31 Dec 2026"; a plan's edit field by
+ * field, its price in words, each Paddle price, each feature in the editor's words; a new order of
+ * the plans by name. A plan's id is read as its name.
  */
 function chips(e: LogEntry): HTMLElement[] {
-  if (Array.isArray(e.before) || Array.isArray(e.after)) return [];
+  const chip = (label: string, from: string | null, to: string) => el('span', 'log-chip', el('b', '', label), from === null ? '' : `${from} `, from === null ? '' : el('i', '', '→'), ` ${to}`);
+  if (Array.isArray(e.after)) {
+    return [chip('New order', null, (e.after as number[]).map((id) => planNames.get(id) ?? `plan ${id}`).join(', '))];
+  }
   const before = fields(e.before);
   const after = fields(e.after);
-  const show = (k: string, v: unknown) =>
-    v === null || v === undefined ? '—' : k === 'source' ? (v === 'paddle' ? 'Paddle' : 'by hand') : typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) ? day(v) : typeof v === 'object' ? '…' : String(v);
-  const chip = (label: string, from: string | null, to: string) => el('span', 'log-chip', el('b', '', label), from === null ? '' : `${from} `, from === null ? '' : el('i', '', '→'), ` ${to}`);
+  const had = Object.keys(before).length > 0;
+  const from = (v: string) => (had ? v : null);
   if (e.subject === 'plan') {
-    const changed = Object.keys({ ...before, ...after }).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
-    return e.action === 'edited' && changed.length ? [chip('Changed', null, changed.join(', '))] : [];
+    const out: HTMLElement[] = [];
+    if (!same(before.name, after.name) && after.name !== undefined) out.push(chip('Name', from(String(before.name ?? '—')), String(after.name)));
+    if (!same(before.price, after.price) && 'price' in after) out.push(chip('Price', from(priceWords(before.price)), priceWords(after.price)));
+    if (!same(before.description, after.description) && after.description !== undefined) out.push(chip('Line', null, String(after.description)));
+    if (!same(before.visible, after.visible) && after.visible !== undefined) out.push(chip('On the pricing page', from(before.visible ? 'shown' : 'hidden'), after.visible ? 'shown' : 'hidden'));
+    if (!same(before.tone, after.tone) && after.tone !== undefined) out.push(chip('Card', from(String(before.tone ?? '—')), String(after.tone)));
+    if (!same(before.badge, after.badge) && 'badge' in after) out.push(chip('Badge', from(String(before.badge ?? '—')), String(after.badge ?? '—')));
+    const pb = fields(before.paddle);
+    const pa = fields(after.paddle);
+    if (!same(pb.month, pa.month) && 'month' in pa) out.push(chip('Paddle, by the month', from(priceId(pb.month)), priceId(pa.month)));
+    if (!same(pb.year, pa.year) && 'year' in pa) out.push(chip('Paddle, by the year', from(priceId(pb.year)), priceId(pa.year)));
+    const fb = fields(before.features);
+    const fa = fields(after.features);
+    if (had) {
+      for (const [key, [label, words]] of Object.entries(FEATURE_WORDS)) {
+        if (key in fa && !same(fb[key], fa[key])) out.push(chip(label, words(fb[key]), words(fa[key])));
+      }
+    }
+    return out;
   }
   const out: HTMLElement[] = [];
   const fromPlan = planOfFields(before);
   const toPlan = planOfFields(after);
   if (toPlan && fromPlan !== toPlan) out.push(chip('Plan', fromPlan, toPlan));
+  const show = (k: string, v: unknown) =>
+    v === null || v === undefined ? '—' : k === 'source' ? (v === 'paddle' ? 'Paddle' : 'by hand') : typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) ? day(v) : typeof v === 'object' ? '…' : String(v);
   for (const k of ['status', 'endsAt', 'role', 'source']) {
     if (!(k in before) && !(k in after)) continue;
-    if (JSON.stringify(before[k]) === JSON.stringify(after[k])) continue;
+    if (same(before[k], after[k])) continue;
     out.push(chip(FIELD_LABELS[k], k in before ? show(k, before[k]) : null, show(k, after[k])));
   }
   return out;
@@ -1022,7 +1091,20 @@ function chips(e: LogEntry): HTMLElement[] {
 const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
 const longDay = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
-/** One line of the log: its icon in the kind's colour, the sentence, the chips, who and when. */
+/**
+ * Whose line it is, at its left: the picture (or initials) of who made the change, else of whom it
+ * is about (Paddle's events, a sign-up, the terminal), with the kind's icon on its corner; with
+ * nobody (the server, a plan's order) or a deleted account, the kind's icon alone.
+ */
+function logFace(e: LogEntry, line: LogLine): HTMLElement {
+  const person = e.actor ?? e.user;
+  const mark = el('span', 'log-icon', icon(line.icon));
+  // A deleted account has no name or picture left: its line keeps the kind's icon alone.
+  if (!person || person.email === null) return mark;
+  return el('span', 'log-face', avatar({ id: person.id, email: person.email, firstName: person.firstName, lastName: person.lastName, avatarUrl: person.avatarUrl }), el('span', 'log-badge', icon(line.icon)));
+}
+
+/** One line of the log: who, the sentence, what changed as chips, and when and by whom. */
 function logItem(e: LogEntry, withDate: boolean): HTMLLIElement {
   const line = describe(e);
   const at = new Date(e.at);
@@ -1034,7 +1116,7 @@ function logItem(e: LogEntry, withDate: boolean): HTMLLIElement {
   return el(
     'li',
     `log-item tone-${line.tone}`,
-    el('span', 'log-icon', icon(line.icon)),
+    logFace(e, line),
     el('div', 'log-body', el('p', 'log-text', ...line.text), changes.length ? el('div', 'log-chips', ...changes) : null, meta),
   );
 }

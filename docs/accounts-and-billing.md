@@ -490,12 +490,20 @@ password, signing out and deleting.
   Unsuspend, Send a password reset (the mail only; the link is never shown), Delete (the
   address typed out, `confirm` on the server), the history from the log, the videos read-only.
 - **Log** (`/admin/log`): every line, newest first, 50 a page, by day ("Today", "Yesterday", then the date), **a
-  sentence a line** (`describe` in [src/admin/main.ts](../src/admin/main.ts): "x subscribed to
-  Rookie through Paddle", "y deleted their account") under an icon in its kind's colour (a payment
-  green, a subscription violet, an account blue, a plan yellow, a failed payment amber, a deletion
-  or suspension red), what changed as chips ("Plan Free → Rookie", "Billing by hand → Paddle"; a
-  plan's id read as its name), and when and by whom (Paddle, the terminal, the server). The
-  overview's latest changes and a user's history are the same lines.
+  sentence a line** (`describe` in [src/admin/main.ts](../src/admin/main.ts): "Ana Admin edited
+  the Pro plan", "x subscribed to Rookie through Paddle"), **people by name** (first and last, else
+  the address, linked to their page, the address on hover; a deleted account "account 12
+  (deleted)") and at the left **the picture** of who made the change, else of whom it is about,
+  with the kind's icon on its corner in its colour (a payment green, a subscription violet, an
+  account blue, a plan yellow, a failed payment amber, a deletion or suspension red; the icon
+  alone for the server, a plan's order or a deleted account). **What changed as chips, field by
+  field**: a subscription's plan, status, end and billing ("Plan Free → Rookie", "Billing by hand
+  → Paddle"); a plan's name, price in words ("$9 a month or $84 a year → $10 a month…"), line,
+  place on the pricing page, card, badge, each Paddle price (its id's tail) and each feature in the
+  editor's words ("Videos a day 5 → 6", "Narrator off → on"); a new order by the plans' names. Then
+  when and by whom (Paddle, the terminal, the server). `GET /api/admin/log` gives each person's
+  names and picture (`LogPerson`). The overview's latest changes and a user's history are the same
+  lines.
 - **Plans** (`/admin/plans`): each plan as the pricing page draws it (its card's tone and
   badge, the price, the line, what it includes), with its tags (Default, Hidden, Archived), its
   subscriptions, and Edit, Preview (the eye: the studio as an account on the plan sees it, below),
@@ -749,3 +757,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-06 - sign-ups open (`SIGNUPS_OPEN` on); the subsection says how to close them again.
 - 2026-12-06 - a full refund or a chargeback ends the subscription it paid back: the webhook takes `adjustment.created` and `adjustment.updated` and cancels it at Paddle at once (`endsSubscription`, `cancelNow` in paddle.ts); the notification destination needs the Adjustment events.
 - 2026-12-06 - Google sign-in on (`GOOGLE_LOGIN`): "Continue with Google" on /login and /signup, the privacy page's lines on Google and its cookie.
+- 2026-12-06 - the log by name and picture (`LogPerson`: names and the picture of who changed and of whom), and what changed field by field: a plan's price in words, each Paddle price, each feature; a deleted account keeps the kind's icon.

@@ -415,13 +415,22 @@ export interface AdminUsersResponse {
 }
 
 /** One line of the append-only change log. Ids stay after an account or plan is deleted; the names do not. */
+/** Someone in the log: the account's address, names and picture; all null once the account is deleted. */
+export interface LogPerson {
+  id: number;
+  email: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  avatarUrl: string | null;
+}
+
 export interface LogEntry {
   id: number;
   at: string;
-  /** Who made the change; null for the server itself. */
-  actor: { id: number; email: string | null } | null;
+  /** Who made the change; null for the server itself (Paddle's events, the terminal). */
+  actor: LogPerson | null;
   subject: 'subscription' | 'plan' | 'account';
-  user: { id: number; email: string | null } | null;
+  user: LogPerson | null;
   plan: { id: number; name: string | null } | null;
   action: string;
   before: unknown;
