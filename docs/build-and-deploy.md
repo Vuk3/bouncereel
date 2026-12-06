@@ -254,7 +254,7 @@ Workers Free plan:
 | 25 MiB per file, 20,000 files a version | Kokoro's wasm is 20.6 MiB, the largest file |
 | 5 cron triggers per account | **all five are Hoops'**. BounceReel has no cron, on purpose: an end date takes effect when it is read, and old throttle counters are cleared by the next write |
 | D1: 5 M rows read, 100,000 written a day, 500 MB a database | a video is one row, a link one more; the Videos page reads the account's videos and links once a load; a sign-in reads and writes a handful |
-| Resend free plan: 100 mails a day, 3,000 a month | a sign-up sends one, and one notice per superadmin once New member is turned on (the Emails page); a purchase one per superadmin once its notice is; forgot and the banner are throttled per address |
+| Resend free plan: 100 mails a day, 3,000 a month | a sign-up sends one (its welcome, with Google too), and one notice per superadmin once New member is turned on (the Emails page); a purchase one per superadmin once its notice is; forgot and the banner are throttled per address |
 
 ## Changelog
 

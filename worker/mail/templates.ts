@@ -1,74 +1,93 @@
 import { CONTACT_EMAIL, SITE_URL } from '../../shared/site.ts';
 
-// The two mails the site sends: confirm your address (after sign-up, or again from the banner)
-// and set a new password (forgot password, or the admin's "send a password reset").
+// Every mail the site sends, in one look: the mails people get (one welcome to each new account,
+// with the button that confirms the address for one made with a password, Google having confirmed
+// it for the rest; confirm your address again, from the banner's "Send it again"; set a new
+// password, from the forgot form or the admin's button) and the notices to the superadmins
+// (worker/mail/notices.ts).
 //
-// Email is HTML from 2005: tables for layout, every style inline. The look is the paper look of
-// the videos: a white box in an ink frame on paper, an ink button. Light only, on purpose: Gmail's
-// apps invert a light mail into a dark one for readers who want dark, and ignore a dark mail's
-// own colours (Hoops learned this; see its worker/mail/invite.ts). Rubik where the client loads
-// web fonts, Arial where not. The plain-text part says the same; spam filters weigh a mail
+// Email is HTML from 2005: tables for layout, every style inline. The look is a plain, modern mail
+// (the owner's choice, no paper look): the logo and the name over a white card on light grey, a
+// line along the card's top (the race's violet on people's mails, each notice its own colour), the
+// reader's own font, a violet button. Light only, on purpose: Gmail's apps invert a light mail into
+// a dark one for readers who want dark, and ignore a dark mail's own colours (Hoops learned this;
+// see its worker/mail/invite.ts). The plain-text part says the same; spam filters weigh a mail
 // without one.
 
-const PAPER = '#ece0c7';
-const BOX = '#fbf8f0';
-const INK = '#1b1b2f';
-const MUTED = '#5c5a6e';
-const FONT = `Rubik, 'Helvetica Neue', Helvetica, Arial, sans-serif`;
+/** The reader's own interface font: a mail is a message, not a page. */
+const FONT = `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`;
+const INK = '#111827';
+const TEXT = '#374151';
+const MUTED = '#6b7280';
+const LINE = '#e5e7eb';
+const PAGE = '#f4f4f6';
+/** The race's violet: the line on people's mails. */
+const ACCENT = '#7c4dff';
+/** The site's deep violet, every mail's button: white on it is 5.9:1. */
+const BUTTON = '#6a3df0';
+/**
+ * The logo: the site's touch icon, the mark on its ink tile (public/apple-touch-icon.png, 180 px,
+ * shown at 40). From the live site, whichever server sent the mail, since an inbox fetches it
+ * long after; a client that blocks pictures shows the name beside it alone.
+ */
+const LOGO = `${SITE_URL}/apple-touch-icon.png`;
 
 const esc = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-interface Copy {
-  subject: string;
-  /** The line an inbox shows after the subject. */
-  preview: string;
-  heading: string;
-  body: string[];
-  button: string;
-  validity: string;
-  footer: string;
+/** A button as a table cell, the one way buttons render in every client. */
+function button(href: string, label: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0;">
+                    <tr>
+                      <td bgcolor="${BUTTON}" style="background:${BUTTON};border-radius:10px;">
+                        <a href="${esc(href)}" style="display:inline-block;padding:14px 24px;font-family:${FONT};font-size:16px;font-weight:600;line-height:1;color:#ffffff;text-decoration:none;border-radius:10px;">${esc(label)}</a>
+                      </td>
+                    </tr>
+                  </table>`;
 }
 
-function render(copy: Copy, link: string): { subject: string; html: string; text: string } {
-  const host = SITE_URL.replace('https://', '');
-  const paragraphs = copy.body.map((p) => `<p style="margin:0 0 16px;">${esc(p)}</p>`).join('');
-  const html = `<!doctype html>
+/** The page every mail shares: the logo and the name, the card with its coloured line, the words under it. */
+function layout(o: { title: string; preview: string; accent: string; admin?: boolean; body: string; footer: string }): string {
+  return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>${esc(copy.subject)}</title>
+<title>${esc(o.title)}</title>
 </head>
-<body style="margin:0;padding:0;background:${PAPER};" bgcolor="${PAPER}">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(copy.preview)}${'&#8204;&nbsp;'.repeat(50)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${PAPER}" style="background:${PAPER};">
+<body style="margin:0;padding:0;background:${PAGE};" bgcolor="${PAGE}">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(o.preview)}${'&#8204;&nbsp;'.repeat(50)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${PAGE}" style="background:${PAGE};">
   <tr>
-    <td align="center" style="padding:36px 12px 56px;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <td align="center" style="padding:32px 12px 48px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:540px;">
         <tr>
-          <td style="padding:0 4px 18px;font-family:${FONT};font-weight:900;font-size:26px;line-height:1;color:${INK};">BounceReel</td>
-        </tr>
-        <tr>
-          <td bgcolor="${BOX}" style="background:${BOX};border:4px solid ${INK};border-radius:10px;padding:34px 36px 32px;font-family:${FONT};font-size:16px;line-height:1.6;color:${INK};">
-            <h1 style="margin:0 0 18px;font-family:${FONT};font-weight:900;font-size:30px;line-height:1.1;color:${INK};">${esc(copy.heading)}</h1>
-            ${paragraphs}
-            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 14px;">
+          <td style="padding:0 4px 18px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
               <tr>
-                <td bgcolor="${INK}" style="background:${INK};border-radius:10px;">
-                  <a href="${esc(link)}" style="display:inline-block;padding:15px 26px;font-family:${FONT};font-size:16px;font-weight:700;line-height:1;color:#ffffff;text-decoration:none;border-radius:10px;">${esc(copy.button)}</a>
-                </td>
+                <td style="padding-right:12px;"><img src="${LOGO}" width="40" height="40" alt="" style="display:block;width:40px;height:40px;border:0;border-radius:10px;"></td>
+                <td style="font-family:${FONT};font-size:20px;font-weight:800;letter-spacing:-0.01em;color:${INK};">BounceReel${o.admin ? ` <span style="font-weight:500;color:${MUTED};">Admin</span>` : ''}</td>
               </tr>
             </table>
-            <p style="margin:0 0 22px;font-size:14px;color:${MUTED};">${esc(copy.validity)}</p>
-            <p style="margin:0 0 6px;font-size:13px;color:${MUTED};">If the button does not work, open this link:</p>
-            <p style="margin:0;font-size:13px;line-height:1.5;word-break:break-all;"><a href="${esc(link)}" style="color:${INK};">${esc(link)}</a></p>
           </td>
         </tr>
         <tr>
-          <td align="center" style="padding:22px 20px 0;font-family:${FONT};font-size:12px;line-height:1.6;color:${MUTED};">
-            ${esc(copy.footer)}<br>
-            Questions: <a href="mailto:${CONTACT_EMAIL}" style="color:${MUTED};">${CONTACT_EMAIL}</a> · <a href="${SITE_URL}" style="color:${MUTED};text-decoration:none;">${host}</a>
+          <td bgcolor="#ffffff" style="background:#ffffff;border:1px solid ${LINE};border-radius:14px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td height="5" bgcolor="${o.accent}" style="height:5px;line-height:5px;font-size:0;background:${o.accent};border-radius:14px 14px 0 0;">&nbsp;</td>
+              </tr>
+              <tr>
+                <td style="padding:32px 36px 34px;font-family:${FONT};font-size:16px;line-height:1.6;color:${TEXT};">
+                  ${o.body}
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:20px 24px 0;font-family:${FONT};font-size:12px;line-height:1.7;color:${MUTED};">
+            ${o.footer}
           </td>
         </tr>
       </table>
@@ -77,17 +96,120 @@ function render(copy: Copy, link: string): { subject: string; html: string; text
 </table>
 </body>
 </html>`;
-  const text = [copy.heading, '', ...copy.body.flatMap((p) => [p, '']), `${copy.button}: ${link}`, copy.validity, '', '--', copy.footer, `Questions: ${CONTACT_EMAIL}`, host].join('\n');
+}
+
+interface Copy {
+  subject: string;
+  /** The line an inbox shows after the subject. */
+  preview: string;
+  heading: string;
+  body: string[];
+  /** A short numbered list after the words (the welcome's: what making a video takes). */
+  steps?: [title: string, text: string][];
+  button: string;
+  /** A line after the button with a second way in (the welcome's studio). */
+  also?: { text: string; href: string };
+  /** How long the button's link works; none for a link that does not expire. */
+  validity?: string;
+  footer: string;
+}
+
+/** A mail people get: the heading, the words, the steps, the button, then the link spelled out for a client that breaks buttons. */
+function render(copy: Copy, link: string): { subject: string; html: string; text: string } {
+  const host = SITE_URL.replace('https://', '');
+  const paragraphs = copy.body.map((p) => `<p style="margin:0 0 14px;">${esc(p)}</p>`).join('');
+  const steps = copy.steps
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 26px;">
+                    ${copy.steps
+                      .map(
+                        ([title, text], i) => `<tr>
+                      <td valign="top" width="40" style="padding:8px 0;">
+                        <div style="width:28px;height:28px;border-radius:14px;background:#efe9ff;color:${BUTTON};font-family:${FONT};font-size:14px;font-weight:700;line-height:28px;text-align:center;">${i + 1}</div>
+                      </td>
+                      <td valign="top" style="padding:8px 0;font-family:${FONT};font-size:15px;line-height:1.5;color:${TEXT};"><strong style="color:${INK};">${esc(title)}</strong><br>${esc(text)}</td>
+                    </tr>`,
+                      )
+                      .join('')}
+                  </table>`
+    : '';
+  const body = `<h1 style="margin:0 0 14px;font-family:${FONT};font-size:26px;font-weight:700;line-height:1.25;color:${INK};">${esc(copy.heading)}</h1>
+                  ${paragraphs}
+                  ${steps}
+                  <div style="margin:${copy.steps ? '0' : '22px'} 0 16px;">${button(link, copy.button)}</div>
+                  ${copy.also ? `<p style="margin:0 0 12px;font-size:15px;">${esc(copy.also.text)} <a href="${esc(copy.also.href)}" style="color:${BUTTON};font-weight:600;text-decoration:none;">${esc(copy.also.href.replace(/^https?:\/\//, ''))}</a></p>` : ''}
+                  ${copy.validity ? `<p style="margin:0 0 20px;font-size:14px;color:${MUTED};">${esc(copy.validity)}</p>` : ''}
+                  <p style="margin:18px 0 4px;padding-top:18px;border-top:1px solid ${LINE};font-size:13px;color:${MUTED};">If the button does not work, open this link:</p>
+                  <p style="margin:0;font-size:13px;line-height:1.5;word-break:break-all;"><a href="${esc(link)}" style="color:${MUTED};">${esc(link)}</a></p>`;
+  const footer = `${esc(copy.footer)}<br>
+            Questions: <a href="mailto:${CONTACT_EMAIL}" style="color:${MUTED};">${CONTACT_EMAIL}</a> · <a href="${SITE_URL}" style="color:${MUTED};text-decoration:none;">${host}</a>`;
+  const html = layout({ title: copy.subject, preview: copy.preview, accent: ACCENT, body, footer });
+  const text = [
+    copy.heading,
+    '',
+    ...copy.body.flatMap((p) => [p, '']),
+    ...(copy.steps ? [...copy.steps.map(([title, text], i) => `${i + 1}. ${title}: ${text}`), ''] : []),
+    `${copy.button}: ${link}`,
+    ...(copy.also ? [`${copy.also.text} ${copy.also.href}`] : []),
+    ...(copy.validity ? [copy.validity] : []),
+    '',
+    '--',
+    copy.footer,
+    `Questions: ${CONTACT_EMAIL}`,
+    host,
+  ].join('\n');
   return { subject: copy.subject, html, text };
+}
+
+/** What making a video takes, for the welcome: three steps, true on every plan. */
+const STEPS: [string, string][] = [
+  ['Pick a game', 'Choose a matchup, or roll one with the dice.'],
+  ['Press Record', 'It plays out in your browser, balanced to end on time.'],
+  ['Post the MP4', '1080×1920 at 60 fps, ready for Shorts, TikTok and Reels.'],
+];
+
+/**
+ * The one mail a new account gets. Made with a password, it welcomes and carries the button that
+ * confirms the address (`confirm`), so nobody gets a welcome and a confirmation at once; made with
+ * Google, whose address is confirmed already, its button opens the studio.
+ */
+export function welcomeMail(email: string, links: { confirm: string | null; studio: string }) {
+  if (links.confirm) {
+    return render(
+      {
+        subject: 'Welcome to BounceReel: confirm your email',
+        preview: 'Your account is ready. One click confirms your address.',
+        heading: 'Welcome to BounceReel',
+        body: ['Your account is ready. Making a video takes three steps:'],
+        steps: STEPS,
+        button: 'Confirm my email',
+        also: { text: 'Your studio, any time:', href: links.studio },
+        validity: `Confirming ${email} lets a new password always reach you. The link works for 7 days, and once; everything works before you confirm.`,
+        footer: 'Did not sign up? Ignore this mail and nothing happens.',
+      },
+      links.confirm,
+    );
+  }
+  return render(
+    {
+      subject: 'Welcome to BounceReel',
+      preview: 'Your account is ready.',
+      heading: 'Welcome to BounceReel',
+      body: [`You signed up with Google as ${email}: your account is ready. Making a video takes three steps:`],
+      steps: STEPS,
+      button: 'Open the studio',
+      footer: 'You get this mail once, when an account is made.',
+    },
+    links.studio,
+  );
 }
 
 export function verifyMail(email: string, link: string) {
   return render(
     {
       subject: 'Confirm your email for BounceReel',
-      preview: 'One click and your account is confirmed.',
+      preview: 'One click and your address is confirmed.',
       heading: 'Confirm your email',
-      body: [`You signed up for BounceReel with ${email}. Confirm it's your address, so a password reset can reach you.`],
+      body: [`You signed up for BounceReel with ${email}. Confirm it's your address, so a new password can always reach you.`],
       button: 'Confirm my email',
       validity: 'The link works for 7 days, and once.',
       footer: 'Did not sign up? Ignore this mail and nothing happens.',
@@ -113,12 +235,11 @@ export function resetMail(email: string, link: string) {
 
 // ── Notices to the superadmins (worker/mail/notices.ts) ─────────────────────
 //
-// A plain, modern mail rather than the paper look of the mails people get (the owner's choice):
-// white on a light grey, the system's own font, a card with a line along its top in the kind's
-// colour (the games' and the site's: a new member in the race's violet, a new subscription in the
-// videos' question yellow, a plan changed in the arena's sky, a cancellation in the night, a refund
-// in the red of what is live) and the kind's name on a tint of it. Never a name or an address (the
-// owner's choice too): what happened, the plan, and a link to the account in the admin area.
+// The same look, under "BounceReel Admin": the line along the card's top in the kind's colour (the
+// games' and the site's: a new member in the race's violet, a new subscription in the videos'
+// question yellow, a plan changed in the arena's sky, a cancellation in the night, a refund in the
+// red of what is live) and the kind's name on a tint of it. Never a name or an address (the
+// owner's choice): what happened, the plan, and a link to the account in the admin area.
 
 /** What a notice says, by its kind. */
 export type NoticeFacts =
@@ -143,12 +264,6 @@ interface NoticeCopy {
 /** A moment in UTC, as the admin area dates an end: "6 Dec 2026, 18:34 UTC". */
 const NOTICE_TIME = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
 const NOTICE_DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-/** The reader's own interface font: a notice is a message, not a page in the brand's look. */
-const SYSTEM_FONT = `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`;
-const N_INK = '#111827';
-const N_TEXT = '#374151';
-const N_MUTED = '#6b7280';
-const N_LINE = '#e5e7eb';
 
 function noticeCopy(f: NoticeFacts, account: string): NoticeCopy {
   const who: [string, string] = ['Account', account];
@@ -226,73 +341,28 @@ export function noticeMail(f: NoticeFacts, accountId: number | null, links: { ac
   const rows = c.facts
     .map(
       ([label, value], i) => `<tr>
-                      <td style="padding:12px 0;${i ? `border-top:1px solid ${N_LINE};` : ''}font-size:14px;color:${N_MUTED};width:40%;">${esc(label)}</td>
-                      <td style="padding:12px 0;${i ? `border-top:1px solid ${N_LINE};` : ''}font-size:15px;font-weight:600;color:${N_INK};text-align:right;">${esc(value)}</td>
+                      <td style="padding:12px 0;${i ? `border-top:1px solid ${LINE};` : ''}font-family:${FONT};font-size:14px;color:${MUTED};width:40%;">${esc(label)}</td>
+                      <td style="padding:12px 0;${i ? `border-top:1px solid ${LINE};` : ''}font-family:${FONT};font-size:15px;font-weight:600;color:${INK};text-align:right;">${esc(value)}</td>
                     </tr>`,
     )
     .join('');
-  const button = accountId === null ? links.settings : links.account;
-  const html = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
-<title>${esc(subject)}</title>
-</head>
-<body style="margin:0;padding:0;background:#f4f4f6;" bgcolor="#f4f4f6">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(c.preview)}${'&#8204;&nbsp;'.repeat(50)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4f4f6" style="background:#f4f4f6;">
-  <tr>
-    <td align="center" style="padding:32px 12px 48px;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
-        <tr>
-          <td style="padding:0 4px 14px;font-family:${SYSTEM_FONT};font-size:15px;line-height:1;color:${N_INK};"><strong>BounceReel</strong> <span style="color:${N_MUTED};">Admin</span></td>
-        </tr>
-        <tr>
-          <td bgcolor="#ffffff" style="background:#ffffff;border:1px solid ${N_LINE};border-radius:12px;font-family:${SYSTEM_FONT};">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-              <tr>
-                <td height="5" bgcolor="${c.accent}" style="height:5px;line-height:5px;font-size:0;background:${c.accent};border-radius:12px 12px 0 0;">&nbsp;</td>
-              </tr>
-              <tr>
-                <td style="padding:28px 32px 30px;font-family:${SYSTEM_FONT};font-size:15px;line-height:1.55;color:${N_TEXT};">
-                  ${test ? `<p style="margin:0 0 18px;padding:10px 14px;background:#f4f4f6;border-radius:8px;font-size:13px;color:${N_TEXT};">A test from the Emails page: nothing happened. This is how the mail looks.</p>` : ''}
+  const target = accountId === null ? links.settings : links.account;
+  const body = `${test ? `<p style="margin:0 0 18px;padding:10px 14px;background:${PAGE};border-radius:8px;font-size:13px;color:${TEXT};">A test from the Emails page: nothing happened. This is how the mail looks.</p>` : ''}
                   <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;">
                     <tr>
-                      <td bgcolor="${c.tag[0]}" style="background:${c.tag[0]};border-radius:999px;padding:5px 12px;font-family:${SYSTEM_FONT};font-size:13px;font-weight:600;line-height:1;color:${c.tag[1]};">${esc(c.label)}</td>
-                      <td style="padding-left:10px;font-family:${SYSTEM_FONT};font-size:13px;color:${N_MUTED};">${esc(when)}</td>
+                      <td bgcolor="${c.tag[0]}" style="background:${c.tag[0]};border-radius:999px;padding:5px 12px;font-family:${FONT};font-size:13px;font-weight:600;line-height:1;color:${c.tag[1]};">${esc(c.label)}</td>
+                      <td style="padding-left:10px;font-family:${FONT};font-size:13px;color:${MUTED};">${esc(when)}</td>
                     </tr>
                   </table>
-                  <h1 style="margin:0 0 6px;font-family:${SYSTEM_FONT};font-size:24px;font-weight:700;line-height:1.25;color:${N_INK};">${esc(c.heading)}</h1>
-                  <p style="margin:0 0 20px;font-size:15px;color:${N_TEXT};">${esc(c.lead)}</p>
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid ${N_LINE};border-bottom:1px solid ${N_LINE};font-family:${SYSTEM_FONT};">
+                  <h1 style="margin:0 0 6px;font-family:${FONT};font-size:24px;font-weight:700;line-height:1.25;color:${INK};">${esc(c.heading)}</h1>
+                  <p style="margin:0 0 20px;font-size:15px;color:${TEXT};">${esc(c.lead)}</p>
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid ${LINE};border-bottom:1px solid ${LINE};">
                     ${rows}
                   </table>
-                  <table role="presentation" cellpadding="0" cellspacing="0" border="0">
-                    <tr>
-                      <td bgcolor="${N_INK}" style="background:${N_INK};border-radius:8px;">
-                        <a href="${esc(button)}" style="display:inline-block;padding:12px 20px;font-family:${SYSTEM_FONT};font-size:15px;font-weight:600;line-height:1;color:#ffffff;text-decoration:none;border-radius:8px;">${accountId === null ? 'Open the admin area' : 'Open the account in admin'}</a>
-                      </td>
-                    </tr>
-                  </table>
-                </td>
-              </tr>
-            </table>
-          </td>
-        </tr>
-        <tr>
-          <td align="center" style="padding:18px 20px 0;font-family:${SYSTEM_FONT};font-size:12px;line-height:1.6;color:${N_MUTED};">
-            You get this as a superadmin of BounceReel. Choose which of these reach you on the <a href="${esc(links.settings)}" style="color:${N_MUTED};">Emails page</a>.<br>
-            <a href="${SITE_URL}" style="color:${N_MUTED};text-decoration:none;">${host}</a>
-          </td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-</table>
-</body>
-</html>`;
+                  ${button(target, accountId === null ? 'Open the admin area' : 'Open the account in admin')}`;
+  const footer = `You get this as a superadmin of BounceReel. Choose which of these reach you on the <a href="${esc(links.settings)}" style="color:${MUTED};">Emails page</a>.<br>
+            <a href="${SITE_URL}" style="color:${MUTED};text-decoration:none;">${host}</a>`;
+  const html = layout({ title: subject, preview: c.preview, accent: c.accent, admin: true, body, footer });
   const text = [
     ...(test ? ['A test from the Emails page: nothing happened.', ''] : []),
     `${c.label}, ${when}`,
@@ -302,7 +372,7 @@ export function noticeMail(f: NoticeFacts, accountId: number | null, links: { ac
     '',
     ...c.facts.map(([label, value]) => `${label}: ${value}`),
     '',
-    `${accountId === null ? 'The admin area' : 'The account in admin'}: ${button}`,
+    `${accountId === null ? 'The admin area' : 'The account in admin'}: ${target}`,
     '',
     '--',
     `You get this as a superadmin of BounceReel. Choose which of these reach you: ${links.settings}`,

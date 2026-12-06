@@ -33,7 +33,7 @@ import { HttpError, json, readJsonObject } from '../lib/http.ts';
 import { errorFields, log } from '../lib/log.ts';
 import { notify } from '../mail/notices.ts';
 import { deliver } from '../mail/resend.ts';
-import { resetMail, verifyMail } from '../mail/templates.ts';
+import { resetMail, verifyMail, welcomeMail } from '../mail/templates.ts';
 import { defaultPlan, insertSubscription, logChange } from '../plans.ts';
 import { isLocal, siteOrigin } from '../site.ts';
 import { emailValue, linkInvalid, passwordValue, tokenValue } from '../validate.ts';
@@ -99,7 +99,8 @@ async function oneTimeLink(env: Env, url: URL, path: string): Promise<{ link: st
 }
 
 /**
- * Stores a one-time link for the account and mails it. By default the mail goes out after the
+ * Stores a one-time link for the account and mails it: a new account's confirmation inside its
+ * welcome (`welcome`), else the plain one. By default the mail goes out after the
  * answer (ctx.waitUntil), so neither sign-up nor the forgot form waits on Resend, and the form's
  * answer takes as long whether the address has an account or not; `wait` is for the admin area,
  * which reports whether the mail went.
@@ -109,21 +110,30 @@ async function sendLink(
   user: { id: number; email: string },
   purpose: 'verify' | 'reset',
   wait: boolean,
+  welcome = false,
 ): Promise<MailResult | null> {
   const { env, url, ctx, now } = context;
   const { link, hash } = await oneTimeLink(env, url, `/${purpose}`);
   const expiresAt = new Date(now.getTime() + (purpose === 'verify' ? VERIFY_DAYS * 86_400_000 : RESET_MS)).toISOString();
   await env.DB.batch(insertToken(env.DB, { hash, purpose, email: user.email, userId: user.id, now: now.toISOString(), expiresAt }));
-  const mail = purpose === 'verify' ? verifyMail(user.email, link) : resetMail(user.email, link);
+  const mail =
+    purpose === 'reset' ? resetMail(user.email, link) : welcome ? welcomeMail(user.email, { confirm: link, studio: `${siteOrigin(env, url)}/app` }) : verifyMail(user.email, link);
   const sending = deliver(env, url, { to: user.email, ref: `${purpose}-${hash.slice(0, 16)}`, link, ...mail });
   if (wait) return sending;
   ctx.waitUntil(sending);
   return null;
 }
 
-/** The confirmation link (7 days), after sign-up or from the banner. */
-export async function sendVerification(context: RouteContext, user: { id: number; email: string }): Promise<void> {
-  await sendLink(context, user, 'verify', false);
+/** The confirmation link (7 days): inside the welcome after a sign-up (`welcome`), alone from the banner. */
+export async function sendVerification(context: RouteContext, user: { id: number; email: string }, welcome = false): Promise<void> {
+  await sendLink(context, user, 'verify', false, welcome);
+}
+
+/** The welcome of an account made with Google: no link to confirm (Google has), the studio instead. After the answer, as the others. */
+function sendGoogleWelcome(context: RouteContext, user: { id: number; email: string }): void {
+  const { env, url, ctx } = context;
+  const studio = `${siteOrigin(env, url)}/app`;
+  ctx.waitUntil(deliver(env, url, { to: user.email, ref: `welcome-${user.id}`, link: studio, ...welcomeMail(user.email, { confirm: null, studio }) }));
 }
 
 /** A one-hour password link: the forgot form, or the admin's button (`wait`, to say whether it went). */
@@ -162,7 +172,8 @@ export async function signup(context: RouteContext): Promise<Response> {
   const user = await insertUser(env.DB, email, passwordHash, nowIso).first<UserRow>();
   if (!user) throw new Error('INSERT … RETURNING returned no account');
   const plan = await startOnDefaultPlan(env.DB, user, nowIso);
-  await sendVerification(context, user);
+  // The one mail a new account gets: the welcome, with the button that confirms the address.
+  await sendVerification(context, user, true);
   notify(context, { kind: 'new_member', via: 'email', plan: plan.name }, user.id, `new_member-${user.id}`);
   return signedIn(user, await startSession(env.DB, user.id, url, now));
 }
@@ -289,6 +300,7 @@ export async function googleCallback(context: RouteContext): Promise<Response> {
     user = await insertGoogleUser(env.DB, google, nowIso).first<UserRow>();
     if (!user) throw new Error('INSERT … RETURNING returned no account');
     const plan = await startOnDefaultPlan(env.DB, user, nowIso);
+    sendGoogleWelcome(context, user);
     notify(context, { kind: 'new_member', via: 'google', plan: plan.name }, user.id, `new_member-${user.id}`);
   }
   if (!user.avatar_key && google.picture) {

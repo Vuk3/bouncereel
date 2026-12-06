@@ -122,7 +122,7 @@ On, it is the authorization code flow with PKCE, with no library ([worker/auth/g
    `?google=cancelled|expired|busy|failed|unavailable|unverified|suspended|other|closed`, which
    [src/site/auth.ts](../src/site/auth.ts) puts in words.
 
-An account made with Google has **no password** until it sets one: its account page offers the
+An account made with Google gets the welcome mail without a link to confirm (§3, "Mail"), and has **no password** until it sets one: its account page offers the
 password mail instead of the form, and deleting it is confirmed by typing its address.
 
 **Turning it on** (as it was), or back on after it is turned off:
@@ -220,7 +220,7 @@ tell which addresses exist. Passwords are 8 to 200 characters.
 
 | Purpose | Made by | Valid | Opening it |
 | --- | --- | --- | --- |
-| `verify` | sign-up, the banner's button | 7 days | `/verify` posts the token; the address is confirmed (signed in or not: a phone's mail app works) |
+| `verify` | sign-up (inside its welcome mail), the banner's button (alone) | 7 days | `/verify` posts the token; the address is confirmed (signed in or not: a phone's mail app works) |
 | `reset` | the forgot form, the admin's "Send a password reset" | 1 hour | `/reset` asks for a new password, sets it, confirms the address, ends every session and signs in |
 | `superadmin` | `npm run admin` | 24 hours | `/reset` too: creates or promotes the account (section 1) |
 
@@ -242,9 +242,22 @@ Resend: from an unverified one every mail is refused), replies to `CONTACT_EMAIL
 (`hello@bouncereel.com`, which Cloudflare Email Routing forwards to Vuk's own mailbox). **Without `RESEND_API_KEY` nothing is
 sent**: on localhost the link goes to the Worker's log instead (`Mail is off (no
 RESEND_API_KEY); the link it would carry`), so dev works; in production it is never logged
-(a link is a password), and the forgot form answers 503 `mail_unavailable` to everyone. The
-mails are light-only HTML in the paper look, with a plain-text part
-([worker/mail/templates.ts](../worker/mail/templates.ts)).
+(a link is a password), and the forgot form answers 503 `mail_unavailable` to everyone.
+
+**Each new account gets one mail, its welcome** (`welcomeMail`): made with a password, "Welcome
+to BounceReel: confirm your email", what making a video takes in three steps, the **Confirm my
+email** button (the `verify` link, so nobody gets a welcome and a confirmation at once) and the
+studio's address; made with Google (whose address is confirmed already), "Welcome to BounceReel"
+with the steps and **Open the studio**. The banner's "Send it again" sends the plain "Confirm
+your email" (`verifyMail`); the forgot form and the admin's button "Set a new password"
+(`resetMail`).
+
+**Every mail has one look** ([worker/mail/templates.ts](../worker/mail/templates.ts) `layout`),
+plain and modern (the owner's choice, no paper look): the logo (the site's touch icon, fetched
+from the live site so it shows whichever server sent the mail) and the name over a white card on
+light grey, a line along the card's top (the race's violet on people's mails, each notice its
+own colour), the reader's own font, a violet button, and the link spelled out under it for a
+client that breaks buttons. Light only, with a plain-text part.
 
 ## 4. Throttling
 
@@ -558,12 +571,12 @@ second finds the subscription already on the account. A notice nobody has turned
 its switch is read just before it would go out ([worker/admin.ts](../worker/admin.ts)
 `mailEnabled`), so a switch turned a moment ago counts.
 
-**The mail is a plain one, not the paper look of the mails people get** (`noticeMail` in
-[worker/mail/templates.ts](../worker/mail/templates.ts)): white on light grey in the reader's own
-font, a card with a line along its top in the kind's colour (a new member violet, a new
-subscription the question yellow, a plan changed sky, a cancellation the night, a refund red), the
-kind on a tint of it and when (UTC), a heading ("Someone bought Pro", "Rookie → Pro"), a line, the
-facts in a table, the button, and where to choose which notices arrive.
+**The mail has every mail's look** (§3, "Mail"; `noticeMail` in
+[worker/mail/templates.ts](../worker/mail/templates.ts)), under "BounceReel Admin": the line along
+the card's top in the kind's colour (a new member violet, a new subscription the question yellow,
+a plan changed sky, a cancellation the night, a refund red), the kind on a tint of it and when
+(UTC), a heading ("Someone bought Pro", "Rookie → Pro"), a line, the facts in a table, the button,
+and where to choose which notices arrive.
 
 **The page**: a row per notice, its swatch in the colour of its mail's line, what it says, who
 turned it last ("Turned on by …, 6 Dec 2026", or "Off until you turn it on"), **Send me a test** (that
@@ -836,3 +849,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-06 - the admin as a home-screen app of its own (public/admin.webmanifest, "BR admin", opening on /admin).
 - 2026-12-06 - the hint cookie also shows the account's picture and menu in the public header, which asks for the account once a page and clears a hint whose session has ended.
 - 2026-12-06 - the Emails page (`/admin/emails`, migration 0017): notices mailed to every superadmin by themselves (a new member, a new subscription, a plan changed, a cancellation, a refund or chargeback), each a switch for all, every one off until turned on; none names anyone (the plan, the account's number, a link to it in admin); a plain mail with a line in the kind's colour; Send me a test.
+- 2026-12-06 - one mail per new account, its welcome (with the button that confirms the address for one made with a password; Open the studio for one made with Google); every mail in one plain look with the logo, no paper look; the banner's Send it again keeps the plain confirmation.
