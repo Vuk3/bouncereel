@@ -30,7 +30,7 @@ that keeps the video's config (enough to make it again, the simulation being det
 its facts and its links to YouTube, TikTok and Instagram. The **Videos page**
 (`/app/videos`) lists them, takes the links and loads a video back into the studio. A
 superadmin's take also goes to the server for a week, and the Videos page publishes it to
-BounceReel's Instagram as a Reel and its YouTube channel as a Short ([video-library §7](docs/video-library.md#7-publishing-to-instagram-and-youtube)).
+BounceReel's Instagram as a Reel, its YouTube channel as a Short and its TikTok ([video-library §7](docs/video-library.md#7-publishing-to-instagram-youtube-and-tiktok)).
 
 Vite + TypeScript pages, no framework: the public site (home, pricing, sign-in pages, legal
 pages), the studio (`/app`), the Videos page, the account page and the admin area. They are
@@ -114,7 +114,7 @@ enough to read whole before the real work starts.
 | [src/record/recorder.ts](src/record/recorder.ts) | `MediaRecorder`: format choice, start, stop, download |
 | [src/ui/](src/ui/) | the panel's tabs, generated from [fields.ts](src/ui/fields.ts); the theme toggle every page shares; the plan's notes and the account's banner ([plan.ts](src/ui/plan.ts)); the select you type into ([picker.ts](src/ui/picker.ts)) |
 | [src/library.ts](src/library.ts), [src/api.ts](src/api.ts), [src/session.ts](src/session.ts) | saving a recording to the library (and the per-account retry queue); the pages' one way to `/api`; the signed-in account, signing out |
-| [src/clip.ts](src/clip.ts), [worker/instagram.ts](worker/instagram.ts), [worker/youtube.ts](worker/youtube.ts) | a superadmin's take up to the server in parts, and publishing it to Instagram as a Reel and to YouTube as a Short from the Videos page ([video-library §7](docs/video-library.md#7-publishing-to-instagram-and-youtube)) |
+| [src/clip.ts](src/clip.ts), [src/tiktok.ts](src/tiktok.ts), [worker/instagram.ts](worker/instagram.ts), [worker/youtube.ts](worker/youtube.ts), [worker/tiktok.ts](worker/tiktok.ts) | a superadmin's take up to the server in parts, and publishing it to Instagram as a Reel, to YouTube as a Short and to TikTok (its posting window) from the Videos page ([video-library §7](docs/video-library.md#7-publishing-to-instagram-youtube-and-tiktok)) |
 | [app.html](app.html), [app/videos.html](app/videos.html), [src/dashboard.ts](src/dashboard.ts) | the studio's page; the Videos page |
 | [account.html](account.html), [src/account.ts](src/account.ts) | the account page |
 | [admin.html](admin.html), [admin/](admin/), [src/admin/main.ts](src/admin/main.ts) | the admin area |

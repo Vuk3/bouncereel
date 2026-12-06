@@ -24,6 +24,7 @@ import { parseTexts, readPasted, textsTarget } from '../shared/texts.ts';
 import { api, ApiError } from './api.ts';
 import { COUNTRIES, flagName } from './battle/countries.ts';
 import { uploadClip } from './clip.ts';
+import { openTikTok, TIKTOK_RETURNS } from './tiktok.ts';
 import { flagSrc } from './battle/flags.ts';
 import { savedConfig } from './config.ts';
 import { kitIcon } from './football/kits.ts';
@@ -893,8 +894,11 @@ function textsGroup(video: VideoSummary, platform: Platform, fields: [string, st
 // kept here by video and platform, so the row's button and the drawer's line say the same, and a
 // redraw of either keeps it.
 
-/** What Publish puts a video up on. TikTok's button stays off until its own publishing is built. */
-const PUBLISHES: Platform[] = ['youtube', 'instagram'];
+/**
+ * What Publish puts a video up on. YouTube and Instagram go at once; TikTok opens its posting window
+ * (src/tiktok.ts), where the creator makes the choices TikTok's guidelines leave to them.
+ */
+const PUBLISHES: Platform[] = ['youtube', 'instagram', 'tiktok'];
 
 /** Where each publish under way stands, by `<video id>:<platform>`: a few words for a button. */
 const publishing = new Map<string, string>();
@@ -907,7 +911,7 @@ function keyOf(video: VideoSummary, platform: Platform): string {
 
 /** Why a video cannot be published there now, or null when it can. */
 function notPublishable(video: VideoSummary, platform: Platform): string | null {
-  if (!PUBLISHES.includes(platform)) return `Publishing to ${SHOWN_AS[platform]} comes next`;
+  if (!PUBLISHES.includes(platform)) return `Publishing to ${SHOWN_AS[platform]} is not set up`;
   if (!video.hasTexts) return 'Paste its texts first: what is posted with it comes from them';
   return null;
 }
@@ -1039,9 +1043,13 @@ function chooseFile(video: VideoSummary): Promise<File | null> {
 async function publish(video: VideoSummary, platforms: Platform[]): Promise<void> {
   const todo = platforms.filter((p) => notPublishable(video, p) === null && !postOn(video, p) && !publishing.has(keyOf(video, p)));
   if (!todo.length) return;
+  // TikTok asks in its own window, after the file is up; the others are asked here, once.
+  const tiktok = todo.includes('tiktok');
+  const auto = todo.filter((p) => p !== 'tiktok');
   const file = video.clip ? null : await chooseFile(video);
   if (!video.clip && !file) return;
-  if (!confirm(`Publish “${video.title}” to ${todo.map((p) => SHOWN_AS[p]).join(' and ')} now? It goes up at once, with its texts.`)) return;
+  const after = tiktok ? ' TikTok opens its own window after.' : '';
+  if (auto.length && !confirm(`Publish “${video.title}” to ${auto.map((p) => SHOWN_AS[p]).join(' and ')} now? It goes up at once, with its texts.${after}`)) return;
   for (const p of todo) {
     outcomes.delete(keyOf(video, p));
     say(video, p, file ? 'Sending…' : 'Starting…');
@@ -1057,7 +1065,20 @@ async function publish(video: VideoSummary, platforms: Platform[]): Promise<void
       return;
     }
   }
-  await Promise.all(todo.map((p) => publishOne(video, p)));
+  if (tiktok) {
+    say(video, 'tiktok', null);
+    void openTikTok(video, (post, note) => tiktokDone(video, post, note));
+  }
+  await Promise.all(auto.map((p) => publishOne(video, p)));
+}
+
+/** What the TikTok window reports: a post (its tick, then its link when TikTok gives it), a draft in the inbox, or why not. */
+function tiktokDone(video: VideoSummary, post: Post | null, note: string): void {
+  if (post) {
+    video.posts = [...video.posts.filter((p) => p.platform !== 'tiktok'), post];
+    refresh(video, 'tiktok');
+  }
+  ended(video, 'tiktok', note, note.startsWith('Not posted'));
 }
 
 /** How a publish ended: said in the drawer's line (and its box drawn again), or in the toast when the drawer is elsewhere. */
@@ -1305,8 +1326,20 @@ function bindFolds(): void {
   }
 }
 
+/** Back from TikTok's consent page (worker/routes/tiktok.ts): what happened, said once, the address cleaned. */
+function tiktokReturn(): void {
+  const params = new URLSearchParams(location.search);
+  const what = params.get('tiktok');
+  if (!what) return;
+  const [message, kind] = TIKTOK_RETURNS[what] ?? TIKTOK_RETURNS.failed;
+  flash(message, kind);
+  params.delete('tiktok');
+  history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}`);
+}
+
 bindThemeToggle($('#theme'));
 bindFolds();
+tiktokReturn();
 $('#paste-texts').addEventListener('click', () => void openVideo(null));
 $('#video-close').addEventListener('click', () => drawer.close());
 $('#video-delete').addEventListener('click', () => current && void deleteVideo(current));

@@ -160,6 +160,51 @@ export function clipParts(body: Record<string, unknown>, maxParts: number): { up
   return { uploadId: uploadIdValue(body.uploadId), parts };
 }
 
+/** TikTok's audiences, as its creator_info names them. */
+const TIKTOK_PRIVACY = ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY'];
+
+/**
+ * A TikTok post's choices from the posting window, or a draft's nothing. A caption is up to 2,200
+ * characters; branded content may not be private (TikTok's content sharing guidelines).
+ */
+export function tiktokChoices(body: Record<string, unknown>): { mode: 'post' | 'draft'; choices: PostChoicesBody | null } {
+  if (body.mode === 'draft') return { mode: 'draft', choices: null };
+  if (body.mode !== 'post') throw invalid('mode', "must be 'post' or 'draft'");
+  const flag = (value: unknown, field: string) => {
+    if (typeof value !== 'boolean') throw invalid(field, 'must be true or false');
+    return value;
+  };
+  if (typeof body.title !== 'string' || body.title.length > 2200) throw invalid('title', 'must be text of 2,200 characters at most');
+  if (typeof body.privacy !== 'string' || !TIKTOK_PRIVACY.includes(body.privacy)) throw invalid('privacy', `must be one of ${TIKTOK_PRIVACY.join(', ')}`);
+  const choices = {
+    title: body.title,
+    privacy: body.privacy,
+    comment: flag(body.comment, 'comment'),
+    duet: flag(body.duet, 'duet'),
+    stitch: flag(body.stitch, 'stitch'),
+    yourBrand: flag(body.yourBrand, 'yourBrand'),
+    brandedContent: flag(body.brandedContent, 'brandedContent'),
+  };
+  if (choices.brandedContent && choices.privacy === 'SELF_ONLY') throw invalid('privacy', 'may not be private for branded content');
+  return { mode: 'post', choices };
+}
+
+interface PostChoicesBody {
+  title: string;
+  privacy: string;
+  comment: boolean;
+  duet: boolean;
+  stitch: boolean;
+  yourBrand: boolean;
+  brandedContent: boolean;
+}
+
+/** TikTok's id for a post under way, as POST …/tiktok gave it. */
+export function publishIdValue(value: unknown): string {
+  if (typeof value !== 'string' || !/^[\w.~-]{1,64}$/.test(value)) throw invalid('publishId', 'must be the id TikTok gave');
+  return value;
+}
+
 /** An Instagram container's id, as POST …/instagram gave it: digits. */
 export function containerValue(value: unknown): string {
   if (typeof value !== 'string' || !/^\d{1,30}$/.test(value)) throw invalid('container', 'must be the id Instagram gave');

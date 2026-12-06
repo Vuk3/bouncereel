@@ -197,6 +197,62 @@ export interface YoutubeResponse {
  */
 export type ThumbnailResponse = { state: 'processing' } | { state: 'set' } | { state: 'failed'; message: string };
 
+/** The connected TikTok account as the posting window shows it (worker/tiktok.ts account). */
+export interface TikTokAccount {
+  /** user.info.basic: its display name and picture. */
+  displayName: string;
+  avatarUrl: string;
+  /** creator_info, asked afresh: what this account may post now. */
+  creator: {
+    nickname: string;
+    username: string;
+    avatarUrl: string;
+    /** PUBLIC_TO_EVERYONE, MUTUAL_FOLLOW_FRIENDS, FOLLOWER_OF_CREATOR, SELF_ONLY: those this account offers. */
+    privacyOptions: string[];
+    commentDisabled: boolean;
+    duetDisabled: boolean;
+    stitchDisabled: boolean;
+    /** The longest video it may post, in seconds. */
+    maxSeconds: number;
+  };
+}
+
+/** GET /api/admin/tiktok: null while no account is connected (GET /api/admin/tiktok/connect connects one). */
+export interface TikTokAccountResponse {
+  account: TikTokAccount | null;
+}
+
+/**
+ * POST /api/admin/videos/:id/tiktok: `post` publishes it with the creator's choices from the posting
+ * window (none preset, as TikTok's guidelines require); `draft` sends it to the TikTok inbox alone.
+ */
+export interface TikTokPostBody {
+  mode: 'post' | 'draft';
+  title?: string;
+  privacy?: string;
+  comment?: boolean;
+  duet?: boolean;
+  stitch?: boolean;
+  yourBrand?: boolean;
+  brandedContent?: boolean;
+}
+
+/** The post or draft started and its file sent: TikTok's id for it, which the check follows. */
+export interface TikTokStartResponse {
+  publishId: string;
+}
+
+/**
+ * POST /api/admin/videos/:id/tiktok/check `{ publishId }`: still processing; a draft in the inbox;
+ * published (the post stored, `linked` once TikTok's moderation has given its id, which a public post
+ * gets within a minute or so and a private one never); or failed, in words.
+ */
+export type TikTokCheckResponse =
+  | { state: 'processing' }
+  | { state: 'inbox' }
+  | { state: 'published'; post: Post; linked: boolean }
+  | { state: 'failed'; message: string };
+
 /**
  * POST /api/admin/videos/:id/instagram/check `{ container }`: still being prepared; published, with
  * its post (the link Instagram gave it) and whether the pinned comment went up under it; or

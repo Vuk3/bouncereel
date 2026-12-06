@@ -27,6 +27,7 @@ throttling, plans, subscriptions and the change log in
 | [0016_paddle_credit.sql](./0016_paddle_credit.sql) | `credit_amount` and `credit_currency` on `subscriptions`: Paddle's credit on the customer (from switching to a smaller plan), refreshed by the webhook |
 | [0017_mail_settings.sql](./0017_mail_settings.sql) | `mail_settings`: which notices to the superadmins go out (a new member, a new subscription, a plan changed, a cancellation, a refund), one row per kind once turned on the admin area's Emails page |
 | [0018_video_clips.sql](./0018_video_clips.sql) | `clip_at` and `clip_bytes` on `videos`: a superadmin's MP4 kept in R2 for a week, to publish to Instagram from the Videos page |
+| [0019_channel_tokens.sql](./0019_channel_tokens.sql) | `channel_tokens`: a platform's grant the Worker must write back as it changes (TikTok's rotating refresh token), sealed with a key from its client secret, one row per platform |
 
 ## Rules
 

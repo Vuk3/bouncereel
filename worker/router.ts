@@ -29,11 +29,14 @@ import {
 import { forgot, googleCallback, googleStart, login, logout, reset, resetInfo, signup, verify } from './routes/auth.ts';
 import { checkout, client, portal, switchPlan, switchPreview, webhook } from './routes/billing.ts';
 import type { RouteHandler } from './routes/context.ts';
+import { connectTikTok, deleteTikTok, getTikTok, tiktokCallback } from './routes/tiktok.ts';
 import { listPlans } from './routes/plans.ts';
 import { getSide, listSides } from './routes/sides.ts';
 import {
   checkInstagram,
+  checkTikTok,
   completeClipUpload,
+  getClipCover,
   createVideo,
   getVideo,
   listVideos,
@@ -47,6 +50,7 @@ import {
   removeVideo,
   startClipUpload,
   startInstagram,
+  startTikTok,
 } from './routes/videos.ts';
 
 interface Route {
@@ -123,10 +127,17 @@ const ROUTES: Route[] = [
   { method: 'PUT', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/clip\/parts\/(?<part>\d{1,2})$/, handler: putClipUploadPart },
   { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/clip\/complete$/, handler: completeClipUpload },
   { method: 'PUT', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/clip\/cover$/, handler: putClipCover },
+  { method: 'GET', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/clip\/cover$/, handler: getClipCover },
   { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/instagram$/, handler: startInstagram },
   { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/instagram\/check$/, handler: checkInstagram },
   { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/youtube$/, handler: publishYoutube },
   { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/youtube\/thumbnail$/, handler: setYoutubeThumbnail },
+  { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/tiktok$/, handler: startTikTok },
+  { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/tiktok\/check$/, handler: checkTikTok },
+  { method: 'GET', pattern: /^\/api\/admin\/tiktok$/, handler: getTikTok },
+  { method: 'DELETE', pattern: /^\/api\/admin\/tiktok$/, handler: deleteTikTok },
+  { method: 'GET', pattern: /^\/api\/admin\/tiktok\/connect$/, handler: connectTikTok },
+  { method: 'GET', pattern: /^\/api\/admin\/tiktok\/callback$/, handler: tiktokCallback },
   { method: 'GET', pattern: /^\/api\/admin\/sides$/, handler: listSides },
   { method: 'GET', pattern: /^\/api\/admin\/sides\/(?<file>[a-z0-9-]{1,60}\.[0-9a-f]{8}\.(?:png|jpg|webp))$/, handler: getSide },
 ];

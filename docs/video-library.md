@@ -3,7 +3,7 @@
 The database of recorded videos, each account its own: what Record writes when a file is
 saved, why a config is enough to make a video again, the schema, the `/api` routes, links to
 YouTube, TikTok and Instagram, the Videos page (`/app/videos`), publishing a superadmin's video to
-Instagram and YouTube from it, and how statistics or another game would be added.
+Instagram, YouTube and TikTok from it, and how statistics or another game would be added.
 
 | I need to change... | Touch |
 | --- | --- |
@@ -16,7 +16,7 @@ Instagram and YouTube from it, and how statistics or another game would be added
 | saving after Record, the retry queue | [src/library.ts](../src/library.ts) |
 | loading a video back into BounceReel | [src/app.ts](../src/app.ts) `openFromLibrary` |
 | the Videos page | [app/videos.html](../app/videos.html), [src/dashboard.ts](../src/dashboard.ts), the "Videos page" part of [src/style.css](../src/style.css) |
-| publishing to Instagram and YouTube: the file going up, the buttons, the Reel and the Short, the tokens | [src/clip.ts](../src/clip.ts) (the upload), `keepClip` in [src/app.ts](../src/app.ts), the "Publishing" part of [src/dashboard.ts](../src/dashboard.ts), [worker/files.ts](../worker/files.ts) (the clip in R2), [worker/instagram.ts](../worker/instagram.ts) (Meta's API), [worker/youtube.ts](../worker/youtube.ts) (Google's), their routes in [worker/routes/videos.ts](../worker/routes/videos.ts) (section 7) |
+| publishing to Instagram, YouTube and TikTok: the file going up, the buttons, the Reel, the Short and the TikTok post, the tokens | [src/clip.ts](../src/clip.ts) (the upload), `keepClip` in [src/app.ts](../src/app.ts), the "Publishing" part of [src/dashboard.ts](../src/dashboard.ts), [src/tiktok.ts](../src/tiktok.ts) (TikTok's posting window), [worker/files.ts](../worker/files.ts) (the clip in R2), [worker/instagram.ts](../worker/instagram.ts) (Meta's API), [worker/youtube.ts](../worker/youtube.ts) (Google's), [worker/tiktok.ts](../worker/tiktok.ts) and [worker/routes/tiktok.ts](../worker/routes/tiktok.ts) (TikTok's, connecting the account), their routes in [worker/routes/videos.ts](../worker/routes/videos.ts) (section 7) |
 | how the page talks to the API | [src/api.ts](../src/api.ts) |
 | who is signed in, sessions | [accounts-and-billing.md](./accounts-and-billing.md) |
 | deploy, limits | [build-and-deploy.md](./build-and-deploy.md) |
@@ -24,7 +24,7 @@ Instagram and YouTube from it, and how statistics or another game would be added
 ## 1. A video is its config
 
 The MP4 is not kept: only a superadmin's goes to the server, for a week, to be published to
-Instagram and YouTube (section 7). A video's row holds its whole `Config`
+Instagram, YouTube and TikTok (section 7). A video's row holds its whole `Config`
 ([config.ts](../src/config.ts)), and the simulation is deterministic
 ([simulation](./simulation.md)): the same config replays the same race, the same
 narration lines and the same notes. Loading it back makes the same video, ready to record
@@ -100,6 +100,12 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 | POST | `/api/admin/videos/:id/instagram` | hands the file to Instagram as a Reel with its Instagram caption → `{ container }` |
 | POST | `/api/admin/videos/:id/instagram/check` | `{ container }` → `{ state: 'processing' }`, `{ state: 'published', post, commented }` once ready (published, the post stored with its link, the pinned comment posted; `commented` null when there is none), or `{ state: 'failed', message }` |
 | POST | `/api/admin/videos/:id/youtube` | publishes the file as a Short with its YouTube title, description and tags → `{ post, privacy, commented, thumbnail }` (`privacy` `public`, as asked, unless YouTube held it back; `thumbnail`: its first frame is there to set) |
+| GET | `/api/admin/videos/:id/clip/cover` | the file's first frame, the preview in TikTok's posting window |
+| POST | `/api/admin/videos/:id/tiktok` | `{ mode: 'post', title, privacy, comment, duet, stitch, yourBrand, brandedContent }` (the posting window's choices) or `{ mode: 'draft' }` → `{ publishId }`, the file sent to TikTok |
+| POST | `/api/admin/videos/:id/tiktok/check` | `{ publishId }` → `{ state: 'processing' }`, `{ state: 'inbox' }` (a draft delivered), `{ state: 'published', post, linked }`, or `{ state: 'failed', message }` |
+| GET | `/api/admin/tiktok` | the connected account (name, picture, what it may post now) → `{ account }`, null without one |
+| DELETE | `/api/admin/tiktok` | forgets the account and revokes its grant → 204 |
+| GET | `/api/admin/tiktok/connect`, `/api/admin/tiktok/callback` | page navigations: to TikTok's consent page, and back from it to `/app/videos?tiktok=<connected, cancelled, expired, scopes or failed>` |
 | POST | `/api/admin/videos/:id/youtube/thumbnail` | → `{ state: 'processing' }` while YouTube processes the Short, `{ state: 'set' }` once its first frame is the thumbnail, or `{ state: 'failed', message }` |
 
 | Code | When |
@@ -117,6 +123,7 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 | `invalid_cover` (400, 415), `cover_too_large` (413) | the first frame is empty, not a JPEG, or over 2 MB |
 | `invalid_clip` (415), `clip_too_large` (413), `part_too_large` (413), `length_required` (411) | the file is not an MP4, is over 300 MB, a part is over `partBytes`, or came without its length |
 | `instagram_off` (503), `instagram_error`, `instagram_unreachable` (502) | the Worker has no `INSTAGRAM_TOKEN`; Instagram refused a call (its words in the message), or could not be reached |
+| `tiktok_off` (503), `tiktok_not_connected`, `tiktok_grant` (409), `tiktok_refused` (403, 429), `tiktok_error`, `tiktok_unreachable` (502) | the Worker lacks the TikTok secrets; no account is connected, or its grant no longer works (connect again); TikTok refused for a reason the message says in words (a public account before TikTok approves the app, today's post limit), or another way |
 | `youtube_off` (503), `youtube_error`, `youtube_unreachable`, `youtube_grant` (502), `youtube_quota` (429) | the Worker lacks the YouTube secrets; YouTube refused (its words), could not be reached, no longer takes the refresh token (get a new one, section 7), or today's quota is used |
 | `unauthenticated` (401) | no session ([accounts-and-billing](./accounts-and-billing.md#5-the-session-check)) |
 | `method_not_allowed` (405), `cross_origin` (403), `unsupported_media_type` (415) | as named |
@@ -240,8 +247,8 @@ address, redirects here. It shows the signed-in account's videos only.
 - **Publish**, a superadmin's, under each tick of a row and **Publish all** under All (section 7):
   each puts the video up there with its texts, saying in the button where it stands ("Sending 42%",
   "Publishing…", "Preparing…") and in the toast how it ended, then its tick follows; where it is
-  posted already there is a gap instead. Off without texts, and TikTok's until its publishing is
-  built. On a phone the three Publish sit under the three ticks, and All with Publish all on a line
+  posted already there is a gap instead. Off without texts. TikTok's opens its posting window
+  (section 7), and Publish all opens it too, after YouTube and Instagram are on their way. On a phone the three Publish sit under the three ticks, and All with Publish all on a line
   of their own.
 - **A tick** marks the video posted on that platform: `PUT …/posts/:platform` with no link.
   Unticking removes the post, asking first when it has a link, which goes with it. A save
@@ -304,14 +311,15 @@ address, redirects here. It shows the signed-in account's videos only.
     checked by [shared/texts.ts](../shared/texts.ts), which the Worker runs again before storing),
     then sent with `PUT /api/admin/videos/:id/texts`; what is wrong is said under the box.
 
-## 7. Publishing to Instagram and YouTube
+## 7. Publishing to Instagram, YouTube and TikTok
 
-A superadmin's video goes up as a Reel on BounceReel's Instagram account (bounce.reel) and as a Short
-on its YouTube channel (@bounce_reel) from the Videos page, with its pasted texts, without opening
-either: **Publish** under each tick of its row, **Publish all** under All (both at once, side by side),
-or the button under that platform's texts in its drawer. One question first ("Publish … to YouTube
-Shorts and Instagram Reels now?"), and the file first when it is not on the server. TikTok is still
-posted by hand: its button is there, off, until its publishing is built.
+A superadmin's video goes up as a Reel on BounceReel's Instagram account (bounce.reel), as a Short
+on its YouTube channel (@bounce_reel) and on its TikTok from the Videos page, with its pasted texts,
+without opening any of them: **Publish** under each tick of its row, **Publish all** under All, or the
+button under that platform's texts in its drawer. YouTube and Instagram go after one question
+("Publish … to YouTube Shorts and Instagram Reels now?"); TikTok opens its posting window, where the
+creator makes the choices TikTok's guidelines leave to them (below). The file goes first when it is
+not on the server.
 
 **The file.** The studio sends each take of a superadmin's to the server as soon as the library has
 it (section 4); [src/clip.ts](../src/clip.ts) sends it in parts the server sizes (`CLIP_PART_BYTES`,
@@ -370,6 +378,48 @@ Extension" form) is only for more.
 **Never twice.** Publish refuses a video already marked posted there, by hand or by an earlier
 Publish (`already_posted`: untick it first), and an Instagram check that finds the post stored
 answers it again instead of publishing. Instagram allows an account 100 published posts a day.
+
+**The TikTok post** ([worker/tiktok.ts](../worker/tiktok.ts), the Content Posting API; the window
+[src/tiktok.ts](../src/tiktok.ts)). TikTok approves a Direct Post integration only with a posting
+window as its content sharing guidelines describe, so the window is theirs, part by part: the
+connected account asked afresh as it opens (its picture and name, `user.info.basic`; what it may post
+now, `creator_info`, which also says when it may post no more today); a preview (the first frame) and
+the length against the longest it may post; the caption, editable, the video's TikTok caption to start
+from; who can see it, from the account's own options, nothing chosen until the creator chooses;
+Comment, Duet and Stitch, all off, greyed where the account has them off; the disclosure of commercial
+content, off, and when on Your brand ("labeled as ‘Promotional content’"), Branded content ("‘Paid
+partnership’", and never private: Only me goes off with it); over the buttons "By posting, you agree to
+TikTok's Music Usage Confirmation" (and Branded Content Policy with branded content), both linked.
+Nothing goes to TikTok before **Post** or **Send to drafts**. Post sends the file in TikTok's chunks (a
+file of 64 MB or less whole, a larger one in 50 MB chunks, each read from the bucket as a range and
+streamed on) with the choices, cover the first frame; the page asks `…/tiktok/check` every 5 s, and once
+TikTok has published it the post is stored and the window says it may take a few minutes to show. A
+public post's id, and so its link, comes only once TikTok's moderation passes it (usually within a
+minute): the window keeps asking a few minutes more and fills the link in; a private post never gets
+one. **Send to drafts** sends the file to the account's TikTok inbox instead (`video.upload`), to finish
+and post in the app; it is not a post until then, so nothing is ticked. The account is connected once
+from the window (**Connect TikTok**: TikTok's consent page, back to `/app/videos?tiktok=…`, which the
+page says in words) and can be disconnected there.
+
+**TikTok's grant** changes as it is used: an access token lasts two hours, and refreshing it returns
+a new refresh token (180 days) in place of the old, which stops working at once. So it is kept in D1,
+`channel_tokens` ([0019](../migrations/0019_channel_tokens.sql), one row per platform), sealed with
+AES-GCM under a key drawn from `TIKTOK_CLIENT_SECRET` ([worker/auth/crypto.ts](../worker/auth/crypto.ts)
+`seal`), and written back on every refresh; the database alone does not give it away, and a client
+secret replaced reads as not connected. A connection unused for 180 days, or revoked at TikTok, asks to
+be connected again (`tiktok_grant`).
+
+**The TikTok side**, set up December 2026 at developers.tiktok.com: an organization *BounceReel* and
+its app *BounceReel* (type Other), Web, its terms, privacy and site at bouncereel.com, the domain
+verified by a DNS TXT record; Login Kit with the redirect `https://bouncereel.com/api/admin/tiktok/callback`
+(TikTok takes only https, so connecting works on the live site alone, not locally); the Content
+Posting API with Direct Post on; the scopes `user.info.basic`, `video.publish` and `video.upload` (the
+last comes with the product and cannot be removed, so the window offers drafts too). Until TikTok
+approves the app, its **sandbox**'s credentials are the secrets and its target users the only accounts
+that can connect, and every post is private and only to a private account
+(`unaudited_client_can_only_post_to_private_accounts`, said in words). The review wants the window above
+shown end to end in a demo video on bouncereel.com; once approved, the live app's credentials replace
+the sandbox's (secrets, no deploy) and TikTok is connected again.
 
 **The Meta side**, set up once (December 2026): a Meta app *BounceReel*, its use case "Manage
 messaging & content on Instagram" with **API setup with Unified login** (Meta no longer offers the
@@ -467,3 +517,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-06 - YouTube's thumbnail: the page draws the file's first frame and sends it beside the clip (`PUT …/clip/cover`); once YouTube has processed the Short, `…/youtube/thumbnail` sets it.
 - 2026-12-06 - a superadmin's row says until when its file is on the server, the hour on its last day.
 - 2026-12-06 - YouTube: a Short goes up public with no audit (Google's quota guide), 100 uploads a day in their own bucket; the notes that said private until the audit, and five a day, corrected.
+- 2026-12-07 - publishing to TikTok: the posting window TikTok's guidelines require (Post, Send to drafts), connecting the account with Login Kit, its rotating grant sealed in `channel_tokens` (0019), `…/tiktok`, `…/tiktok/check`, `…/clip/cover`; Publish under TikTok and in Publish all opens it; section 7 is Publishing to Instagram, YouTube and TikTok.

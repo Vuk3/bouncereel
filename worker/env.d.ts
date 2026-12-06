@@ -36,4 +36,12 @@ interface Env {
    */
   YOUTUBE_CLIENT_SECRET?: string;
   YOUTUBE_REFRESH_TOKEN?: string;
+  /**
+   * The TikTok app's client key and secret (worker/tiktok.ts): its sandbox's until TikTok approves
+   * the app, its live app's after. Both secrets, so the swap needs no deploy; the secret also keys the
+   * sealed grant in D1, so a swap reads as not connected until TikTok is connected again. Unset,
+   * publishing to TikTok answers that it is not set up.
+   */
+  TIKTOK_CLIENT_KEY?: string;
+  TIKTOK_CLIENT_SECRET?: string;
 }

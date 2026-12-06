@@ -12,6 +12,8 @@ import {
   type ReelResponse,
   type TextsResponse,
   type ThumbnailResponse,
+  type TikTokCheckResponse,
+  type TikTokStartResponse,
   type VideoResponse,
   type VideosResponse,
   type YoutubeResponse,
@@ -19,13 +21,14 @@ import {
 import { GAME_LABELS, gameAllowed, SOUNDS, soundAllowed, type Features, type Look, type Sound } from '../../shared/features.ts';
 import { parsePostLink } from '../../shared/links.ts';
 import { parseTexts } from '../../shared/texts.ts';
-import { CLIP_MAX_PARTS, CLIP_PART_BYTES, COVER_MAX_BYTES, clipKey, coverKey, deleteFile, finishClip, putClipPart, startClip, storeCover, sweepClips } from '../files.ts';
+import { CLIP_MAX_PARTS, CLIP_PART_BYTES, COVER_MAX_BYTES, clipKey, coverKey, deleteFile, finishClip, putClipPart, serveFile, startClip, storeCover, sweepClips } from '../files.ts';
 import { commentOn, instagramAccount, publishReel, reelState, startReel } from '../instagram.ts';
 import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
 import { errorFields, log } from '../lib/log.ts';
 import { entitlements } from '../plans.ts';
-import { clipPart, clipParts, containerValue, parseNewVideo, platformParam, videoId } from '../validate.ts';
+import { clipPart, clipParts, containerValue, parseNewVideo, platformParam, publishIdValue, tiktokChoices, videoId } from '../validate.ts';
 import { clearClip, deletePost, deleteVideo, insertVideo, postOwner, selectForPublish, selectVideo, selectVideos, updateClip, updateTexts, upsertPost, videoExists } from '../videos.ts';
+import { postStatus, startPost } from '../tiktok.ts';
 import { publishShort, setThumbnail, shortState } from '../youtube.ts';
 import { signedIn, type RouteContext } from './context.ts';
 
@@ -265,6 +268,16 @@ export async function putClipCover(context: RouteContext): Promise<Response> {
   return noContent();
 }
 
+/** GET /api/admin/videos/:id/clip/cover: the clip's first frame, the preview in TikTok's posting window. */
+export async function getClipCover(context: RouteContext): Promise<Response> {
+  const user = signedIn(context);
+  const { env, params, now } = context;
+  const id = videoId(params);
+  const video = await selectForPublish(env.DB, id, user.id, 'tiktok', now);
+  if (!video?.clip) throw new HttpError(404, 'not_found', 'No first frame for this video.');
+  return serveFile(env, coverKey(user.id, id));
+}
+
 /**
  * POST /api/admin/videos/:id/instagram: hands the video's file to Instagram as a Reel with its
  * Instagram caption. Not for a video already marked posted there, by this or by hand: untick it
@@ -357,4 +370,42 @@ export async function setYoutubeThumbnail(context: RouteContext): Promise<Respon
   if (!image) return json({ state: 'failed', message: 'Its first frame is no longer on the server.' } satisfies ThumbnailResponse);
   await setThumbnail(env, short, image);
   return json({ state: 'set' } satisfies ThumbnailResponse);
+}
+
+/**
+ * POST /api/admin/videos/:id/tiktok: a post with the creator's choices from the posting window, or a
+ * draft to the TikTok inbox; its file sent to TikTok from the bucket in TikTok's chunks. Not for a
+ * video already marked posted on TikTok, as for the others.
+ */
+export async function startTikTok(context: RouteContext): Promise<Response> {
+  const user = signedIn(context);
+  const { env, params, request, now } = context;
+  const id = videoId(params);
+  const { mode, choices } = tiktokChoices(await readJsonObject(request));
+  const video = await selectForPublish(env.DB, id, user.id, 'tiktok', now);
+  if (!video) throw noVideo(id);
+  if (video.posted) throw alreadyPosted('tiktok');
+  if (!video.clip) throw noClip();
+  const key = clipKey(user.id, id);
+  const read = async (offset: number, length: number) => (await env.FILES.get(key, { range: { offset, length } })) ?? Promise.reject(noClip());
+  const body: TikTokStartResponse = { publishId: await startPost(env, user.id, now, mode, choices, video.clip.bytes, read) };
+  return json(body);
+}
+
+/**
+ * POST /api/admin/videos/:id/tiktok/check `{ publishId }`: asked every few seconds by the Videos page.
+ * A post TikTok has published is stored at once, without its link until moderation gives the id;
+ * asked again, it gains the link. A draft in the inbox is not a post: the creator posts it in the app.
+ */
+export async function checkTikTok(context: RouteContext): Promise<Response> {
+  const user = signedIn(context);
+  const { env, params, request, now } = context;
+  const id = videoId(params);
+  const publishId = publishIdValue((await readJsonObject(request)).publishId);
+  if (!(await videoExists(env.DB, id, user.id))) throw noVideo(id);
+  const status = await postStatus(env, user.id, now, publishId);
+  if (status.state !== 'complete') return json(status satisfies TikTokCheckResponse);
+  const link = status.postId && status.username ? parsePostLink('tiktok', `https://www.tiktok.com/@${status.username}/video/${status.postId}`) : null;
+  const post = await upsertPost(env.DB, id, user.id, 'tiktok', link, now);
+  return json({ state: 'published', post, linked: Boolean(link) } satisfies TikTokCheckResponse);
 }

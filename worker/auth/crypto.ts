@@ -1,4 +1,4 @@
-// Password hashes and random tokens, on WebCrypto alone (ported from Hoops).
+// Password hashes, random tokens, and secrets sealed for D1, on WebCrypto alone (ported from Hoops).
 //
 // Passwords are PBKDF2-SHA256 with a random salt per password. The iteration count is written
 // into each hash, so it can be raised later while old hashes keep verifying with their own.
@@ -69,3 +69,32 @@ export async function verifyPassword(password: string, stored: string): Promise<
  * it, so a failed login takes as long whether the account exists or not.
  */
 export const DUMMY_PASSWORD_HASH = 'pbkdf2_sha256$40000$KZe-xHAPmm8v1smBxTQEDw$MlMV7ps1Fx0fMNZ6VfkfUGuN5r3AoYLXIibzgY2Mqzc';
+
+/**
+ * A secret kept in D1 rather than as a Worker secret (a platform's token that changes as it is used,
+ * worker/tiktok.ts): AES-GCM with a key drawn from a Worker secret, so the database alone does not
+ * give it away. `key` names that secret's value; `purpose` keeps two uses of one secret apart. A new
+ * random IV each time, written before the ciphertext: "<iv>.<ciphertext>", both base64url.
+ */
+async function sealKey(key: string, purpose: string): Promise<CryptoKey> {
+  const digest = await crypto.subtle.digest('SHA-256', encoder.encode(`bouncereel:${purpose}:${key}`));
+  return crypto.subtle.importKey('raw', digest, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+export async function seal(key: string, purpose: string, text: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await sealKey(key, purpose), encoder.encode(text));
+  return `${toBase64Url(iv)}.${toBase64Url(new Uint8Array(sealed))}`;
+}
+
+/** The text sealed, or null when it was sealed with another key (a secret replaced) or is not a seal at all. */
+export async function unseal(key: string, purpose: string, sealed: string): Promise<string | null> {
+  const [iv, data] = sealed.split('.');
+  if (!iv || !data) return null;
+  try {
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64Url(iv) }, await sealKey(key, purpose), fromBase64Url(data));
+    return new TextDecoder().decode(plain);
+  } catch {
+    return null;
+  }
+}

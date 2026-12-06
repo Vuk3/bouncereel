@@ -2190,8 +2190,142 @@
 }
 
 /* The drawer: one column of sections, narrower than the plan editor's two. */
-.video-drawer.drawer {
+.video-drawer.drawer,
+.tiktok-drawer.drawer {
   width: min(560px, 100vw);
+}
+/*
+ * Posting to TikTok (src/tiktok.ts): one column, the account, the preview and each choice TikTok's
+ * guidelines ask for in turn; its declaration over the buttons, small, as a form's fine print is.
+ */
+.tiktok-drawer .drawer-body {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.tiktok-drawer textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: light-dark(#ffffff, #0c0f16);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+.tiktok-account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tiktok-account img {
+  flex: none;
+  border-radius: 50%;
+  background: var(--sunken);
+}
+.tiktok-names {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.tiktok-names span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.tiktok-preview {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--sunken);
+}
+.tiktok-preview img {
+  flex: none;
+  border-radius: 10px;
+  background: #000;
+  object-fit: cover;
+}
+.tiktok-noframe {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 108px;
+  height: 192px;
+  border-radius: 10px;
+  background: #000;
+  color: #9aa0aa;
+  font-size: 12px;
+}
+.tiktok-preview-facts {
+  display: grid;
+  gap: 4px;
+  font-size: 13.5px;
+}
+.tiktok-preview-facts span {
+  color: var(--muted);
+}
+.tiktok-preview-facts .tiktok-warn,
+.tiktok-label {
+  color: var(--warn);
+  font-size: 13px;
+}
+.tiktok-checks {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tiktok-checks legend {
+  margin-bottom: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.tiktok-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.tiktok-check input {
+  margin-top: 3px;
+}
+.tiktok-check:has(input:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+.tiktok-check > span {
+  display: grid;
+  gap: 2px;
+}
+.tiktok-check small,
+.tiktok-disclosure > small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.tiktok-disclosure {
+  display: grid;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.tiktok-legal {
+  flex: 1 1 100%;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.tiktok-legal a {
+  color: var(--ink);
+}
+.tiktok-connect {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+.tiktok-status {
+  font-size: 15px;
 }
 .video-drawer .drawer-body {
   grid-template-columns: minmax(0, 1fr);

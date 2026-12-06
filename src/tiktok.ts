@@ -1,0 +1,369 @@
+import type { Post, TikTokAccount, TikTokAccountResponse, TikTokCheckResponse, TikTokPostBody, TikTokStartResponse, VideoResponse, VideoSummary } from '../shared/api.ts';
+import { api, ApiError } from './api.ts';
+
+// The window a superadmin posts a video to TikTok from (the Videos page's #tiktok; the Worker's side is
+// worker/tiktok.ts). TikTok approves a Direct Post integration only with this window as its content
+// sharing guidelines describe it, so each part below is one of theirs:
+//
+//   - the connected account, asked afresh as the window opens: its name and picture, and what it may
+//     post now (a creator who cannot post more today is told so, and Post stays off);
+//   - a preview of the video, its first frame, and its length against the longest the account may post;
+//   - the caption, editable, the video's own TikTok caption from its texts to start from;
+//   - who can see it, from the account's own options, with nothing chosen until the creator chooses;
+//   - comments, Duet and Stitch, all off until turned on, and greyed where the account has them off;
+//   - the disclosure of commercial content, off by default: Your brand, Branded content, the label each
+//     gives, and branded content never private;
+//   - the declaration over Post: TikTok's Music Usage Confirmation, and its Branded Content Policy with
+//     branded content;
+//   - nothing goes to TikTok before Post (or Send to drafts) is pressed, and after it, that the post may
+//     take a few minutes to show on the profile.
+//
+// Send to drafts sends the video to the account's TikTok inbox instead, to finish and post in the app.
+
+const PRIVACY_LABELS: Record<string, string> = {
+  PUBLIC_TO_EVERYONE: 'Everyone',
+  MUTUAL_FOLLOW_FRIENDS: 'Friends',
+  FOLLOWER_OF_CREATOR: 'Followers',
+  SELF_ONLY: 'Only me',
+};
+const MUSIC_POLICY = 'https://www.tiktok.com/legal/page/global/music-usage-confirmation/en';
+const BRANDED_POLICY = 'https://www.tiktok.com/legal/page/global/bc-policy/en';
+
+const $ = <T extends HTMLElement>(selector: string) => document.querySelector(selector) as T;
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function link(text: string, href: string): HTMLAnchorElement {
+  const a = el('a', '', text);
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  return a;
+}
+
+function errorText(err: unknown): string {
+  return (err instanceof Error ? err.message : String(err)).replace(/\.$/, '');
+}
+
+const dialog = $<HTMLDialogElement>('#tiktok');
+const body = $('#tiktok-body');
+const error = $('#tiktok-error');
+const legal = $('#tiktok-legal');
+const postButton = $<HTMLButtonElement>('#tiktok-post');
+const draftButton = $<HTMLButtonElement>('#tiktok-draft');
+
+/** What the page learns when a post goes up: the post, to tick TikTok with, and the note to show. */
+export type TikTokDone = (post: Post | null, note: string) => void;
+
+/** The window's state while it shows one video; replaced each time it opens. */
+let session: { video: VideoSummary; done: TikTokDone; busy: boolean } | null = null;
+
+$('#tiktok-close').addEventListener('click', () => dialog.close());
+dialog.addEventListener('click', (event) => {
+  if (event.target === dialog && !session?.busy) dialog.close();
+});
+// A post under way goes on whether or not the window shows it; closing only hides it.
+dialog.addEventListener('cancel', (event) => {
+  if (session?.busy) event.preventDefault();
+});
+
+function setFoot(show: boolean): void {
+  postButton.hidden = !show;
+  draftButton.hidden = !show;
+  legal.hidden = !show;
+}
+
+/** Opens the window on a video whose file is on the server (the page sends it first when it is not). */
+export async function openTikTok(video: VideoSummary, done: TikTokDone): Promise<void> {
+  session = { video, done, busy: false };
+  $('#tiktok-what').textContent = video.title;
+  error.textContent = '';
+  setFoot(false);
+  body.replaceChildren(el('p', 'drawer-note', 'Asking TikTok for your account…'));
+  if (!dialog.open) dialog.showModal();
+  let account: TikTokAccount | null;
+  let caption = '';
+  try {
+    const [answer, detail] = await Promise.all([api<TikTokAccountResponse>('GET', '/api/admin/tiktok'), api<VideoResponse>('GET', `/api/videos/${video.id}`)]);
+    account = answer.account;
+    caption = detail.video.texts?.tiktok.caption ?? '';
+  } catch (err) {
+    if (session?.video !== video) return;
+    body.replaceChildren(el('p', 'drawer-note', `TikTok could not be asked: ${errorText(err)}.`));
+    if (err instanceof ApiError && err.code === 'tiktok_grant') body.append(connectBlock('Connect it again to post.'));
+    return;
+  }
+  if (session?.video !== video) return;
+  if (!account) {
+    body.replaceChildren(connectBlock('Connect your TikTok account to post your videos to it from here.'));
+    return;
+  }
+  renderForm(video, account, caption);
+}
+
+/** The way to connect: TikTok's own consent page, back to the Videos page after. */
+function connectBlock(text: string): HTMLElement {
+  const box = el('div', 'tiktok-connect');
+  const go = el('a', 'button', 'Connect TikTok');
+  go.href = '/api/admin/tiktok/connect';
+  box.append(el('p', '', text), go);
+  return box;
+}
+
+function renderForm(video: VideoSummary, account: TikTokAccount, caption: string): void {
+  const { creator } = account;
+
+  // Who it goes to: the account's picture and name (user.info.basic), its nickname and @name (creator_info).
+  const who = el('div', 'tiktok-account');
+  const avatar = el('img');
+  avatar.src = account.avatarUrl || creator.avatarUrl;
+  avatar.alt = '';
+  avatar.width = 44;
+  avatar.height = 44;
+  const names = el('div', 'tiktok-names');
+  names.append(el('strong', '', creator.nickname || account.displayName), el('span', '', `@${creator.username}`));
+  const off = el('button', 'text-copy', 'Disconnect');
+  off.type = 'button';
+  off.addEventListener('click', () => void disconnect());
+  who.append(avatar, names, off);
+
+  // The video itself, its first frame, and whether its length is one this account may post.
+  const preview = el('div', 'tiktok-preview');
+  const frame = el('img');
+  frame.src = `/api/admin/videos/${video.id}/clip/cover?v=${encodeURIComponent(video.clip?.uploadedAt ?? '')}`;
+  frame.alt = `The first frame of “${video.title}”`;
+  frame.width = 108;
+  frame.height = 192;
+  // A file sent before first frames went up with it has none: the frame stays black, said so.
+  frame.addEventListener('error', () => frame.replaceWith(el('span', 'tiktok-noframe', 'No preview')), { once: true });
+  const facts = el('div', 'tiktok-preview-facts');
+  const seconds = Math.round(video.seconds);
+  const tooLong = creator.maxSeconds > 0 && seconds > creator.maxSeconds;
+  facts.append(el('strong', '', video.title), el('span', '', `${seconds} s, 1080 × 1920, its first frame as the cover`));
+  if (tooLong) facts.append(el('span', 'tiktok-warn', `This account may post videos of up to ${creator.maxSeconds} s.`));
+  preview.append(frame, facts);
+
+  // The caption, the video's own to start from, the creator's to change.
+  const captionField = el('label', 'field');
+  const captionBox = el('textarea');
+  captionBox.rows = 4;
+  captionBox.maxLength = 2200;
+  captionBox.value = caption;
+  const count = el('small', '', `${caption.length} / 2,200`);
+  captionBox.addEventListener('input', () => (count.textContent = `${captionBox.value.length} / 2,200`));
+  captionField.append(el('span', '', 'Caption'), captionBox, count);
+
+  // Who can see it: the account's options, none chosen.
+  const privacyField = el('label', 'field');
+  const privacy = el('select');
+  const none = el('option', '', 'Choose who can see it');
+  none.value = '';
+  none.disabled = true;
+  none.selected = true;
+  privacy.append(none);
+  for (const option of creator.privacyOptions) {
+    const item = el('option', '', PRIVACY_LABELS[option] ?? option);
+    item.value = option;
+    privacy.append(item);
+  }
+  const privacyNote = el('small');
+  privacyField.append(el('span', '', 'Who can see this video'), privacy, privacyNote);
+
+  // Comments, Duet and Stitch: off until turned on, greyed where the account has them off.
+  const interactions = el('fieldset', 'tiktok-checks');
+  interactions.append(el('legend', '', 'Let viewers'));
+  const check = (label: string, disabled: boolean) => {
+    const row = el('label', 'tiktok-check');
+    const input = el('input');
+    input.type = 'checkbox';
+    input.disabled = disabled;
+    row.append(input, el('span', '', label));
+    if (disabled) row.title = 'Turned off in your TikTok settings';
+    interactions.append(row);
+    return input;
+  };
+  const comment = check('Comment', creator.commentDisabled);
+  const duet = check('Duet', creator.duetDisabled);
+  const stitch = check('Stitch', creator.stitchDisabled);
+
+  // The disclosure of commercial content: off, and when on, at least one of the two.
+  const disclosure = el('div', 'tiktok-disclosure');
+  const toggleRow = el('label', 'switch');
+  const toggle = el('input');
+  toggle.type = 'checkbox';
+  toggle.setAttribute('role', 'switch');
+  toggleRow.append(toggle, el('span', '', 'Disclose video content'));
+  const explain = el('small', '', 'Turn on to disclose that this video promotes goods or services in exchange for something of value: yourself, a third party, or both.');
+  const options = el('div', 'tiktok-checks');
+  options.hidden = true;
+  const brandRow = (label: string, note: string) => {
+    const row = el('label', 'tiktok-check');
+    const input = el('input');
+    input.type = 'checkbox';
+    const words = el('span');
+    words.append(el('strong', '', label), el('small', '', note));
+    row.append(input, words);
+    options.append(row);
+    return input;
+  };
+  const yourBrand = brandRow('Your brand', 'You are promoting yourself or your own business.');
+  const branded = brandRow('Branded content', 'You are promoting another brand or a third party.');
+  const label = el('p', 'tiktok-label');
+  disclosure.append(toggleRow, explain, options, label);
+
+  body.replaceChildren(who, preview, captionField, privacyField, interactions, disclosure);
+
+  // Post only once there is an audience, a disclosure that says what it is, and a length it may post.
+  const sync = () => {
+    options.hidden = !toggle.checked;
+    if (!toggle.checked) {
+      yourBrand.checked = false;
+      branded.checked = false;
+    }
+    const isBranded = branded.checked;
+    // Branded content cannot be private: the option is off, and a private choice is undone.
+    for (const item of privacy.options) {
+      if (item.value === 'SELF_ONLY') {
+        item.disabled = isBranded;
+        item.title = isBranded ? 'Branded content visibility cannot be set to private.' : '';
+      }
+    }
+    if (isBranded && privacy.value === 'SELF_ONLY') privacy.value = '';
+    privacyNote.textContent = isBranded && creator.privacyOptions.includes('SELF_ONLY') ? 'Branded content visibility cannot be set to private.' : '';
+    label.textContent = isBranded ? 'Your video will be labeled as ‘Paid partnership’.' : yourBrand.checked ? 'Your video will be labeled as ‘Promotional content’.' : '';
+    label.hidden = !label.textContent;
+    const disclosureDone = !toggle.checked || yourBrand.checked || isBranded;
+    postButton.disabled = !privacy.value || !disclosureDone || tooLong;
+    postButton.title = !privacy.value
+      ? 'Choose who can see it first'
+      : !disclosureDone
+        ? 'Choose Your brand, Branded content, or both, or turn the disclosure off'
+        : tooLong
+          ? 'This video is longer than the account may post'
+          : '';
+    legal.replaceChildren(
+      'By posting, you agree to TikTok’s ',
+      ...(isBranded ? [link('Branded Content Policy', BRANDED_POLICY), ' and '] : []),
+      link('Music Usage Confirmation', MUSIC_POLICY),
+      '.',
+    );
+  };
+  for (const input of [privacy, toggle, yourBrand, branded]) input.addEventListener('change', sync);
+  sync();
+  draftButton.disabled = tooLong;
+  setFoot(true);
+
+  postButton.onclick = () =>
+    void send(video, {
+      mode: 'post',
+      title: captionBox.value,
+      privacy: privacy.value,
+      comment: comment.checked,
+      duet: duet.checked,
+      stitch: stitch.checked,
+      yourBrand: yourBrand.checked,
+      brandedContent: branded.checked,
+    });
+  draftButton.onclick = () => void send(video, { mode: 'draft' });
+}
+
+async function disconnect(): Promise<void> {
+  if (!session || !confirm('Disconnect TikTok? Posting to it from here stops until it is connected again.')) return;
+  const { video, done } = session;
+  try {
+    await api('DELETE', '/api/admin/tiktok');
+    await openTikTok(video, done);
+  } catch (err) {
+    error.textContent = `Not disconnected: ${errorText(err)}.`;
+  }
+}
+
+/** Where a post stands, in the window's body, over the form it replaces. */
+function sayStatus(text: string): void {
+  body.replaceChildren(el('p', 'tiktok-status', text));
+}
+
+/** The post or draft sent, then followed until TikTok has it: ten minutes at most. */
+async function send(video: VideoSummary, choices: TikTokPostBody): Promise<void> {
+  if (!session || session.video !== video) return;
+  const current = session;
+  current.busy = true;
+  error.textContent = '';
+  setFoot(false);
+  const draft = choices.mode === 'draft';
+  sayStatus(draft ? 'Sending it to your TikTok inbox…' : 'Sending it to TikTok…');
+  try {
+    const { publishId } = await api<TikTokStartResponse>('POST', `/api/admin/videos/${video.id}/tiktok`, choices);
+    sayStatus(draft ? 'TikTok is taking it into your inbox…' : 'TikTok is processing it…');
+    const answer = await follow(video, publishId);
+    if (answer.state === 'inbox') {
+      finish(current, null, 'Sent to your TikTok inbox: open TikTok to finish and post it, then tick TikTok here.');
+      return;
+    }
+    if (answer.state !== 'published') return;
+    const note = 'Posted. It may take a few minutes to be visible on your profile.';
+    finish(current, answer.post, answer.linked ? note : `${note} Its link follows once TikTok has checked it.`);
+    // A public post's id comes once TikTok's moderation has passed it: asked a while longer for its link.
+    if (!answer.linked && choices.privacy === 'PUBLIC_TO_EVERYONE') void awaitLink(video, publishId, current.done);
+  } catch (err) {
+    current.busy = false;
+    if (session !== current) return;
+    sayStatus(draft ? 'Not sent to the inbox.' : 'Not posted.');
+    error.textContent = errorText(err);
+    current.done(null, `Not posted: ${errorText(err)}.`);
+  }
+}
+
+async function follow(video: VideoSummary, publishId: string): Promise<Exclude<TikTokCheckResponse, { state: 'processing' }>> {
+  const until = Date.now() + 10 * 60_000;
+  while (Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    let answer: TikTokCheckResponse;
+    try {
+      answer = await api<TikTokCheckResponse>('POST', `/api/admin/videos/${video.id}/tiktok/check`, { publishId });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 0) continue;
+      throw err;
+    }
+    if (answer.state === 'failed') throw new Error(`TikTok did not take it: ${answer.message}`);
+    if (answer.state !== 'processing') return answer;
+  }
+  throw new Error('TikTok took more than ten minutes, so it was not followed to the end: look on your profile before posting it again');
+}
+
+function finish(current: NonNullable<typeof session>, post: Post | null, note: string): void {
+  current.busy = false;
+  current.done(post, note);
+  if (session !== current) return;
+  sayStatus(note);
+  const close = el('button', 'button', 'Done');
+  close.type = 'button';
+  close.addEventListener('click', () => dialog.close());
+  body.append(close);
+}
+
+/** Asks for a public post's link a few minutes more, then gives the post to the page again with it. */
+async function awaitLink(video: VideoSummary, publishId: string, done: TikTokDone): Promise<void> {
+  for (let i = 0; i < 20; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 15_000));
+    const answer = await api<TikTokCheckResponse>('POST', `/api/admin/videos/${video.id}/tiktok/check`, { publishId }).catch(() => null);
+    if (answer?.state === 'published' && answer.linked) {
+      done(answer.post, 'Its TikTok link is in.');
+      return;
+    }
+  }
+}
+
+/** What the Videos page says when TikTok's consent page sends the browser back (?tiktok=…). */
+export const TIKTOK_RETURNS: Record<string, [string, 'ok' | 'error']> = {
+  connected: ['TikTok is connected: Publish under TikTok opens its posting window.', 'ok'],
+  cancelled: ['TikTok was not connected: the consent was cancelled.', 'error'],
+  expired: ['TikTok was not connected: the attempt expired. Try again.', 'error'],
+  scopes: ['TikTok was not connected: allow everything it asks for, then try again.', 'error'],
+  failed: ['TikTok was not connected: TikTok refused. Try again.', 'error'],
+};

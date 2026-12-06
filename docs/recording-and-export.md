@@ -11,7 +11,7 @@ YouTube Shorts, TikTok and Reels want, and the ffmpeg line for anything else.
 | the time around the race | [src/pacing.ts](../src/pacing.ts) |
 | what goes into the audio | [docs/sound-and-narration.md](./sound-and-narration.md) |
 | what is saved to the library after a recording | [docs/video-library.md](./video-library.md#4-what-record-saves) |
-| a superadmin's take sent to the server for Instagram | [docs/video-library.md](./video-library.md#7-publishing-to-instagram-and-youtube) |
+| a superadmin's take sent to the server for Instagram | [docs/video-library.md](./video-library.md#7-publishing-to-instagram-youtube-and-tiktok) |
 
 ## 1. Making a recording
 
@@ -217,4 +217,4 @@ falls.
 - 2026-11-12 - an Arena Clash's winner line starts at the win, over the slow motion, so its card ends 1.2 s sooner after it (`lineLead`).
 - 2026-12-06 - Brave among the browsers that record the MP4 (built on Chrome, the owner's everyday one): the studio's format warnings and the site's words say "Chrome, Edge or Brave".
 - 2026-12-06 - Record asks first in a browser recording is not known to work in (Firefox, Safari, a phone): it works for sure in Chrome, Edge or Brave on a computer; Cancel or Record anyway, once a visit, before the day's video is taken.
-- 2026-12-06 - a superadmin's MP4 also goes to the server after the take, for a week, to publish to Instagram from the Videos page ([video-library §7](./video-library.md#7-publishing-to-instagram-and-youtube)).
+- 2026-12-06 - a superadmin's MP4 also goes to the server after the take, for a week, to publish to Instagram from the Videos page ([video-library §7](./video-library.md#7-publishing-to-instagram-youtube-and-tiktok)).
