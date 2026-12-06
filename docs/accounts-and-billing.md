@@ -490,7 +490,8 @@ next plan up adds (from `GET /api/plans`, loaded beside the account). Then the p
 password, signing out and deleting.
 
 - **Overview**: accounts, new in the last 7 and 30 days, suspended; each plan's accounts in
-  force as a bar against every account; videos saved; the latest changes and the newest
+  force as a bar against every account, then the superadmins' (on no plan, every feature), so the
+  bars add up to the total; videos saved; the latest changes and the newest
   accounts. Three aggregate queries, then a page of the log and of the users.
 - **Users** (`/admin/users`): search by address, filter by plan and status (`active`,
   `canceled`, `expired` for a passed end date, `suspended`), sort by address, plan, end date,
@@ -717,3 +718,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-06 - Paddle as the payment provider (§11): checkout on its hosted page, its customer portal, the signed webhook writing the subscription (`source` paddle, out-of-order and repeated events handled), each plan's Paddle price ids in the admin area (0015_paddle.sql), billing on once its four settings are; the account page's Upgrade goes to the plans.
 - 2026-12-06 - the checkout on the site's own `/checkout` (Paddle.js's overlay for the transaction, the default payment link too, without cross-origin isolation) instead of Paddle's hosted checkout, which live accounts get only for apps; `PADDLE_CLIENT_TOKEN` replaces `PADDLE_CHECKOUT_URL`; `GET /api/billing/client`; the account page's note after paying.
 - 2026-12-06 - the account page opens on its plan in the plan's colour (standing, Manage billing or Upgrade, bars, what it includes, what the next plan adds) and follows a payment until the plan is on; the pricing page rings the account's plan; the log as sentences by day with icons and chips (the overview and a user's history too); toasts on the night with a mark for their kind.
+- 2026-12-06 - the overview's plans end with a Superadmin bar (`users.superadmins` in `GET /api/admin/overview`), so the bars add up to every account.
