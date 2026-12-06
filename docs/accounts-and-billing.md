@@ -108,8 +108,11 @@ On, it is the authorization code flow with PKCE, with no library ([worker/auth/g
    so its signature is not checked again; its issuer, audience and expiry are.
 3. The account is found by `google_sub`, else by the address, **only if Google says it is
    confirmed** (`email_verified`), which ties the two (`linkGoogle`: the address counts as
-   confirmed here too, empty names take Google's). An address whose account is tied to another
-   Google account is refused. With no account: while `SIGNUPS_OPEN` is off nothing is made
+   confirmed here too, empty names take Google's). **If the address was never confirmed here, its
+   password is removed and every session of the account ends** as the two are tied: anyone can
+   sign up with someone else's address, and the password they chose must not outlive the owner's
+   arrival; the owner sets one of their own with the password mail. An address whose account is
+   tied to another Google account is refused. With no account: while `SIGNUPS_OPEN` is off nothing is made
    (`?google=closed`); on, an account is made on the default plan with no password
    (`password_hash` '', which no password matches), the address confirmed and Google's names.
    A suspended account is refused. An account without a picture takes the Google account's, at
@@ -288,8 +291,8 @@ Workers Assets serves them, so nothing flashes first:
 
 A page served this way gets `Cache-Control: private, no-store`, `X-Robots-Tag: noindex,
 nofollow` and the cross-origin isolation headers. `next` passes only if it resolves to a path
-on the same origin ([shared/site.ts](../shared/site.ts) `safeNext`): `//evil.example` or a full
-URL is dropped. ⚠️ The page check only decides which page to show; the API checks the session
+on the same origin ([shared/site.ts](../shared/site.ts) `safeNext`): `//evil.example`, a full
+URL, or a path that resolves to one (`/.//evil.example` becomes `//evil.example`) is dropped. ⚠️ The page check only decides which page to show; the API checks the session
 again on every request, which is what protects the data.
 
 ## 6. Plans and features
@@ -640,7 +643,13 @@ The prices themselves live at Paddle and must match the plan's on the site.
   already paying through Paddle (source `paddle`, in force) gets 409 `subscription_exists` and
   changes or cancels in the portal, so one account is never charged twice. The account's Paddle
   customer is reused, else found by its address, else made; a transaction is made for the price
-  with `custom_data.account_id`, and the answer is the site's own `/checkout?_ptxn=txn_…`.
+  with `custom_data.account_id` and `custom_data.account_sig` (`accountData` in paddle.ts: an
+  HMAC-SHA256 of the account and that customer under the webhook secret), and the answer is the
+  site's own `/checkout?_ptxn=txn_…`. ⚠️ The signature is what the webhook trusts: Paddle.js
+  opens a checkout with any custom data its caller writes (the client-side token is public), so
+  a bare `account_id` could name anyone's account. A new webhook secret voids the signature of a
+  checkout opened before it and paid after (logged, given by hand in the admin area); subscriptions
+  already applied find their account by their id and are not touched.
   The pricing page's "Choose <plan>" posts it (a visitor not signed in signs in first and comes
   back to the plans) and goes there.
 - **The checkout page** ([checkout.html](../checkout.html), [src/site/checkout.ts](../src/site/checkout.ts)):
@@ -689,8 +698,11 @@ The prices themselves live at Paddle and must match the plan's on the site.
   `h1` while a secret rotates); a timestamp more than five minutes off is refused (400). The
   event's id goes into `billing_events` in the same batch as the change it makes, so a retry
   changes nothing. Of the events, `subscription.created`, `activated`, `updated`, `canceled`,
-  `past_due`, `paused`, `resumed` and `trialing` are applied: the account from
-  `custom_data.account_id` (or the subscription id it already has), the plan from the first
+  `past_due`, `paused`, `resumed` and `trialing` are applied: the account that already has the
+  subscription's id, else `custom_data.account_id` only if `account_sig` holds for that account
+  and the subscription's customer (`signedAccount` in paddle.ts; anything else is logged as
+  "account not signed by this site" and not applied, so a subscription bought with someone
+  else's account id cannot replace theirs), the plan from the first
   item's price id, and the standing (`standing` in paddle.ts): active, trialing and past due keep
   the plan; cancelling at the period's end keeps it until then (`canceled` with `ends_at`);
   canceled or paused, it ends at once. The row becomes `source` `paddle` with Paddle's customer
@@ -758,3 +770,5 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-06 - a full refund or a chargeback ends the subscription it paid back: the webhook takes `adjustment.created` and `adjustment.updated` and cancels it at Paddle at once (`endsSubscription`, `cancelNow` in paddle.ts); the notification destination needs the Adjustment events.
 - 2026-12-06 - Google sign-in on (`GOOGLE_LOGIN`): "Continue with Google" on /login and /signup, the privacy page's lines on Google and its cookie.
 - 2026-12-06 - the log by name and picture (`LogPerson`: names and the picture of who changed and of whom), and what changed field by field: a plan's price in words, each Paddle price, each feature; a deleted account keeps the kind's icon.
+- 2026-12-06 - security review: `safeNext` checks the path once resolved (`/.//evil.example` sent a signed-in visitor of /login, and a sign-in, to another site); a checkout's `custom_data` carries `account_sig` and the webhook finds an account by the subscription's id first, else by a signed `account_id` only (a checkout opened through Paddle.js with someone else's id could replace their subscription).
+- 2026-12-06 - Google sign-in tying an account whose address was never confirmed removes its password and ends its sessions (someone who signed up with another person's address kept a way in after the owner arrived with Google), at Vuk's word.

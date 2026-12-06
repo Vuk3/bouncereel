@@ -273,7 +273,14 @@ export async function googleCallback(context: RouteContext): Promise<Response> {
     if (user.suspended_at) return googleProblem(url, 'suspended');
     // The address's account is tied to another Google account already: this one may not take it over.
     if (user.google_sub && user.google_sub !== google.sub) return googleProblem(url, 'other');
-    if (!user.google_sub) await linkGoogle(env.DB, user.id, google, nowIso).run();
+    // Tied for the first time. An address never confirmed here says nothing about who chose the
+    // password: anyone can sign up with someone else's address and wait for its owner to arrive
+    // with Google. So that password and every session made with it end here; the owner sets a
+    // password of their own with the password mail (an account with none is offered it).
+    if (!user.google_sub) {
+      const unconfirmed = user.email_verified_at === null;
+      await env.DB.batch([linkGoogle(env.DB, user.id, google, nowIso), ...(unconfirmed ? [setPassword(env.DB, user.id, ''), deleteUserSessions(env.DB, user.id)] : [])]);
+    }
   } else {
     if (!SIGNUPS_OPEN) return googleProblem(url, 'closed');
     user = await insertGoogleUser(env.DB, google, nowIso).first<UserRow>();

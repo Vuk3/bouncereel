@@ -1,7 +1,7 @@
 import { PRICE_INTERVALS, type BillingRedirect, type PaddleClient, type PriceInterval, type SwitchPreview } from '../../shared/api.ts';
 import { HttpError, json, readJsonObject } from '../lib/http.ts';
 import { log } from '../lib/log.ts';
-import { applySwitch, cancelNow, checkoutUrl, creditBalance, customerFor, endsSubscription, paddleClient, paddleReady, portalUrl, previewSwitch, signatureValid, standing, type PaddleAdjustment, type PaddleEvent, type PaddleSubscription } from '../paddle.ts';
+import { applySwitch, cancelNow, checkoutUrl, creditBalance, customerFor, endsSubscription, paddleClient, paddleReady, portalUrl, previewSwitch, signatureValid, signedAccount, standing, type PaddleAdjustment, type PaddleEvent, type PaddleSubscription } from '../paddle.ts';
 import {
   billingEventSeen,
   logChange,
@@ -147,8 +147,9 @@ const ADJUSTMENT_EVENT = /^adjustment\.(created|updated)$/;
  * (router.ts): Paddle is neither signed in nor on this origin, and its signature is the only thing
  * it is trusted by. A subscription's event writes the account's subscription as Paddle says it is,
  * once (billing_events) and in order (an event older than the row's last change is skipped), with
- * a change_log line in the same batch. Anything that cannot be applied (no account, a price no
- * plan has) is logged and answered 200, so Paddle stops retrying what retrying cannot fix.
+ * a change_log line in the same batch. Anything that cannot be applied (no account, an account the
+ * Worker did not sign, a price no plan has) is logged and answered 200, so Paddle stops retrying
+ * what retrying cannot fix.
  */
 export async function webhook({ env, request, now }: RouteContext): Promise<Response> {
   if (!paddleReady(env)) throw notConfigured();
@@ -181,8 +182,9 @@ export async function webhook({ env, request, now }: RouteContext): Promise<Resp
     return json({ ok: true });
   }
   const sub = event.data as PaddleSubscription;
-  const fromData = Number(sub.custom_data?.account_id);
-  const userId = Number.isInteger(fromData) && fromData > 0 ? fromData : await selectUserByProviderSubscription(env.DB, sub.id);
+  // The account the subscription already belongs to; a new one's from its custom data, only as the
+  // Worker signed it at checkout (paddle.ts accountData): a bare account_id can be anyone's.
+  const userId = (await selectUserByProviderSubscription(env.DB, sub.id)) ?? (await signedAccount(env.PADDLE_WEBHOOK_SECRET!, sub.custom_data, sub.customer_id));
   const priceId = sub.items[0]?.price.id;
   const plan = priceId ? await selectPlanByPaddlePrice(env.DB, priceId) : null;
   const current = userId ? await selectBilling(env.DB, userId) : null;
@@ -190,7 +192,8 @@ export async function webhook({ env, request, now }: RouteContext): Promise<Resp
     log('warn', 'paddle event not applied', { reason, eventId: event.event_id, type: event.event_type, subscription: sub.id });
     return recordBillingEvent(env.DB, event.event_id, event.event_type, nowIso).run().then(() => json({ ok: true }));
   };
-  if (!userId || !current) return skip('no account');
+  if (!userId) return skip(sub.custom_data?.account_id !== undefined ? 'account not signed by this site' : 'no account');
+  if (!current) return skip('no account');
   if (!plan) return skip('no plan has this price');
   // Out of order: a newer event for this subscription has already been applied.
   if (current.source === 'paddle' && current.provider_subscription_id === sub.id && current.updated_at > event.occurred_at) return skip('older than the last change');

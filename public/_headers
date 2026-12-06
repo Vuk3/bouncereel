@@ -16,6 +16,11 @@
 # Search engines may list the public pages and their images (INDEXED in shared/site.ts); the
 # rules after these keep the private pages out. To hide the whole site again, put
 # `X-Robots-Tag: noindex, nofollow` back on /* (docs/website.md §7).
+#
+# The Content-Security-Policy is the part that limits nothing the site loads: no plugins, no
+# <base> (which would re-point every relative script), no framing (X-Frame-Options says it for
+# older browsers). Limiting scripts and connections too would have to be tried against Kokoro
+# (Hugging Face, WebAssembly, workers) and Paddle.js first (docs/build-and-deploy.md).
 /*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: credentialless
@@ -23,6 +28,7 @@
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: object-src 'none'; base-uri 'self'; frame-ancestors 'none'
 
 # The public pages are listed and nothing else: the pages behind the sign-in and the one-time-link
 # pages stay out. The Worker says the same on what it answers itself (worker/pages.ts,

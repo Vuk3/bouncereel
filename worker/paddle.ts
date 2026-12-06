@@ -74,16 +74,16 @@ export async function customerFor(env: Env, email: string): Promise<string> {
 }
 
 /**
- * A checkout for one price: a transaction made here carries the account's id (custom_data, which
- * Paddle copies onto the subscription it creates and every event of it), and the site's /checkout
- * page opens it in Paddle.js's overlay (src/site/checkout.ts). `?_ptxn=` is the form Paddle itself
+ * A checkout for one price: a transaction made here carries the account's id, signed (custom_data,
+ * accountData below, which Paddle copies onto the subscription it creates and every event of it),
+ * and the site's /checkout page opens it in Paddle.js's overlay (src/site/checkout.ts). `?_ptxn=` is the form Paddle itself
  * uses for the links in its mails, which go to the default payment link, the same page.
  */
 export async function checkoutUrl(env: Env, origin: string, priceId: string, customerId: string, accountId: number): Promise<string> {
   const transaction = await call<{ id: string }>(env, 'POST', '/transactions', {
     items: [{ price_id: priceId, quantity: 1 }],
     customer_id: customerId,
-    custom_data: { account_id: String(accountId) },
+    custom_data: await accountData(env.PADDLE_WEBHOOK_SECRET!, accountId, customerId),
   });
   return `${origin}/checkout?_ptxn=${encodeURIComponent(transaction.id)}`;
 }
@@ -176,6 +176,38 @@ export async function signatureValid(secret: string, header: string | null, body
     if (await crypto.subtle.verify('HMAC', key, bytes, signed)) return true;
   }
   return false;
+}
+
+/**
+ * The account a checkout is for, signed so the webhook can trust it. Paddle.js opens a checkout with
+ * any custom data its caller likes (the client-side token is public), so a bare `account_id` could
+ * name someone else's account, and the subscription bought with it would replace theirs: their plan
+ * gone, their portal another customer's, their own subscription still charging. The Worker signs the
+ * account together with the customer it picked for it (HMAC-SHA256 under the webhook secret, which
+ * never leaves the Worker): a signature copied out of one's own checkout holds for one's own account
+ * and customer only.
+ */
+export async function accountData(secret: string, accountId: number, customerId: string): Promise<{ account_id: string; account_sig: string }> {
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, accountMessage(accountId, customerId)));
+  return { account_id: String(accountId), account_sig: [...mac].map((b) => b.toString(16).padStart(2, '0')).join('') };
+}
+
+/** What accountData signs; the prefix keeps it from ever reading as anything else signed with the secret. */
+function accountMessage(accountId: number, customerId: string): Uint8Array {
+  return encoder.encode(`bouncereel-account:${accountId}:${customerId}`);
+}
+
+/** The account a subscription's custom data names, if accountData signed it for that account and the subscription's customer; else null. */
+export async function signedAccount(secret: string, custom: Record<string, unknown> | null, customerId: string): Promise<number | null> {
+  const id = Number(custom?.account_id);
+  const sig = custom?.account_sig;
+  if (!Number.isSafeInteger(id) || id < 1 || typeof sig !== 'string' || !/^[0-9a-f]{64}$/.test(sig)) return null;
+  const bytes = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) bytes[i] = parseInt(sig.slice(i * 2, i * 2 + 2), 16);
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+  // crypto.subtle.verify compares in constant time.
+  return (await crypto.subtle.verify('HMAC', key, bytes, accountMessage(id, customerId))) ? id : null;
 }
 
 /** The parts of a Paddle event, its subscription and its adjustment (a refund, a chargeback) that the Worker reads. */

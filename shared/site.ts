@@ -83,13 +83,16 @@ export const OPERATOR_PLACE = 'Niš, Serbia';
 /**
  * Where to go after signing in: `next` if it is a path on this site, else null. Only a path
  * that resolves to the same origin passes, so `?next=//evil.example` or `?next=https://…`
- * cannot send someone off the site after they typed their password.
+ * cannot send someone off the site after they typed their password. The resolved path is checked
+ * too: dot segments turn `/.//evil.example` into `//evil.example`, which location.assign and a
+ * Location header read as another host.
  */
 export function safeNext(next: string | null, origin: string): string | null {
   if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return null;
   try {
     const target = new URL(next, origin);
-    return target.origin === origin ? target.pathname + target.search + target.hash : null;
+    const path = target.pathname + target.search + target.hash;
+    return target.origin === origin && !path.startsWith('//') ? path : null;
   } catch {
     return null;
   }

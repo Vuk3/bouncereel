@@ -223,7 +223,7 @@ export async function selectBilling(db: D1Database, userId: number): Promise<Bil
     .first<BillingRow>();
 }
 
-/** The account a Paddle subscription belongs to, by the subscription's id: for an event whose custom data is missing. */
+/** The account a Paddle subscription belongs to, by the subscription's id: how every event after the first finds it (routes/billing.ts webhook). */
 export async function selectUserByProviderSubscription(db: D1Database, subscriptionId: string): Promise<number | null> {
   return db.prepare('SELECT user_id FROM subscriptions WHERE provider_subscription_id = ?1').bind(subscriptionId).first<number>('user_id');
 }

@@ -98,6 +98,23 @@ embed a third-party iframe or depend on a popup**.
 `_headers` never applies to a Worker's own response, so the API sets its headers itself
 ([worker/lib/http.ts](../worker/lib/http.ts): `no-store`, `nosniff`, `noindex`).
 
+**The other headers on every page**: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+`Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` without camera,
+microphone or location, and a **Content-Security-Policy that limits nothing the site loads**:
+`object-src 'none'; base-uri 'self'; frame-ancestors 'none'` (no plugins, no `<base>` to re-point
+the relative scripts, no framing). The pages behind the sign-in get them too: the Worker serves
+them through the assets binding, which applies `_headers`. Checked in the preview on /, /login,
+/app, /account, /pricing and /checkout with Paddle.js open: no violation. A policy that also limits
+scripts and connections is not on yet, because it has to be tried against Kokoro's first download
+and a recording, and against a real Paddle checkout (3-D Secure included). Tried as
+`Content-Security-Policy-Report-Only` first, it would be: `default-src 'self'`; `script-src 'self'
+'wasm-unsafe-eval'` plus a `'sha256-…'` for each inline script (the theme scripts in
+src/site/partials/head.html, src/site/partials/app-head.html and app.html, whose hashes change
+with their text) and `https://cdn.paddle.com` on /checkout; `connect-src 'self'` plus Hugging Face
+(`https://huggingface.co`, `https://*.huggingface.co`, `https://*.hf.co`) and, on /checkout,
+Paddle's; `worker-src 'self' blob:`; `img-src 'self' data: blob:`; `media-src 'self' blob:`;
+`style-src 'self' 'unsafe-inline'`; `frame-src` Paddle's checkout on /checkout; and the three above.
+
 **Kokoro's wasm fits.** `ort-wasm-simd-threaded.jsep.wasm` is 21,596,019 bytes (20.6 MiB);
 Workers Assets takes up to 25 MiB a file and 20,000 files a version. Files under `/assets/`
 carry a content hash and are cached as `immutable`; the fonts, the site's images, the home
@@ -248,3 +265,4 @@ Workers Free plan:
 - 2026-11-24 - .npmrc skips onnxruntime-node's CUDA download: its 404 failed Workers Builds' `npm clean-install`, so release 1.2.8 never deployed.
 - 2026-12-06 - Paddle's settings: `PADDLE_ENVIRONMENT` and `PADDLE_CHECKOUT_URL` in `vars`, the secrets `PADDLE_API_KEY` and `PADDLE_WEBHOOK_SECRET`; billing off until all four are set.
 - 2026-12-06 - `PADDLE_CLIENT_TOKEN` (the client-side token for the checkout page) in `vars` instead of `PADDLE_CHECKOUT_URL`; /checkout goes without cross-origin isolation (public/_headers).
+- 2026-12-06 - a Content-Security-Policy on every page that limits nothing the site loads (`object-src 'none'; base-uri 'self'; frame-ancestors 'none'`), checked in the preview; the stricter policy to try as report-only first.
