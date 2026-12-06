@@ -2,6 +2,8 @@ import { PRICE_INTERVALS, type BillingRedirect, type PaddleClient, type PriceInt
 import { throttleCount, throttleHit } from '../auth/store.ts';
 import { HttpError, json, readJsonObject, readText } from '../lib/http.ts';
 import { log } from '../lib/log.ts';
+import { billingLine, money, notify } from '../mail/notices.ts';
+import type { NoticeFacts } from '../mail/templates.ts';
 import { applySwitch, cancelNow, checkoutUrl, creditBalance, customerFor, endsSubscription, paddleClient, paddleReady, portalUrl, previewSwitch, signatureValid, signedAccount, standing, type PaddleAdjustment, type PaddleEvent, type PaddleSubscription } from '../paddle.ts';
 import {
   billingEventSeen,
@@ -175,7 +177,8 @@ const ADJUSTMENT_EVENT = /^adjustment\.(created|updated)$/;
  * Worker did not sign, a price no plan has) is logged and answered 200, so Paddle stops retrying
  * what retrying cannot fix.
  */
-export async function webhook({ env, request, now }: RouteContext): Promise<Response> {
+export async function webhook(context: RouteContext): Promise<Response> {
+  const { env, request, now } = context;
   if (!paddleReady(env)) throw notConfigured();
   const raw = await readText(request);
   if (!(await signatureValid(env.PADDLE_WEBHOOK_SECRET!, request.headers.get('Paddle-Signature'), raw, now))) {
@@ -199,6 +202,15 @@ export async function webhook({ env, request, now }: RouteContext): Promise<Resp
       }
     }
     await recordBillingEvent(env.DB, event.event_id, event.event_type, nowIso).run();
+    // Money paid back, once it is (approved): the superadmins hear of it, a partial refund too.
+    if (adjustment.status === 'approved' && (adjustment.action === 'refund' || adjustment.action === 'chargeback')) {
+      const owner = adjustment.subscription_id ? await selectUserByProviderSubscription(env.DB, adjustment.subscription_id) : null;
+      const row = owner ? await selectBilling(env.DB, owner) : null;
+      const planName = row ? ((await selectPlan(env.DB, row.plan_id))?.name ?? null) : null;
+      const what = adjustment.action === 'chargeback' ? 'Chargeback' : adjustment.type === 'full' ? 'Full refund' : 'Partial refund';
+      const amount = adjustment.totals ? money(Number(adjustment.totals.total), adjustment.totals.currency_code) : null;
+      notify(context, { kind: 'refund', what, amount, plan: planName }, owner, `refund-${event.event_id}`);
+    }
     return json({ ok: true });
   }
   if (!SUBSCRIPTION_EVENT.test(event.event_type)) {
@@ -242,6 +254,17 @@ export async function webhook({ env, request, now }: RouteContext): Promise<Resp
     if (await billingEventSeen(env.DB, event.event_id)) return json({ ok: true });
     throw err;
   }
+  // What the superadmins hear of: a subscription that lands on the account for the first time and
+  // is in force (whichever of Paddle's created and activated comes first; the other finds it
+  // there), a move to another plan, and a cancellation, scheduled or at once.
+  const fresh = current.provider_subscription_id !== sub.id;
+  const billing = billingLine(sub.items[0]?.price);
+  let notice: NoticeFacts | null = null;
+  if (fresh && next.status === 'active') notice = { kind: 'new_subscription', plan: plan.name, billing };
+  else if (!fresh && next.status === 'active' && current.plan_id !== plan.id) {
+    notice = { kind: 'plan_switch', from: (await selectPlan(env.DB, current.plan_id))?.name ?? 'Another plan', to: plan.name, billing };
+  } else if (!fresh && current.status === 'active' && next.status === 'canceled') notice = { kind: 'cancellation', plan: plan.name, endsAt: next.endsAt };
+  if (notice) notify(context, notice, userId, `${notice.kind}-${event.event_id}`);
   // A switch leaves credit and a renewal spends it: what is left, for the account page.
   await refreshCredit(env, userId, sub.customer_id);
   return json({ ok: true });

@@ -8,6 +8,7 @@ import {
   type AdminUsersResponse,
   type LogResponse,
   type MailResult,
+  type MailsResponse,
   type PlanBody,
   type PreviewResponse,
   type Price,
@@ -18,7 +19,7 @@ import {
 import { featuresProblem, readFeatures } from '../../shared/features.ts';
 import { previewCookie } from '../auth/session.ts';
 import { countActiveSuperadmins, deleteUser, deleteUserSessions, findUserById, setSuspended } from '../auth/store.ts';
-import { selectAdminUser, selectOverview, selectUsers } from '../admin.ts';
+import { listMailSettings, selectAdminUser, selectOverview, selectUsers, setMailEnabled } from '../admin.ts';
 import { deleteFile } from '../files.ts';
 import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
 import {
@@ -38,7 +39,8 @@ import {
   updatePlan,
   updateSubscription,
 } from '../plans.ts';
-import { idParam } from '../validate.ts';
+import { sendTestNotice } from '../mail/notices.ts';
+import { idParam, mailKindParam } from '../validate.ts';
 import { selectVideos } from '../videos.ts';
 import { sendReset } from './auth.ts';
 import { signedIn, type RouteContext } from './context.ts';
@@ -418,4 +420,33 @@ export async function getLog({ env, url }: RouteContext): Promise<Response> {
   const { entries, total } = await selectLog(env.DB, page, PAGE_SIZE);
   const body: LogResponse = { entries, total, page, pageSize: PAGE_SIZE };
   return json(body);
+}
+
+// ── The Emails page: the notices to superadmins ───────────────────────────
+
+async function mailsResponse(env: Env): Promise<Response> {
+  const body: MailsResponse = { mails: await listMailSettings(env.DB), resend: Boolean(env.RESEND_API_KEY?.trim()) };
+  return json(body);
+}
+
+/** GET /api/admin/mails: every notice the Worker mails the superadmins by itself, each on or off. */
+export async function getMails({ env }: RouteContext): Promise<Response> {
+  return mailsResponse(env);
+}
+
+/** PUT /api/admin/mails/:kind { enabled }: one notice on or off, for every superadmin; the next of its kind reads it just before it would go. */
+export async function putMail(context: RouteContext): Promise<Response> {
+  const kind = mailKindParam(context.params);
+  const { enabled } = await readJsonObject(context.request);
+  if (typeof enabled !== 'boolean') throw invalid('enabled', 'enabled must be true or false.');
+  await setMailEnabled(context.env.DB, kind, enabled, signedIn(context).id, context.now.toISOString()).run();
+  return mailsResponse(context.env);
+}
+
+/** POST /api/admin/mails/:kind/test: that notice as it would arrive, to the asking superadmin alone, on or off. */
+export async function testMail(context: RouteContext): Promise<Response> {
+  const kind = mailKindParam(context.params);
+  const me = signedIn(context);
+  const mail: MailResult = await sendTestNotice(context, kind, me);
+  return json({ mail });
 }

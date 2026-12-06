@@ -157,6 +157,12 @@ export async function countActiveSuperadmins(db: D1Database): Promise<number> {
   return (await db.prepare(`SELECT COUNT(*) AS n FROM users WHERE role = 'superadmin' AND suspended_at IS NULL`).first<number>('n')) ?? 0;
 }
 
+/** Where the notices to superadmins go (worker/mail/notices.ts): every superadmin that can sign in. */
+export async function superadminAddresses(db: D1Database): Promise<string[]> {
+  const { results } = await db.prepare(`SELECT email FROM users WHERE role = 'superadmin' AND suspended_at IS NULL ORDER BY id`).all<{ email: string }>();
+  return results.map((r) => r.email);
+}
+
 /** Removes the account; its sessions, links, subscription, videos and posts go with it (ON DELETE CASCADE). */
 export function deleteUser(db: D1Database, id: number): D1PreparedStatement {
   return db.prepare('DELETE FROM users WHERE id = ?1').bind(id);

@@ -12,7 +12,10 @@ import {
   type LogEntry,
   type LogPerson,
   type LogResponse,
+  type MailKind,
   type MailResult,
+  type MailSetting,
+  type MailsResponse,
   type PlanBody,
   type PlanTone,
   type Price,
@@ -29,8 +32,8 @@ import { paintPreview, startPreview } from '../ui/preview.ts';
 import { bindThemeToggle } from '../ui/theme.ts';
 
 // The admin area (/admin, superadmins only: the Worker serves these pages to nobody else, and
-// checks the role again on every /api/admin request). One script for its five pages, told apart
-// by <body data-view>: the overview, the users and one user, the plans, the log. Lists are
+// checks the role again on every /api/admin request). One script for its six pages, told apart
+// by <body data-view>: the overview, the users and one user, the plans, the log, the emails. Lists are
 // filtered, sorted and paged by the server; this page only draws what it gets. The look is
 // src/console.css; the sidebar is the admin:nav partial.
 
@@ -1152,13 +1155,90 @@ async function log(page = Math.max(1, Number(new URLSearchParams(location.search
   );
 }
 
+// ── The Emails page ────────────────────────────────────────────────────────
+
+/**
+ * Each notice in words, and the colour of the band it arrives under (worker/mail/templates.ts
+ * noticeMail), so a row here looks like its mail in the inbox.
+ */
+const MAIL_COPY: Record<MailKind, { title: string; text: string; band: string }> = {
+  new_member: { title: 'New member', text: 'Someone makes an account, with an email address or with Google: how they signed up, and the plan it starts on.', band: '#7c4dff' },
+  new_subscription: { title: 'New subscription', text: 'Someone buys a plan: which one, by the month or by the year, and its price.', band: '#ffd23f' },
+  plan_switch: { title: 'Plan changed', text: 'A paying account moves to another plan: from which to which, and what it now bills.', band: '#0ea5e9' },
+  cancellation: { title: 'Subscription cancelled', text: 'A paying account cancels: its plan, and the day it ends.', band: '#0d0b26' },
+  refund: { title: 'Refund or chargeback', text: 'Money goes back: a refund made in Paddle, full or partial, or a bank’s chargeback, and how much.', band: '#d91f1a' },
+};
+
+/** Who turned a notice last; every notice starts off. */
+function mailStatus(m: MailSetting): string {
+  if (!m.updatedAt) return 'Off until you turn it on';
+  return `Turned ${m.enabled ? 'on' : 'off'} by ${m.updatedBy ?? 'a deleted account'}, ${date(m.updatedAt)}`;
+}
+
+/**
+ * The notices the Worker mails every superadmin by itself, each on or off for all of them at once,
+ * with a test of it to oneself. None names anyone: what happened, the plan, a link to the account.
+ */
+async function emails(): Promise<void> {
+  let data = await api<MailsResponse>('GET', '/api/admin/mails');
+  const list = el('ul', 'mail-list');
+  const draw = () =>
+    list.replaceChildren(
+      ...data.mails.map((m) => {
+        const copy = MAIL_COPY[m.kind];
+        const input = Object.assign(el('input'), { type: 'checkbox', checked: m.enabled });
+        input.setAttribute('role', 'switch');
+        input.setAttribute('aria-label', `${copy.title}: mail it to the superadmins`);
+        input.addEventListener('change', async () => {
+          input.disabled = true;
+          const enabled = input.checked;
+          const ok = await act(async () => {
+            data = await api<MailsResponse>('PUT', `/api/admin/mails/${m.kind}`, { enabled });
+          }, `${copy.title}: ${enabled ? 'on' : 'off'} for every superadmin`);
+          if (!ok) input.checked = !enabled;
+          draw();
+        });
+        const test = button([icon('mail'), 'Send me a test'], 'ghost', async () => {
+          test.disabled = true;
+          try {
+            const { mail } = await api<{ mail: MailResult }>('POST', `/api/admin/mails/${m.kind}/test`);
+            if (mail === 'sent') flash(`A test of “${copy.title}” is on its way to ${me.account.email}.`, 'ok');
+            else if (mail === 'off') flash('Mail is off here: the test is in the Worker’s log instead.', 'info');
+            else flash('The test did not go out: Resend refused it. The Worker’s log says why.', 'error');
+          } catch (err) {
+            flash(errorText(err), 'error');
+          } finally {
+            test.disabled = false;
+          }
+        });
+        const swatch = el('span', 'mail-swatch', icon('mail'));
+        swatch.style.setProperty('--band', copy.band);
+        const row = el(
+          'li',
+          m.enabled ? 'mail-row on' : 'mail-row',
+          swatch,
+          el('div', 'mail-copy', el('strong', '', copy.title), el('p', '', copy.text), el('small', '', mailStatus(m))),
+          el('div', 'mail-actions', test, el('span', 'switch', input)),
+        );
+        row.dataset.kind = m.kind;
+        return row;
+      }),
+    );
+  draw();
+  root.replaceChildren(
+    viewHead('Emails', 'What reaches every superadmin’s inbox when something happens. No mail names anyone: what happened, the plan, and a link to the account here.'),
+    ...(data.resend ? [] : [el('p', 'mails-off', 'Mail is off on this server (no RESEND_API_KEY): nothing goes out, and a test goes to the Worker’s log.')]),
+    el('section', 'card mails-card', list),
+  );
+}
+
 // ── Start ─────────────────────────────────────────────────────────────────
 
 bindThemeToggle($('#theme'));
 const current = view === 'user' ? 'users' : view;
 for (const a of document.querySelectorAll<HTMLAnchorElement>('.side-nav a')) if (a.dataset.view === current) a.setAttribute('aria-current', 'page');
 
-const VIEWS: Record<string, () => Promise<void>> = { overview, users, user, plans: plansView, log: () => log() };
+const VIEWS: Record<string, () => Promise<void>> = { overview, users, user, plans: plansView, log: () => log(), emails };
 void loadAccount()
   .then((account) => {
     me = account;

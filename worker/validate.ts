@@ -1,4 +1,4 @@
-import { FLAG_CODE, PLATFORMS, SIDE_ID, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type RaceSide, type RaceSummary } from '../shared/api.ts';
+import { FLAG_CODE, MAIL_KINDS, PLATFORMS, SIDE_ID, type MailKind, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type RaceSide, type RaceSummary } from '../shared/api.ts';
 import { HttpError } from './lib/http.ts';
 
 // Request bodies and path parameters, checked before anything touches D1. Each failure is a
@@ -168,4 +168,11 @@ export function idParam(params: Record<string, string | undefined>): number {
   const id = Number(params.id);
   if (!Number.isSafeInteger(id) || id < 1) throw invalid('id', 'must be an id');
   return id;
+}
+
+/** The `:kind` of a notice's route (the Emails page): one of MAIL_KINDS, else the 404 of a route that is not there. */
+export function mailKindParam(params: Record<string, string | undefined>): MailKind {
+  const kind = MAIL_KINDS.find((k) => k === params.kind);
+  if (!kind) throw new HttpError(404, 'not_found', `No notice called ${params.kind}: use ${MAIL_KINDS.join(', ')}.`);
+  return kind;
 }

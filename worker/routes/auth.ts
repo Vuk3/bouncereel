@@ -31,6 +31,7 @@ import {
 import { importGoogleAvatar } from '../files.ts';
 import { HttpError, json, readJsonObject } from '../lib/http.ts';
 import { errorFields, log } from '../lib/log.ts';
+import { notify } from '../mail/notices.ts';
 import { deliver } from '../mail/resend.ts';
 import { resetMail, verifyMail } from '../mail/templates.ts';
 import { defaultPlan, insertSubscription, logChange } from '../plans.ts';
@@ -160,18 +161,20 @@ export async function signup(context: RouteContext): Promise<Response> {
   const passwordHash = await hashPassword(password);
   const user = await insertUser(env.DB, email, passwordHash, nowIso).first<UserRow>();
   if (!user) throw new Error('INSERT … RETURNING returned no account');
-  await startOnDefaultPlan(env.DB, user, nowIso);
+  const plan = await startOnDefaultPlan(env.DB, user, nowIso);
   await sendVerification(context, user);
+  notify(context, { kind: 'new_member', via: 'email', plan: plan.name }, user.id, `new_member-${user.id}`);
   return signedIn(user, await startSession(env.DB, user.id, url, now));
 }
 
-/** A new account's subscription, on the default plan, and its line in the change log. */
-async function startOnDefaultPlan(db: D1Database, user: UserRow, nowIso: string): Promise<void> {
+/** A new account's subscription, on the default plan, and its line in the change log; answers the plan. */
+async function startOnDefaultPlan(db: D1Database, user: UserRow, nowIso: string): Promise<{ id: number; name: string }> {
   const plan = await defaultPlan(db);
   await db.batch([
     insertSubscription(db, user.id, plan.id, nowIso, user.id),
     logChange(db, { at: nowIso, actorId: user.id, subject: 'subscription', userId: user.id, planId: plan.id, action: 'created', after: { planId: plan.id, plan: plan.name, status: 'active' } }),
   ]);
+  return plan;
 }
 
 // ── Google sign-in ────────────────────────────────────────────────────────
@@ -285,7 +288,8 @@ export async function googleCallback(context: RouteContext): Promise<Response> {
     if (!SIGNUPS_OPEN) return googleProblem(url, 'closed');
     user = await insertGoogleUser(env.DB, google, nowIso).first<UserRow>();
     if (!user) throw new Error('INSERT … RETURNING returned no account');
-    await startOnDefaultPlan(env.DB, user, nowIso);
+    const plan = await startOnDefaultPlan(env.DB, user, nowIso);
+    notify(context, { kind: 'new_member', via: 'google', plan: plan.name }, user.id, `new_member-${user.id}`);
   }
   if (!user.avatar_key && google.picture) {
     const key = await importGoogleAvatar(env, user.id, google.picture);

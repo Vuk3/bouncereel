@@ -187,7 +187,7 @@ enough to read whole before the real work starts.
                  └─▶ Worker, /api/* ─ SITE_URL ─ same origin ─ session ─ role ─▶ routes ─▶ D1: users, sessions, tokens,
                                                                                      throttle, plans, subscriptions,
                                                                                      change_log, videos, posts
-                                                            └─▶ Resend (verify and reset mails)
+                                                            └─▶ Resend (verify and reset mails, notices to superadmins)
 ```
 
 - The simulation never touches the DOM, so the same code runs in the page and in Node

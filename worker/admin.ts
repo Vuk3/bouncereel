@@ -1,4 +1,4 @@
-import type { AdminOverview, AdminUser, Role, UserSort, UserStatus } from '../shared/api.ts';
+import { MAIL_KINDS, type AdminOverview, type AdminUser, type MailKind, type MailSetting, type Role, type UserSort, type UserStatus } from '../shared/api.ts';
 import { avatarUrl } from './files.ts';
 import { IN_FORCE } from './plans.ts';
 
@@ -148,3 +148,42 @@ export async function selectOverview(db: D1Database, now: Date): Promise<AdminOv
   };
 }
 
+// ── The notices to superadmins (migrations/0017_mail_settings.sql) ─────────
+
+interface MailSettingRow {
+  kind: string;
+  enabled: number;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+/** Every notice with its switch, in MAIL_KINDS' order; one nobody has turned on yet is off (the owner turns on what he wants). */
+export async function listMailSettings(db: D1Database): Promise<MailSetting[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT m.kind, m.enabled, m.updated_at,
+              COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS updated_by
+         FROM mail_settings m LEFT JOIN users u ON u.id = m.user_id`,
+    )
+    .all<MailSettingRow>();
+  const rows = new Map(results.map((r) => [r.kind, r]));
+  return MAIL_KINDS.map((kind) => {
+    const row = rows.get(kind);
+    return { kind, enabled: row?.enabled === 1, updatedAt: row?.updated_at ?? null, updatedBy: row?.updated_by ?? null };
+  });
+}
+
+/** Whether a notice goes out now: read just before it would, so a switch turned a moment ago counts. */
+export async function mailEnabled(db: D1Database, kind: MailKind): Promise<boolean> {
+  return (await db.prepare('SELECT enabled FROM mail_settings WHERE kind = ?1').bind(kind).first<number>('enabled')) === 1;
+}
+
+/** Turns one notice on or off, for every superadmin, and says who did. */
+export function setMailEnabled(db: D1Database, kind: MailKind, enabled: boolean, userId: number, now: string): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO mail_settings (kind, enabled, updated_at, user_id) VALUES (?1, ?2, ?3, ?4)
+       ON CONFLICT (kind) DO UPDATE SET enabled = excluded.enabled, updated_at = excluded.updated_at, user_id = excluded.user_id`,
+    )
+    .bind(kind, enabled ? 1 : 0, now, userId);
+}

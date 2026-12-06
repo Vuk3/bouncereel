@@ -17,10 +17,13 @@ import {
   putSubscription,
   removePlan,
   removeUser,
+  getMails,
+  putMail,
   reorderPlans,
   restorePlan,
   sendUserReset,
   suspendUser,
+  testMail,
   unsuspendUser,
 } from './routes/admin.ts';
 import { forgot, googleCallback, googleStart, login, logout, reset, resetInfo, signup, verify } from './routes/auth.ts';
@@ -94,6 +97,9 @@ const ROUTES: Route[] = [
   { method: 'POST', pattern: /^\/api\/admin\/plans\/(?<id>\d+)\/archive$/, handler: archivePlan },
   { method: 'POST', pattern: /^\/api\/admin\/plans\/(?<id>\d+)\/restore$/, handler: restorePlan },
   { method: 'GET', pattern: /^\/api\/admin\/log$/, handler: getLog },
+  { method: 'GET', pattern: /^\/api\/admin\/mails$/, handler: getMails },
+  { method: 'PUT', pattern: /^\/api\/admin\/mails\/(?<kind>[a-z_]+)$/, handler: putMail },
+  { method: 'POST', pattern: /^\/api\/admin\/mails\/(?<kind>[a-z_]+)\/test$/, handler: testMail },
   { method: 'PUT', pattern: /^\/api\/admin\/preview$/, handler: putPreview },
   { method: 'DELETE', pattern: /^\/api\/admin\/preview$/, handler: endPreview },
   { method: 'PUT', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/texts$/, handler: putTexts },

@@ -225,6 +225,8 @@ export interface PaddleAdjustment {
   type?: 'full' | 'partial';
   status: 'pending_approval' | 'approved' | 'rejected' | 'reversed' | string;
   subscription_id: string | null;
+  /** What it pays back, in the currency's smallest unit (the superadmins' notice says how much). */
+  totals?: { total: string; currency_code: string } | null;
 }
 
 /**
@@ -242,7 +244,8 @@ export interface PaddleSubscription {
   status: 'active' | 'canceled' | 'past_due' | 'paused' | 'trialing';
   customer_id: string;
   custom_data: Record<string, unknown> | null;
-  items: { price: { id: string } }[];
+  /** Its price: the id the plan is found by, and what it bills, for the superadmins' notice. */
+  items: { price: { id: string; unit_price?: { amount: string; currency_code: string }; billing_cycle?: { interval: string; frequency: number } | null } }[];
   current_billing_period: { starts_at: string; ends_at: string } | null;
   scheduled_change: { action: 'cancel' | 'pause' | 'resume'; effective_at: string } | null;
   canceled_at?: string | null;

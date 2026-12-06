@@ -467,7 +467,7 @@ into the log**: a deleted account leaves only its number ("account 12 (deleted)"
 
 `/admin`, superadmins only (section 5). The design system as a console
 ([src/console.css](../src/console.css), its tokens from style.css): a side nav on the night
-(#0d0b26, white words, the focus ring yellow) with the four pages, the studio and the theme (a bar
+(#0d0b26, white words, the focus ring yellow) with the five pages, the studio and the theme (a bar
 across the top on a narrow screen), the page on a whisper of the race's violet, each figure under a
 bar in one of the games' colours,
 tiles with a hairline edge and 18 px corners, ink for the action that matters, numbers on their
@@ -530,6 +530,46 @@ password, signing out and deleting.
   badge, on the pricing page), the price, the limits (videos a day, longest video, videos
   kept) and what it includes (sounds, looks, the narrator, powers, the watermark, the follow
   button, every game). A save the server refuses keeps the drawer open with its reason.
+- **Emails** (`/admin/emails`): the notices the Worker mails every superadmin by itself, a row
+  each with a switch, for all superadmins at once (below).
+
+### The Emails page
+
+**What reaches the superadmins' inboxes when something happens** ([worker/mail/notices.ts](../worker/mail/notices.ts),
+`notify`): five notices, each on or off for every superadmin at once (`mail_settings`,
+migration 0017; `MAIL_KINDS` in shared/api.ts). **Every notice starts off**: the owner turns on
+the ones he wants.
+
+| Notice | When |
+| --- | --- |
+| New member | an account is made, with an email address or with Google (routes/auth.ts `signup`, `googleCallback`): how, and the plan it starts on |
+| New subscription | a Paddle subscription lands on an account for the first time and is in force: the plan, by the month or the year, and its price (Paddle's `unit_price` and `billing_cycle`) |
+| Plan changed | the same subscription moves to another plan: from which to which, and what it now bills |
+| Subscription cancelled | a paying subscription is cancelled, at the period's end or at once: the plan, and the day it ends |
+| Refund or chargeback | Paddle approves an adjustment that pays money back (a full or partial refund, a chargeback): the kind, how much, the plan |
+
+**No notice names anyone** (the owner's choice): what happened, the plan, the account's number,
+and **Open the account in admin** (`/admin/user?id=`). Each goes to every superadmin that can sign
+in (`superadminAddresses`), through Resend, after the answer (`ctx.waitUntil`), so neither a
+sign-up nor Paddle's webhook waits on it; a mail that fails is logged, never thrown; `ref` keys it
+at Resend (the kind and the account or Paddle's event id, one per address), so a retried request
+does not send it twice. Paddle's created and activated for one subscription send one notice: the
+second finds the subscription already on the account. A notice nobody has turned on is off;
+its switch is read just before it would go out ([worker/admin.ts](../worker/admin.ts)
+`mailEnabled`), so a switch turned a moment ago counts.
+
+**The mail is a plain one, not the paper look of the mails people get** (`noticeMail` in
+[worker/mail/templates.ts](../worker/mail/templates.ts)): white on light grey in the reader's own
+font, a card with a line along its top in the kind's colour (a new member violet, a new
+subscription the question yellow, a plan changed sky, a cancellation the night, a refund red), the
+kind on a tint of it and when (UTC), a heading ("Someone bought Pro", "Rookie → Pro"), a line, the
+facts in a table, the button, and where to choose which notices arrive.
+
+**The page**: a row per notice, its swatch in the colour of its mail's line, what it says, who
+turned it last ("Turned on by …, 6 Dec 2026", or "Off until you turn it on"), **Send me a test** (that
+notice as it would arrive, about the asking superadmin's own account and the site's real plans, to
+them alone, whether it is on or not; "Test:" in its subject and a note in it) and its switch. Without
+`RESEND_API_KEY` it says that nothing goes out (a test goes to the Worker's log).
 
 ### Previewing a plan
 
@@ -616,6 +656,9 @@ The video routes (signed in, each account its own) are in
 | PUT | `/api/admin/videos/:id/texts` | superadmin | texts for posting one of the superadmin's own videos ([video-library §6](./video-library.md#6-the-videos-page)); 400 `invalid_texts` |
 | PUT | `/api/admin/preview` | superadmin | `{ planId }`: previews that plan in this browser (the preview cookie, [§9](#previewing-a-plan)) → `{ preview }`; 400 `invalid_plan` |
 | DELETE | `/api/admin/preview` | superadmin | ends the preview → `{ preview: null }` |
+| GET | `/api/admin/mails` | superadmin | every notice to the superadmins, on or off, and whether mail goes out → `{ mails, resend }` (§9, The Emails page) |
+| PUT | `/api/admin/mails/:kind` | superadmin | `{ enabled }`: that notice on or off for every superadmin → `{ mails, resend }`; 404 for a kind there is not |
+| POST | `/api/admin/mails/:kind/test` | superadmin | that notice as it would arrive, to the asking superadmin alone → `{ mail: 'sent' \| 'failed' \| 'off' }` |
 
 | Status | Codes |
 | --- | --- |
@@ -792,3 +835,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-06 - per-account limits on the calls that reach Paddle (checkout 10, a switch's price and the switch 30, the portal 20, an hour) and on new profile pictures (20 an hour); every text body 256 KB at most (413 `body_too_large`); §4 lists the Google sign-in's limit too.
 - 2026-12-06 - the admin as a home-screen app of its own (public/admin.webmanifest, "BR admin", opening on /admin).
 - 2026-12-06 - the hint cookie also shows the account's picture and menu in the public header, which asks for the account once a page and clears a hint whose session has ended.
+- 2026-12-06 - the Emails page (`/admin/emails`, migration 0017): notices mailed to every superadmin by themselves (a new member, a new subscription, a plan changed, a cancellation, a refund or chargeback), each a switch for all, every one off until turned on; none names anyone (the plan, the account's number, a link to it in admin); a plain mail with a line in the kind's colour; Send me a test.

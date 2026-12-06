@@ -23,6 +23,7 @@ API, payments) · [video-library](../docs/video-library.md) (schema, routes, lin
 | Google sign-in's exchange with Google | [auth/google.ts](./auth/google.ts); its two routes in [routes/auth.ts](./routes/auth.ts) |
 | a stored file (profile pictures, in R2) | [files.ts](./files.ts): the `FILES` bucket, private, served by a route behind the sign-in |
 | a mail | [mail/templates.ts](./mail/templates.ts) (words), [mail/resend.ts](./mail/resend.ts) (sending) |
+| a notice to the superadmins | its kind in `MAIL_KINDS` ([shared/api.ts](../shared/api.ts)), off until a superadmin turns it on ([admin.ts](./admin.ts) `mailEnabled`), its words in `noticeMail` ([mail/templates.ts](./mail/templates.ts)), sent with `notify` ([mail/notices.ts](./mail/notices.ts)), never with a name or an address; its row on the Emails page (`MAIL_COPY` in [src/admin/main.ts](../src/admin/main.ts)) |
 | an API shape | [shared/api.ts](../shared/api.ts), imported by the pages too |
 | what a plan can unlock | [shared/features.ts](../shared/features.ts) |
 | reading a post link | [shared/links.ts](../shared/links.ts), run by the page before sending and here before storing |

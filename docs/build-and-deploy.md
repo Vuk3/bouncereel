@@ -254,7 +254,7 @@ Workers Free plan:
 | 25 MiB per file, 20,000 files a version | Kokoro's wasm is 20.6 MiB, the largest file |
 | 5 cron triggers per account | **all five are Hoops'**. BounceReel has no cron, on purpose: an end date takes effect when it is read, and old throttle counters are cleared by the next write |
 | D1: 5 M rows read, 100,000 written a day, 500 MB a database | a video is one row, a link one more; the Videos page reads the account's videos and links once a load; a sign-in reads and writes a handful |
-| Resend free plan: 100 mails a day, 3,000 a month | a sign-up sends one; forgot and the banner are throttled per address |
+| Resend free plan: 100 mails a day, 3,000 a month | a sign-up sends one, and one notice per superadmin once New member is turned on (the Emails page); a purchase one per superadmin once its notice is; forgot and the banner are throttled per address |
 
 ## Changelog
 
@@ -274,3 +274,4 @@ Workers Free plan:
 - 2026-12-06 - `PADDLE_CLIENT_TOKEN` (the client-side token for the checkout page) in `vars` instead of `PADDLE_CHECKOUT_URL`; /checkout goes without cross-origin isolation (public/_headers).
 - 2026-12-06 - a Content-Security-Policy on every page that limits nothing the site loads (`object-src 'none'; base-uri 'self'; frame-ancestors 'none'`), checked in the preview; the stricter policy to try as report-only first.
 - 2026-12-06 - `tar` 7.5.24 (`npm update tar`); why `npm audit` stays red (Node-only code from kokoro-js) and why not `npm audit fix`.
+- 2026-12-06 - migration 0017 (`mail_settings`, the Emails page's switches), applied by `npm run deploy` before the code; the notices to superadmins in Resend's daily count.

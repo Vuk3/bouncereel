@@ -524,3 +524,26 @@ export interface PaddleClient {
 
 /** Mail a link was sent by: `off` is no RESEND_API_KEY (the link is in the log, local dev only). */
 export type MailResult = 'sent' | 'failed' | 'off';
+
+/**
+ * The notices the Worker mails every superadmin by itself (worker/mail/notices.ts), in the order
+ * the admin area's Emails page lists them. None carries a name or an address: what happened, the
+ * plan, and a link to the account in the admin area.
+ */
+export const MAIL_KINDS = ['new_member', 'new_subscription', 'plan_switch', 'cancellation', 'refund'] as const;
+export type MailKind = (typeof MAIL_KINDS)[number];
+
+/** One notice on the Emails page: on or off for every superadmin, and who turned it last. */
+export interface MailSetting {
+  kind: MailKind;
+  enabled: boolean;
+  updatedAt: string | null;
+  /** The superadmin's name, else address; null for a notice nobody has turned yet (its default). */
+  updatedBy: string | null;
+}
+
+/** GET /api/admin/mails, PUT /api/admin/mails/:kind: every notice; whether mail goes out at all (RESEND_API_KEY). */
+export interface MailsResponse {
+  mails: MailSetting[];
+  resend: boolean;
+}
