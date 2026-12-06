@@ -264,6 +264,15 @@ export function setProviderSubscription(
     .bind(userId, next.planId, next.status, next.endsAt, next.customerId, next.subscriptionId, at);
 }
 
+/**
+ * Whether Paddle will charge the account again: a Paddle subscription in force and not set to end.
+ * Such an account is not deleted until it is cancelled, so no one is billed for an account that is gone.
+ */
+export async function renewsAtPaddle(db: D1Database, userId: number): Promise<boolean> {
+  const row = await selectBilling(db, userId);
+  return Boolean(row && row.source === 'paddle' && row.provider_subscription_id && row.status === 'active' && row.ends_at === null);
+}
+
 /** Paddle's credit on the account's customer, as Paddle last said (paddle.ts creditBalance); 0 and NULL for none. */
 export function setCredit(db: D1Database, userId: number, credit: { amount: number; currency: string } | null): D1PreparedStatement {
   return db.prepare('UPDATE subscriptions SET credit_amount = ?2, credit_currency = ?3 WHERE user_id = ?1').bind(userId, credit?.amount ?? 0, credit?.currency ?? null);

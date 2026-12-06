@@ -10,15 +10,15 @@
 
     <!--
       TODO(owner): written to match what the code does on 24 October 2026 (docs/website.md lists what
-      to check after a change). Before paid plans open: name the payment provider in sections 5 and
-      7, and have a lawyer read it once. If BounceReel serves people in the EU from outside the EU,
-      article 27 of the GDPR may require a representative in the EU: name it in section 1.
+      to check after a change), Paddle named in sections 2, 4, 5, 6, 7 and 8 on 6 December 2026. Have a
+      lawyer read it once. If BounceReel serves people in the EU from outside the EU, article 27 of the
+      GDPR may require a representative in the EU: name it in section 1.
     -->
     <main id="main" class="band band-first">
       <div class="band-inner">
       <article class="prose legal">
         <h1>Privacy policy</h1>
-        <p class="updated">Last updated 7 November 2026</p>
+        <p class="updated">Last updated 6 December 2026</p>
 
         <section class="legal-summary" aria-labelledby="short-title">
           <h2 id="short-title">The short version</h2>
@@ -26,6 +26,7 @@
             <li>We keep what your account needs: your email address, a hash of your password, your plan, and the settings and links of the videos you save.</li>
             <li>Your videos are made in your browser. The MP4 files never reach us.</li>
             <li>The narrator's voice is made on your computer too: nothing you type is sent anywhere to make it.</li>
+            <li>Payments are taken by Paddle, our reseller. We never see or store your card number.</li>
             <li>No tracking cookies, no analytics, no advertising. We do not sell or rent your data.</li>
             <li>You can delete your account, and everything in it, at any time on your account page.</li>
           </ul>
@@ -86,6 +87,11 @@
               <tr>
                 <td><strong>Your plan</strong>: which plan you are on, its status, its end date and how it was set. On a plan with a daily limit, when today's first video was saved and how many have been saved today.</td>
                 <td>To give you what your plan includes, and to apply its limits.</td>
+                <td>Performing our contract with you</td>
+              </tr>
+              <tr>
+                <td><strong>Your subscription with Paddle</strong>, if you buy a plan: Paddle's ids for you as its customer and for your subscription, the plan, its status and end date, and any credit you have with Paddle. Never your card or bank details.</td>
+                <td>To give you the plan you paid for, keep it in step with Paddle (renewals, changes, cancelling), and open Paddle's billing page for you.</td>
                 <td>Performing our contract with you</td>
               </tr>
               <tr>
@@ -164,7 +170,11 @@
             </tbody>
           </table>
         </div>
-        <p>There are no analytics, advertising or tracking cookies, and no third-party scripts on BounceReel.</p>
+        <p>
+          There are no analytics, advertising or tracking cookies on BounceReel, and no third-party scripts, with one exception: the checkout page
+          (%SITE_HOST%/checkout) loads Paddle's script to show its payment window, and Paddle may use cookies or similar storage there, under its own
+          privacy policy, to take the payment safely and prevent fraud.
+        </p>
 
         <h2 id="processors">5. Who processes it for us</h2>
         <p>A few companies handle data for us, each only to provide its part of the service, and under a data processing agreement where it acts for us:</p>
@@ -194,6 +204,11 @@
                 <td>That you are signing in to BounceReel, and what you agree to share with us.</td>
               </tr>
               <tr>
+                <td><strong>Paddle.com Market Limited</strong> (United Kingdom)</td>
+                <td>Sells the paid plans as our reseller and merchant of record: takes the payment, charges the tax, sends receipts and makes refunds. It acts under its own <a href="https://www.paddle.com/legal/privacy" rel="noopener">privacy policy</a>, not for us.</td>
+                <td>When you start a payment, your email address and your account's number; on its checkout, what you give it there, such as your card or PayPal details, your name, and your country and postcode for the tax.</td>
+              </tr>
+              <tr>
                 <td><strong>Hugging Face, Inc.</strong> (United States)</td>
                 <td>Serves the narrator's voice model your browser downloads (section 3). It acts under its own privacy policy, not for us.</td>
                 <td>Your IP address and your browser's request, when you use the narrator or hear a voice.</td>
@@ -210,19 +225,22 @@
         <p>
           The companies above may process data outside Serbia and the European Union, including in the United States. Where they do, the transfer
           rests on safeguards the law recognises: Cloudflare and Resend are certified under the EU–U.S. Data Privacy Framework, and their data
-          processing agreements include the standard contractual clauses. You can ask us for a copy of the safeguards that apply to your data.
+          processing agreements include the standard contractual clauses. Paddle is in the United Kingdom, which the EU recognises as protecting
+          personal data adequately. You can ask us for a copy of the safeguards that apply to your data.
         </p>
 
         <h2 id="payments">7. Payments</h2>
         <p>
-          Paid plans are not on sale yet, so we hold no payment data. When they are, a payment provider will take the payment, and this page will
-          name it and say what it receives before anyone pays. We never see or store your full card number. We will keep what the law requires for
-          invoices and taxes, for as long as it requires.
+          Paid plans are sold by Paddle.com Market Limited (“Paddle”), our reseller and the merchant of record for every order. You pay Paddle, in
+          its checkout: your card or other payment details go to Paddle alone, and we never see or store them. Paddle keeps the records of your
+          payments, invoices and taxes that the law requires, under its own <a href="https://www.paddle.com/legal/privacy" rel="noopener">privacy
+          policy</a>. From Paddle we receive what section 2 lists under your subscription: which plan you bought and how it stands, never how you paid.
         </p>
 
         <h2 id="retention">8. How long we keep it</h2>
         <ul>
           <li><strong>Your account, plan and library</strong>: as long as you have an account. Deleting your account on your account page deletes your email address, password hash, profile and picture, sessions, plan, and every video and link at once.</li>
+          <li><strong>Your subscription with Paddle</strong>: with your account, and deleted with it. Paddle keeps its own records of your payments for as long as tax and accounting law requires.</li>
           <li><strong>The record of changes</strong> stays after an account is deleted, as a history of what changed, with only the account's number: not its email address.</li>
           <li><strong>Sign-in sessions</strong>: until you sign out, and 30 days at most.</li>
           <li><strong>One-time links</strong>: confirming your address works for 7 days, setting a new password for 1 hour; each is deleted once it has expired.</li>

@@ -27,6 +27,7 @@ import {
   insertPlan,
   logChange,
   planSnapshot,
+  renewsAtPaddle,
   selectLog,
   selectPlan,
   selectPlans,
@@ -226,6 +227,9 @@ export async function removeUser(context: RouteContext): Promise<Response> {
   const { confirm } = await readJsonObject(context.request);
   if (typeof confirm !== 'string' || confirm.trim().toLowerCase() !== user.email.toLowerCase()) {
     throw invalid('confirm', 'Type the account’s email address to delete it.');
+  }
+  if (await renewsAtPaddle(context.env.DB, user.id)) {
+    throw new HttpError(409, 'subscription_renews', 'Paddle still charges this account: cancel its subscription in Paddle’s dashboard (Subscriptions) first, then delete it.');
   }
   const nowIso = context.now.toISOString();
   await context.env.DB.batch([

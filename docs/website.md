@@ -596,10 +596,12 @@ are written to match what the code does, each opening with **the short version**
 of contents and numbered sections. `TODO(owner)` comments in each mark the decisions that are
 his: who runs the site (`OPERATOR_NAME`, `OPERATOR_PLACE` in [shared/site.ts](../shared/site.ts),
 the controller and the party to the terms), the governing law and court (Serbia, Niš proposed),
-the payment terms before paid plans open, and a lawyer's reading before taking payments.
+and a lawyer's reading before taking payments.
 
-- **Terms**: who may use it (16 and over), the account, the plans and the UTC day, payments as
-  they will be, the videos and what is typed into them, the licence to use BounceReel's parts
+- **Terms**: who may use it (16 and over), the account, the plans and the UTC day, **payments
+  through Paddle.com Market Limited, the reseller and merchant of record** (Paddle's buyer terms
+  linked; renewing, cancelling in Manage billing, switching plans at once with the difference
+  charged or credited, price changes with 30 days' notice, paddle.net for charges), the videos and what is typed into them, the licence to use BounceReel's parts
   of a video anywhere and to earn with it, **the free plan's watermark, which must stay on**,
   acceptable use, the platforms' trademarks, suspension and leaving, warranty and liability
   within what consumer law allows, changes with 30 days' notice.
@@ -608,9 +610,16 @@ the payment terms before paid plans open, and a lawyer's reading before taking p
   and links, the plan and its history, sign-in times, IP addresses only while throttling counts
   them, the session cookie and the hint cookie; what stays in the browser (the theme, the
   studio's settings); who processes it (Cloudflare, Resend) and who else the browser talks to
-  (Hugging Face, for the voice model); data outside Serbia and the EU; how long each is kept; the
-  rights, and the Commissioner (Poverenik) and EU authorities to complain to. No tracking
-  cookies, no analytics, no ads, nothing sold.
+  (Hugging Face, for the voice model); **Paddle**, which sells the plans under its own privacy
+  policy and receives the email and the account's number at checkout, and whose script on
+  /checkout is the one third-party script; the subscription the site keeps (Paddle's ids, the
+  plan, its status and end date, the credit, never card details); data outside Serbia and the EU
+  (Paddle in the UK, under the EU's adequacy decision); how long each is kept; the rights, and the
+  Commissioner (Poverenik) and EU authorities to complain to. No tracking cookies, no analytics,
+  no ads, nothing sold.
+- **Refunds**: Paddle makes them; in full within 14 days of a plan's first payment, asked of us or
+  of Paddle (paddle.net), on top of the consumer's legal right; cancelling keeps the period paid
+  for; switching down leaves credit, never paid out; the videos stay.
 
 ⚠️ **Update them when the code changes what they describe**: something new stored, a new
 company the browser or the Worker talks to, a plan feature that changes what a video may be
@@ -670,3 +679,4 @@ used for.
 - 2026-12-06 - the pricing cards ring the signed-in account's plan, "Your plan" on its corner (before Recommended), with Manage billing when Paddle charges it and Open studio on the free plan.
 - 2026-12-06 - an account Paddle charges sees Switch to <plan> on the other paid cards, with Paddle's price for the move in a dialog before it happens.
 - 2026-12-06 - the yearly saving said as free months ("2 months free", rounded down) on the cards, as a green pill, and on the period switch; the billed line keeps the dollars saved.
+- 2026-12-06 - the legal pages for paid plans: Paddle as reseller and merchant of record in the terms (section 6, switching plans, paddle.net), the refund policy rewritten for it, the privacy policy naming Paddle (what it receives, its script on /checkout, the subscription kept, the UK transfer); the plans' questions say Manage billing, switching and who takes the payment.

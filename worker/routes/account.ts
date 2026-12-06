@@ -5,7 +5,7 @@ import { countActiveSuperadmins, deleteUser, deleteUserSessions, setAvatarKey, s
 import { AVATAR_MAX_BYTES, avatarUrl, deleteFile, serveFile, storeAvatar } from '../files.ts';
 import { billingOn } from './billing.ts';
 import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
-import { claimDay, entitlements, logChange, selectDay } from '../plans.ts';
+import { claimDay, entitlements, logChange, renewsAtPaddle, selectDay } from '../plans.ts';
 import { countVideos } from '../videos.ts';
 import { passwordValue } from '../validate.ts';
 import { accountRow, sendVerification } from './auth.ts';
@@ -169,7 +169,8 @@ export async function getAvatar(context: RouteContext): Promise<Response> {
 /**
  * DELETE /api/account { password } or, for an account made with Google that has no password,
  * { confirm: its address }: the account and everything it made (videos, links, subscription,
- * sessions, its picture) go at once. The last superadmin cannot leave.
+ * sessions, its picture) go at once. The last superadmin cannot leave, nor an account Paddle would
+ * still charge: its subscription is cancelled in Manage billing first.
  */
 export async function deleteAccount(context: RouteContext): Promise<Response> {
   const user = signedIn(context);
@@ -181,6 +182,9 @@ export async function deleteAccount(context: RouteContext): Promise<Response> {
   const { env, now } = context;
   if (user.role === 'superadmin' && (await countActiveSuperadmins(env.DB)) <= 1) {
     throw new HttpError(409, 'last_superadmin', 'The last superadmin cannot delete their account.');
+  }
+  if (await renewsAtPaddle(env.DB, user.id)) {
+    throw new HttpError(409, 'subscription_renews', 'Your subscription still renews: cancel it in Manage billing first, so you are not charged again, then delete the account.');
   }
   await env.DB.batch([
     logChange(env.DB, { at: now.toISOString(), actorId: user.id, subject: 'account', userId: user.id, action: 'deleted by its owner' }),

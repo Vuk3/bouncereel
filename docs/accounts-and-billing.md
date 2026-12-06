@@ -703,6 +703,13 @@ The prices themselves live at Paddle and must match the plan's on the site.
   skipped (Paddle may deliver out of order); a `change_log` line ("paddle created", "paddle
   updated"…) goes with it, `actor_id` NULL. What cannot be applied (no such account, a price no
   plan has) is logged and answered 200: retrying would not fix it.
+- **Deleting an account Paddle still charges** is refused (409 `subscription_renews`, on the
+  account page and in the admin area; `renewsAtPaddle` in plans.ts): its subscription is cancelled
+  first (Manage billing, or Paddle's dashboard), so nobody is billed for an account that is gone.
+  One set to end may be deleted; its later events find no account and are logged.
+- **A refund** is made in Paddle's dashboard, and the subscription it pays back is cancelled
+  there at once too (the refund policy says a refund ends the plan): Paddle does not cancel on a
+  refund by itself.
 - **An admin change and Paddle's**: a subscription whose source is `paddle` is Paddle's, and its
   next event overwrites a hand edit; refunds and cancellations of a paying account are made in
   Paddle's dashboard. An admin change sets the source back to `manual`.
@@ -745,3 +752,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-06 - the overview's plans end with a Superadmin bar (`users.superadmins` in `GET /api/admin/overview`), so the bars add up to every account.
 - 2026-12-06 - switching plans for a Paddle subscription: the pricing page's Switch to <plan>, Paddle's price in a dialog, the move at once (a bigger plan charges the rest of the period, a smaller one credits it), the account page waiting for it; the API key needs Subscriptions read and write.
 - 2026-12-06 - Paddle's credit on a customer kept on the subscription row (0016_paddle_credit.sql), refreshed by the webhook and a switch, said on the account page.
+- 2026-12-06 - an account Paddle still charges cannot be deleted until its subscription is cancelled (409 `subscription_renews`); a refund is paired with cancelling in Paddle's dashboard.
