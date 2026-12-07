@@ -73,8 +73,8 @@ export async function uploadClip(videoId: number, file: Blob, progress: (fractio
  */
 async function firstFrame(file: Blob): Promise<Blob> {
   const url = URL.createObjectURL(file);
+  const video = document.createElement('video');
   try {
-    const video = document.createElement('video');
     video.muted = true;
     video.playsInline = true;
     video.preload = 'auto';
@@ -100,6 +100,10 @@ async function firstFrame(file: Blob): Promise<Blob> {
       canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('The first frame could not be drawn'))), 'image/jpeg', 0.9),
     );
   } finally {
+    // Let go of the decoder now rather than whenever the element is collected: the next take may
+    // already be recording, and the browser's video hardware is better left to it.
+    video.removeAttribute('src');
+    video.load();
     URL.revokeObjectURL(url);
   }
 }

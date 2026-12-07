@@ -304,6 +304,11 @@ takes effect when it passes, with nothing scheduled.
   tab stops `requestAnimationFrame`, and the picture with it; a new output (headphones
   connected) stops the audio clock, and the sound after it plays early. The bar over the
   preview says either as it happens ([recording and export](docs/recording-and-export.md#1-making-a-recording)).
+- **Chrome's recorder writes nothing while the sound or the picture stops reaching it**, and
+  a take can come out 0 B. The studio watches each take (`watchRecorder`): six seconds with
+  nothing written and it is taken again on the spot, then the page reloaded, then the browser
+  to be quit, the day's video owed to the next Record. Never download or save a file without
+  checking it has something in it ([recording and export](docs/recording-and-export.md#1-making-a-recording)).
 - **The session is checked before route matching**, the role too for `/api/admin/*`, and
   **public routes are an explicit list** (signing up and in, the links in mails, the plans,
   the payment webhook). Without `SITE_URL` in production every request is a 500: it fails

@@ -49,11 +49,37 @@ export function describeType(type: string | null): string {
   return [mp4 ? 'MP4' : 'WebM', codec, audio].filter(Boolean).join(' · ');
 }
 
+/**
+ * How long a take may go without a byte from the browser before it counts as dead (app.ts
+ * watchRecorder). Chrome writes an MP4 in pieces, one per keyframe: the first after about 1.8 s,
+ * then one every 1.7 s at 60 fps (measured, December 2026), longer when frames come slower. When
+ * the sound or the picture stops reaching it, it writes nothing at all, for as long as that lasts.
+ * Six seconds is three pieces missed: no healthy take on a busy computer gets there.
+ */
+export const STALL_MS = 6000;
+
+/**
+ * The most a stop is waited for. Chrome never finishes stopping a recorder whose picture stopped
+ * coming mid-take (measured): the take ends with what was written by then instead of never.
+ */
+const STOP_WAIT_MS = 4000;
+
+/**
+ * Under this, a file is not a take: Chrome's MP4 header alone is about 1.2 KB, and a second of
+ * picture is about 2 MB. What the browser wrote for a take that died at its start.
+ */
+export const EMPTY_TAKE_BYTES = 64 * 1024;
+
 export class Recorder {
   readonly type: string;
   private recorder: MediaRecorder;
   private chunks: Blob[] = [];
   readonly startedAt = performance.now();
+  /** What the browser has written so far, and when it last wrote: how app.ts tells a dead take. */
+  bytes = 0;
+  lastDataAt = this.startedAt;
+  /** The browser's own word, when it says the recorder failed. */
+  error: string | null = null;
 
   /** `audio` null records the picture alone: a file with no sound track. */
   constructor(canvas: HTMLCanvasElement, audio: MediaStream | null) {
@@ -65,7 +91,14 @@ export class Recorder {
     // anyway; a clean master keeps fast-moving balls and thin rings free of blocks.
     this.recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 16_000_000, ...(audio ? { audioBitsPerSecond: 192_000 } : {}) });
     this.recorder.ondataavailable = (e) => {
-      if (e.data.size) this.chunks.push(e.data);
+      if (!e.data.size) return;
+      this.chunks.push(e.data);
+      this.bytes += e.data.size;
+      this.lastDataAt = performance.now();
+    };
+    this.recorder.onerror = (e) => {
+      const err = (e as Event & { error?: DOMException }).error;
+      this.error = err ? `${err.name}: ${err.message}` : 'the recorder failed';
     };
     this.recorder.start(1000);
   }
@@ -74,10 +107,32 @@ export class Recorder {
     return this.type.startsWith('video/mp4') ? 'mp4' : 'webm';
   }
 
+  /** A pause the take was not to blame for (its tab hidden: nothing is drawn, so nothing is written): the wait starts again. */
+  touch(): void {
+    this.lastDataAt = performance.now();
+  }
+
+  /** Whether the take is dead: the recorder failed (it stops itself then), or has written nothing for STALL_MS. */
+  stalled(now = performance.now()): boolean {
+    return this.error !== null || (this.recorder.state === 'recording' && now - this.lastDataAt > STALL_MS);
+  }
+
+  /** What the browser's recording was doing, for the console when a take dies. */
+  describe(): Record<string, unknown> {
+    const tracks = this.recorder.stream.getTracks().map((t) => `${t.kind} ${t.readyState}${t.muted ? ' muted' : ''}${t.enabled ? '' : ' disabled'}`);
+    return { state: this.recorder.state, bytes: this.bytes, sinceData: Math.round(performance.now() - this.lastDataAt), error: this.error, tracks };
+  }
+
   stop(): Promise<Blob> {
     return new Promise((resolve) => {
-      const done = () => resolve(new Blob(this.chunks, { type: this.type.split(';')[0] }));
+      let ended = false;
+      const done = () => {
+        if (ended) return;
+        ended = true;
+        resolve(new Blob(this.chunks, { type: this.type.split(';')[0] }));
+      };
       this.recorder.onstop = done;
+      window.setTimeout(done, STOP_WAIT_MS);
       if (this.recorder.state === 'inactive') done();
       else this.recorder.stop();
       for (const track of this.recorder.stream.getTracks()) if (track.kind === 'video') track.stop();

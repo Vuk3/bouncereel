@@ -36,7 +36,7 @@ import { loadSideIndex, loadSidePictures, sideKind, sideSrc } from './football/p
 import { MATCH_POOLS, groupLabel, side, sideName, sidesOf } from './football/teams.ts';
 import { uploadClip } from './clip.ts';
 import { addToLibrary, APP_VERSION, postPrompt, retryPending, type Saved } from './library.ts';
-import { download, describeType, pickType, Recorder, testedBrowser } from './record/recorder.ts';
+import { download, describeType, EMPTY_TAKE_BYTES, pickType, Recorder, testedBrowser } from './record/recorder.ts';
 import { BattleRenderer, battleFollowAt, type BattleOverlay } from './render/battle.ts';
 import type { Overlay } from './render/draw.ts';
 import { MatchRenderer, matchFollowAt } from './render/match.ts';
@@ -81,6 +81,24 @@ const STORAGE_KEY = 'bouncereel:config:v1';
 const DICE_KEY = 'bouncereel:dice';
 /** Per account (`bouncereel:hints:v1:<id>`): the first visit's hint was seen and acted on (showHint). */
 const HINTS_KEY = 'bouncereel:hints:v1';
+/**
+ * A take the browser wrote nothing for (takeFailed): the day's video it took is owed to the next
+ * Record, per account, kept in localStorage through a reload or the browser quit and opened again,
+ * for two hours. That the page was reloaded for one is kept in sessionStorage, which a quit browser
+ * forgets: a reload that did not help means the browser must be quit, and one quit starts afresh.
+ */
+const OWED_TAKE_KEY = 'bouncereel:owed-take:v1';
+const OWED_TAKE_HOURS = 2;
+const RELOADED_KEY = 'bouncereel:reloaded-for-take:v1';
+
+/** Storage that may be off (a private window, a policy): what it cannot do is simply not kept. */
+function stored(storage: () => Storage, act: (s: Storage) => void): void {
+  try {
+    act(storage());
+  } catch {
+    // Not kept: the studio goes on without it.
+  }
+}
 /** The part of the frame a look's thumbnail shows: the top name, its box and the VS, where the looks differ most. */
 const THUMB = { x: 60, y: 168, w: 960, h: 832 };
 
@@ -203,6 +221,14 @@ export class App {
   private browserAccepted = false;
   /** A superadmin's takes still going up for Instagram (keepClip): leaving the page meanwhile is asked first. */
   private uploads = 0;
+  /**
+   * A take the browser wrote nothing for (takeFailed): how many in a row, and that the day's video
+   * it took is owed, so the next Record takes none. A take that comes out whole sets both back.
+   */
+  private failedTakes = 0;
+  private owedTake = false;
+  /** A dead take being dealt with: the watch waits for it. */
+  private recovering = false;
   /** The video the sheet after a take shows, whose upload alone may write on it. */
   private clipFor: number | null = null;
 
@@ -346,6 +372,7 @@ export class App {
       });
     }
     void this.loadRecord();
+    this.afterFailedTake();
     requestAnimationFrame((t) => this.frame(t));
     void this.openFromLibrary();
     void retryPending(account).then((added) => {
@@ -370,6 +397,7 @@ export class App {
     this.syncTimeline();
     this.syncRecBar();
     this.watchSound();
+    this.watchRecorder();
     requestAnimationFrame((t) => this.frame(t));
   }
 
@@ -675,13 +703,15 @@ export class App {
       await this.finishRecording(true);
       return;
     }
-    if (this.starting) return;
+    if (this.starting || this.recovering) return;
     if (this.pending) {
       this.flash(`The ${this.pending.game === 'goal-rush' ? 'match' : 'battle'} is still being balanced: Record once it says who wins.`);
       return;
     }
     const day = this.account.day;
-    if (day.limit !== null && day.used >= day.limit) {
+    // A take the browser wrote nothing for took a video of the day already: this one is that one.
+    const owed = this.owedTake;
+    if (!owed && day.limit !== null && day.used >= day.limit) {
       this.flash(`Your plan makes ${day.limit} video${day.limit === 1 ? '' : 's'} a day: the next one is ${nextVideoAt(this.dayEnds())}. Play stays free until then.`, true);
       return;
     }
@@ -706,7 +736,7 @@ export class App {
       this.flash(`Your library is full (${count} of ${limit}): this recording downloads, but is not added to Videos. Delete one there to make room.`, true);
     }
     // The day's last video is asked about first: it cannot be had back until tomorrow.
-    if (day.limit !== null && day.limit - day.used === 1 && !(await this.confirmRecord(day.limit))) return;
+    if (!owed && day.limit !== null && day.limit - day.used === 1 && !(await this.confirmRecord(day.limit))) return;
     // The server takes the video once the narration is ready and the sound flows, before the
     // first frame (soundFlowing, takeVideo). The narrator switch is Play's: Record follows Sound alone.
     // The preview marks go now and the canvas is drawn without them at once: the recorder captures
@@ -714,7 +744,7 @@ export class App {
     this.takePending = true;
     this.drawFrame(0);
     try {
-      if (!(await this.play(true, true, async () => (await this.soundFlowing()) && this.takeVideo()))) return;
+      if (!(await this.play(true, true, async () => (await this.soundFlowing()) && (owed || this.takeVideo())))) return;
       // Silent: a file with no sound track at all (docs/recording-and-export.md says why).
       this.recorder = new Recorder(this.canvas, this.cfg.sound.track === 'silent' ? null : this.audio!.stream);
     } catch (err) {
@@ -841,6 +871,19 @@ export class App {
     this.endTake();
     const seconds = (performance.now() - rec.startedAt) / 1000;
     const blob = await rec.stop();
+    // Nothing the browser wrote is a take: no empty file in Downloads, no empty row in Videos.
+    if (blob.size < EMPTY_TAKE_BYTES) {
+      // Stopped before the browser's first piece is due (about 1.8 s): nothing went wrong, nothing to save.
+      if (stoppedEarly && seconds < 3) {
+        this.owedTake = true;
+        this.flash('Stopped before anything was recorded: nothing saved. Record starts it again, and it does not count as another video.', false, 10_000);
+        return;
+      }
+      this.recovering = true;
+      await this.takeFailed(rec, 'the file came out empty');
+      return;
+    }
+    this.takeWhole();
     const name = `${slug(this.title())}-seed-${slug(this.cfg.seed)}.${rec.extension}`;
     download(blob, name);
     const entry = this.libraryEntry(name, rec.type, seconds, stoppedEarly);
@@ -863,6 +906,113 @@ export class App {
     this.showFinished(name, seconds, blob.size, stoppedEarly, saved);
     // Only an MP4: Instagram takes no WebM, and a take that is not in the library has nowhere to go.
     if (admin && saved.id !== null && rec.type.startsWith('video/mp4')) void this.keepClip(saved.id, blob);
+  }
+
+  // ── A take the browser writes nothing for ──────────────────────────────────
+  //
+  // Now and then the browser records a take and writes nothing: the file comes out 0 B after the
+  // whole wait (seen in Brave, December 2026, two takes in a row after many fine ones). Chrome
+  // writes nothing while the sound or the picture has stopped reaching its recorder, and never
+  // finishes stopping one whose picture stopped mid-take (measured). So a take is watched while it
+  // runs, and one with nothing written for STALL_MS is dealt with at once: first taken again on the
+  // spot, with a new recorder on a new sound tap and a new capture of the canvas (which fixed it when
+  // tried: a new recorder in the same page writes again); if that dies too, the page is reloaded,
+  // which starts the browser's recording afresh; if even that does not help, the browser must be
+  // quit. None of it costs a video of the day: the one the dead take took is owed to the next.
+
+  /** Every frame of a take, in a tab in front: dead when the browser has written nothing for STALL_MS. */
+  private watchRecorder(): void {
+    const rec = this.recorder;
+    if (!rec || this.recovering || document.hidden || !rec.stalled()) return;
+    // From here until it is dealt with, Record waits: the take's video of the day is not taken twice.
+    this.recovering = true;
+    this.endTake();
+    void rec.stop().then(() => this.takeFailed(rec, 'the browser wrote nothing'));
+  }
+
+  /** A take that came out whole: what was owed and counted after dead ones is settled. */
+  private takeWhole(): void {
+    this.failedTakes = 0;
+    this.owedTake = false;
+    stored(() => localStorage, (s) => s.removeItem(`${OWED_TAKE_KEY}:${this.account.account.id}`));
+    stored(() => sessionStorage, (s) => s.removeItem(RELOADED_KEY));
+  }
+
+  /**
+   * A dead take, stopped and its file dropped (`recovering` set by the caller): taken again on the
+   * spot the first time, the page reloaded the second.
+   */
+  private async takeFailed(rec: Recorder, why: string): Promise<void> {
+    this.recovering = true;
+    this.endTake();
+    console.warn(`BounceReel: ${why}`, rec.describe());
+    this.owedTake = true;
+    stored(() => localStorage, (s) => s.setItem(`${OWED_TAKE_KEY}:${this.account.account.id}`, String(Date.now())));
+    this.failedTakes++;
+    try {
+      if (this.failedTakes === 1) {
+        // A new sound tap here; record() makes a new capture of the canvas and a new recorder.
+        if (this.audio) {
+          await this.audio.resume();
+          this.audio.renewStream();
+        }
+        this.recovering = false;
+        await this.record();
+        if (this.recorder) $('#rec-note').textContent = 'The browser stopped writing the video, so the take started again from the beginning. Keep this tab in front.';
+        return;
+      }
+      await this.reloadForTake();
+    } finally {
+      this.recovering = false;
+    }
+  }
+
+  /**
+   * The second dead take in a row: the page is reloaded, once the last take is on the server (a
+   * reload would cut its upload), with the take owed kept for the next Record. A page reloaded for
+   * it already within the two hours means the browser itself is stuck: it must be quit instead.
+   */
+  private async reloadForTake(): Promise<void> {
+    let reloaded = false;
+    stored(() => sessionStorage, (s) => (reloaded = s.getItem(RELOADED_KEY) !== null));
+    if (reloaded) {
+      const day = this.account.day.limit === null ? '' : ' The take does not count as another of today’s videos.';
+      this.flash(`The browser still writes no video, even after a reload: quit it completely (Cmd+Q on a Mac, or close every window), open it again, then Record.${day}`, false, 30_000);
+      return;
+    }
+    stored(() => sessionStorage, (s) => s.setItem(RELOADED_KEY, String(Date.now())));
+    if (this.uploads > 0) {
+      this.flash('The browser stopped writing video: the studio reloads once the last take is on the server.', false, 120_000);
+      while (this.uploads > 0) await new Promise((resolve) => window.setTimeout(resolve, 500));
+    }
+    location.reload();
+  }
+
+  /**
+   * The page opening after a dead take: the video it took stays owed to the next Record (for two
+   * hours), and the page says what happened: reloaded for it, or the take simply lost (the
+   * browser quit since, or the page left).
+   */
+  private afterFailedTake(): void {
+    const key = `${OWED_TAKE_KEY}:${this.account.account.id}`;
+    let at = 0;
+    let reloaded = false;
+    stored(() => localStorage, (s) => (at = Number(s.getItem(key)) || 0));
+    stored(() => sessionStorage, (s) => (reloaded = s.getItem(RELOADED_KEY) !== null));
+    const owed = at > 0 && Date.now() - at < OWED_TAKE_HOURS * 3_600_000;
+    if (at && !owed) stored(() => localStorage, (s) => s.removeItem(key));
+    this.owedTake = owed;
+    // A reload already tried: one more dead take means the browser must be quit (reloadForTake).
+    if (reloaded) this.failedTakes = 1;
+    if (!owed && !reloaded) return;
+    const day = owed && this.account.day.limit !== null ? ' It does not count as another of today’s videos.' : '';
+    this.flash(
+      reloaded
+        ? `The browser stopped writing the video, so the studio reloaded to start it afresh. Press Record to make the take again.${day}`
+        : `Your last take came out empty: Record makes it again.${day}`,
+      false,
+      30_000,
+    );
   }
 
   /**
@@ -2561,6 +2711,8 @@ export class App {
       else if (this.hiddenAt) {
         this.takeInterrupted((performance.now() - this.hiddenAt) / 1000);
         this.hiddenAt = 0;
+        // Nothing was drawn while hidden, so nothing was written: the watch starts over.
+        this.recorder.touch();
       }
     });
     $('#rec-save').addEventListener('click', () => void this.finishRecording(true));
@@ -2615,11 +2767,11 @@ export class App {
 
   private flashTimer = 0;
   /** A message under the video; `upgrade` ends it with a link to the pricing page. */
-  private flash(message: string, upgrade = false): void {
+  private flash(message: string, upgrade = false, ms = 7000): void {
     const el = $('#toast');
     el.replaceChildren(message, ...(upgrade ? [' ', upgradeLink()] : []));
     el.hidden = false;
     window.clearTimeout(this.flashTimer);
-    this.flashTimer = window.setTimeout(() => (el.hidden = true), 7000);
+    this.flashTimer = window.setTimeout(() => (el.hidden = true), ms);
   }
 }

@@ -19,8 +19,10 @@ export const MATCH_SOUNDS = ['whistle', 'crowd-goal'] as const;
 
 export class AudioEngine {
   readonly ctx: AudioContext;
-  readonly stream: MediaStream;
   private readonly master: GainNode;
+  /** The limiter's output, which the speakers and the recorder's tap both take. */
+  private readonly out: DynamicsCompressorNode;
+  private tap: MediaStreamAudioDestinationNode;
   private readonly sfx: GainNode;
   private readonly voice: GainNode;
   private readonly noise: AudioBuffer;
@@ -63,9 +65,9 @@ export class AudioEngine {
     this.voice.connect(this.master);
     this.master.connect(limiter);
     limiter.connect(ctx.destination);
-    const tap = ctx.createMediaStreamDestination();
-    limiter.connect(tap);
-    this.stream = tap.stream;
+    this.out = limiter;
+    this.tap = ctx.createMediaStreamDestination();
+    limiter.connect(this.tap);
 
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = this.noise.getChannelData(0);
@@ -75,6 +77,23 @@ export class AudioEngine {
 
   resume(): Promise<void> {
     return this.ctx.resume();
+  }
+
+  /** What the recorder takes: everything audible, as the speakers have it. */
+  get stream(): MediaStream {
+    return this.tap.stream;
+  }
+
+  /**
+   * A new tap for the recorder, the old one let go: for a take started again because the browser
+   * wrote nothing (app.ts takeFailed). A tap whose track stopped flowing holds Chrome's whole file
+   * back, picture too; a fresh one is the sound reaching the recorder anew.
+   */
+  renewStream(): void {
+    this.out.disconnect(this.tap);
+    for (const track of this.tap.stream.getTracks()) track.stop();
+    this.tap = this.ctx.createMediaStreamDestination();
+    this.out.connect(this.tap);
   }
 
   /**

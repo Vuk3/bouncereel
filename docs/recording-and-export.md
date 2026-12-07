@@ -71,6 +71,34 @@ clock, said 30.0 s. A warm device moves the clock within 12–66 ms, so the wait
   buffer, tens of ms). An `AudioContext` suspended for 1.5 s mid-take makes the same file
   (sound 1.52 s short) and the same warning, which is how it was checked. A silent take is not
   watched: it has no sound to lose.
+- **A take the browser writes nothing for** is caught while it runs, not after it. Now and then
+  the browser records and writes nothing: a 40 s take came out 0 B, twice in a row after many
+  good ones (Brave, December 2026). Chrome writes an MP4 in pieces, one per keyframe: the first
+  after about 1.8 s, then one every 1.7 s at 60 fps; while the sound or the picture has stopped
+  reaching its recorder it writes nothing at all, and one whose picture stopped mid-take never
+  finishes stopping (all measured in a test page). So the recorder counts what it is given
+  (`Recorder` in [recorder.ts](../src/record/recorder.ts)), and `watchRecorder` in
+  [app.ts](../src/app.ts) calls a take in a tab in front dead after `STALL_MS` (6 s, three pieces)
+  with nothing written, or when the recorder reports an error. Then, without asking:
+  1. **On the spot**: the take is dropped (no file, no row in Videos), the sound gets a new tap
+     to the recorder (`AudioEngine.renewStream`), and Record runs again, a new capture of the
+     canvas and a new recorder: a new recorder in the same page writes again (tested). The bar
+     says the take started again from the beginning.
+  2. **A second dead take in a row**: the page reloads, which starts the browser's recording
+     afresh, once the last take's upload is done (a reload would cut it), and says why on
+     opening: Record makes the take again.
+  3. **Dead again after that reload**: the browser itself is stuck, and the page says to quit it
+     completely and open it again; it does not reload again.
+
+  None of it costs a video of the day: the one the dead take took is owed to the next Record,
+  which takes none (`owedTake`), kept through the reload and a quit browser for two hours
+  (`bouncereel:owed-take:v1:<account>` in localStorage; the reload itself is remembered in
+  sessionStorage, which a quit browser forgets). Whatever still comes out under 64 KB
+  (`EMPTY_TAKE_BYTES`) is no take: it is not downloaded or saved, and is dealt with the same way;
+  a Stop & save within the first 3 s, before the first piece is due, is only said so, the video
+  still owed. Stopping waits 4 s at most (`STOP_WAIT_MS`), then keeps what was written. The whole
+  path was tried in the preview with a recorder made to hand the page nothing: taken again on
+  the spot, reloaded, told to quit, then a good take, two videos of the day taken for six starts.
 - **On a plan with the watermark**, the frame Record captures carries it, as the preview
   does, and none of the preview's marks across the frame
   ([look and layout](./look-and-layout.md#10-the-power-tag-and-the-watermark)). The recorder
@@ -218,3 +246,4 @@ falls.
 - 2026-12-06 - Brave among the browsers that record the MP4 (built on Chrome, the owner's everyday one): the studio's format warnings and the site's words say "Chrome, Edge or Brave".
 - 2026-12-06 - Record asks first in a browser recording is not known to work in (Firefox, Safari, a phone): it works for sure in Chrome, Edge or Brave on a computer; Cancel or Record anyway, once a visit, before the day's video is taken.
 - 2026-12-06 - a superadmin's MP4 also goes to the server after the take, for a week, to publish to Instagram from the Videos page ([video-library §7](./video-library.md#7-publishing-to-instagram-youtube-and-tiktok)).
+- 2026-12-07 - a take the browser writes nothing for is caught 6 s in and taken again on the spot, then by reloading the page, then by saying to quit the browser, with no video of the day spent; an empty file is never downloaded or saved; stopping waits 4 s at most.
