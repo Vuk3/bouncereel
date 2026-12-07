@@ -333,9 +333,33 @@ line says so, as below):
 `/Users/…/Bounce Reel/inter-vs-ac-milan-seed-915221-18-3-thumbnail.jpg`
 ````
 
-A change to one video's texts afterwards: the whole list again, only that text changed. Write the
-videos one by one with the same care as a single one: read each block for itself, its spoilers
-included; a fact from one never goes into another.
+A change to one video's texts afterwards: the whole list again, only that text changed.
+
+**Take your time with a batch.** Up to twenty videos come at once, and every one of them goes up
+on the channel as it is written: a spoiler, a wrong name or a title copied from the video before
+costs more than any wait. A batch of twenty is twenty single videos, done one after another with
+the care of one, never a template with the names swapped. Work in this order and skip no step:
+
+1. **Split and count.** Cut the paste at the `---` lines into its blocks and list them, numbered,
+   each with its `Library id` and `File`. That list is what the answer must match: as many
+   objects, in that order, with those ids and files.
+2. **One video at a time.** For each in turn, read its block alone, as if it were the only one,
+   above all its winner and score, which that video's texts must not give away. Nothing from
+   another block goes into it: no name, colour, derby, number or fact.
+3. **Keep a running note** of what each video used so far: its angle, its title's shape (question,
+   "A vs B:", hook first…), its first words, and its three pinned questions. Before writing the
+   next, look at the one before: a different angle and title shape, no title or pinned question
+   reused anywhere in the batch, and no two videos opening on the same words.
+4. **Its thumbnail** right after its texts: make it and look at it, as *The thumbnail* says, every
+   one, even in a batch of twenty.
+5. **Check the list** with the script in *Before answering*. Fix every `FIX`, then run it again,
+   until every video is all `ok`.
+6. **Read it all once more**, video by video against its own block, with the list at the end of
+   *Before answering*; then the batch as a whole: the count, the order, each `video` and `file`
+   as its block has them, and one path per video in the same order.
+
+Answer only when all six are done. If a block is cut short or lacks lines, do that video as a
+single one without those lines would be done, and still answer for every block.
 
 ## The thumbnail
 
@@ -414,4 +438,5 @@ Then read it once more for what no script sees:
   has only its credit line and its hashtags), and no text tells people what to do;
 - the three pinned comments are three different questions;
 - in a batch: as many objects as blocks, in their order, each with its own `video` and `file`, no
-  two in a row with the same angle or title shape, and as many paths as objects.
+  two in a row with the same angle or title shape, no title or pinned question used twice, no fact
+  carried from one block to another, and as many paths as objects (the six steps in *A batch*).
