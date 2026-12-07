@@ -28,6 +28,7 @@ import { api } from '../api.ts';
 import { loadAccount } from '../session.ts';
 import { formatPrice, planEmblem, priceLines } from '../site/pricing.ts';
 import { avatar, displayName, type Person } from '../ui/avatar.ts';
+import { ask } from '../ui/ask.ts';
 import { paintPreview, startPreview } from '../ui/preview.ts';
 import { bindThemeToggle } from '../ui/theme.ts';
 
@@ -458,8 +459,9 @@ async function user(): Promise<void> {
       save,
       button('Clear the end date', 'ghost', () => ((ends.value = ''), save.click())),
       sub?.status === 'active'
-        ? button('Cancel the subscription', 'ghost', () => {
-            if (confirm(sub.endsAt ? `Cancel? ${u.email} keeps ${sub.planName} until ${day(sub.endsAt)}.` : `Cancel? ${u.email} moves to the default plan now.`)) {
+        ? button('Cancel the subscription', 'ghost', async () => {
+            const text = sub.endsAt ? `${u.email} keeps ${sub.planName} until ${day(sub.endsAt)}.` : `${u.email} moves to the default plan now.`;
+            if (await ask({ title: 'Cancel the subscription?', text, yes: 'Cancel it', no: 'Keep it', danger: true })) {
               statusSelect.value = 'canceled';
               save.click();
             }
@@ -496,8 +498,10 @@ async function user(): Promise<void> {
       'row-actions',
       u.suspendedAt
         ? button([icon('play'), 'Unsuspend'], 'ghost', () => void act(() => api('POST', `/api/admin/users/${id}/unsuspend`), 'Unsuspended').then((ok) => ok && reload()))
-        : button([icon('pause'), 'Suspend'], 'ghost', () => {
-            if (confirm(`Suspend ${u.email}? It is signed out everywhere and cannot sign in until unsuspended.`)) void act(() => api('POST', `/api/admin/users/${id}/suspend`), 'Suspended').then((ok) => ok && reload());
+        : button([icon('pause'), 'Suspend'], 'ghost', async () => {
+            if (await ask({ title: `Suspend ${u.email}?`, text: 'It is signed out everywhere and cannot sign in until unsuspended.', yes: 'Suspend', danger: true })) {
+              void act(() => api('POST', `/api/admin/users/${id}/suspend`), 'Suspended').then((ok) => ok && reload());
+            }
           }),
       button([icon('mail'), 'Send a password reset'], 'ghost', async () => {
         try {
@@ -513,7 +517,7 @@ async function user(): Promise<void> {
   // Deleting, with the address typed out.
   const confirmInput = Object.assign(el('input'), { type: 'text', placeholder: u.email, spellcheck: false, autocomplete: 'off' });
   const remove = button([icon('trash'), 'Delete the account'], 'danger', async () => {
-    if (!confirm(`Delete ${u.email}, its videos and links? This cannot be undone.`)) return;
+    if (!(await ask({ title: `Delete ${u.email}?`, text: 'Its videos and links go too. This cannot be undone.', yes: 'Delete the account', danger: true }))) return;
     if (await act(() => api('DELETE', `/api/admin/users/${id}`, { confirm: confirmInput.value }), `${u.email} deleted`)) location.assign('/admin/users');
   });
   remove.disabled = true;
@@ -881,15 +885,18 @@ async function plansView(): Promise<void> {
         ? null
         : plan.archivedAt
           ? iconButton('restore', `Restore ${plan.name}`, () => void act(() => api('POST', `/api/admin/plans/${plan.id}/restore`), `${plan.name} restored`).then((ok) => ok && reload()))
-          : iconButton('archive', `Archive ${plan.name}`, () => {
-              if (confirm(`Archive ${plan.name}? It leaves the pricing page and cannot be given to anyone new${plan.subscribers ? `; its ${count(plan.subscribers, 'subscriber')} keep it` : ''}.`)) {
+          : iconButton('archive', `Archive ${plan.name}`, async () => {
+              const text = `It leaves the pricing page and cannot be given to anyone new${plan.subscribers ? `; its ${count(plan.subscribers, 'subscriber')} keep it` : ''}.`;
+              if (await ask({ title: `Archive ${plan.name}?`, text, yes: 'Archive' })) {
                 void act(() => api('POST', `/api/admin/plans/${plan.id}/archive`), `${plan.name} archived`).then((ok) => ok && reload());
               }
             }),
       plan.isDefault || plan.subscribers > 0
         ? null
-        : iconButton('trash', `Delete ${plan.name}`, () => {
-            if (confirm(`Delete ${plan.name}? Nobody has it.`)) void act(() => api('DELETE', `/api/admin/plans/${plan.id}`), `${plan.name} deleted`).then((ok) => ok && reload());
+        : iconButton('trash', `Delete ${plan.name}`, async () => {
+            if (await ask({ title: `Delete ${plan.name}?`, text: 'Nobody has it.', yes: 'Delete', danger: true })) {
+              void act(() => api('DELETE', `/api/admin/plans/${plan.id}`), `${plan.name} deleted`).then((ok) => ok && reload());
+            }
           }),
     );
     const meta = el(

@@ -3,6 +3,7 @@ import { describeFeatures } from '../shared/features.ts';
 import { api, ApiError } from './api.ts';
 import { forgetAccount, loadAccount, logout } from './session.ts';
 import { avatar } from './ui/avatar.ts';
+import { ask } from './ui/ask.ts';
 import { bindAccountChrome, dayLine, paintAccountLinks } from './ui/plan.ts';
 import { superadminView } from './ui/preview.ts';
 import { bindThemeToggle } from './ui/theme.ts';
@@ -427,7 +428,7 @@ function bindProfile(a: AccountResponse): void {
     }
   });
   $('#photo-remove').addEventListener('click', async () => {
-    if (!confirm('Remove your photo? Your initials show in its place.')) return;
+    if (!(await ask({ title: 'Remove your photo?', text: 'Your initials show in its place.', yes: 'Remove' }))) return;
     try {
       const { avatarUrl } = await api<AvatarResponse>('DELETE', '/api/account/avatar');
       a.account.avatarUrl = avatarUrl;
@@ -481,7 +482,7 @@ function bind(a: AccountResponse): void {
 
   $('#logout').addEventListener('click', () => void logout(id));
   $('#logout-everywhere').addEventListener('click', async () => {
-    if (!confirm('Sign out on every browser and device, this one too?')) return;
+    if (!(await ask({ title: 'Sign out everywhere?', text: 'Every browser and device you are signed in on is signed out, this one too.', yes: 'Sign out everywhere' }))) return;
     try {
       await api('POST', '/api/account/logout-everywhere');
       forgetAccount(id);
@@ -503,7 +504,7 @@ function bind(a: AccountResponse): void {
     const data = new FormData(deleteForm);
     const body = a.account.hasPassword ? { password: String(data.get('password') ?? '') } : { confirm: String(data.get('confirm') ?? '') };
     if (!(body.password ?? body.confirm)) return flash(a.account.hasPassword ? 'Enter your password to confirm.' : 'Type your email address to confirm.', 'error');
-    if (!confirm(`Delete ${a.account.email} and every video in its library? This cannot be undone.`)) return;
+    if (!(await ask({ title: 'Delete your account?', text: `${a.account.email} goes, and every video in its library with it. This cannot be undone.`, yes: 'Delete my account', danger: true }))) return;
     try {
       await api('DELETE', '/api/account', body);
       forgetAccount(id);

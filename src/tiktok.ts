@@ -1,5 +1,6 @@
 import type { Post, TikTokAccount, TikTokAccountResponse, TikTokCheckResponse, TikTokPostBody, TikTokStartResponse, VideoResponse, VideoSummary } from '../shared/api.ts';
 import { api, ApiError } from './api.ts';
+import { ask } from './ui/ask.ts';
 
 // The window a superadmin posts a video to TikTok from (the Videos page's #tiktok; the Worker's side is
 // worker/tiktok.ts). TikTok approves a Direct Post integration only with this window as its content
@@ -273,7 +274,7 @@ function renderForm(video: VideoSummary, account: TikTokAccount, caption: string
 }
 
 async function disconnect(): Promise<void> {
-  if (!session || !confirm('Disconnect TikTok? Posting to it from here stops until it is connected again.')) return;
+  if (!session || !(await ask({ title: 'Disconnect TikTok?', text: 'Posting to it from here stops until it is connected again.', yes: 'Disconnect' }))) return;
   const { video, done } = session;
   try {
     await api('DELETE', '/api/admin/tiktok');

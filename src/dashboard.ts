@@ -34,6 +34,7 @@ import { loadAccount, toLogin } from './session.ts';
 import { SEQUENCES, type SequenceId } from './sim/sequences.ts';
 import { bindAccountChrome, dayLine, upgradeLink } from './ui/plan.ts';
 import { superadminView } from './ui/preview.ts';
+import { ask } from './ui/ask.ts';
 import { bindThemeToggle } from './ui/theme.ts';
 
 // The Videos page (/app/videos): every recording in the account's library and where each went up.
@@ -604,7 +605,7 @@ function postCheck(video: VideoSummary, platform: Platform): HTMLElement {
 async function setPosted(video: VideoSummary, platform: Platform, input: HTMLInputElement): Promise<void> {
   const on = input.checked;
   const had = postOn(video, platform);
-  if (!on && had?.url && !confirm(`Untick ${PLATFORM_LABELS[platform]}? Its link is removed too.`)) {
+  if (!on && had?.url && !(await ask({ title: `Untick ${PLATFORM_LABELS[platform]}?`, text: 'Its link is removed too.', yes: 'Untick' }))) {
     input.checked = true;
     return;
   }
@@ -655,7 +656,7 @@ function allCheck(video: VideoSummary): HTMLElement {
 async function setAllPosted(video: VideoSummary, input: HTMLInputElement): Promise<void> {
   const on = input.checked;
   const links = video.posts.filter((p) => p.url).length;
-  if (!on && links && !confirm(`Untick all three? ${links === 1 ? 'Its link is' : 'Their links are'} removed too.`)) {
+  if (!on && links && !(await ask({ title: 'Untick all three?', text: `${links === 1 ? 'Its link is' : 'Their links are'} removed too.`, yes: 'Untick all' }))) {
     input.checked = true;
     return;
   }
@@ -1028,8 +1029,8 @@ function chooseFile(video: VideoSummary): Promise<File | null> {
       'change',
       () => {
         const file = input.files?.[0] ?? null;
-        const other = file && file.name !== video.fileName;
-        resolve(other && !confirm(`This file is “${file.name}”, not “${video.fileName}”. Use it anyway?`) ? null : file);
+        if (!file || file.name === video.fileName) return resolve(file);
+        void ask({ title: 'Use this file?', text: `It is “${file.name}”, not “${video.fileName}”.`, yes: 'Use it', no: 'Not this one' }).then((yes) => resolve(yes ? file : null));
       },
       { once: true },
     );
@@ -1050,7 +1051,7 @@ async function publish(video: VideoSummary, platforms: Platform[]): Promise<void
   const file = video.clip ? null : await chooseFile(video);
   if (!video.clip && !file) return;
   const after = tiktok ? ' TikTok opens its own window after.' : '';
-  if (auto.length && !confirm(`Publish “${video.title}” to ${auto.map((p) => SHOWN_AS[p]).join(' and ')} now? It goes up at once, with its texts.${after}`)) return;
+  if (auto.length && !(await ask({ title: `Publish “${video.title}”?`, text: `It goes up on ${auto.map((p) => SHOWN_AS[p]).join(' and ')} at once, with its texts.${after}`, yes: 'Publish' }))) return;
   for (const p of todo) {
     outcomes.delete(keyOf(video, p));
     say(video, p, file ? 'Sending…' : 'Starting…');
@@ -1366,7 +1367,7 @@ async function saveMany(items: unknown[], error: HTMLElement, save: HTMLButtonEl
 }
 
 async function deleteVideo(video: VideoSummary): Promise<void> {
-  if (!confirm(`Delete “${video.title}” from Videos? Its ticks and links go with it; the file in your Downloads stays.`)) return;
+  if (!(await ask({ title: `Delete “${video.title}”?`, text: `Its ticks and links go with it${video.clip ? ', and its copy on the server' : ''}. The file in your Downloads stays.`, yes: 'Delete', danger: true }))) return;
   try {
     await api('DELETE', `/api/videos/${video.id}`);
     videos = videos.filter((v) => v !== video);

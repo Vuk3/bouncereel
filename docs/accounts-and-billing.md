@@ -860,3 +860,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-06 - one mail per new account, its welcome (with the button that confirms the address for one made with a password; Open the studio for one made with Google); every mail in one plain look with the logo, no paper look; the banner's Send it again keeps the plain confirmation.
 - 2026-12-06 - sign-up asks for the first name and offers the last ("optional" beside its label), checked as the account page checks them; the welcome mail greets by the first name.
 - 2026-12-07 - the public list names `/api/billing/client` and the clip links Instagram fetches a Reel's file from.
+- 2026-12-07 - the account page's and the admin area's questions (remove the photo, sign out everywhere, delete, suspend, cancel a subscription, archive or delete a plan) are the site's own dialog (src/ui/ask.ts), not the browser's.

@@ -112,7 +112,7 @@ enough to read whole before the real work starts.
 | [src/render/](src/render/) | Canvas drawing: the race's three looks and effects (`renderer.ts`, `effects.ts`), Arena Clash's black stage (`battle.ts`), Goal Rush's pitch (`match.ts`), and what all draw with (`draw.ts`, the follow button in `follow.ts`) |
 | [src/audio/](src/audio/) | synth, melodies, the narrator's opening and winner line, Kokoro and its voices |
 | [src/record/recorder.ts](src/record/recorder.ts) | `MediaRecorder`: format choice, start, stop, download |
-| [src/ui/](src/ui/) | the panel's tabs, generated from [fields.ts](src/ui/fields.ts); the theme toggle every page shares; the plan's notes and the account's banner ([plan.ts](src/ui/plan.ts)); the select you type into ([picker.ts](src/ui/picker.ts)) |
+| [src/ui/](src/ui/) | the panel's tabs, generated from [fields.ts](src/ui/fields.ts); the theme toggle every page shares; the plan's notes and the account's banner ([plan.ts](src/ui/plan.ts)); the select you type into ([picker.ts](src/ui/picker.ts)); every question asked before doing something ([ask.ts](src/ui/ask.ts)) |
 | [src/library.ts](src/library.ts), [src/api.ts](src/api.ts), [src/session.ts](src/session.ts) | saving a recording to the library (and the per-account retry queue); the pages' one way to `/api`; the signed-in account, signing out |
 | [src/clip.ts](src/clip.ts), [src/tiktok.ts](src/tiktok.ts), [worker/instagram.ts](worker/instagram.ts), [worker/youtube.ts](worker/youtube.ts), [worker/tiktok.ts](worker/tiktok.ts) | a superadmin's take up to the server in parts, and publishing it to Instagram as a Reel, to YouTube as a Short and to TikTok (its posting window) from the Videos page ([video-library §7](docs/video-library.md#7-publishing-to-instagram-youtube-and-tiktok)) |
 | [app.html](app.html), [app/videos.html](app/videos.html), [src/dashboard.ts](src/dashboard.ts) | the studio's page; the Videos page |
@@ -316,6 +316,12 @@ takes effect when it passes, with nothing scheduled.
 - **Every video and link query names the account.** Another account's video is a 404, like a
   missing one.
 - **Nothing reachable over HTTP grants `superadmin`.** Only `npm run admin`.
+- **The site asks its own questions, never the browser's.** Before deleting, unticking,
+  publishing or disconnecting, a page asks with `ask` ([src/ui/ask.ts](src/ui/ask.ts)): a dialog
+  in the studio's look, its buttons named for what they do, red and not focused for what cannot
+  be undone. No `confirm()`, `alert()` or `prompt()` anywhere: the owner wants none of the
+  browser's own boxes. Only leaving a page mid-upload still gets the browser's question, which no
+  page may replace.
 - **A superadmin's own tools ask `superadminView`, not the role** ([src/ui/preview.ts](src/ui/preview.ts)):
   Goal Rush's real pictures, Copy what it is about, the texts for posting, "Everything" on the
   account page. During a plan preview the role stays (the admin area still opens) but the pages
