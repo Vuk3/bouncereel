@@ -298,8 +298,10 @@ exists:
    The **one exception is `POST /api/billing/webhook`**: a payment provider's server is not on
    this origin.
 3. **The session**: every path that is not on the explicit public list (`PUBLIC`:
-   `/api/auth/<word>`, `/api/auth/google/callback`, `/api/plans`, `/api/billing/webhook`) needs
-   one, else 401 `unauthenticated`.
+   `/api/auth/<word>`, `/api/auth/google/callback`, `/api/plans`, `/api/billing/webhook`,
+   `/api/billing/client`, and `/api/clip-links/<sealed>.mp4`, a clip Instagram's servers fetch
+   through a sealed link that lasts an hour, [video-library §7](./video-library.md#7-publishing-to-instagram-youtube-and-tiktok))
+   needs one, else 401 `unauthenticated`.
 4. **The role**: every `/api/admin/*` path needs a superadmin, else 403 `forbidden`. So
    `GET /api/admin/anything` answers 401 or 403, never 404, to a caller who may not see it.
 
@@ -857,3 +859,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-06 - the Emails page (`/admin/emails`, migration 0017): notices mailed to every superadmin by themselves (a new member, a new subscription, a plan changed, a cancellation, a refund or chargeback), each a switch for all, every one off until turned on; none names anyone (the plan, the account's number, a link to it in admin); a plain mail with a line in the kind's colour; Send me a test.
 - 2026-12-06 - one mail per new account, its welcome (with the button that confirms the address for one made with a password; Open the studio for one made with Google); every mail in one plain look with the logo, no paper look; the banner's Send it again keeps the plain confirmation.
 - 2026-12-06 - sign-up asks for the first name and offers the last ("optional" beside its label), checked as the account page checks them; the welcome mail greets by the first name.
+- 2026-12-07 - the public list names `/api/billing/client` and the clip links Instagram fetches a Reel's file from.

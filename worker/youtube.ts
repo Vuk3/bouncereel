@@ -94,17 +94,20 @@ export interface ShortDetails {
   tags: string[];
 }
 
+/** A range of the clip, read from the bucket. */
+export type ReadRange = (offset: number, length: number) => Promise<R2ObjectBody>;
+
 /**
  * Publishes a clip as a Short with its title, description and tags, set as every BounceReel video
  * is: Entertainment, not made for kids, no altered content (a vertical video under three minutes is
  * a Short by itself), then comments its pinned comment under it. Answers its id, what YouTube made
  * of it (`public`, as asked, unless YouTube holds it back), and whether the comment
- * went up. The bytes stream from the bucket to YouTube without passing through the Worker's code,
- * as Instagram's do.
+ * went up. The bytes stream from the bucket to YouTube in pieces (`upload`), without passing
+ * through the Worker's code.
  */
-export async function publishShort(env: Env, details: ShortDetails, file: R2ObjectBody, comment: string): Promise<{ id: string; privacy: string; commented: boolean | null }> {
+export async function publishShort(env: Env, details: ShortDetails, size: number, read: ReadRange, comment: string): Promise<{ id: string; privacy: string; commented: boolean | null }> {
   const bearer = await token(env);
-  const { id, privacy } = await upload(bearer, details, file);
+  const { id, privacy } = await upload(bearer, details, size, read);
   log('info', 'Published to YouTube', { youtubeId: id, privacy });
   return { id, privacy, commented: comment ? await commentOn(bearer, id, comment) : null };
 }
@@ -137,13 +140,25 @@ export async function setThumbnail(env: Env, id: string, image: R2ObjectBody): P
   if (!res.ok) throw refused('thumbnail', res.status, (await res.json().catch(() => null)) as GoogleError | null);
 }
 
-async function upload(bearer: string, details: ShortDetails, file: R2ObjectBody): Promise<{ id: string; privacy: string }> {
+/**
+ * The pieces a file goes to YouTube in. Cloudflare lets no request out of a Worker with a body
+ * over 100 MB: a whole 150 MB take came back 413 (TikTok's chunks stay under it for the same
+ * reason). A resumable upload takes pieces of any multiple of 256 KiB but the last; 64 MiB is 256.
+ */
+const PIECE = 64 * 1024 * 1024;
+
+/**
+ * A resumable upload: started with the video's details, then the file a piece at a time, each read
+ * from the bucket as a range. YouTube answers every piece but the last with 308 and how far it has
+ * the file (`Range: bytes=0-N`), and the next piece starts there; the last answers the video.
+ */
+async function upload(bearer: string, details: ShortDetails, size: number, read: ReadRange): Promise<{ id: string; privacy: string }> {
   const start = await call('upload', 'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${bearer}`,
       'Content-Type': 'application/json; charset=UTF-8',
-      'X-Upload-Content-Length': String(file.size),
+      'X-Upload-Content-Length': String(size),
       'X-Upload-Content-Type': 'video/mp4',
     },
     body: JSON.stringify({
@@ -154,19 +169,39 @@ async function upload(bearer: string, details: ShortDetails, file: R2ObjectBody)
   });
   const session = start.headers.get('Location');
   if (!start.ok || !session) throw refused('upload', start.status, (await start.json().catch(() => null)) as GoogleError | null);
-  // Of known length, so the upload carries its Content-Length.
-  const { readable, writable } = new FixedLengthStream(file.size);
-  const piped = file.body.pipeTo(writable).catch(() => undefined);
-  const res = await call('upload', session, {
-    method: 'PUT',
-    headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'video/mp4' },
-    body: readable,
-    signal: AbortSignal.timeout(300_000),
-  });
-  await piped;
-  const data = (await res.json().catch(() => null)) as ({ id?: string; status?: { privacyStatus?: string } } & GoogleError) | null;
-  if (!res.ok || !data?.id) throw refused('upload', res.status, data);
-  return { id: data.id, privacy: data.status?.privacyStatus ?? 'private' };
+  let offset = 0;
+  // A piece YouTube kept none of is sent once more; a second time, the upload stops.
+  for (let stalled = 0; ; ) {
+    const length = Math.min(PIECE, size - offset);
+    const part = await read(offset, length);
+    // Of known length, so the piece carries its Content-Length.
+    const { readable, writable } = new FixedLengthStream(length);
+    const piped = part.body.pipeTo(writable).catch(() => undefined);
+    const res = await call('upload', session, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'video/mp4', 'Content-Range': `bytes ${offset}-${offset + length - 1}/${size}` },
+      body: readable,
+      // 308 here is YouTube's "resume incomplete", not a redirect to follow.
+      redirect: 'manual',
+      signal: AbortSignal.timeout(300_000),
+    });
+    await piped;
+    if (res.status === 308) {
+      await res.body?.cancel();
+      const kept = /bytes=0-(\d+)/.exec(res.headers.get('Range') ?? '');
+      const next = kept ? Number(kept[1]) + 1 : 0;
+      stalled = next > offset ? 0 : stalled + 1;
+      if (stalled === 2 || next >= size) {
+        log('warn', 'YouTube stopped taking a file', { offset, next, size });
+        throw new HttpError(502, 'youtube_error', 'YouTube stopped taking the file. Try again.');
+      }
+      offset = next;
+      continue;
+    }
+    const data = (await res.json().catch(() => null)) as ({ id?: string; status?: { privacyStatus?: string } } & GoogleError) | null;
+    if (!res.ok || !data?.id) throw refused('upload', res.status, data);
+    return { id: data.id, privacy: data.status?.privacyStatus ?? 'private' };
+  }
 }
 
 /**

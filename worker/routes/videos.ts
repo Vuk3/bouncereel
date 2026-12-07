@@ -21,11 +21,12 @@ import {
 import { GAME_LABELS, gameAllowed, SOUNDS, soundAllowed, type Features, type Look, type Sound } from '../../shared/features.ts';
 import { parsePostLink } from '../../shared/links.ts';
 import { parseTexts } from '../../shared/texts.ts';
-import { CLIP_MAX_PARTS, CLIP_PART_BYTES, COVER_MAX_BYTES, clipKey, coverKey, deleteFile, finishClip, putClipPart, serveFile, startClip, storeCover, sweepClips } from '../files.ts';
-import { commentOn, instagramAccount, publishReel, reelState, startReel } from '../instagram.ts';
+import { CLIP_MAX_PARTS, CLIP_PART_BYTES, COVER_MAX_BYTES, clipKey, coverKey, deleteFile, finishClip, putClipPart, serveClip, serveFile, startClip, storeCover, sweepClips } from '../files.ts';
+import { clipLink, commentOn, instagramAccount, publishReel, readClipLink, reelState, startReel } from '../instagram.ts';
 import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
 import { errorFields, log } from '../lib/log.ts';
 import { entitlements } from '../plans.ts';
+import { siteOrigin } from '../site.ts';
 import { clipPart, clipParts, containerValue, parseNewVideo, platformParam, publishIdValue, tiktokChoices, videoId } from '../validate.ts';
 import { clearClip, deletePost, deleteVideo, insertVideo, postOwner, selectForPublish, selectVideo, selectVideos, updateClip, updateTexts, upsertPost, videoExists } from '../videos.ts';
 import { postStatus, startPost } from '../tiktok.ts';
@@ -285,7 +286,7 @@ export async function getClipCover(context: RouteContext): Promise<Response> {
  */
 export async function startInstagram(context: RouteContext): Promise<Response> {
   const user = signedIn(context);
-  const { env, params, now } = context;
+  const { env, params, url, now } = context;
   const id = videoId(params);
   instagramAccount(env);
   const video = await selectForPublish(env.DB, id, user.id, 'instagram', now);
@@ -293,10 +294,24 @@ export async function startInstagram(context: RouteContext): Promise<Response> {
   if (video.posted) throw alreadyPosted('instagram');
   const caption = video.texts?.instagram.caption;
   if (!caption) throw noTexts();
-  if (!video.clip) throw noClip();
-  const open = async () => (await env.FILES.get(clipKey(user.id, id))) ?? Promise.reject(noClip());
-  const body: ReelResponse = { container: await startReel(env, caption, open) };
+  // Looked at first, so Instagram is never given a link to a file the week has swept.
+  if (!video.clip || !(await env.FILES.head(clipKey(user.id, id)))) throw noClip();
+  const link = await clipLink(env, siteOrigin(env, url), user.id, id, now);
+  const body: ReelResponse = { container: await startReel(env, caption, link) };
   return json(body);
+}
+
+/**
+ * GET (and HEAD) /api/clip-links/<sealed>.mp4: a clip for Instagram's fetcher, public because it
+ * comes from Meta's servers with no session. The sealed name is the whole check (worker/instagram.ts
+ * clipLink): it names the account and the video, and it ends an hour after Publish made it. One
+ * altered, expired or for a file no longer there is a 404 like any other.
+ */
+export async function getClipByLink(context: RouteContext): Promise<Response> {
+  const { env, request, params, now } = context;
+  const named = await readClipLink(env, params.sealed ?? '', now);
+  if (!named) throw new HttpError(404, 'not_found', 'No such file.');
+  return serveClip(env, request, clipKey(named.userId, named.videoId));
 }
 
 /**
@@ -342,9 +357,12 @@ export async function publishYoutube(context: RouteContext): Promise<Response> {
   if (video.posted) throw alreadyPosted('youtube');
   const texts = video.texts?.youtube;
   if (!texts) throw noTexts();
-  const file = video.clip ? await env.FILES.get(clipKey(user.id, id)) : null;
+  const key = clipKey(user.id, id);
+  // Looked at before YouTube is asked, so a file the week has swept never starts an upload.
+  const file = video.clip ? await env.FILES.head(key) : null;
   if (!file) throw noClip();
-  const short = await publishShort(env, { title: texts.title, description: texts.description, tags: texts.tags }, file, texts.pinnedComment);
+  const read = async (offset: number, length: number) => (await env.FILES.get(key, { range: { offset, length } })) ?? Promise.reject(noClip());
+  const short = await publishShort(env, { title: texts.title, description: texts.description, tags: texts.tags }, file.size, read, texts.pinnedComment);
   const post = await upsertPost(env.DB, id, user.id, 'youtube', parsePostLink('youtube', `https://www.youtube.com/shorts/${short.id}`), now);
   const thumbnail = (await env.FILES.head(coverKey(user.id, id))) !== null;
   return json({ post, privacy: short.privacy, commented: short.commented, thumbnail } satisfies YoutubeResponse);

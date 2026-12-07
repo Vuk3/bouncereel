@@ -259,7 +259,7 @@ Workers Free plan:
 | 25 MiB per file, 20,000 files a version | Kokoro's wasm is 20.6 MiB, the largest file |
 | 5 cron triggers per account | **all five are Hoops'**. BounceReel has no cron, on purpose: an end date takes effect when it is read, and old throttle counters are cleared by the next write |
 | D1: 5 M rows read, 100,000 written a day, 500 MB a database | a video is one row, a link one more; the Videos page reads the account's videos and links once a load; a sign-in reads and writes a handful |
-| 100 MB per request body | a superadmin's recording goes up in parts of 32 MiB (a 90 s take is over 200 MB); each streams into R2 and on to Instagram or YouTube without passing through the Worker's code, so it costs no CPU time ([video-library §7](./video-library.md#7-publishing-to-instagram-youtube-and-tiktok)) |
+| 100 MB per request body | a superadmin's recording goes up in parts of 32 MiB (a 90 s take is over 200 MB) and streams into R2. The same holds for a request out of the Worker (Cloudflare answers 413): YouTube gets the file in pieces of 64 MiB, TikTok in chunks of 40 MB, and Instagram fetches it through a sealed link, a response being of any size. None of it passes through the Worker's code, so it costs no CPU time ([video-library §7](./video-library.md#7-publishing-to-instagram-youtube-and-tiktok)) |
 | R2: 10 GB stored, 1 M writes, 10 M reads a month free | a superadmin's recordings stay a week: five takes a day is some 8 GB at most; each part is one write |
 | Resend free plan: 100 mails a day, 3,000 a month | a sign-up sends one (its welcome, with Google too), and one notice per superadmin once New member is turned on (the Emails page); a purchase one per superadmin once its notice is; forgot and the banner are throttled per address |
 
@@ -285,3 +285,4 @@ Workers Free plan:
 - 2026-12-06 - migration 0017 (`mail_settings`, the Emails page's switches), applied by `npm run deploy` before the code; the notices to superadmins in Resend's daily count.
 - 2026-12-06 - YouTube publishing's settings: `YOUTUBE_CLIENT_ID` in `vars`, the secrets `YOUTUBE_CLIENT_SECRET` and `YOUTUBE_REFRESH_TOKEN`.
 - 2026-12-07 - TikTok publishing's settings: the secrets `TIKTOK_CLIENT_KEY` and `TIKTOK_CLIENT_SECRET` (sandbox until TikTok approves the app).
+- 2026-12-07 - the 100 MB limit holds for requests out of the Worker too: how each platform gets a take over it.

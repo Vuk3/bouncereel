@@ -36,6 +36,7 @@ import {
   checkInstagram,
   checkTikTok,
   completeClipUpload,
+  getClipByLink,
   getClipCover,
   createVideo,
   getVideo,
@@ -54,7 +55,7 @@ import {
 } from './routes/videos.ts';
 
 interface Route {
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE';
   pattern: RegExp;
   handler: RouteHandler;
 }
@@ -62,9 +63,12 @@ interface Route {
 // Which routes need what is decided by the path, before any route is matched (handleApi), so a
 // caller who is not allowed cannot learn which routes exist:
 //
-//   public      PUBLIC below: signing up and in (Google too), the links in mails, the plans, the webhook, the checkout's Paddle settings
+//   public      PUBLIC below: signing up and in (Google too), the links in mails, the plans, the webhook, the checkout's Paddle settings, a clip's link for Instagram
 //   signed in   everything else
 //   superadmin  /api/admin/*
+/** A clip's link for Instagram (worker/instagram.ts clipLink): its sealed name, "<iv>.<ciphertext>" in base64url. */
+const CLIP_LINK = /^\/api\/clip-links\/(?<sealed>[\w-]+\.[\w-]+)\.mp4$/;
+
 const ROUTES: Route[] = [
   { method: 'POST', pattern: /^\/api\/auth\/signup$/, handler: signup },
   { method: 'POST', pattern: /^\/api\/auth\/login$/, handler: login },
@@ -128,6 +132,8 @@ const ROUTES: Route[] = [
   { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/clip\/complete$/, handler: completeClipUpload },
   { method: 'PUT', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/clip\/cover$/, handler: putClipCover },
   { method: 'GET', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/clip\/cover$/, handler: getClipCover },
+  { method: 'GET', pattern: CLIP_LINK, handler: getClipByLink },
+  { method: 'HEAD', pattern: CLIP_LINK, handler: getClipByLink },
   { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/instagram$/, handler: startInstagram },
   { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/instagram\/check$/, handler: checkInstagram },
   { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/youtube$/, handler: publishYoutube },
@@ -147,9 +153,12 @@ const ROUTES: Route[] = [
  * (/api/auth/google/callback) is on it because it is how a session starts; its state cookie and
  * PKCE are what it trusts (routes/auth.ts googleCallback). The checkout page's Paddle settings
  * (/api/billing/client) are on it because Paddle's mails link to that page for readers who may not
- * be signed in, and what it answers (a client-side token) is meant to be seen.
+ * be signed in, and what it answers (a client-side token) is meant to be seen. A clip's link
+ * (/api/clip-links/…) is on it because Instagram's servers fetch the file from it, with no session;
+ * its sealed name, which only Publish makes and which ends within the hour, is what it trusts
+ * (routes/videos.ts getClipByLink).
  */
-const PUBLIC = [/^\/api\/auth\/[a-z-]+$/, /^\/api\/auth\/google\/callback$/, /^\/api\/plans$/, /^\/api\/billing\/webhook$/, /^\/api\/billing\/client$/];
+const PUBLIC = [/^\/api\/auth\/[a-z-]+$/, /^\/api\/auth\/google\/callback$/, /^\/api\/plans$/, /^\/api\/billing\/webhook$/, /^\/api\/billing\/client$/, CLIP_LINK];
 /** The payment provider's events come from its servers: no session, not this origin. Its signature is checked instead. */
 const WEBHOOK = '/api/billing/webhook';
 

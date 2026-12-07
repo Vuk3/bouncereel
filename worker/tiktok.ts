@@ -270,13 +270,15 @@ export interface PostChoices {
 
 /**
  * The chunks TikTok takes a file in: 5 to 64 MB each, the last one carrying the rest (up to 128 MB),
- * as many as the size divided by the chunk, rounded down (its media transfer guide). A file of 64 MB
- * or less goes whole; a larger one in chunks of 50 MB, so the last stays under 100.
+ * as many as the size divided by the chunk, rounded down (its media transfer guide). Cloudflare lets
+ * no request out of a Worker with a body over 100 MB (a whole take sent to YouTube came back 413),
+ * so a file of 64 MB or less goes whole and a larger one in chunks of 40 MB: the last, which takes
+ * the rest, is under 80, well inside it.
  */
 function chunking(size: number): { chunkSize: number; count: number } {
   const whole = 64 * 1024 * 1024;
   if (size <= whole) return { chunkSize: size, count: 1 };
-  const chunkSize = 50_000_000;
+  const chunkSize = 40_000_000;
   return { chunkSize, count: Math.floor(size / chunkSize) };
 }
 

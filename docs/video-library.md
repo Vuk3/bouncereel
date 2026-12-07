@@ -97,7 +97,8 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 | PUT | `/api/admin/videos/:id/clip/parts/:part?upload=…` | one part, its bytes as the body (with their length, `partBytes` at most) → `{ etag }` |
 | POST | `/api/admin/videos/:id/clip/complete` | `{ uploadId, parts: [{ part, etag }] }`: the file put together, checked (an MP4, Instagram's 300 MB) and kept a week → `{ clip }` |
 | PUT | `/api/admin/videos/:id/clip/cover` | the file's first frame, a JPEG of 2 MB at most, drawn by the page → 204 |
-| POST | `/api/admin/videos/:id/instagram` | hands the file to Instagram as a Reel with its Instagram caption → `{ container }` |
+| POST | `/api/admin/videos/:id/instagram` | hands the file to Instagram as a Reel with its Instagram caption, through a link it fetches the file from → `{ container }` |
+| GET, HEAD | `/api/clip-links/<sealed>.mp4` | **public**: the file for Instagram's fetcher, whole or the range asked for, while its sealed link lasts (an hour); anything else 404 |
 | POST | `/api/admin/videos/:id/instagram/check` | `{ container }` → `{ state: 'processing' }`, `{ state: 'published', post, commented }` once ready (published, the post stored with its link, the pinned comment posted; `commented` null when there is none), or `{ state: 'failed', message }` |
 | POST | `/api/admin/videos/:id/youtube` | publishes the file as a Short with its YouTube title, description and tags → `{ post, privacy, commented, thumbnail }` (`privacy` `public`, as asked, unless YouTube held it back; `thumbnail`: its first frame is there to set) |
 | GET | `/api/admin/videos/:id/clip/cover` | the file's first frame, the preview in TikTok's posting window |
@@ -334,8 +335,14 @@ YouTube's thumbnail: the Worker cannot cut a frame from a file. One that does no
 clip as it is, and YouTube's thumbnail to be set by hand. Nothing runs on a schedule, so a
 file's week ends when it is read: the drawer and Publish treat an older one as gone, and each
 finished upload deletes the account's files older than a week from the bucket. Deleting a video
-deletes its file; deleting the account, all of them. The bucket is private: a file leaves only for
-Instagram or YouTube, sent by the Worker itself.
+deletes its file; deleting the account, all of them. The bucket is private: a file leaves only to
+be published, sent by the Worker to YouTube and TikTok, fetched by Instagram through a sealed link
+that lasts an hour (below).
+
+**Out of the Worker, no request may carry more than 100 MB either**: Cloudflare turns it down with
+413 (a whole 150 MB take sent to YouTube or Instagram did), and a take is 70 to 200 MB. So each
+platform gets the file its own way: YouTube in pieces of 64 MiB, TikTok in chunks of 40 MB, and
+Instagram, whose upload host keeps no part of a file sent in pieces, by fetching it itself.
 
 **Where a publish stands** lives in the page (`publishing` and `outcomes` in
 [dashboard.ts](../src/dashboard.ts)), by video and platform: the row's button and the drawer's line
@@ -345,10 +352,14 @@ a few seconds apart, share one toast.
 **The Reel** ([worker/instagram.ts](../worker/instagram.ts), Meta's Graph API `v27.0`):
 
 1. `POST …/instagram`: a container (`media_type` REELS, the caption, shared to the profile's grid
-   too, the first frame as the cover), then the file's bytes streamed from the bucket into it
-   (`rupload.facebook.com`, with `offset` and `file_size`). Instagram's upload host now and then
-   turns down a good file once (a 400 with nothing said): it is tried once more in a fresh
-   container. A container never published expires within a day, unseen.
+   too, the first frame as the cover) with `video_url`, a link Instagram fetches the file from:
+   `/api/clip-links/<sealed>.mp4`, on the router's public list because Meta's servers come with no
+   session. Its name is the account and the video sealed with the Instagram token (AES-GCM, as
+   TikTok's grant is) and an expiry an hour on, so it can be neither guessed nor altered nor used
+   later; the Worker streams the file (or the range asked for) from the bucket. Meta's fetcher
+   (`facebookexternalhit`) takes it whole within a minute or two. On localhost there is no link
+   Meta can reach, so a Reel cannot be tried there. A container never published expires within a
+   day, unseen.
 2. The page asks `…/instagram/check` every 4 s while Instagram prepares it (usually under a
    minute; ten at most, then it says so and Publish starts again).
 3. Once it is ready, the same check publishes it (`media_publish`), stores the post with the link
@@ -359,8 +370,10 @@ a few seconds apart, share one toast.
 **The Short** ([worker/youtube.ts](../worker/youtube.ts), the YouTube Data API): one request. A
 token for the hour from the channel's refresh token, a resumable upload started with the title,
 description and tags, Entertainment, not made for kids, no altered content (a vertical video under
-three minutes is a Short by itself), then the bytes streamed from the bucket into it; YouTube
-answers with the video and prepares it on its own. The post is stored as `youtube.com/shorts/<id>`
+three minutes is a Short by itself), then the file in pieces of 64 MiB, each read from the bucket
+as a range and streamed on: YouTube answers each but the last with 308 and how far it has the file,
+and the next piece starts there. The last answers with the video, which YouTube prepares on its
+own. The post is stored as `youtube.com/shorts/<id>`
 and the pinned comment commented under it (YouTube lets no app pin one either). Then the
 thumbnail: YouTube applies one only once it has processed the video, so the page asks
 `…/youtube/thumbnail` every 5 s ("Thumbnail…" in the button), which reads the video's
@@ -391,8 +404,8 @@ content, off, and when on Your brand ("labeled as ‘Promotional content’"), B
 partnership’", and never private: Only me goes off with it); over the buttons "By posting, you agree to
 TikTok's Music Usage Confirmation" (and Branded Content Policy with branded content), both linked.
 Nothing goes to TikTok before **Post** or **Send to drafts**. Post sends the file in TikTok's chunks (a
-file of 64 MB or less whole, a larger one in 50 MB chunks, each read from the bucket as a range and
-streamed on) with the choices, cover the first frame; the page asks `…/tiktok/check` every 5 s, and once
+file of 64 MB or less whole, a larger one in 40 MB chunks, the last taking the rest, each read from
+the bucket as a range and streamed on) with the choices, cover the first frame; the page asks `…/tiktok/check` every 5 s, and once
 TikTok has published it the post is stored and the window says it may take a few minutes to show. A
 public post's id, and so its link, comes only once TikTok's moderation passes it (usually within a
 minute): the window says so, keeps asking a few minutes more and fills the link in; a post for any
@@ -518,3 +531,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-06 - a superadmin's row says until when its file is on the server, the hour on its last day.
 - 2026-12-06 - YouTube: a Short goes up public with no audit (Google's quota guide), 100 uploads a day in their own bucket; the notes that said private until the audit, and five a day, corrected.
 - 2026-12-07 - publishing to TikTok: the posting window TikTok's guidelines require (Post, Send to drafts), connecting the account with Login Kit, its rotating grant sealed in `channel_tokens` (0019), `…/tiktok`, `…/tiktok/check`, `…/clip/cover`; Publish under TikTok and in Publish all opens it; section 7 is Publishing to Instagram, YouTube and TikTok.
+- 2026-12-07 - a take over 100 MB went to neither YouTube nor Instagram (Cloudflare's 413 on a request out of the Worker): YouTube gets it in pieces of 64 MiB, Instagram fetches it through a sealed link that lasts an hour (`/api/clip-links/…`, public), TikTok's chunks are 40 MB.

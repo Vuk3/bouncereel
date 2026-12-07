@@ -6,10 +6,11 @@ import { errorFields, log } from './lib/log.ts';
 // Files that are not rows, in R2 (the FILES bucket, wrangler.jsonc): profile pictures under
 // avatars/<account id>/<random name>, and a superadmin's recordings under
 // clips/<account id>/<video id>.mp4 for a week, with their first frame beside them (.jpg), to
-// publish to Instagram and YouTube (worker/instagram.ts, worker/youtube.ts).
+// publish to Instagram, YouTube and TikTok (worker/instagram.ts, youtube.ts, tiktok.ts).
 // Nothing in the bucket is public: GET /api/avatars/… serves a picture to its own account and to
-// a superadmin (routes/account.ts getAvatar), and a clip leaves only for Instagram, sent by the
-// Worker itself.
+// a superadmin (routes/account.ts getAvatar), and a clip leaves only for those three: sent to
+// YouTube and TikTok by the Worker, fetched by Instagram through a sealed link that lasts an hour
+// (serveClip).
 
 /**
  * A picture as the account page makes it is 256 px square, a WebP or JPEG of 10–40 KB; Google's
@@ -70,6 +71,51 @@ export function clipKey(userId: number, videoId: number): string {
 /** Where its first frame is, the thumbnail YouTube is given: beside the clip, swept and deleted with it. */
 export function coverKey(userId: number, videoId: number): string {
   return `clips/${userId}/${videoId}.jpg`;
+}
+
+/**
+ * The one byte range a Range header asks for, as R2 takes it: from an offset (to an end or to the
+ * file's end) or the last n bytes. Null for no header, or for one this does not serve (several
+ * ranges, or malformed), which gets the whole file, as HTTP allows.
+ */
+function byteRange(header: string | null): R2Range | null {
+  const m = header ? /^bytes=(\d*)-(\d*)$/.exec(header.trim()) : null;
+  if (!m || (m[1] === '' && m[2] === '')) return null;
+  if (m[1] === '') return Number(m[2]) > 0 ? { suffix: Number(m[2]) } : null;
+  const offset = Number(m[1]);
+  if (m[2] === '') return { offset };
+  const last = Number(m[2]);
+  return last >= offset ? { offset, length: last - offset + 1 } : null;
+}
+
+/**
+ * A clip for Instagram's fetcher, through its link (worker/instagram.ts clipLink): the whole file,
+ * or the range it asks for (206), and for HEAD its headers alone. Streamed from the bucket without
+ * passing through the Worker's code; a response, unlike a request, may carry any size. Nothing may
+ * keep a copy.
+ */
+export async function serveClip(env: Env, request: Request, key: string): Promise<Response> {
+  const headers = (object: R2Object) =>
+    new Headers({ 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', ETag: object.httpEtag, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
+  const head = await env.FILES.head(key);
+  if (!head) throw new HttpError(404, 'not_found', 'No such file.');
+  const size = head.size;
+  const h = headers(head);
+  const asked = request.method === 'HEAD' ? null : byteRange(request.headers.get('Range'));
+  // The bytes asked for, within the file: from an offset to the end asked (or the file's end), or the last n.
+  const from = asked === null ? 0 : 'suffix' in asked ? Math.max(0, size - asked.suffix) : (asked.offset ?? 0);
+  const to = asked === null ? size : 'suffix' in asked ? size : Math.min(size, asked.length === undefined ? size : from + asked.length);
+  if (asked && from >= size) {
+    h.set('Content-Range', `bytes */${size}`);
+    return new Response(null, { status: 416, headers: h });
+  }
+  h.set('Content-Length', String(to - from));
+  if (request.method === 'HEAD') return new Response(null, { headers: h });
+  const object = await env.FILES.get(key, asked ? { range: { offset: from, length: to - from } } : {});
+  if (!object) throw new HttpError(404, 'not_found', 'No such file.');
+  if (!asked) return new Response(object.body, { headers: h });
+  h.set('Content-Range', `bytes ${from}-${to - 1}/${size}`);
+  return new Response(object.body, { status: 206, headers: h });
 }
 
 /**
