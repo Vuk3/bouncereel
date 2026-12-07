@@ -84,7 +84,7 @@ export interface Features {
   allGames: boolean;
   /** The games besides ball races the plan makes, by name, when it has not every game. */
   games: Game[];
-  /** Picking the side that wins: an Arena Clash's flag (`battle.winner`), a Goal Rush's side (`match.winner`). */
+  /** Picking the side that wins: an Arena Clash's flag (`battle.winner`), a Goal Rush's side (`match.winner`) and the goals it wins by (`match.margin`). */
   chooseWinner: boolean;
   /**
    * Your own words: the question on the first frame, the narrator's opening and winner line, the

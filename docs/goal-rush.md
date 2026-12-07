@@ -78,15 +78,24 @@ replays it exactly.
    - not a draw (golden goal never lands);
    - goals in the range `goalsWanted` gives for its length: 2 to 5 in a 30 s video, 3 to 7 in 40 s,
      5 to 10 in a minute;
-   - won by three or fewer;
+   - won by the goal difference asked for (`marginBand`): the studio's **Goal difference**, 1 goal,
+     2–3 goals or 4+ goals, or Random (the default), which deals one from the seed
+     (`margin:<seed>`): four in ten by one goal, four by two or three, two by four or more, so a
+     channel's matches do not all end 3–2, 3–1 or 4–2. A goal off it weighs three times what a goal
+     too many or too few does (`MARGIN_MISS`), so it is taken only when no seed tried has it: all
+     1,296 matches `npm run tune` balances are won by the difference dealt, in 24–37 ms each. A big
+     win in a short video may have one goal more than the range above (5–1 or 4–2 in a 30 s video,
+     7–1 in 40 s): a win by four needs the goals;
    - no goal in the first 2.5 s, and the first one by a quarter of the match;
    - no stretch without a goal longer than 40 % of it;
    - the story its seed asks for (`story:<seed>`): four in ten a **comeback** (the winner was behind
-     at some point), four **decided late** (the winning goal in the last 30 %), two whatever comes.
+     at some point), four **decided late** (the winning goal in the last 30 %), two whatever comes;
+     a win by four or more asks for no story, being neither.
 
 Seeds are the config's own first, then `<seed>.1`, `<seed>.2`…, so a balanced match lands again at
 once. `npm run tune` checks twelve matches of every pool of clubs and of players at 30, 40 and
-60 s, with and without a chosen winner: all land, none off its length, none in golden goal.
+60 s, with and without a chosen winner: all land, none off its length, none in golden goal, each
+won by the goal difference its seed dealt.
 
 ## 3. The sides and their pictures
 
@@ -212,8 +221,11 @@ Ronaldo."), and the question; and the winner line at the whistle, with the score
   nights, the big leagues, Serbia and the Balkans, the GOAT debate, today's rivals, then and now,
   legends), each with the same numbers; the two sides, each a picker you type into (`srb`, `zvezda`,
   `cr7`, `modric` all find theirs: [picker.ts](../src/ui/picker.ts)) and a die; where the dice picks
-  from (`MATCH_POOLS`, kept with the dice's other settings); the winner; the verdict ("Real Madrid
-  wins 3–2 · The video runs 40 s · 5 goals").
+  from (`MATCH_POOLS`, kept with the dice's other settings); the winner; the **goal difference**
+  (Random, 1 goal, 2–3 goals, 4+ goals: `match.margin`, Random by default and for a config saved
+  before it); the verdict ("Real Madrid wins 3–2 · The video runs 40 s · 5 goals"). The winner and
+  the goal difference both decide the result, so both come with the plan's `chooseWinner`; on a
+  plan without it the difference is Random.
 - Every change balances a new match between frames, as a battle does; Record waits for it.
 
 The same pickers are Arena Clash's flags: every country by its English name, its own name, its name
@@ -239,3 +251,4 @@ and won). The superadmin's text for posts starts `BounceReel goal rush:` ([libra
 - 2026-11-24 - room under the pitch, at the owner's asking (the crowd, the timeline's goals and HALF TIME touched): the pitch at 82 % round y 985, the goals as balls on the timeline, the chip and the mark lower; the crowd as people in a stand (terraces and stairs, shoulders and heads from above, hands, scarves and flags on a goal); Goal Rush's own page on the site (website.md).
 - 2026-11-24 - a goal sounds like one, at the owner's asking (synthesised, the crowd was a hiss and the whistle a toy): a real referee's whistle and a real stadium's roar (CC0 recordings), 2 s, with a thud; the crowd on screen jumps 1.6 s; no second whistle at the kick-off after a goal.
 - 2026-12-05 - a superadmin previewing a plan sees the kits, not the real crests and photos.
+- 2026-12-07 - the goal difference, at the owner's asking (every match ended 3–2, 3–1 or 4–2): 1 goal, 2–3 goals, 4+ goals or Random, the default, dealing one from the seed (4 in 10 by one, 4 by two or three, 2 by four or more); `match.margin`, `marginBand`; won by three or fewer is gone.

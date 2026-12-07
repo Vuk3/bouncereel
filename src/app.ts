@@ -14,6 +14,7 @@ import {
   LAST_LINES,
   MATCH_LAST_LINES,
   MATCH_WINNER_LINES,
+  MARGINS,
   MODES,
   PRESETS,
   SKINS,
@@ -25,6 +26,7 @@ import {
   type Battle,
   type Config,
   type Contestant,
+  type Margin,
   type Mode,
   type Skin,
   type Special,
@@ -1493,9 +1495,11 @@ export class App {
       cfg.timing.video = f.maxSeconds;
       retime = true;
     }
-    if (!f.chooseWinner && (cfg.battle.winner || cfg.match.winner)) {
+    // The goal difference decides the result as the winner does: one plan feature for both.
+    if (!f.chooseWinner && (cfg.battle.winner || cfg.match.winner || cfg.match.margin !== 'random')) {
       cfg.battle.winner = '';
       cfg.match.winner = '';
+      cfg.match.margin = 'random';
       retime = true;
     }
     if (!f.customText && ownWords(cfg)) {
@@ -1584,7 +1588,7 @@ export class App {
     if (!f.chooseWinner) {
       const picks = (plan: Features) => plan.chooseWinner;
       const words = having(picks) ? `Picking who wins comes with ${having(picks)}; on yours the battle or the match decides.` : 'Picking who wins is not in your plan.';
-      for (const id of ['#battle-winner', '#match-winner']) {
+      for (const id of ['#battle-winner', '#match-winner', '#match-margin']) {
         const select = $<HTMLSelectElement>(id);
         select.disabled = true;
         const field = select.closest<HTMLElement>('.field')!;
@@ -2349,6 +2353,8 @@ export class App {
     const winner = $<HTMLSelectElement>('#match-winner');
     // The same match if it already ends that way: balancing tries the current seed first.
     winner.addEventListener('change', () => this.editMatch((m) => (m.winner = winner.value), false));
+    const margin = $<HTMLSelectElement>('#match-margin');
+    margin.addEventListener('change', () => this.editMatch((m) => (m.margin = MARGINS.includes(margin.value as Margin) ? (margin.value as Margin) : 'random'), false));
   }
 
   /** A side picked for home (0) or away (1); the other side picked swaps the two. */
@@ -2440,6 +2446,7 @@ export class App {
     const select = $<HTMLSelectElement>('#match-winner');
     select.replaceChildren(new Option('Random', ''), new Option(sideName(m.home), m.home), new Option(sideName(m.away), m.away));
     select.value = m.winner;
+    $<HTMLSelectElement>('#match-margin').value = m.margin;
     if (this.pending?.game === 'goal-rush') {
       $('#match-verdict').classList.remove('warn');
       $('#match-prediction').textContent = 'Balancing the match…';

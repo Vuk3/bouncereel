@@ -63,6 +63,13 @@ export interface Battle {
 export type Mode = 'clubs' | 'players';
 export const MODES: Mode[] = ['clubs', 'players'];
 
+/**
+ * How many goals a Goal Rush is won by: one, two or three, four or more, or Random, which deals one
+ * of the three from the seed (match-balance.ts marginBand). The studio's Goal difference.
+ */
+export type Margin = 'random' | 'one' | 'two-three' | 'four-plus';
+export const MARGINS: Margin[] = ['random', 'one', 'two-three', 'four-plus'];
+
 /** Goal Rush's own settings (src/sim/match.ts); the other games ignore them. */
 export interface Match {
   /** Clubs or players: both sides are one kind (src/football/teams.ts). */
@@ -72,6 +79,8 @@ export interface Match {
   away: string;
   /** The side balancing makes win, by id; '' for whichever the seed gives. */
   winner: string;
+  /** How many goals it is won by, which balancing looks for. */
+  margin: Margin;
   /**
    * The match's length in seconds, its ninety minutes: balancing sets it, the video length less
    * the frame around it for the side that wins (pacing.ts raceSeconds).
@@ -277,7 +286,7 @@ const BASE: Config = {
   layers: '5, 1000, 1e10, 1e14',
   battle: { flags: ['rs', 'hr', 'si'], winner: '', speed: 340 },
   // El Clásico: the most watched match in the format, and the studio's first Goal Rush.
-  match: { mode: 'clubs', home: 'real-madrid', away: 'barcelona', winner: '', seconds: 30 },
+  match: { mode: 'clubs', home: 'real-madrid', away: 'barcelona', winner: '', margin: 'random', seconds: 30 },
   physics: { gravity: 0, maxSpeed: 5000 },
   sound: { melody: 'ode', timbre: 'marimba', volume: 0.8, track: 'narrator' },
   voice: { voice: 'af_heart', script: '', outro: WINNER_LINES[0] },
@@ -423,6 +432,8 @@ export function savedConfig(saved: unknown): Config {
   if ((cfg.game as string) === 'flag-battle') cfg.game = 'arena-clash';
   if (cfg.game === 'arena-clash' && cfg.voice.outro === TIMED_BATTLE_OUTRO) cfg.voice.outro = BATTLE_WINNER_LINES[0];
   if (!MODES.includes(cfg.match.mode)) cfg.match.mode = 'clubs';
+  // Saved before the goal difference was chosen, or with one this version does not know: Random.
+  if (!MARGINS.includes(cfg.match.margin)) cfg.match.margin = 'random';
   // A game this version does not make (a config from a newer one): the race it can make.
   if (!GAMES.includes(cfg.game)) cfg.game = 'ball-race';
   return cfg;

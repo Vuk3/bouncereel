@@ -162,7 +162,7 @@
           <!--
             Goal Rush's card (app.ts buildMatchBlock, syncMatch): clubs or players, the two sides, each
             picked by typing (src/ui/picker.ts) or by its die, where the dice picks from, the winner,
-            and how the match ends.
+            the goal difference, and how the match ends.
           -->
           <section class="battle goal-card match-only" aria-label="This match">
             <div class="modes" role="radiogroup" aria-label="Who plays">
@@ -187,6 +187,16 @@
               <div class="field">
                 <label for="match-winner"><span>Winner</span></label>
                 <select id="match-winner" name="match-winner"></select>
+              </div>
+              <!-- How many goals it is won by (Config match.margin, match-balance.ts marginBand). -->
+              <div class="field">
+                <label for="match-margin"><span>Goal difference</span></label>
+                <select id="match-margin" name="match-margin">
+                  <option value="random">Random</option>
+                  <option value="one">1 goal</option>
+                  <option value="two-three">2–3 goals</option>
+                  <option value="four-plus">4+ goals</option>
+                </select>
               </div>
             </div>
             <div id="match-verdict" class="verdict" aria-live="polite"><p id="match-prediction"></p></div>

@@ -1,5 +1,5 @@
 import { MATCH_QUESTIONS } from '../audio/opening.ts';
-import { MATCH_LAST_LINES, MATCH_WINNER_LINES, mergeConfig, type Config } from '../config.ts';
+import { MATCH_LAST_LINES, MATCH_WINNER_LINES, mergeConfig, type Config, type Margin } from '../config.ts';
 import { derbies, poolSides, sideName, type Mode } from '../football/teams.ts';
 import { raceSeconds } from '../pacing.ts';
 import { predictMatch, type MatchOutcome } from './match.ts';
@@ -13,8 +13,8 @@ import { createRng, type Rng } from './rng.ts';
 // is longer than "Lens wins 3 to 2!"), so each side has a length of its own, and a seed is run once
 // for each: a seed lands for a side when, at that side's length, that side wins. What is left to
 // choose is which match, the seed: seeds are tried until one is not a draw, has enough goals and
-// not too many for its length, none in the first seconds and no long stretch without one, and
-// is the story its seed asks for (below).
+// not too many for its length, none in the first seconds and no long stretch without one, is won
+// by the goals asked for (marginBand), and is the story its seed asks for (below).
 
 /** Seeds tried before the best is taken; more with a chosen winner, who must win. */
 const TRIES = 160;
@@ -43,6 +43,25 @@ const LATE = 0.8;
 const LATE_FROM = 0.7;
 
 /**
+ * How many goals a match is won by: what the creator chose (Goal difference in the studio), or for
+ * Random one of the three dealt from the seed balancing starts from (`margin:<seed>`): four in ten
+ * by one goal, four by two or three, two by four or more: a channel whose matches all end 3–2, 3–1
+ * or 4–2 reads as the same match every time.
+ */
+const MARGIN_BANDS: Record<Exclude<Margin, 'random'>, [number, number]> = { one: [1, 1], 'two-three': [2, 3], 'four-plus': [4, Infinity] };
+const BY_ONE = 0.4;
+const BY_TWO_OR_THREE = 0.8;
+
+export function marginBand(cfg: Config): [number, number] {
+  let margin = cfg.match.margin;
+  if (margin === 'random') {
+    const draw = createRng(`margin:${cfg.seed}`).next();
+    margin = draw < BY_ONE ? 'one' : draw < BY_TWO_OR_THREE ? 'two-three' : 'four-plus';
+  }
+  return MARGIN_BANDS[margin] ?? MARGIN_BANDS['two-three'];
+}
+
+/**
  * Goals a match of `seconds` should have: one every 11 s at least, one every 5 s at most, ten at
  * the most: 2 to 5 in a 30 s video, 5 to 10 in a minute. Every goal stops the match for its
  * moment (CELEBRATE), and ten of those are an eighth of a minute's match.
@@ -66,14 +85,20 @@ export function quietest(o: MatchOutcome): number {
   return gap / o.time;
 }
 
-/** How far a match is from the one wanted: 0 for spot on. */
-function fault(o: MatchOutcome, story: 'comeback' | 'late' | 'any'): number {
+/**
+ * How far a match is from the one wanted: 0 for spot on. A goal of difference outside the one
+ * asked for counts as much as the rest can together in a match that lands (MARGIN_MISS), so it is
+ * taken only when no seed tried had the difference: weighed like the rest, a 60 s match won by one
+ * too many but with its goals just so beat one won as asked with a goal too few.
+ */
+const MARGIN_MISS = 3;
+function fault(o: MatchOutcome, story: 'comeback' | 'late' | 'any', band: [number, number]): number {
   if (o.golden || o.winner === null) return 9;
   const [lo, hi] = goalsWanted(o.time);
   const n = o.goals.length;
   let score = n < lo ? (lo - n) * 0.5 : n > hi ? (n - hi) * 0.35 : 0;
   const margin = Math.abs(o.score[0] - o.score[1]);
-  if (margin > 2) score += (margin - 2) * 0.4;
+  score += Math.max(0, band[0] - margin, margin - band[1]) * MARGIN_MISS;
   const first = o.goals[0]?.time ?? o.time;
   if (first < FIRST_GOAL_SECONDS) score += 1;
   if (first > FIRST_GOAL_SHARE * o.time) score += 0.5;
@@ -91,8 +116,10 @@ export function* searchMatch(cfg: Config): Generator<number, Config | null, void
   const ids = [cfg.match.home, cfg.match.away];
   const lengths = ids.map((id) => raceSeconds(cfg, sideName(id)));
   const wanted = cfg.match.winner ? ids.indexOf(cfg.match.winner) : -1;
+  const band = marginBand(cfg);
   const draw = createRng(`story:${cfg.seed}`).next();
-  const story = draw < COMEBACK ? 'comeback' : draw < LATE ? 'late' : 'any';
+  // A win by four or more is neither a comeback nor decided late: it asks for no story.
+  const story = band[0] >= 4 ? 'any' : draw < COMEBACK ? 'comeback' : draw < LATE ? 'late' : 'any';
   let best = null as { cfg: Config; score: number } | null;
   const tries = wanted >= 0 ? WANTED_TRIES : TRIES;
   for (let i = 0; i < tries; i++) {
@@ -103,7 +130,7 @@ export function* searchMatch(cfg: Config): Generator<number, Config | null, void
       const trial = mergeConfig(cfg, { seed, match: { seconds }, timing: { maxSeconds: Math.ceil(seconds) + 30 } });
       const run = predictMatch(trial);
       if (run.winner !== side) continue;
-      const score = fault(run, story);
+      const score = fault(run, story, band);
       if (!best || score < best.score) best = { cfg: trial, score };
     }
     yield i;
