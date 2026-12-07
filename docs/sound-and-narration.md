@@ -31,6 +31,11 @@ fanfare, sting ─┘                           ├─▶ master ─▶ limiter 
 narration ─────────────────▶ voice ─────────┘                      └─▶ stream (recorder)
 ```
 
+The engine runs at **48 kHz** whatever the output device does (`SAMPLE_RATE`): left to the device,
+AirPods in a call (24 kHz) recorded takes with nothing over 12 kHz. The browser converts for the
+speakers. The recorder's tap can be made anew (`renewStream`) for a take started again after the
+browser wrote nothing ([recording and export](./recording-and-export.md#1-making-a-recording)).
+
 - **Instruments** (`sound.timbre`): marimba (sine plus a short 4th partial), bell (FM, a
   3.5× modulator dying away), pluck (triangle and saw through a closing low-pass), chip
   (square, at a third of the level).
@@ -252,3 +257,4 @@ end. Then:
 - 2026-11-12 - Arena Clash: a heartbeat (`AudioEngine.heartbeat`) while a flag is down to its last bundle, on the beats its red count pulses on.
 - 2026-11-24 - a Goal Rush's referee and stadium are recordings, CC0 from freesound (public/sounds/, `loadSounds`, `MATCH_SOUNDS`): the whistle and a crowd's roar at a goal, 2 s; the synthesised ones only when they fail to load.
 - 2026-11-24 - the narrator's line fades out a stadium's roar still sounding and ducks the effects to 30 % (was 40 %): a last-second goal's roar drowned the winner line.
+- 2026-12-07 - the engine runs at 48 kHz whatever the output device does; the recorder's tap can be renewed (`renewStream`).

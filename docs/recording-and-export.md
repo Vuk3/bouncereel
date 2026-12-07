@@ -83,7 +83,10 @@ clock, said 30.0 s. A warm device moves the clock within 12–66 ms, so the wait
   1. **On the spot**: the take is dropped (no file, no row in Videos), the sound gets a new tap
      to the recorder (`AudioEngine.renewStream`), and Record runs again, a new capture of the
      canvas and a new recorder: a new recorder in the same page writes again (tested). The bar
-     says the take started again from the beginning.
+     says the take started again from the beginning. A sound clock that still does not move
+     then is an `AudioContext` that lost its output (headphones connected or switched, which is
+     what emptied two takes in a row: the takes after came out at the AirPods' 24 kHz): the page
+     reloads at once, as below, since only a new one has it back.
   2. **A second dead take in a row**: the page reloads, which starts the browser's recording
      afresh, once the last take's upload is done (a reload would cut it), and says why on
      opening: Record makes the take again.
@@ -170,6 +173,12 @@ follows it so the preview sounds like the file:
 | **Music only** | the notes, cracks and fanfare (one AAC track) | none, whatever Voice says |
 | **Silent** | **no sound track at all**: an MP4 with the H.264 video alone | none |
 
+**The sound is made and recorded at 48 kHz** (`SAMPLE_RATE` in
+[engine.ts](../src/audio/engine.ts)), whatever the computer's output runs at; the browser
+converts for the speakers. Left to the device it followed the output: AirPods with their
+microphone in use (a call, Teams) run at 24 kHz, and every take recorded then came out at
+24 kHz, everything over 12 kHz gone, the crowd, the whistle and the cracks dull.
+
 Music only and silent are for a creator who adds a trending sound in TikTok, Instagram or
 YouTube when posting. Without a narrator the winner card is not planned around a winner line
 (`narrated` in [pacing.ts](../src/pacing.ts)), so the race gets that time.
@@ -247,3 +256,4 @@ falls.
 - 2026-12-06 - Record asks first in a browser recording is not known to work in (Firefox, Safari, a phone): it works for sure in Chrome, Edge or Brave on a computer; Cancel or Record anyway, once a visit, before the day's video is taken.
 - 2026-12-06 - a superadmin's MP4 also goes to the server after the take, for a week, to publish to Instagram from the Videos page ([video-library §7](./video-library.md#7-publishing-to-instagram-youtube-and-tiktok)).
 - 2026-12-07 - a take the browser writes nothing for is caught 6 s in and taken again on the spot, then by reloading the page, then by saying to quit the browser, with no video of the day spent; an empty file is never downloaded or saved; stopping waits 4 s at most.
+- 2026-12-07 - the sound is made and recorded at 48 kHz whatever the output device runs at (AirPods in a call gave takes at 24 kHz); a dead take whose sound clock will not move reloads the page at once.

@@ -955,6 +955,12 @@ export class App {
         if (this.audio) {
           await this.audio.resume();
           this.audio.renewStream();
+          // A sound clock that will not move is an AudioContext that lost its output (headphones
+          // connected or switched): only a new one has it back, and the reload makes one.
+          if (this.cfg.sound.track !== 'silent' && !(await this.audio.flowing(2000))) {
+            await this.reloadForTake();
+            return;
+          }
         }
         this.recovering = false;
         await this.record();

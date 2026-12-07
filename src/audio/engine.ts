@@ -14,8 +14,25 @@ import { midiToHz } from './music.ts';
 /** A run with eight balls can bounce hundreds of times a second; past this many ringing notes, new ones are skipped. */
 const MAX_VOICES = 48;
 
+/**
+ * The rate everything is made and recorded at, whatever the output device runs at. Left to the
+ * device, AirPods with their microphone in use (a call, Teams) run at 24 kHz, and every take
+ * recorded then came out at 24 kHz, everything over 12 kHz gone: the crowd, the whistle and the
+ * cracks dull (measured, December 2026; at 48 kHz before). The browser converts for the speakers.
+ */
+const SAMPLE_RATE = 48_000;
+
 /** The recorded sounds a Goal Rush plays (public/sounds/): the referee's whistle and the stadium going up at a goal. */
 export const MATCH_SOUNDS = ['whistle', 'crowd-goal'] as const;
+
+/** At SAMPLE_RATE; a browser that refuses a rate of its own choosing gets its device's. */
+function audioContext(): AudioContext {
+  try {
+    return new AudioContext({ latencyHint: 'interactive', sampleRate: SAMPLE_RATE });
+  } catch {
+    return new AudioContext({ latencyHint: 'interactive' });
+  }
+}
 
 export class AudioEngine {
   readonly ctx: AudioContext;
@@ -37,7 +54,7 @@ export class AudioEngine {
   private roars = new Set<GainNode>();
 
   constructor() {
-    const ctx = new AudioContext({ latencyHint: 'interactive' });
+    const ctx = audioContext();
     this.ctx = ctx;
 
     // Glues many quiet bounces into one level and keeps a 20-note pile-up from clipping.
