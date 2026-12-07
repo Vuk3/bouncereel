@@ -1,6 +1,6 @@
 ---
 name: bouncereel-post
-description: Writes the posts for one BounceReel video on YouTube Shorts, TikTok and Instagram Reels (title, description, tags, captions, pinned comments) as one JSON block to paste on the Videos page, and saves the video's thumbnail (its first frame) next to the clip, from the "BounceReel ball race:", "BounceReel arena clash:" or "BounceReel goal rush:" text the studio gives a superadmin after a recording (Copy on the sheet after a take, or "Copy what it is about" in the video's drawer on the Videos page). Use when the user pastes that text, asks for titles, captions, tags or a thumbnail for a BounceReel video, or asks to redo or change them.
+description: Writes the posts for one BounceReel video, or several at once, on YouTube Shorts, TikTok and Instagram Reels (title, description, tags, captions, pinned comments) as one JSON block to paste on the Videos page (a list of them for several), and saves each video's thumbnail (its first frame) next to the clip, from the "BounceReel ball race:", "BounceReel arena clash:" or "BounceReel goal rush:" text the studio gives a superadmin after a recording (Copy on the sheet after a take, "Copy what it is about" in the video's drawer on the Videos page, or "Copy N without texts" at the top of the Videos page for several, separated by lines of dashes). Use when the user pastes that text, asks for titles, captions, tags or a thumbnail for a BounceReel video, or asks to redo or change them.
 ---
 
 # Posts for a BounceReel video
@@ -13,8 +13,14 @@ greeting, no notes, no alternatives. The user copies the answer whole and pastes
 page (**Paste texts**, or the box at the foot of the video's drawer), which reads the JSON, checks
 every field and keeps the texts with the video; the path after it is ignored there.
 
+- **Several blocks** at once (from **Copy N without texts** on the Videos page, a line `---`
+  between them): do for each what this page says for one, and answer with **one JSON list** in
+  the ```json fence, the videos' texts in the blocks' order, then each thumbnail's path on a line
+  of its own in the same order, and nothing else. Paste texts takes the list whole and saves each
+  with the video its `video` names. *A batch* below has the rest.
 - No block pasted: ask for it, in the language the user writes in. It is on the sheet after a
-  take (**Copy**) and in the video's drawer on the Videos page (**Copy what it is about**).
+  take (**Copy**), in the video's drawer on the Videos page (**Copy what it is about**), and for
+  several at the top of the Videos page (**Copy N without texts**).
 - A change to one text afterwards ("shorter title", "another Instagram caption"): answer with
   the whole JSON again, only that text changed, and the thumbnail's path again under it (it is
   made once; make it again only when its file is gone). The page takes whole answers, never
@@ -140,7 +146,9 @@ Choose the angle from what this block has most of:
 
 Vary the angle and the title's shape from video to video. When earlier answers are in this
 conversation, take a different angle and title shape from the last one; otherwise take the angle
-that suits this block best.
+that suits this block best. In a batch each video counts as the next one: no two in a row share an
+angle or a title's shape, and the pinned comments do not repeat a question from one video to the
+next (they go up on the same channel within days).
 
 ### Hook first
 
@@ -307,6 +315,28 @@ else:
 `/Users/…/Bounce Reel/factorial-ball-vs-tribonacci-ball-seed-914567-thumbnail.jpg`
 ````
 
+### A batch
+
+Several blocks give a list of those objects, in the blocks' order, each with its own `video` and
+`file`, and under it the thumbnails' paths, one line each in the same order (a clip not found: its
+line says so, as below):
+
+````
+```json
+[
+  { "video": 12, "file": "…", "youtube": { … }, "tiktok": { … }, "instagram": { … } },
+  { "video": 14, "file": "…", "youtube": { … }, "tiktok": { … }, "instagram": { … } }
+]
+```
+
+`/Users/…/Bounce Reel/nova-vs-blaze-seed-k3x9-thumbnail.jpg`
+`/Users/…/Bounce Reel/inter-vs-ac-milan-seed-915221-18-3-thumbnail.jpg`
+````
+
+A change to one video's texts afterwards: the whole list again, only that text changed. Write the
+videos one by one with the same care as a single one: read each block for itself, its spoilers
+included; a fact from one never goes into another.
+
 ## The thumbnail
 
 The video's first frame (0:00) as a JPEG, saved beside the clip as `<file name>-thumbnail.jpg`:
@@ -336,11 +366,13 @@ Downloads, Desktop, Movies or Documents, and asking where it is. The JSON does n
 ## Before answering
 
 Run the draft through this; it counts what is easy to miscount (the JSON goes between the `EOF`
-lines as it is):
+lines as it is, one video's or a batch's list, which it checks video by video):
 
 ```sh
 node -e '
-const t = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const all = [].concat(JSON.parse(require("fs").readFileSync(0, "utf8")));
+for (const t of all) {
+if (all.length > 1) console.log(`\n== video ${t.video ?? t.file}`);
 const n = (s) => [...s].length;
 const h = (s) => (s.match(/#\w+/g) || []).length;
 const first = (s, k) => [...s.split("\n")[0]].slice(0, k).join("");
@@ -364,6 +396,7 @@ console.log("\nWhat the feed shows:");
 console.log("  youtube   ", first(t.youtube.title, 40));
 console.log("  tiktok    ", first(t.tiktok.caption, 90));
 console.log("  instagram ", first(t.instagram.caption, 55));
+}
 ' <<'EOF'
 { … }
 EOF
@@ -379,4 +412,6 @@ Then read it once more for what no script sees:
 - every fact is in the block;
 - the description's sentences and the captions end on a question (after it, the description
   has only its credit line and its hashtags), and no text tells people what to do;
-- the three pinned comments are three different questions.
+- the three pinned comments are three different questions;
+- in a batch: as many objects as blocks, in their order, each with its own `video` and `file`, no
+  two in a row with the same angle or title shape, and as many paths as objects.

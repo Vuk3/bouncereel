@@ -213,6 +213,7 @@ function renderSummary(): void {
   room.replaceChildren(parts.join(' · '), ...(parts.length ? [' ', upgradeLink(full || dayUsed ? 'Upgrade' : 'Upgrade for more')] : []));
   room.classList.toggle('full', full || dayUsed);
   $('#coverage').replaceChildren(...PLATFORMS.map((p) => meter(p, videos.filter((v) => postOn(v, p)).length, total)));
+  paintCopyUntexted();
   renderBalls();
   renderClash();
   renderRush();
@@ -848,7 +849,7 @@ function textsSection(video: VideoSummary | null, texts: VideoTexts | null, deta
   } else {
     const steps = el('ol', 'steps');
     steps.append(
-      el('li', '', video ? 'Copy what the video is about (above).' : 'Copy what the video is about: in its drawer, or on the sheet after a take.'),
+      el('li', '', video ? 'Copy what the video is about (above).' : 'Copy what the video is about: in its drawer, or on the sheet after a take; or several at once with Copy without texts, at the top of the page.'),
       el('li', '', 'Paste it to /bouncereel-post in Claude Code.'),
       el('li', '', 'Paste its answer below, and save.'),
     );
@@ -1187,6 +1188,75 @@ async function copyText(button: HTMLButtonElement, text: string): Promise<void> 
   window.setTimeout(() => (button.textContent = label), 2000);
 }
 
+// ── Several videos' texts at once ───────────────────────────────────────
+//
+// Copy N without texts (beside Paste texts) gives what the newest videos with no texts are about,
+// one after another, for /bouncereel-post, which answers with a list of texts; Paste texts takes the
+// list whole and saves each with its video (docs/video-library.md §6).
+
+/**
+ * How many go in one copy. The skill writes each video's posts with care, a different angle from
+ * the one before, and looks at each thumbnail: twenty keep its answer one paste long and its angles
+ * apart. The rest come in the next copy, once these have their texts.
+ */
+const BATCH = 20;
+
+/** The videos still waiting for texts: none yet and not posted everywhere (one posted by hand on all three needs none), newest first. */
+function untexted(): VideoSummary[] {
+  return videos
+    .filter((v) => !v.hasTexts && PLATFORMS.some((p) => !postOn(v, p)))
+    .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
+}
+
+function paintCopyUntexted(): void {
+  const button = $<HTMLButtonElement>('#copy-untexted');
+  const waiting = admin ? untexted().length : 0;
+  button.hidden = waiting === 0;
+  if (button.disabled) return;
+  const batch = Math.min(waiting, BATCH);
+  $('#copy-untexted-label').textContent = `Copy ${batch} without texts`;
+  button.title =
+    waiting > BATCH
+      ? `What the ${BATCH} newest of the ${waiting} videos without texts are about, for /bouncereel-post; the rest in the next copy`
+      : `What ${batch === 1 ? 'the video' : `the ${batch} videos`} without texts ${batch === 1 ? 'is' : 'are'} about, for /bouncereel-post`;
+}
+
+/**
+ * Copies what the batch is about, each video as its drawer's Copy gives it, a line of dashes
+ * between them. The clipboard is asked at once, with the text to follow, since a browser lets a
+ * page write to it only straight after a click, and the videos' details are read first.
+ */
+async function copyUntexted(): Promise<void> {
+  const button = $<HTMLButtonElement>('#copy-untexted');
+  const label = $('#copy-untexted-label');
+  const batch = untexted().slice(0, BATCH);
+  if (!batch.length) return;
+  const text = Promise.all(batch.map(async (v) => {
+    const { video: detail } = await api<VideoResponse>('GET', `/api/videos/${v.id}`);
+    return postPrompt(detail, savedConfig(detail.config));
+  })).then((blocks) => blocks.join('\n\n---\n\n'));
+  button.disabled = true;
+  label.textContent = 'Copying…';
+  try {
+    // A browser that takes no text still to come is given it once it is there.
+    const later = () => text.then((t) => navigator.clipboard.writeText(t));
+    if (typeof ClipboardItem !== 'undefined') {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((t) => new Blob([t], { type: 'text/plain' })) })]).catch(async (err: unknown) => {
+        await text; // a detail that did not load is the error to show, not the clipboard's
+        await later().catch(() => Promise.reject(err));
+      });
+    } else {
+      await later();
+    }
+    flash(`Copied what ${batch.length === 1 ? '1 video is' : `${batch.length} videos are`} about: paste it to /bouncereel-post, then its answer in Paste texts.`, 'ok');
+  } catch (err) {
+    report(`Not copied: ${errorText(err)}`);
+  } finally {
+    button.disabled = false;
+    paintCopyUntexted();
+  }
+}
+
 function pasteForm(video: VideoSummary | null, replacing: boolean): HTMLFormElement {
   const form = el('form', 'paste-form');
   form.noValidate = true;
@@ -1196,7 +1266,7 @@ function pasteForm(video: VideoSummary | null, replacing: boolean): HTMLFormElem
   area.name = 'texts';
   area.rows = replacing ? 3 : 6;
   area.spellcheck = false;
-  area.placeholder = '{ "video": 12, "youtube": { … }, "tiktok": { … }, "instagram": { … } }';
+  area.placeholder = '{ "video": 12, "youtube": { … }, "tiktok": { … }, "instagram": { … } }, or a list of them';
   label.htmlFor = area.id;
   const error = el('p', 'paste-error');
   error.setAttribute('role', 'alert');
@@ -1221,6 +1291,8 @@ async function saveTexts(target: VideoSummary | null, area: HTMLTextAreaElement,
   let texts: PostTexts;
   try {
     pasted = readPasted(area.value);
+    // Several videos' texts, the skill's answer to Copy N without texts: each to the video it names.
+    if (Array.isArray(pasted)) return void (await saveMany(pasted, error, save));
     texts = parseTexts(pasted);
   } catch (err) {
     error.textContent = errorText(err);
@@ -1248,6 +1320,49 @@ async function saveTexts(target: VideoSummary | null, area: HTMLTextAreaElement,
     error.textContent = `Not saved: ${errorText(err)}`;
     save.disabled = false;
   }
+}
+
+/**
+ * A list of texts, each checked as one is and saved with the video it names, wherever it was
+ * pasted. The ones that pass are saved even when others do not, and the note says which did not
+ * and why: pasting the list again only saves the same texts again.
+ */
+async function saveMany(items: unknown[], error: HTMLElement, save: HTMLButtonElement): Promise<void> {
+  const ready: { video: VideoSummary; texts: PostTexts }[] = [];
+  const problems: string[] = [];
+  items.forEach((item, i) => {
+    const named = textsTarget(item);
+    const name = named.id !== null ? `Video ${named.id}` : (named.file ?? `Answer ${i + 1}`);
+    try {
+      const texts = parseTexts(item);
+      const video = named.id !== null ? videos.find((v) => v.id === named.id) : named.file ? videos.find((v) => v.fileName === named.file) : undefined;
+      if (!video) throw new Error(named.id === null && !named.file ? 'it does not say which video it is for' : 'it is not in your library');
+      ready.push({ video, texts });
+    } catch (err) {
+      problems.push(`${name}: ${errorText(err).replace(/\.$/, '')}.`);
+    }
+  });
+  if (!items.length) problems.push('The list is empty.');
+  save.disabled = true;
+  let saved = 0;
+  for (const { video, texts } of ready) {
+    try {
+      await api<TextsResponse>('PUT', `/api/admin/videos/${video.id}/texts`, texts);
+      video.hasTexts = true;
+      refresh(video);
+      saved++;
+    } catch (err) {
+      problems.push(`“${video.title}”: not saved, ${errorText(err).replace(/\.$/, '')}.`);
+    }
+  }
+  save.disabled = false;
+  const done = `Texts saved for ${saved === 1 ? '1 video' : `${saved} videos`}`;
+  if (problems.length) {
+    error.textContent = `${saved ? `${done}; not` : 'Not'} for these: ${problems.join(' ')}`;
+    return;
+  }
+  drawer.close();
+  flash(`${done}.`, 'ok');
 }
 
 async function deleteVideo(video: VideoSummary): Promise<void> {
@@ -1341,6 +1456,7 @@ bindThemeToggle($('#theme'));
 bindFolds();
 tiktokReturn();
 $('#paste-texts').addEventListener('click', () => void openVideo(null));
+$('#copy-untexted').addEventListener('click', () => void copyUntexted());
 $('#video-close').addEventListener('click', () => drawer.close());
 $('#video-delete').addEventListener('click', () => current && void deleteVideo(current));
 // Its parts fill it edge to edge, so a click on the drawer itself is one on the backdrop.

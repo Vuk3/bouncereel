@@ -203,7 +203,7 @@ with the account page's top bar (Studio, Videos, Account, Admin for a superadmin
 address, redirects here. It shows the signed-in account's videos only.
 
 - **The head**: the title, a line on what the page is for, **Record a video** (to the studio),
-  and **Paste texts** for a superadmin (below).
+  and for a superadmin **Copy N without texts** and **Paste texts** (below).
 - **Totals**, three tiles: how many videos, with the plan's limits under the number when it has
   them ("4 more fit on your plan · 1 video left today", Upgrade for more; in the warning colour
   once the library is full or the day is used); how many are not posted anywhere; and a bar per
@@ -301,14 +301,22 @@ address, redirects here. It shows the signed-in account's videos only.
     that video, replacing any before; an answer naming another video is refused.
   - **Paste texts** opens the drawer on a paste alone: the video is the one the answer names, by
     library id, else by file name (the newest with it), and must be in the library.
+  - **Copy N without texts** does it for several at once: what the twenty newest videos with no texts
+    and not yet posted everywhere are about (one posted by hand on all three needs none), each as
+    its drawer's Copy gives it, a line `---` between them; hidden when there are none. The skill
+    answers with a list of texts and a thumbnail for each; pasted anywhere (Paste texts, or any
+    drawer's box), the list saves each with the video it names, says which it could not and why,
+    and the ones saved drop out of the next copy. Twenty at a time: the skill writes each with care,
+    a different angle from the one before, and looks at each thumbnail, and more would make its
+    answer too long to paste in one go.
   - **Publish to YouTube Shorts** and **Publish to Instagram Reels**, under that platform's texts of
     a video not posted there yet (section 7): where its file stands ("Its file is on the server until
     13 Dec 2026.", or that it is not and Publish asks for it), the button, each step in its place
     while it goes up (the same as the row's button, which it is kept in step with), then how it
     ended with the way to the post; its tick and link in **Where it went up** follow at once. A
     refusal is said there in red, in the platform's words, and the button stays for another try.
-  - The paste is read in the page (the first fenced block, or without a fence the first brace to
-    the last, so the thumbnail's path after it is left out; the fields and each platform's limits
+  - The paste is read in the page (the first fenced block, or without a fence the first brace, or
+    bracket for a list, to the last, so the thumbnails' paths after it are left out; the fields and each platform's limits
     checked by [shared/texts.ts](../shared/texts.ts), which the Worker runs again before storing),
     then sent with `PUT /api/admin/videos/:id/texts`; what is wrong is said under the box.
 
@@ -532,3 +540,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-06 - YouTube: a Short goes up public with no audit (Google's quota guide), 100 uploads a day in their own bucket; the notes that said private until the audit, and five a day, corrected.
 - 2026-12-07 - publishing to TikTok: the posting window TikTok's guidelines require (Post, Send to drafts), connecting the account with Login Kit, its rotating grant sealed in `channel_tokens` (0019), `…/tiktok`, `…/tiktok/check`, `…/clip/cover`; Publish under TikTok and in Publish all opens it; section 7 is Publishing to Instagram, YouTube and TikTok.
 - 2026-12-07 - a take over 100 MB went to neither YouTube nor Instagram (Cloudflare's 413 on a request out of the Worker): YouTube gets it in pieces of 64 MiB, Instagram fetches it through a sealed link that lasts an hour (`/api/clip-links/…`, public), TikTok's chunks are 40 MB.
+- 2026-12-07 - several videos' texts at once: Copy N without texts (the twenty newest with none, not posted everywhere) for /bouncereel-post, which answers with a list; Paste texts saves each with its video.

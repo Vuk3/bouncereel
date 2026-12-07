@@ -9,13 +9,16 @@ import type { PostTexts } from './api.ts';
 const LIMITS = { title: 100, description: 5000, tags: 500, tiktok: 4000, instagram: 2200, comment: 2200 };
 
 /**
- * The skill's JSON, given whole or in a ```json block, parsed; or why it is not JSON. The skill's
- * answer goes on after the JSON with the thumbnail's path, and copied as the chat shows it the
- * fence is gone: without one, the JSON is the first brace to the last.
+ * The skill's JSON, given whole or in a ```json block, parsed; or why it is not JSON. It is one
+ * video's texts, or a list of them when the skill was given several videos at once. The skill's
+ * answer goes on after the JSON with the thumbnails' paths, and copied as the chat shows it the
+ * fence is gone: without one, the JSON is the first brace (or bracket, for a list) to the last.
  */
 export function readPasted(text: string): unknown {
   const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(text);
-  const source = (fenced ? fenced[1] : text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)).trim();
+  const start = text.search(/[[{]/);
+  const end = text[start] === '[' ? text.lastIndexOf(']') : text.lastIndexOf('}');
+  const source = (fenced ? fenced[1] : start < 0 ? '' : text.slice(start, end + 1)).trim();
   try {
     return JSON.parse(source);
   } catch {
