@@ -1404,7 +1404,6 @@ async function publishing(): Promise<void> {
   const running = () => new Set(data.jobs.filter((j) => j.state === 'running' && j.videoId !== null).map((j) => j.videoId!));
   const today = () => zonedDate(new Date());
   const dayWord = (iso: string) => planDay(zonedDate(new Date(iso)), today()).replace(/^(Today|Tomorrow)$/, (w) => w.toLowerCase());
-  const chips = (platforms: Platform[]) => el('span', 'turn-platforms', ...platforms.map((p) => el('span', `platform-chip ${p}`, PLATFORM_NAMES[p])));
   /** The windows the plan follows: the ones being edited when they read, else the saved ones. */
   const planWindows = () => (scheduleProblem({ windows }) ? data.schedule.windows : windows);
   const plan = () => makePlan(planWindows(), data.clips, data.clipDays, new Date(), running());
@@ -1497,7 +1496,6 @@ async function publishing(): Promise<void> {
               el('strong', 'pub-next-time', slotClock.format(new Date(next.at))),
               el('span', 'pub-next-when', `${dayWord(next.at)}, ${inTime(next.at, Date.now())}`),
               el('span', 'pub-next-title', clip.title),
-              chips(goesTo(clip)),
             ),
           )
         : el('div', 'pub-next empty', el('p', '', 'Nothing waits to go out. Record a clip, or paste the texts of one that needs them.'));
@@ -1611,7 +1609,7 @@ async function publishing(): Promise<void> {
                   'div',
                   'turn-cell filled',
                   clipThumb(clip, now),
-                  el('div', 'turn-copy', el('strong', 'turn-time', time), el('span', 'turn-title', clip.title), chips(goesTo(clip)), el('small', '', `On the server until ${momentFormat.format(new Date(clip.expiresAt))}`)),
+                  el('div', 'turn-copy', el('strong', 'turn-time', time), el('span', 'turn-title', clip.title), el('small', '', `On the server until ${momentFormat.format(new Date(clip.expiresAt))}`)),
                 )
               : el('div', 'turn-cell empty', el('strong', 'turn-time', time), el('span', '', 'No clip ready')),
           );

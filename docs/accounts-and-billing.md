@@ -616,7 +616,7 @@ of surface:
 - **The control strip**, a lit plane. Automatic publishing's **one switch**, large (turning it on asks
   first; `PUT /api/admin/publishing/auto`), with whether it is on and when the publisher wakes ("On. It
   wakes today at 17:57", in red when it is on without an alarm); the next post with its first frame,
-  its time as a big clock, how long until it, its title and where it goes; **Publish the next one
+  its time as a big clock, how long until it and its title; **Publish the next one
   now** (asked first; `POST /api/admin/publishing/now`, 409 `nothing_waiting`); TikTok's standing
   (every clip, for whom, with **Stop**, or clip by clip); and **Last runs**: a line a turn (or a
   start by hand), its time and day, the recording, and each platform as a mark, ✓ published (the
@@ -630,8 +630,8 @@ of surface:
   last ends, or the suggested times for one more when the evening is full (`SCHEDULE_PRESETS`). Each
   change is saved as it is made (`PUT /api/admin/publishing/schedule`, half a second after the last;
   "Saving…", "Saved", or what is wrong in red, which the plan does not follow). Each turn: its
-  minute, the clip's first frame, title, where it goes (Instagram and YouTube where it is not posted,
-  TikTok where it is confirmed or every clip goes), and until when its file is on the server; a turn
+  minute, the clip's first frame, title, and until when its file is on the server (no platforms:
+  every turn goes to Instagram and YouTube, and TikTok is posted by hand or set for every clip); a turn
   already past today, or with no clip, says so. **Which clip goes when**: the asking superadmin's
   recordings on the server within their days, with their texts, their switch on, not set aside by a
   failure and not under way, the oldest take first into the next turn (`waitingClips`,
@@ -939,3 +939,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-08 - automatic publishing on the Publishing page: its switch, when the publisher wakes, the next post, Publish the next one now, its history; each recording's Auto switch and Try again; the notice Not published on the Emails page.
 - 2026-12-08 - the Publishing page says whether every clip goes to TikTok (set once in its posting window) and stops it.
 - 2026-12-08 - the Publishing page redesigned as the channel's control room, always on the night: the control strip (one switch, the next post's clock, TikTok, last runs a line a turn), the plan with its schedule edited in its column heads (add or take out a clip of the day, saved as it changes), and what is on the server with Auto for all and the days in one bar.
+- 2026-12-08 - the plan's turns and the next post no longer list platforms: every turn goes to the same ones, so they said nothing.

@@ -1365,7 +1365,7 @@ body[data-view='publishing'] .console-main {
 }
 .pub-next-copy > .pub-next-time {
   grid-column: 1;
-  grid-row: 1 / span 4;
+  grid-row: 1 / span 3;
   font-size: clamp(36px, 4.4vw, 52px);
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -1669,11 +1669,6 @@ a.pub-mark:hover {
   font-size: 14px;
   font-weight: 600;
   line-height: 1.35;
-}
-.turn-platforms {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
 }
 .pub-notes {
   display: grid;
