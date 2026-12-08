@@ -537,7 +537,13 @@ the next turn takes the next one, and **Not published** goes to the superadmins 
 the video is on all three (`releaseIfPublished`, as for Publish). A step that throws is caught, so the
 alarm chain never breaks; a whole wake that fails tries again in five minutes.
 
-**TikTok, confirmed ahead.** TikTok's content sharing guidelines want the creator to choose the
+**TikTok, confirmed ahead: off until TikTok approves the app.** `TIKTOK_AUTO` in
+[shared/schedule.ts](../shared/schedule.ts) is false: no turn goes to TikTok (`goesTo` leaves it
+out), whatever a clip scheduled or every clip set, and the posting window hides Schedule for its
+turn and Every clip like this; TikTok is posted by hand from the window, and a recording on
+Instagram and YouTube waits on the server for it. The owner wants TikTok, once approved, under
+automatic publishing's one switch with the others rather than a TikTok setting apart; what follows
+is the plumbing that stays for it. TikTok's content sharing guidelines want the creator to choose the
 audience (no default), the interactions and the disclosure, and to consent before the file is sent,
 which rules out a post nobody confirmed. So its posting window has **Schedule for its turn** beside
 Post: the same choices, the same declaration, kept on the video (`tiktok_choices`) instead of sent,
@@ -547,8 +553,7 @@ scheduled and for whom, with **Remove it**; choosing again and scheduling replac
 in `site_settings`, all but the caption, which is each video's own TikTok caption), after a question
 that says what they are and carries TikTok's declaration; the owner chose it so no clip needs its own
 confirmation, knowing TikTok's guidelines ask for each post's own and its review may not accept it.
-The Publishing page's TikTok switch sets it too, opening the same window with no video in it (no
-preview and no caption; its one button, **Post every clip like this**, is the consent), and stops it. A clip's own Schedule still wins for that clip. A
+A clip's own Schedule still wins for that clip. A
 recording on Instagram and YouTube whose TikTok is neither scheduled nor covered waits on the server
 for TikTok by hand. Until TikTok approves the app, its posts can only be private.
 
@@ -638,3 +643,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-08 - TikTok for every clip: Every clip like this in the posting window keeps its choices for every recording's turn, each with its own caption; the Publishing page stops it.
 - 2026-12-08 - the video drawer is also hosted on the admin area's Publishing page (section 6), the same script and dialogs.
 - 2026-12-08 - the TikTok posting window also opens with no video, from the Publishing page's TikTok switch, to set every clip's choices there.
+- 2026-12-08 - TikTok is out of automatic publishing until TikTok approves the app (`TIKTOK_AUTO` false): no turn goes there, and the posting window hides Schedule for its turn and Every clip like this.

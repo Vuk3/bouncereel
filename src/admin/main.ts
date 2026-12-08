@@ -42,6 +42,7 @@ import {
   SLOTS_MAX,
   SLOTS_MIN,
   slotsFrom,
+  TIKTOK_AUTO,
   toMinutes,
   zonedDate,
   waitingClips,
@@ -1280,9 +1281,6 @@ function sizeText(bytes: number): string {
 const SLOT_COLOURS = ['#ffd23f', '#0ea5e9', '#7c4dff', '#ff7a59', '#16a34a', '#d91f1a'];
 const PLATFORM_NAMES: Record<Platform, string> = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' };
 
-/** TikTok's audiences as its posting window names them. */
-const TIKTOK_AUDIENCE: Record<string, string> = { PUBLIC_TO_EVERYONE: 'Everyone', MUTUAL_FOLLOW_FRIENDS: 'Friends', FOLLOWER_OF_CREATOR: 'Followers', SELF_ONLY: 'Only me' };
-
 /** "Instagram, YouTube and TikTok". */
 function listPlatforms(platforms: Platform[]): string {
   const names = platforms.map((p) => PLATFORM_NAMES[p]);
@@ -1390,7 +1388,7 @@ function groupRuns(jobs: PublishJob[]): Run[] {
 /**
  * The Publishing page, the channel's control room, in the site's theme like every admin page, in
  * three parts. The control strip: automatic publishing's one switch, the next post with its clock,
- * where each turn posts with TikTok's switch. The plan, whose schedule is edited in place: a column a clip of
+ * where each turn posts. The plan, whose schedule is edited in place: a column a clip of
  * the day, its window in its head, a column added or taken away, each change saved as it is made.
  * What is on the server: what it holds, the days an unposted clip stays, those past their days, and
  * every recording with when its days end, its status and what to do about it (Skip, Put back, Try again).
@@ -1447,7 +1445,7 @@ async function publishing(): Promise<void> {
       on &&
       !(await ask({
         title: 'Turn on automatic publishing?',
-        text: 'From the next turn of the plan, the next recording waiting goes out by itself: to Instagram and YouTube, and to TikTok as set. Turns already past today are not made up.',
+        text: `From the next turn of the plan, the next recording waiting goes out by itself: to ${TIKTOK_AUTO ? 'Instagram, YouTube and TikTok' : 'Instagram and YouTube'}. Turns already past today are not made up.`,
         yes: 'Turn it on',
       }))
     )
@@ -1468,59 +1466,13 @@ async function publishing(): Promise<void> {
     if (ok) draw();
   };
   /**
-   * TikTok's own window for every clip's choices (src/tiktok.ts, here with the drawer): who can see
-   * them and the rest, which TikTok's guidelines want chosen there, not defaulted. Loaded on use, as
-   * its module looks for its window as it loads, and only this admin page has it.
-   */
-  const setTikTok = async () => {
-    const { openTikTokEvery } = await import('../tiktok.ts');
-    void openTikTokEvery(data.tiktokEvery, (_post, note) => {
-      flash(note, 'ok');
-      void reload()
-        .then(draw)
-        .catch(() => undefined);
-    });
-  };
-  const stopTikTok = async () => {
-    if (!(await ask({ title: 'Stop TikTok at every turn?', text: 'Turns go to Instagram and YouTube alone. A clip still goes to TikTok when you post it by hand, or schedule it on its own.', yes: 'Stop it' }))) return;
-    const ok = await act(async () => {
-      await api('DELETE', '/api/admin/tiktok/every');
-      await reload();
-    }, 'TikTok is off at turns.');
-    if (ok) draw();
-  };
-  /**
-   * Where every turn posts, under the glance: Instagram and YouTube always, TikTok by its own switch,
-   * which opens its window to turn it on. While it is off, a clip set for TikTok in its own window
-   * (Schedule for its turn) still goes there: named when it is one, and it opens, so the exception
-   * is never a mystery.
+   * Where every turn posts, under the glance: Instagram and YouTube always; TikTok by hand until it
+   * takes part (TIKTOK_AUTO, once TikTok approves the app), and then under the same one switch.
    */
   const where = (): HTMLElement => {
-    const every = data.tiktokEvery;
-    const now = Date.now();
-    const own = data.clips.filter((c) => c.tiktokReady && !c.posted.includes('tiktok') && Date.parse(c.expiresAt) > now);
-    const item = (platform: Platform, kind: string, line: (string | HTMLElement)[], end: HTMLElement, off = false) =>
-      el('div', `pub-where-item ${platform}${off ? ' off' : ''}`, el('div', 'pub-where-copy', el('strong', '', PLATFORM_NAMES[platform], el('small', '', kind)), el('span', '', ...line)), end);
-    const textButton = (text: string, onClick: () => void) => {
-      const b = el('button', 'pub-text', text);
-      b.type = 'button';
-      b.addEventListener('click', onClick);
-      return b;
-    };
-    const offLine: (string | HTMLElement)[] =
-      own.length === 0
-        ? ['Off. Clips go to TikTok only when you post them by hand.']
-        : own.length === 1
-          ? ['Off. Only ', textButton(own[0].title, () => document.dispatchEvent(new CustomEvent('open-video', { detail: own[0].id }))), ' goes, set in its own TikTok window.']
-          : [`Off. Only ${count(own.length, 'clip')} go, each set in its own TikTok window.`];
-    const tiktok = every
-      ? item(
-          'tiktok',
-          'Videos',
-          [`Every turn, for ‘${TIKTOK_AUDIENCE[every.privacy] ?? every.privacy}’. `, textButton('Change', () => void setTikTok())],
-          switchButton(true, 'TikTok at every turn', () => void stopTikTok()),
-        )
-      : item('tiktok', 'Videos', offLine, switchButton(false, 'TikTok at every turn', () => void setTikTok()), true);
+    const item = (platform: Platform, kind: string, line: string, end: HTMLElement, off = false) =>
+      el('div', `pub-where-item ${platform}${off ? ' off' : ''}`, el('div', 'pub-where-copy', el('strong', '', PLATFORM_NAMES[platform], el('small', '', kind)), el('span', '', line)), end);
+    const always = () => el('span', 'pub-where-always', 'Always');
     return el(
       'div',
       'pub-where',
@@ -1528,9 +1480,11 @@ async function publishing(): Promise<void> {
       el(
         'div',
         'pub-where-list',
-        item('instagram', 'Reels', ['Every turn'], el('span', 'pub-where-always', 'Always')),
-        item('youtube', 'Shorts', ['Every turn'], el('span', 'pub-where-always', 'Always')),
-        tiktok,
+        item('instagram', 'Reels', 'Every turn', always()),
+        item('youtube', 'Shorts', 'Every turn', always()),
+        TIKTOK_AUTO
+          ? item('tiktok', 'Videos', 'Every turn', always())
+          : item('tiktok', 'Videos', 'Not yet: TikTok must approve the app first. Post there by hand from a clip.', el('span', 'pub-where-later', 'By hand'), true),
       ),
     );
   };

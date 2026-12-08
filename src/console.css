@@ -1185,7 +1185,6 @@ body[data-view='publishing'] {
   --pub-amber: #8a4b00;
   --pub-amber-line: rgb(217 119 6 / 0.45);
   --pub-amber-wash: rgb(245 158 11 / 0.1);
-  --pub-link: #5b2fe0;
   --pub-line: var(--line);
   --pub-wash: #f1eefb;
   --pub-wash-strong: #e4def6;
@@ -1209,7 +1208,6 @@ body[data-view='publishing'] {
   --pub-amber: #fde68a;
   --pub-amber-line: rgb(253 230 138 / 0.45);
   --pub-amber-wash: rgb(253 230 138 / 0.08);
-  --pub-link: #c4b5fd;
   --pub-line: rgb(255 255 255 / 0.1);
   --pub-wash: rgb(255 255 255 / 0.06);
   --pub-wash-strong: rgb(255 255 255 / 0.1);
@@ -1388,8 +1386,8 @@ body[data-view='publishing'] .console-main {
 }
 /*
  * Where every turn posts: one tile a platform, its brand colour down its edge. Instagram and YouTube
- * say Always; TikTok carries its switch, and when off its edge goes grey with the tile dimmed, so
- * the row reads at a glance as two on, one off.
+ * say Always; TikTok, posted by hand until it takes part, has its edge grey and the tile dimmed, so
+ * the row reads at a glance as two on, one not yet.
  */
 .pub-where {
   display: grid;
@@ -1464,24 +1462,12 @@ body[data-view='publishing'] .console-main {
   font-size: 12.5px;
   font-weight: 650;
 }
-/* A word in a line that does something: Change, in the TikTok tile. */
-.pub-text {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--pub-link);
-  font: inherit;
+/* TikTok's tile until it takes part: by hand, said plainly, in the muted ink of a part that is off. */
+.pub-where-later {
+  flex: none;
+  color: var(--muted);
+  font-size: 12.5px;
   font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.pub-text:hover {
-  color: var(--ink);
-}
-.pub-text:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 .pub-runs {
   display: grid;

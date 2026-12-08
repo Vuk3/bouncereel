@@ -16,6 +16,14 @@ export const SLOTS_MAX = 6;
 /** The platforms a clip can go to without anyone at the screen. TikTok's posting window wants the creator each time (docs/video-library.md §7). */
 export const AUTO_PLATFORMS: readonly Platform[] = ['instagram', 'youtube'];
 
+/**
+ * Whether TikTok takes part in automatic publishing: not until TikTok approves the app (its audit;
+ * until then a post can only be private). Off, no turn goes there, whatever a clip's posting window
+ * scheduled or set for every clip, and the Publishing page says TikTok is posted by hand. The owner
+ * wants it, once on, under the one switch with the others, not a TikTok switch of its own.
+ */
+export const TIKTOK_AUTO = false;
+
 /** A window of the day, "HH:MM" to "HH:MM" on Belgrade's clock, the end not included. */
 export interface ScheduleWindow {
   from: string;
@@ -186,11 +194,11 @@ export interface Candidate {
 
 /**
  * Where a recording goes by itself at its turn: Instagram and YouTube where it is not posted yet,
- * and TikTok where its post was confirmed ahead and is not done.
+ * and TikTok, once it takes part (TIKTOK_AUTO), where its post was confirmed ahead and is not done.
  */
 export function goesTo(c: Pick<Candidate, 'posted' | 'tiktokReady'>): Platform[] {
   const platforms = AUTO_PLATFORMS.filter((p) => !c.posted.includes(p));
-  if (c.tiktokReady && !c.posted.includes('tiktok')) platforms.push('tiktok');
+  if (TIKTOK_AUTO && c.tiktokReady && !c.posted.includes('tiktok')) platforms.push('tiktok');
   return platforms;
 }
 

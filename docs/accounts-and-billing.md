@@ -626,13 +626,10 @@ on an `open-video` event; once it closes the page loads again what it may have c
   post (its time and how long until it; it opens the clip) and at how far the plan is **planned**
   (how many clips, through which day, in yellow with "Record more" when that is under a day and a
   half away); and **Each turn posts to**, a tile a platform with its colour down its edge:
-  Instagram (Reels) and YouTube (Shorts) say **Always**; **TikTok has its own switch**. Off, it
-  opens TikTok's own posting window, here, with no video in it (`openTikTokEvery` in
-  [src/tiktok.ts](../src/tiktok.ts), loaded on use): the account, who can see each video (nothing
-  chosen), comments, Duet and Stitch, the disclosure, TikTok's declaration, and **Post every clip
-  like this** (`PUT /api/admin/tiktok/every`). On, it says for whom with **Change**, and switching it
-  off asks first (`DELETE`). Off, it says that clips go to TikTok only by hand, or names the one
-  still set in its own TikTok window (Schedule for its turn; it opens), or counts them.
+  Instagram (Reels) and YouTube (Shorts) say **Always**; **TikTok says By hand**, greyed: it takes
+  no part in automatic publishing until TikTok approves the app (`TIKTOK_AUTO` in
+  [shared/schedule.ts](../shared/schedule.ts)), and has no switch of its own: **automatic publishing
+  has one switch**, and once TikTok takes part the owner wants it under that one, not apart.
 - **The plan**, a panel, **its schedule edited in place**: a row a day, from today to the last day
   with a clip (three at least), **a column a clip of the day**, its head in its colour (yellow, sky,
   violet, coral, green, red) holding its window as two time fields, and × to take it out of every
@@ -971,3 +968,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-08 - the Publishing page follows the site's theme, white in the light one, instead of always on the night.
 - 2026-12-08 - the server's bar on the Publishing page says what each part does: Space used, Every clip in the plan (was Auto for all), Delete unposted clips after, Clips past their days with Clean up now (was Refresh); a clip's switch reads In the plan.
 - 2026-12-08 - automatic publishing has one switch, at the top: Every clip in the plan and each row's switch are gone (`PUT /api/admin/publishing/auto-all` with them); a clip on its way has Skip beside its status, a skipped one Put back.
+- 2026-12-08 - TikTok takes no part in automatic publishing until TikTok approves the app (`TIKTOK_AUTO`): its tile says By hand, its switch and the window for every clip are gone.
