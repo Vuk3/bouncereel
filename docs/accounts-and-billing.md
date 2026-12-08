@@ -628,8 +628,9 @@ on an `open-video` event; once it closes the page loads again what it may have c
   violet, coral, green, red) holding its window as two time fields, and × to take it out of every
   day (while more than one is left); **Add a clip** adds a column, an hour long two hours after the
   last ends, or the suggested times for one more when the evening is full (`SCHEDULE_PRESETS`;
-  for three, the default, eight hours apart: 04–05 for the evening across the United States, 12–13
-  for Europe's lunch, 20–21 for Europe's evening, the owner's choice to reach both). Each
+  for three, the default: 00:00–01:00 for America's evening, 15:30–16:30 for America's morning and
+  Europe's afternoon, 18:30–19:30 for Europe's evening and New York's lunch, taken from 2026's
+  studies of when Shorts and Reels do best, to reach Europe and America at once). Each
   change is saved as it is made (`PUT /api/admin/publishing/schedule`, half a second after the last;
   "Saving…", "Saved", or what is wrong in red, which the plan does not follow). Each turn: its
   minute, the clip's first frame, title, and until when its file is on the server (no platforms:
@@ -948,3 +949,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-08 - the Publishing page redesigned as the channel's control room, always on the night: the control strip (one switch, the next post's clock, TikTok, last runs a line a turn), the plan with its schedule edited in its column heads (add or take out a clip of the day, saved as it changes), and what is on the server with Auto for all and the days in one bar.
 - 2026-12-08 - the plan's turns and the next post no longer list platforms: every turn goes to the same ones, so they said nothing.
 - 2026-12-08 - the Publishing page reads in order: the plan (automatic publishing's switch in its head), what is on the server, the last runs; any recording on it opens the Videos page's own drawer, hosted; the default three windows are eight hours apart (04, 12 and 20 in Belgrade).
+- 2026-12-08 - the default three windows follow 2026's posting-time studies for Europe and America together (00:00, 15:30 and 18:30 in Belgrade) instead of an even eight hours.
