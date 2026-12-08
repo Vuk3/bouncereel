@@ -1,3 +1,4 @@
+import type { AppEnvironment } from '../shared/api.ts';
 import { HttpError } from './lib/http.ts';
 import { log } from './lib/log.ts';
 
@@ -7,6 +8,21 @@ import { log } from './lib/log.ts';
 //
 // It fails closed: without SITE_URL, every request the Worker answers in production is a 500,
 // never a half-configured site.
+
+/**
+ * Which environment the app runs in, for anything that must behave apart outside production:
+ * APP_ENVIRONMENT, "production" in wrangler.jsonc, "development" in .env locally, "test" for a test
+ * setup. Anything else counts as development, so nothing is taken for production by mistake.
+ */
+export function appEnvironment(env: Env): AppEnvironment {
+  const value = env.APP_ENVIRONMENT;
+  return value === 'production' || value === 'test' ? value : 'development';
+}
+
+/** Production alone does what reaches the world on its own, such as automatic publishing (worker/publisher.ts). */
+export function isProduction(env: Env): boolean {
+  return appEnvironment(env) === 'production';
+}
 
 /**
  * Dev and preview run on these. Cloudflare routes requests to the Worker by host name, and

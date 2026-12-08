@@ -780,6 +780,9 @@ export interface AutoPublishing {
  * superadmin's recordings on the server, and what the bucket holds of every superadmin's, read from
  * the bucket itself: within their days, and past them until a sweep deletes them.
  */
+/** Where the app runs (APP_ENVIRONMENT, worker/site.ts appEnvironment). */
+export type AppEnvironment = 'development' | 'test' | 'production';
+
 export interface PublishingResponse {
   /** How many days a recording stays on the server (CLIP_DAYS_MIN to CLIP_DAYS_MAX); CLIP_DAYS_DEFAULT until set. */
   clipDays: number;
@@ -796,6 +799,8 @@ export interface PublishingResponse {
   tiktokEvery: TikTokEvery | null;
   /** The latest of what automatic publishing did, newest first. */
   jobs: PublishJob[];
+  /** The app's environment (APP_ENVIRONMENT): it sends for real in production alone; elsewhere a turn sends nothing. */
+  environment: AppEnvironment;
 }
 
 /** POST /api/admin/publishing/sweep: the page as it stands after the sweep (nothing past its days), and what it deleted. */

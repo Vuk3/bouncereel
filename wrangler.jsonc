@@ -55,7 +55,13 @@
 		// its own Google Cloud project, BounceReel Publishing, apart from Google sign-in's, so the
 		// customers' sign-in never asks for YouTube. Public, like GOOGLE_CLIENT_ID. Its secret and the
 		// channel's refresh token are the Worker secrets YOUTUBE_CLIENT_SECRET and YOUTUBE_REFRESH_TOKEN.
-		"YOUTUBE_CLIENT_ID": "539751046202-75ngf31lmmkiek31trm8qf9cahtgg8k4.apps.googleusercontent.com"
+		"YOUTUBE_CLIENT_ID": "539751046202-75ngf31lmmkiek31trm8qf9cahtgg8k4.apps.googleusercontent.com",
+		// Which environment the app runs in (worker/site.ts appEnvironment): "production" here;
+		// "development" in .env locally, or "test" for a test setup. Anything that reaches the world
+		// on its own runs in production alone: automatic publishing sends nothing anywhere else
+		// (worker/publisher.ts), though the local keys are real ones. Anything unknown counts as
+		// development.
+		"APP_ENVIRONMENT": "production"
 	},
 
 	// Files that are not rows: profile pictures under avatars/ (worker/files.ts), and whatever comes

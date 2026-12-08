@@ -1530,7 +1530,17 @@ async function publishing(): Promise<void> {
     const next = plan().plan.find((t) => t.clipId !== null);
     const nowButton = button([icon('play'), 'Publish the next one now'], 'pub-ghost', () => void publishNow());
     nowButton.disabled = !next;
-    control.replaceChildren(el('div', 'pub-control-top', master, el('div', 'pub-control-act', nowButton)), glance(), where());
+    // Outside production (APP_ENVIRONMENT, as locally) it says so first: nothing leaves here.
+    const test =
+      data.environment === 'production'
+        ? null
+        : el(
+            'p',
+            'pub-test',
+            el('strong', '', data.environment === 'test' ? 'Test environment.' : 'Development environment.'),
+            ' Nothing is sent from here, switched on or not: a turn only marks its clip posted, without a link. Production sends for real.',
+          );
+    control.replaceChildren(...[el('div', 'pub-control-top', master, el('div', 'pub-control-act', nowButton)), test, glance(), where()].filter((n) => n !== null));
     drawRuns();
   };
   /**

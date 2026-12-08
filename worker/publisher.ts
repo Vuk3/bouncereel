@@ -7,7 +7,7 @@ import { clipLink, commentOn, instagramAccount, publishReel, reelState, startRee
 import { HttpError } from './lib/http.ts';
 import { errorFields, log } from './lib/log.ts';
 import { notify } from './mail/notices.ts';
-import { siteOrigin } from './site.ts';
+import { isProduction, siteOrigin } from './site.ts';
 import { account as tiktokAccount, postStatus, startPost } from './tiktok.ts';
 import {
   clearClip,
@@ -210,6 +210,8 @@ async function runStep(env: Env, job: Job, now: Date, waiter: Waiter): Promise<v
     if (job.videoId !== null && job.userId !== null) writes.push(setAutoFailed(env.DB, job.videoId, job.userId, stamp));
     await env.DB.batch(writes);
     log('warn', 'Not published', { jobId: job.id, videoId: job.videoId, platform: job.platform, message: outcome.message });
+    // Outside production no mail goes either.
+    if (!isProduction(env)) return;
     notify(
       { env, url: new URL(env.SITE_URL), ctx: waiter, now },
       { kind: 'publish_failed', title: job.title, platform: job.platform ? PLATFORM_LABELS[job.platform] : 'every platform', reason: `${outcome.message}.` },
@@ -235,6 +237,14 @@ async function step(env: Env, job: Job, now: Date): Promise<Outcome> {
   // Posted meanwhile, by hand or by Publish on the Videos page: never twice.
   if (posted && job.step === 'start') return { state: 'done', url: posted.url, message: `It was already on ${PLATFORM_LABELS[platform]}` };
   const key = clipKey(userId, videoId);
+  // Outside production (APP_ENVIRONMENT, worker/site.ts), locally above all, beside keys that are
+  // real: nothing leaves. The step does at home what a post would, the post marked without a link so
+  // the plan moves on as it would, and says nothing was sent.
+  if (!isProduction(env)) {
+    if (!(await env.FILES.head(key))) return { state: 'failed', message: 'Its file is not on the server' };
+    const post = await upsertPost(env.DB, videoId, userId, platform, null, now);
+    return { state: 'done', url: post.url, message: 'Not production: nothing was sent' };
+  }
   const read = async (offset: number, length: number) =>
     (await env.FILES.get(key, { range: { offset, length } })) ?? Promise.reject(new HttpError(409, 'no_clip', 'Its file is no longer on the server'));
 

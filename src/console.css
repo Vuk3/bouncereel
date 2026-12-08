@@ -1346,6 +1346,16 @@ body[data-view='publishing'] .console-main {
   display: flex;
   justify-content: flex-end;
 }
+/* A test environment's word, over the glance: amber, as a thing to know before trusting the switch. */
+.pub-test {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--pub-amber-wash);
+  box-shadow: inset 0 0 0 1px var(--pub-amber-line);
+  color: var(--pub-amber);
+  font-size: 13.5px;
+}
 /* The strip's glance: the next post, and how far ahead the plan is filled. */
 .pub-glance {
   display: grid;

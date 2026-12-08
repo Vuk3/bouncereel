@@ -47,6 +47,7 @@ import { sendTestNotice } from '../mail/notices.ts';
 import { clipDaysValue, idParam, mailKindParam, scheduleValue } from '../validate.ts';
 import { forgetMissingClips, selectClipAccounts, selectClipRows, selectPublishingSettings, selectRecentJobs, selectVideos, setAutoPublishing, setClipDays, setLastTurn, setSchedule } from '../videos.ts';
 import { publisher, publishNextNow } from '../publisher.ts';
+import { appEnvironment } from '../site.ts';
 import { sendReset } from './auth.ts';
 import { signedIn, type RouteContext } from './context.ts';
 
@@ -487,6 +488,7 @@ async function publishing(env: Env, now: Date, userId: number): Promise<Publishi
     auto: { on: settings.auto.on, change: settings.auto.change, alarmAt },
     tiktokEvery: settings.tiktokEvery,
     jobs,
+    environment: appEnvironment(env),
   };
 }
 

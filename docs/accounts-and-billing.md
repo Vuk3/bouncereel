@@ -619,7 +619,10 @@ server, a run's title. The Videos page's script is loaded here too, hosted (src/
 `data-video-drawer="hosted"`, the dialogs from src/site/partials/video-dialogs.html), and opens it
 on an `open-video` event; once it closes the page loads again what it may have changed.
 
-- **The plan's head**, a lit strip: automatic publishing's **one switch**, large (turning it on asks
+- **The plan's head**, a lit strip: outside production (`APP_ENVIRONMENT`, `development` locally) an
+  amber line first, **Development environment** (or **Test environment**), saying nothing is sent
+  from there, switched on or not ([video-library §7](./video-library.md#7-publishing-to-instagram-youtube-and-tiktok));
+  automatic publishing's **one switch**, large (turning it on asks
   first; `PUT /api/admin/publishing/auto`), with whether it is on and when the publisher wakes ("On.
   It wakes today at 20:42", in red when it is on without an alarm); **Publish the next one now**
   (asked first; `POST /api/admin/publishing/now`, 409 `nothing_waiting`); a glance at the **next**
@@ -969,3 +972,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-08 - the server's bar on the Publishing page says what each part does: Space used, Every clip in the plan (was Auto for all), Delete unposted clips after, Clips past their days with Clean up now (was Refresh); a clip's switch reads In the plan.
 - 2026-12-08 - automatic publishing has one switch, at the top: Every clip in the plan and each row's switch are gone (`PUT /api/admin/publishing/auto-all` with them); a clip on its way has Skip beside its status, a skipped one Put back.
 - 2026-12-08 - TikTok takes no part in automatic publishing until TikTok approves the app (`TIKTOK_AUTO`): its tile says By hand, its switch and the window for every clip are gone.
+- 2026-12-08 - the Publishing page says Development (or Test) environment outside production (`APP_ENVIRONMENT`), where automatic publishing sends nothing.

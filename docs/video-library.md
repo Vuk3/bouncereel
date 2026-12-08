@@ -560,6 +560,15 @@ for TikTok by hand. Until TikTok approves the app, its posts can only be private
 **Publish the next one now** starts the next recording waiting at once, out of turn, by the same
 steps, whether automatic publishing is on or not: the way to see it work without waiting for a turn.
 
+**Production alone sends** (`isProduction` in [worker/site.ts](../worker/site.ts), from
+`APP_ENVIRONMENT`: `production` in wrangler.jsonc, `development` in `.env` locally, or `test`).
+Anywhere but production, locally above all (beside Instagram, YouTube and Resend keys that are
+real), a step sends nothing: with the file on the server, it marks the platform posted without a
+link, so the plan moves on as it would, and ends done with "Not production: nothing was sent"; a
+failure sends no mail. The Publishing page says Development (or Test) environment over its glance
+while it is one (`environment` in the page's answer). Posting by hand from the Videos page is not a
+turn and is unaffected.
+
 ## 8. Adding statistics later
 
 Nothing fetches numbers yet: links only. The schema leaves room without a change to what
@@ -644,3 +653,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-08 - the video drawer is also hosted on the admin area's Publishing page (section 6), the same script and dialogs.
 - 2026-12-08 - the TikTok posting window also opens with no video, from the Publishing page's TikTok switch, to set every clip's choices there.
 - 2026-12-08 - TikTok is out of automatic publishing until TikTok approves the app (`TIKTOK_AUTO` false): no turn goes there, and the posting window hides Schedule for its turn and Every clip like this.
+- 2026-12-08 - automatic publishing sends for real in production alone (`APP_ENVIRONMENT`); elsewhere a turn marks its clip posted, without a link, and sends nothing.
