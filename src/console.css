@@ -1254,6 +1254,16 @@
   gap: 8px 12px;
   font-size: 14.5px;
 }
+.auto-tiktok {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 14px;
+}
+.auto-tiktok .muted {
+  color: var(--muted);
+}
 .auto-warn {
   color: var(--rec);
   font-weight: 600;

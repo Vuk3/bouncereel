@@ -1,4 +1,4 @@
-import type { Post, TikTokAccount, TikTokAccountResponse, TikTokCheckResponse, TikTokChoices, TikTokPostBody, TikTokStartResponse, VideoResponse, VideoSummary } from '../shared/api.ts';
+import type { Post, TikTokAccount, TikTokAccountResponse, TikTokCheckResponse, TikTokChoices, TikTokEvery, TikTokPostBody, TikTokStartResponse, VideoResponse, VideoSummary } from '../shared/api.ts';
 import { api, ApiError } from './api.ts';
 import { ask } from './ui/ask.ts';
 
@@ -25,6 +25,10 @@ import { ask } from './ui/ask.ts';
 // the admin area's Publishing page, where the publisher posts it with them (worker/publisher.ts):
 // nothing goes to TikTok until then. A video already scheduled says so at the top, with the way to
 // take it back; choosing again and scheduling replaces it.
+//
+// Every clip like this keeps the choices (all but the caption, which is each video's own) for every
+// recording's turn from now on, so none needs its own Schedule; the Publishing page shows it and
+// stops it. One clip's own Schedule still wins for that clip.
 
 const PRIVACY_LABELS: Record<string, string> = {
   PUBLIC_TO_EVERYONE: 'Everyone',
@@ -63,6 +67,7 @@ const legal = $('#tiktok-legal');
 const postButton = $<HTMLButtonElement>('#tiktok-post');
 const draftButton = $<HTMLButtonElement>('#tiktok-draft');
 const scheduleButton = $<HTMLButtonElement>('#tiktok-schedule');
+const everyButton = $<HTMLButtonElement>('#tiktok-every');
 
 /** What the page learns when a post goes up: the post, to tick TikTok with, and the note to show. */
 export type TikTokDone = (post: Post | null, note: string) => void;
@@ -83,6 +88,7 @@ function setFoot(show: boolean): void {
   postButton.hidden = !show;
   draftButton.hidden = !show;
   scheduleButton.hidden = !show;
+  everyButton.hidden = !show;
   legal.hidden = !show;
 }
 
@@ -261,6 +267,7 @@ function renderForm(video: VideoSummary, account: TikTokAccount, caption: string
     const disclosureDone = !toggle.checked || yourBrand.checked || isBranded;
     postButton.disabled = !privacy.value || !disclosureDone || tooLong;
     scheduleButton.disabled = postButton.disabled;
+    everyButton.disabled = postButton.disabled;
     postButton.title = !privacy.value
       ? 'Choose who can see it first'
       : !disclosureDone
@@ -269,6 +276,7 @@ function renderForm(video: VideoSummary, account: TikTokAccount, caption: string
           ? 'This video is longer than the account may post'
           : '';
     scheduleButton.title = postButton.title || 'Post it with these choices at its turn on the Publishing page, by itself';
+    everyButton.title = postButton.title || 'Post every clip at its turn with these choices, each with its own caption';
     legal.replaceChildren(
       'By posting, you agree to TikTok’s ',
       ...(isBranded ? [link('Branded Content Policy', BRANDED_POLICY), ' and '] : []),
@@ -293,6 +301,15 @@ function renderForm(video: VideoSummary, account: TikTokAccount, caption: string
       brandedContent: branded.checked,
     });
   draftButton.onclick = () => void send(video, { mode: 'draft' });
+  everyButton.onclick = () =>
+    void everyClip({
+      privacy: privacy.value,
+      comment: comment.checked,
+      duet: duet.checked,
+      stitch: stitch.checked,
+      yourBrand: yourBrand.checked,
+      brandedContent: branded.checked,
+    });
   scheduleButton.onclick = () =>
     void schedule(video, {
       title: captionBox.value,
@@ -316,6 +333,29 @@ async function schedule(video: VideoSummary, choices: TikTokChoices): Promise<vo
     finish(current, null, `Scheduled: it goes to TikTok for ‘${PRIVACY_LABELS[choices.privacy] ?? choices.privacy}’ by itself, at its turn on the Publishing page.`);
   } catch (err) {
     error.textContent = `Not scheduled: ${errorText(err)}.`;
+    setFoot(true);
+  }
+}
+
+/** Keeps the choices for every recording's turn from now on, after one question that says what they are. */
+async function everyClip(every: TikTokEvery): Promise<void> {
+  if (!session) return;
+  const current = session;
+  const audience = PRIVACY_LABELS[every.privacy] ?? every.privacy;
+  const allowed = [every.comment && 'comments', every.duet && 'Duet', every.stitch && 'Stitch'].filter(Boolean).join(', ');
+  const sure = await ask({
+    title: 'Post every clip to TikTok like this?',
+    text: `From now on, each recording goes to TikTok at its turn by itself, for ‘${audience}’${allowed ? `, with ${allowed} on` : ''}, each with its own TikTok caption. By posting, you agree to TikTok’s Music Usage Confirmation. You can stop it on the Publishing page.`,
+    yes: 'Every clip like this',
+  });
+  if (!sure || session !== current) return;
+  error.textContent = '';
+  setFoot(false);
+  try {
+    await api('PUT', '/api/admin/tiktok/every', every);
+    finish(current, null, `Every clip goes to TikTok for ‘${audience}’ at its turn, by itself. Stop it on the Publishing page.`);
+  } catch (err) {
+    error.textContent = `Not set: ${errorText(err)}.`;
     setFoot(true);
   }
 }

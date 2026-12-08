@@ -35,7 +35,7 @@ import {
 import { forgot, googleCallback, googleStart, login, logout, reset, resetInfo, signup, verify } from './routes/auth.ts';
 import { checkout, client, portal, switchPlan, switchPreview, webhook } from './routes/billing.ts';
 import type { RouteHandler } from './routes/context.ts';
-import { connectTikTok, deleteTikTok, getTikTok, tiktokCallback } from './routes/tiktok.ts';
+import { connectTikTok, deleteTikTok, deleteTikTokEvery, getTikTok, putTikTokEvery, tiktokCallback } from './routes/tiktok.ts';
 import { listPlans } from './routes/plans.ts';
 import { getSide, listSides } from './routes/sides.ts';
 import {
@@ -146,6 +146,8 @@ const ROUTES: Route[] = [
   { method: 'POST', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/clip$/, handler: startClipUpload },
   { method: 'DELETE', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/clip$/, handler: deleteClip },
   { method: 'PUT', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/auto$/, handler: putAuto },
+  { method: 'PUT', pattern: /^\/api\/admin\/tiktok\/every$/, handler: putTikTokEvery },
+  { method: 'DELETE', pattern: /^\/api\/admin\/tiktok\/every$/, handler: deleteTikTokEvery },
   { method: 'PUT', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/tiktok\/schedule$/, handler: putTikTokSchedule },
   { method: 'DELETE', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/tiktok\/schedule$/, handler: deleteTikTokSchedule },
   { method: 'PUT', pattern: /^\/api\/admin\/videos\/(?<id>\d+)\/clip\/parts\/(?<part>\d{1,2})$/, handler: putClipUploadPart },

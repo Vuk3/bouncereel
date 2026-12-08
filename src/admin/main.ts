@@ -1281,6 +1281,9 @@ function sizeText(bytes: number): string {
 const SLOT_COLOURS = ['#ffd23f', '#0ea5e9', '#7c4dff', '#ff7a59', '#16a34a', '#d91f1a'];
 const PLATFORM_NAMES: Record<Platform, string> = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' };
 
+/** TikTok's audiences as its posting window names them. */
+const TIKTOK_AUDIENCE: Record<string, string> = { PUBLIC_TO_EVERYONE: 'Everyone', MUTUAL_FOLLOW_FRIENDS: 'Friends', FOLLOWER_OF_CREATOR: 'Followers', SELF_ONLY: 'Only me' };
+
 /** "Instagram, YouTube and TikTok". */
 function listPlatforms(platforms: Platform[]): string {
   const names = platforms.map((p) => PLATFORM_NAMES[p]);
@@ -1367,6 +1370,7 @@ async function publishing(): Promise<void> {
   autoSwitch.setAttribute('role', 'switch');
   autoSwitch.setAttribute('aria-label', 'Automatic publishing');
   const autoState = el('div', 'auto-state');
+  const tiktokLine = el('div', 'auto-tiktok');
   const autoNext = el('div', 'auto-next');
   const history = el('div', '');
   autoSwitch.addEventListener('change', async () => {
@@ -1449,6 +1453,28 @@ async function publishing(): Promise<void> {
         : [el('p', 'card-text', 'Nothing is planned: no recording waits with its texts and its switch on.')]),
     );
     publishNow.disabled = !next;
+    // TikTok for every clip, set once in TikTok's posting window, or each clip confirmed alone.
+    const every = data.tiktokEvery;
+    if (every) {
+      const stop = button('Stop', 'ghost', async () => {
+        if (!(await ask({ title: 'Stop TikTok for every clip?', text: 'From now on a clip goes to TikTok only once it is scheduled alone in its posting window.', yes: 'Stop it' }))) return;
+        await act(async () => {
+          await api('DELETE', '/api/admin/tiktok/every');
+          data = await api<PublishingResponse>('GET', '/api/admin/publishing');
+        }, 'TikTok for every clip is stopped.');
+        draw();
+      });
+      tiktokLine.replaceChildren(
+        el('span', 'platform-chip tiktok', 'TikTok'),
+        el('span', '', `Every clip, for ‘${TIKTOK_AUDIENCE[every.privacy] ?? every.privacy}’, each with its own caption.`),
+        stop,
+      );
+    } else {
+      tiktokLine.replaceChildren(
+        el('span', 'platform-chip tiktok', 'TikTok'),
+        el('span', 'muted', 'Only the clips scheduled alone. To send every clip, choose once in any clip’s TikTok window on the Videos page and press Every clip like this.'),
+      );
+    }
     const RESULT: Record<PublishJob['state'], [string, string]> = {
       running: ['pill canceled', 'Going up…'],
       done: ['pill active', 'Published'],
@@ -1807,6 +1833,7 @@ async function publishing(): Promise<void> {
       'card auto-card',
       cardHead('Automatic publishing', el('span', 'switch', autoSwitch)),
       autoState,
+      tiktokLine,
       autoNext,
       el('div', 'row-actions', publishNow),
       history,

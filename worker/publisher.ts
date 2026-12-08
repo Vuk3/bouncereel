@@ -156,8 +156,9 @@ async function takeTurns(env: Env, schedule: Schedule, clipDays: number, userId:
 
 /** The recording a turn (or Publish now) takes: the first waiting, by the plan's rule, with no publish under way; null when none waits. */
 export async function nextClip(env: Env, userId: number, clipDays: number, now: Date): Promise<{ id: number; title: string; platforms: Platform[] } | null> {
-  const [rows, running] = await Promise.all([selectClipRows(env.DB, userId), selectRunningVideoIds(env.DB)]);
-  const clips = rows.map((r) => ({ ...r, expiresAt: new Date(Date.parse(r.uploadedAt) + clipDays * 86_400_000).toISOString() }));
+  const [rows, running, { tiktokEvery }] = await Promise.all([selectClipRows(env.DB, userId), selectRunningVideoIds(env.DB), selectPublishingSettings(env.DB)]);
+  // With TikTok for every clip, each one goes there too, as the page's plan shows it.
+  const clips = rows.map((r) => ({ ...r, tiktokReady: r.tiktokReady || tiktokEvery !== null, expiresAt: new Date(Date.parse(r.uploadedAt) + clipDays * 86_400_000).toISOString() }));
   const first = waitingClips(clips, now).find((c) => !running.has(c.id));
   return first ? { id: first.id, title: first.title, platforms: goesTo(first) } : null;
 }
@@ -283,7 +284,9 @@ async function step(env: Env, job: Job, now: Date): Promise<Outcome> {
 
   // TikTok: the creator's choices from the posting window, confirmed ahead.
   if (job.step === 'start') {
-    const choices = video.tiktok;
+    // Its own Schedule first; else TikTok for every clip, with the video's own TikTok caption.
+    const { tiktokEvery } = await selectPublishingSettings(env.DB);
+    const choices = video.tiktok ?? (tiktokEvery ? { ...tiktokEvery, title: video.texts?.tiktok.caption ?? '' } : null);
     if (!choices) return { state: 'failed', message: 'Its TikTok post is not confirmed: Schedule it in the posting window' };
     // TikTok's guidelines: what the account may post is asked afresh before each post.
     const tiktok = await tiktokAccount(env, userId, now);

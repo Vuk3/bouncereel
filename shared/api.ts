@@ -146,6 +146,13 @@ export interface VideoDetail extends VideoSummary {
   tiktokSchedule: TikTokChoices | null;
 }
 
+/**
+ * TikTok for every clip: the posting window's choices made once ("Every clip like this"), less the
+ * caption, which is each video's own. With them every recording goes to TikTok at its turn too,
+ * unless its own Schedule chose otherwise.
+ */
+export type TikTokEvery = Omit<TikTokChoices, 'title'>;
+
 /** The TikTok posting window's choices, made by the creator: the caption, who can see it, what viewers may do, the disclosure. */
 export interface TikTokChoices {
   title: string;
@@ -785,6 +792,8 @@ export interface PublishingResponse {
   held: ClipTally;
   expired: ClipTally;
   auto: AutoPublishing;
+  /** TikTok for every clip, once set in the posting window; null while each is confirmed alone. */
+  tiktokEvery: TikTokEvery | null;
   /** The latest of what automatic publishing did, newest first. */
   jobs: PublishJob[];
 }

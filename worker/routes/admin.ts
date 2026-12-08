@@ -475,7 +475,7 @@ async function publishing(env: Env, now: Date, userId: number): Promise<Publishi
   ]);
   const clips: ServerClip[] = rows
     .filter((row) => present.has(clipKey(userId, row.id)))
-    .map((row) => ({ ...row, expiresAt: new Date(Date.parse(row.uploadedAt) + settings.clipDays * 86_400_000).toISOString() }));
+    .map((row) => ({ ...row, tiktokReady: row.tiktokReady || settings.tiktokEvery !== null, expiresAt: new Date(Date.parse(row.uploadedAt) + settings.clipDays * 86_400_000).toISOString() }));
   return {
     clipDays: settings.clipDays,
     clipDaysChange: settings.clipDaysChange,
@@ -485,6 +485,7 @@ async function publishing(env: Env, now: Date, userId: number): Promise<Publishi
     held,
     expired,
     auto: { on: settings.auto.on, change: settings.auto.change, alarmAt },
+    tiktokEvery: settings.tiktokEvery,
     jobs,
   };
 }

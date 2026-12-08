@@ -1,9 +1,11 @@
 import type { TikTokAccountResponse } from '../../shared/api.ts';
 import { randomToken } from '../auth/crypto.ts';
-import { json, noContent } from '../lib/http.ts';
+import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
 import { errorFields, log } from '../lib/log.ts';
 import { siteOrigin } from '../site.ts';
 import { TIKTOK_SCOPES, account, authorizeUrl, creatorOf, disconnect, exchangeCode, saveGrant, tiktokClient } from '../tiktok.ts';
+import { tiktokChoices } from '../validate.ts';
+import { setTikTokEvery } from '../videos.ts';
 import { signedIn, type RouteContext } from './context.ts';
 
 // Connecting the site's TikTok account (worker/tiktok.ts), a superadmin's: under /api/admin, so the
@@ -89,5 +91,24 @@ export async function getTikTok(context: RouteContext): Promise<Response> {
 export async function deleteTikTok({ env }: RouteContext): Promise<Response> {
   tiktokClient(env);
   await disconnect(env);
+  return noContent();
+}
+
+/**
+ * PUT /api/admin/tiktok/every: the posting window's "Every clip like this": its choices, made and
+ * consented to there, kept for every recording's turn, each with its own TikTok caption (worker/
+ * publisher.ts). Checked as Post checks them; nothing goes to TikTok here.
+ */
+export async function putTikTokEvery(context: RouteContext): Promise<Response> {
+  const { choices } = tiktokChoices({ ...(await readJsonObject(context.request)), title: '', mode: 'post' });
+  if (!choices) throw new HttpError(400, 'invalid_mode', 'Choose who can see it.');
+  const { title: _caption, ...every } = choices;
+  await setTikTokEvery(context.env.DB, every, signedIn(context).id, context.now.toISOString()).run();
+  return noContent();
+}
+
+/** DELETE /api/admin/tiktok/every: TikTok for every clip stopped; a clip goes there again only once scheduled alone. */
+export async function deleteTikTokEvery(context: RouteContext): Promise<Response> {
+  await setTikTokEvery(context.env.DB, null, signedIn(context).id, context.now.toISOString()).run();
   return noContent();
 }

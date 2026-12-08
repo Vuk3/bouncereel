@@ -1,4 +1,4 @@
-import { CLIP_DAYS_DEFAULT, CLIP_DAYS_MAX, CLIP_DAYS_MIN, PLATFORMS, type PublishJob, type SettingChange, type TikTokChoices, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type Post, type VideoClip, type VideoDetail, type VideoSummary, type VideoTexts } from '../shared/api.ts';
+import { CLIP_DAYS_DEFAULT, CLIP_DAYS_MAX, CLIP_DAYS_MIN, PLATFORMS, type PublishJob, type SettingChange, type TikTokChoices, type TikTokEvery, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type Post, type VideoClip, type VideoDetail, type VideoSummary, type VideoTexts } from '../shared/api.ts';
 import { cleanSchedule, DEFAULT_SCHEDULE, scheduleProblem, type Schedule } from '../shared/schedule.ts';
 import type { PostLink } from '../shared/links.ts';
 
@@ -172,13 +172,14 @@ export async function selectPublishingSettings(db: D1Database): Promise<{
   schedule: Schedule;
   scheduleChange: SettingChange;
   auto: { on: boolean; userId: number | null; change: SettingChange };
+  tiktokEvery: TikTokEvery | null;
 }> {
   const { results } = await db
     .prepare(
       `SELECT s.key, s.value, s.updated_at, s.user_id,
               COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS updated_by
          FROM site_settings s LEFT JOIN users u ON u.id = s.user_id
-        WHERE s.key IN ('clip_days', 'schedule', 'auto_publish')`,
+        WHERE s.key IN ('clip_days', 'schedule', 'auto_publish', 'tiktok_every')`,
     )
     .all<{ key: string; value: string; updated_at: string; user_id: number | null; updated_by: string | null }>();
   const rows = new Map(results.map((r) => [r.key, r]));
@@ -196,7 +197,24 @@ export async function selectPublishingSettings(db: D1Database): Promise<{
     scheduleChange: schedule === null ? none : change('schedule'),
     // Off until a superadmin turns it on; it publishes that superadmin's recordings.
     auto: { on: rows.get('auto_publish')?.value === 'on', userId: rows.get('auto_publish')?.user_id ?? null, change: change('auto_publish') },
+    tiktokEvery: storedTikTokEvery(rows.get('tiktok_every')?.value),
   };
+}
+
+/** The stored TikTok choices for every clip; anything that does not read is none (each clip confirmed alone). */
+function storedTikTokEvery(value: string | undefined): TikTokEvery | null {
+  if (!value) return null;
+  try {
+    const v = JSON.parse(value) as TikTokEvery;
+    return typeof v.privacy === 'string' && v.privacy ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** TikTok for every clip, set from the posting window ("Every clip like this"), or stopped (null: the row goes). */
+export function setTikTokEvery(db: D1Database, every: TikTokEvery | null, userId: number, now: string): D1PreparedStatement {
+  return every ? setSetting(db, 'tiktok_every', JSON.stringify(every), userId, now) : db.prepare("DELETE FROM site_settings WHERE key = 'tiktok_every'");
 }
 
 /** A stored schedule: JSON that passes the page's own check (shared/schedule.ts), else none (the default stands). */

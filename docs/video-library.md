@@ -106,6 +106,7 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 | PUT | `/api/admin/videos/:id/clip/cover` | the file's first frame, a JPEG of 2 MB at most, drawn by the page → 204 |
 | DELETE | `/api/admin/videos/:id/clip` | the file and its first frame off the server now (the Publishing page's Delete); the video stays → 204 |
 | PUT | `/api/admin/videos/:id/auto` | `{ on }`: the Publishing page's switch for the recording; either way it clears a failure that set it aside (Try again) → 204 |
+| PUT, DELETE | `/api/admin/tiktok/every` | TikTok's posting window's Every clip like this: its choices but the caption, kept for every recording's turn; DELETE stops it → 204 |
 | PUT, DELETE | `/api/admin/videos/:id/tiktok/schedule` | TikTok's posting window's Schedule for its turn: the creator's choices (as Post takes them, checked the same) kept for the turn; DELETE takes them back → 204 |
 | POST | `/api/admin/videos/:id/instagram` | hands the file to Instagram as a Reel with its Instagram caption, through a link it fetches the file from → `{ container }` |
 | GET, HEAD | `/api/clip-links/<sealed>.mp4` | **public**: the file for Instagram's fetcher, whole or the range asked for, while its sealed link lasts (an hour); anything else 404 |
@@ -534,9 +535,14 @@ audience (no default), the interactions and the disclosure, and to consent befor
 which rules out a post nobody confirmed. So its posting window has **Schedule for its turn** beside
 Post: the same choices, the same declaration, kept on the video (`tiktok_choices`) instead of sent,
 and posted at its turn; nothing goes to TikTok until then. Opened again, the window says it is
-scheduled and for whom, with **Remove it**; choosing again and scheduling replaces it. A recording on
-Instagram and YouTube whose TikTok is not confirmed waits on the server for TikTok by hand. Until
-TikTok approves the app, its posts can only be private.
+scheduled and for whom, with **Remove it**; choosing again and scheduling replaces it.
+**Every clip like this**, beside it, keeps the choices for every recording from then on (`tiktok_every`
+in `site_settings`, all but the caption, which is each video's own TikTok caption), after a question
+that says what they are and carries TikTok's declaration; the owner chose it so no clip needs its own
+confirmation, knowing TikTok's guidelines ask for each post's own and its review may not accept it.
+The Publishing page says it is on and stops it. A clip's own Schedule still wins for that clip. A
+recording on Instagram and YouTube whose TikTok is neither scheduled nor covered waits on the server
+for TikTok by hand. Until TikTok approves the app, its posts can only be private.
 
 **Publish the next one now** starts the next recording waiting at once, out of turn, by the same
 steps, whether automatic publishing is on or not: the way to see it work without waiting for a turn.
@@ -621,3 +627,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-08 - the admin area's Publishing page plans which recording on the server goes out when (Instagram and YouTube; TikTok stays here, by hand).
 - 2026-12-08 - a recording leaves the server once it is posted on all three platforms (the page forgets it too); the days, 30 by default, only keep a take never posted everywhere; Delete on the Publishing page.
 - 2026-12-08 - automatic publishing (section 7): a Durable Object's alarm posts the next recording at each turn of the Publishing page's schedule, to Instagram and YouTube, and to TikTok when confirmed ahead in its posting window (Schedule for its turn); its steps and history in `publish_jobs`, a failure sets the recording aside (migration 0021).
+- 2026-12-08 - TikTok for every clip: Every clip like this in the posting window keeps its choices for every recording's turn, each with its own caption; the Publishing page stops it.

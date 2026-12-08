@@ -611,7 +611,8 @@ take never posted everywhere. The cards:
 - **Automatic publishing**, first: its switch in the head (turning it on asks first: "From the next
   turn of the schedule, the next recording waiting goes … by itself"; `PUT /api/admin/publishing/auto`),
   whether it is on and when the publisher wakes ("The publisher wakes today at 17:57, for Vuk's
-  recordings"; in red when it is on without an alarm), the next post with its first frame, time and
+  recordings"; in red when it is on without an alarm), TikTok: every clip (for whom, with **Stop**) or
+  only the clips scheduled alone, the next post with its first frame, time and
   platforms, **Publish the next one now** (asked first; `POST /api/admin/publishing/now`, 409
   `nothing_waiting` when none waits), and what the publisher did, newest first (forty lines): when
   (its turn, or started by hand), the recording, where, the result (Going up…, Published, Failed, No
@@ -951,3 +952,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-08 - the Publishing page plans what goes out when: a schedule (1 to 6 clips a day, each a window of Belgrade's clock in which a minute is drawn each day; `schedule` in `site_settings`, shared/schedule.ts), the plan it makes of the recordings on the server (oldest take first, those without texts or running out before their turn named), and every recording on the server with when its days end. Nothing is posted by itself yet.
 - 2026-12-08 - a recording leaves the server once it is posted on Instagram, YouTube and TikTok; the days (30 by default) only keep a take never posted everywhere. The Publishing page leads with what the server holds, every file counted, and lists each recording with Delete.
 - 2026-12-08 - automatic publishing on the Publishing page: its switch, when the publisher wakes, the next post, Publish the next one now, its history; each recording's Auto switch and Try again; the notice Not published on the Emails page.
+- 2026-12-08 - the Publishing page says whether every clip goes to TikTok (set once in its posting window) and stops it.
