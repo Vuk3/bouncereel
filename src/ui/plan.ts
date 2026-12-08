@@ -1,6 +1,7 @@
 import type { AccountResponse, Day } from '../../shared/api.ts';
 import { GAME_LABELS, GAMES, gameAllowed, LOOK_LABELS, LOOKS, MAX_VIDEO_SECONDS, soundAllowed, type Features } from '../../shared/features.ts';
 import { api } from '../api.ts';
+import { startInbox } from '../inbox.ts';
 import { avatar } from './avatar.ts';
 import { paintPreview } from './preview.ts';
 
@@ -101,12 +102,14 @@ export function paidTag(paid: boolean, plans = ''): HTMLSpanElement {
 
 /**
  * The header's account-dependent parts (`#admin-link` shows for a superadmin, a plan preview too:
- * it is the way back to the admin area), a plan preview's frame and tab, and the banner that asks
- * to confirm the address (`#verify`) until it is confirmed.
+ * it is the way back to the admin area), the inbox's bell (src/inbox.ts, once a page), a plan
+ * preview's frame and tab, and the banner that asks to confirm the address (`#verify`) until it is
+ * confirmed.
  */
 export function bindAccountChrome(account: AccountResponse): void {
   const admin = document.querySelector<HTMLElement>('#admin-link');
   if (admin) admin.hidden = account.account.role !== 'superadmin';
+  startInbox();
   paintAccountLinks(account);
   paintPreview(account);
   const banner = document.querySelector<HTMLElement>('#verify');

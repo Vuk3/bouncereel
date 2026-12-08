@@ -73,7 +73,7 @@ enough to read whole before the real work starts.
 | scripts, the studio's panel, checking in a browser, storage, conventions for working here | [docs/development.md](docs/development.md) |
 | Cloudflare, the Worker's config and settings, headers, indexing, deploy and the cut-over, releases, limits | [docs/build-and-deploy.md](docs/build-and-deploy.md) |
 | the video library: schema, API routes, links, saving after Record, the Videos page | [docs/video-library.md](docs/video-library.md) |
-| accounts, sessions, roles, plans and features, subscriptions, the change log, the admin area, payments | [docs/accounts-and-billing.md](docs/accounts-and-billing.md) |
+| accounts, sessions, roles, plans and features, subscriptions, the change log, the admin area, payments, the inbox (Support's notices and conversations) | [docs/accounts-and-billing.md](docs/accounts-and-billing.md) |
 | the public site: pages, shared parts, its look, the home page and hero, images, speed, SEO, legal pages | [docs/website.md](docs/website.md) |
 | Arena Clash: its rules, balancing, the flags and their figures, its look, sound and calls, its card in the studio, what the library keeps | [docs/arena-clash.md](docs/arena-clash.md) |
 | Goal Rush: its rules, balancing, the clubs, players and classics, the real pictures (`npm run pictures`), its look, sound and narrator, its card, what the library keeps | [docs/goal-rush.md](docs/goal-rush.md) |
@@ -160,6 +160,7 @@ enough to read whole before the real work starts.
 | **post** | a video's link on one platform (`youtube`, `tiktok`, `instagram`), at most one each |
 | **account** | a user who signed up: email, password hash, role, confirmed or not, suspended or not; signed in by a session cookie ([accounts-and-billing](docs/accounts-and-billing.md)) |
 | **superadmin** | the role with every feature and the admin area; made only by `npm run admin` from the terminal, never over HTTP. Everyone else is `user` |
+| **inbox** | what BounceReel Support gives an account (more than its plan), its plan's changes and the conversations Support starts with it: written to D1, shown at once in the middle of the account's open pages through an `Inbox` Durable Object per account, kept under a bell ([accounts-and-billing §12](docs/accounts-and-billing.md#12-the-inbox-support-notices-and-conversations)) |
 | **plan preview** | a superadmin looking at the studio and the site as an account on one plan sees them: the server gives that plan's features, the window gets a frame in the plan's colour with a tab to switch or exit ([accounts-and-billing](docs/accounts-and-billing.md#previewing-a-plan)) |
 | **plan** | a set of feature values with a name, an optional price, an order, visibility and a card on the pricing page (a tone and a badge), stored in D1 and edited in the admin area; Free (the default plan), Rookie, Pro and Champion, priced in dollars by the month and by the year |
 | **feature** | one thing a plan can unlock, defined in [shared/features.ts](shared/features.ts): the sounds, the narrator, the longest video, the looks, powers, videos a day, the library size, no watermark, the follow button, every game |
@@ -332,7 +333,8 @@ takes effect when it passes, with nothing scheduled.
   the ones recorded before accounts.
 - **No cron.** The account's five cron triggers are all Hoops'; nothing in BounceReel runs on
   a cron. A subscription's end date takes effect when a request reads it. The one thing that runs on
-  its own is automatic publishing, woken by a Durable Object's alarm (worker/publisher.ts).
+  its own is automatic publishing, woken by a Durable Object's alarm (worker/publisher.ts). The
+  inbox's live delivery is a Durable Object too (worker/inbox.ts), woken by the request that writes.
 - **Saved settings are versioned** (`bouncereel:config:v1:<account>`), one per account, and
   cleared when the account signs out of the browser. `mergeConfig` drops unknown keys and fills
   missing ones from the defaults, so an old save never breaks the page; a change of meaning

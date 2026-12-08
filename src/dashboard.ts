@@ -1521,4 +1521,6 @@ if (HOSTED) {
     bindAccountChrome(account);
     return load(account);
   });
+  // Support gave more or changed the plan (src/inbox.ts): the totals and what fits follow at once.
+  document.addEventListener('account-changed', () => void loadAccount().then(load));
 }

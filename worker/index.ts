@@ -4,6 +4,8 @@ import { handleApi } from './router.ts';
 
 // The Durable Object behind automatic publishing: Wrangler finds its class among the Worker's exports.
 export { Publisher } from './publisher.ts';
+// The Durable Object an account's open pages hear the inbox through, the moment something arrives.
+export { Inbox } from './inbox.ts';
 
 export default {
   /**

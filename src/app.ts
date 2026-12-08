@@ -338,6 +338,7 @@ export class App {
     this.syncDay();
     bindThemeToggle($('#theme'));
     bindAccountChrome(account);
+    document.addEventListener('account-changed', () => void this.refreshDay());
     try {
       // The narrator is Kokoro alone, which needs no key: API keys kept here for other voices are not kept on.
       localStorage.removeItem('bouncereel:keys');
@@ -1071,6 +1072,18 @@ export class App {
    * it is used, the button off until the next day starts, saying when. The count is the server's,
    * taken as each recording starts (takeVideo); this only shows it.
    */
+  /** Support gave more or changed the plan (src/inbox.ts): today's allowance and the library's room follow at once; the rest of the plan with the next load. */
+  private async refreshDay(): Promise<void> {
+    try {
+      const fresh = await api<AccountResponse>('GET', '/api/account');
+      this.account.day = fresh.day;
+      this.account.library = fresh.library;
+      this.syncDay();
+    } catch {
+      // The next load has it.
+    }
+  }
+
   private syncDay(): void {
     const day = this.account.day;
     const used = day.limit !== null && day.used >= day.limit;

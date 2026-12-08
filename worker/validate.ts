@@ -1,5 +1,5 @@
 import { scheduleProblem, type Schedule } from '../shared/schedule.ts';
-import { CLIP_DAYS_MAX, CLIP_DAYS_MIN, FLAG_CODE, MAIL_KINDS, PLATFORMS, SIDE_ID, type MailKind, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type RaceSide, type RaceSummary } from '../shared/api.ts';
+import { CLIP_DAYS_MAX, CLIP_DAYS_MIN, EXTRA_MAX, FLAG_CODE, MAIL_KINDS, PLATFORMS, SIDE_ID, type Extras, type MailKind, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type RaceSide, type RaceSummary } from '../shared/api.ts';
 import { HttpError } from './lib/http.ts';
 
 // Request bodies and path parameters, checked before anything touches D1. Each failure is a
@@ -276,4 +276,28 @@ export function nameValue(value: unknown, field: string): string | null {
   const name = value.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim();
   if (name.length > 60) throw new HttpError(400, `invalid_${field}`, 'A name can be 60 characters long at most.');
   return name || null;
+}
+
+/** What Support gives an account beyond its plan (the admin's user page): whole numbers from 0 to EXTRA_MAX. */
+export function extrasValue(body: Record<string, unknown>): Extras {
+  return { library: integer(body.library, 'library', 0, EXTRA_MAX.library), perDay: integer(body.perDay, 'perDay', 0, EXTRA_MAX.perDay) };
+}
+
+/** A conversation's subject: one line, 120 characters at most. */
+export function subjectValue(value: unknown): string {
+  return text(value, 'subject', 120).replace(/\s+/g, ' ');
+}
+
+/** A message in a conversation, as written, its line breaks kept; no other control characters, no more than one blank line in a row. */
+export function messageValue(value: unknown): string {
+  return text(value, 'body', 4000)
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '')
+    .replace(/\n{3,}/g, '\n\n');
+}
+
+/** Notices named to be marked read: their ids, 200 at most. */
+export function noticeIdsValue(value: unknown): number[] {
+  if (!Array.isArray(value) || value.length > 200 || !value.every((id) => Number.isSafeInteger(id) && id > 0)) throw invalid('ids', 'must be a list of notice ids');
+  return value as number[];
 }

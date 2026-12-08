@@ -1,4 +1,4 @@
-import { PLAN_TONES, type AdminPlan, type Day, type LogEntry, type PaddlePrices, type PlanBody, type PlanPreview, type PlanTone, type Price, type PublicPlan, type Subscription, type SubscriptionStatus } from '../shared/api.ts';
+import { PLAN_TONES, type AdminPlan, type Day, type Extras, type LogEntry, type PaddlePrices, type PlanBody, type PlanPreview, type PlanTone, type Price, type PublicPlan, type Subscription, type SubscriptionStatus } from '../shared/api.ts';
 import { EVERYTHING, readFeatures, type Features } from '../shared/features.ts';
 import type { AuthUser } from './auth/session.ts';
 import { avatarUrl } from './files.ts';
@@ -297,7 +297,7 @@ export interface Entitlements {
 export async function entitlements(db: D1Database, user: AuthUser, now: Date): Promise<Entitlements> {
   const at = now.toISOString();
   const previewing = user.role === 'superadmin' ? user.preview : null;
-  const [subscription, plan] = await db.batch<SubscriptionRow | (PlanRow & { id: number })>([
+  const [subscription, plan, given] = await db.batch<SubscriptionRow | (PlanRow & { id: number }) | ExtrasRow>([
     db.prepare(`${SUBSCRIPTION_SELECT} WHERE s.user_id = ?1`).bind(user.id),
     db
       .prepare(
@@ -307,17 +307,57 @@ export async function entitlements(db: D1Database, user: AuthUser, now: Date): P
            (SELECT id FROM plans WHERE is_default = 1))`,
       )
       .bind(at, user.id, previewing),
+    db.prepare('SELECT extra_library, extra_per_day FROM users WHERE id = ?1').bind(user.id),
   ]);
   const sub = subscription.results[0] as SubscriptionRow | undefined;
   const row = plan.results[0] as PlanRow | undefined;
   if (!row) throw new Error('There is no default plan (plans.is_default)');
   const preview = previewing !== null && row.id === previewing;
+  // What Support gave the account rides on its plan; a plan previewed is shown as an account on it has it.
+  const extras = toExtras(given.results[0] as ExtrasRow | undefined);
   return {
     plan: { id: row.id, name: row.name },
     subscription: sub ? toSubscription(sub) : null,
-    features: user.role === 'superadmin' && !preview ? EVERYTHING : parseFeatures(row.features),
+    features: user.role === 'superadmin' && !preview ? EVERYTHING : preview ? parseFeatures(row.features) : withExtras(parseFeatures(row.features), extras),
     preview: preview ? { planId: row.id, name: row.name, tone: toneOf(row) } : null,
   };
+}
+
+interface ExtrasRow {
+  extra_library: number;
+  extra_per_day: number;
+}
+
+function toExtras(row: ExtrasRow | undefined): Extras {
+  return { library: row?.extra_library ?? 0, perDay: row?.extra_per_day ?? 0 };
+}
+
+/** A plan's limits with what Support gave on top; a limit the plan does not have stays absent. */
+export function withExtras(features: Features, extras: Extras): Features {
+  return {
+    ...features,
+    library: features.library === null ? null : features.library + extras.library,
+    perDay: features.perDay === null ? null : features.perDay + extras.perDay,
+  };
+}
+
+/** The features of the plan an account has at `now` (its subscription's while in force, else the default), without what Support gave. */
+export async function planFeaturesOf(db: D1Database, userId: number, now: Date): Promise<Features> {
+  const row = await db
+    .prepare(`SELECT features FROM plans WHERE id = COALESCE((SELECT s.plan_id FROM subscriptions s WHERE s.user_id = ?2 AND ${IN_FORCE}), (SELECT id FROM plans WHERE is_default = 1))`)
+    .bind(now.toISOString(), userId)
+    .first<{ features: string }>();
+  return parseFeatures(row?.features ?? '{}');
+}
+
+/** What Support gave an account beyond its plan; zeros for one that does not exist. */
+export async function selectExtras(db: D1Database, userId: number): Promise<Extras> {
+  return toExtras((await db.prepare('SELECT extra_library, extra_per_day FROM users WHERE id = ?1').bind(userId).first<ExtrasRow>()) ?? undefined);
+}
+
+/** Sets what Support gives an account beyond its plan; batched with its change_log line. */
+export function setExtras(db: D1Database, userId: number, extras: Extras): D1PreparedStatement {
+  return db.prepare('UPDATE users SET extra_library = ?1, extra_per_day = ?2 WHERE id = ?3').bind(extras.library, extras.perDay, userId);
 }
 
 // ── The daily allowance ───────────────────────────────────────────────────

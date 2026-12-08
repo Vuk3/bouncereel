@@ -72,12 +72,20 @@
 
 	// Automatic publishing (worker/publisher.ts): one object for the whole site, whose alarm wakes the
 	// Worker at each turn of the Publishing page's schedule. An alarm is not a cron trigger, so it
-	// takes none of the account's five (all Hoops'). The free plan offers only SQLite-backed objects,
-	// hence `new_sqlite_classes`; a migration tag is never edited once deployed, only added to.
+	// takes none of the account's five (all Hoops'). The inbox (worker/inbox.ts): one object per
+	// account, holding its open pages' WebSockets, hibernating between messages. The free plan offers
+	// only SQLite-backed objects, hence `new_sqlite_classes`; a migration tag is never edited once
+	// deployed, only added to.
 	"durable_objects": {
-		"bindings": [{ "name": "PUBLISHER", "class_name": "Publisher" }]
+		"bindings": [
+			{ "name": "PUBLISHER", "class_name": "Publisher" },
+			{ "name": "INBOX", "class_name": "Inbox" }
+		]
 	},
-	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Publisher"] }],
+	"migrations": [
+		{ "tag": "v1", "new_sqlite_classes": ["Publisher"] },
+		{ "tag": "v2", "new_sqlite_classes": ["Inbox"] }
+	],
 
 	"d1_databases": [
 		{

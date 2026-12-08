@@ -27,6 +27,7 @@ subscriptions, the change log, the admin area, and payments through Paddle.
 | making a superadmin | [scripts/admin.mjs](../scripts/admin.mjs) |
 | a superadmin's plan preview: the frame, the tab and its menu, what it changes | [§9](#previewing-a-plan); [src/ui/preview.ts](../src/ui/preview.ts), [src/ui/preview.css](../src/ui/preview.css); `entitlements` in [worker/plans.ts](../worker/plans.ts), `previewCookie` in [worker/auth/session.ts](../worker/auth/session.ts) |
 | payments | [worker/paddle.ts](../worker/paddle.ts), [worker/routes/billing.ts](../worker/routes/billing.ts), [section 11](#11-payments-paddle) |
+| the inbox: what Support gives and tells an account, conversations, delivery the moment it happens | [section 12](#12-the-inbox-support-notices-and-conversations); [worker/inbox.ts](../worker/inbox.ts), [worker/routes/inbox.ts](../worker/routes/inbox.ts), [src/inbox.ts](../src/inbox.ts), [src/inbox.css](../src/inbox.css), [src/live.ts](../src/live.ts), [migrations/0022_inbox.sql](../migrations/0022_inbox.sql) |
 | the sign-in pages | [docs/website.md](./website.md) |
 
 ## 1. Accounts and roles
@@ -753,7 +754,18 @@ The video routes (signed in, each account its own) are in
 | GET | `/api/admin/overview` | superadmin | the overview's numbers |
 | GET | `/api/admin/users?q=&plan=&status=&sort=&dir=&page=` | superadmin | one page of accounts and the total |
 | GET | `/api/admin/users/:id` | superadmin | the account, subscription, history, videos |
-| PUT | `/api/admin/users/:id/subscription` | superadmin | `{ planId?, endsAt?, status? }`; 409 `plan_archived` |
+| PUT | `/api/admin/users/:id/subscription` | superadmin | `{ planId?, endsAt?, status? }`; 409 `plan_archived`; a change the account would notice is a notice to it (§12) |
+| PUT | `/api/admin/users/:id/extras` | superadmin | `{ library, perDay }`: what the account gets beyond its plan, whole numbers from 0 to `EXTRA_MAX`, with its change_log line; more than before is a notice to it (§12) |
+| POST | `/api/admin/users/:id/threads` | superadmin | `{ subject, body }`: Support starts a conversation → `{ threadId }`; the account hears it at once |
+| GET | `/api/admin/threads` | superadmin | every conversation, latest first, with whom and its last line → `{ threads, unread }` |
+| GET | `/api/admin/threads/:id` | superadmin | one conversation, read by Support with it → `{ thread }` |
+| POST | `/api/admin/threads/:id/messages` | superadmin | `{ body }`: Support writes; 409 `thread_closed` |
+| POST | `/api/admin/threads/:id/close`, `…/reopen` | superadmin | no answer while closed → 204 |
+| GET | `/api/inbox` | signed in | the account's latest notices (60) and how many are unread → `{ notices, unread }` |
+| GET | `/api/inbox/live` | signed in | the page's live connection: a WebSocket to the account's own `Inbox` (its Origin must be the site's); 426 without an upgrade |
+| POST | `/api/inbox/read` | signed in | `{ ids? }`: those notices read, or every one → `{ unread }` |
+| GET | `/api/inbox/threads/:id` | signed in | a conversation Support started with the account, its notices read with it → `{ thread }`; another account's is a 404 |
+| POST | `/api/inbox/threads/:id/messages` | signed in | `{ body }`: the account answers, 4,000 characters at most; 409 `thread_closed` |
 | POST | `/api/admin/users/:id/suspend`, `/unsuspend` | superadmin | 409 `cannot_change_self`, `last_superadmin` |
 | POST | `/api/admin/users/:id/reset` | superadmin | mails a password link → `{ mail: 'sent' \| 'failed' \| 'off' }` |
 | DELETE | `/api/admin/users/:id` | superadmin | `{ confirm: <the address> }` |
@@ -910,6 +922,68 @@ secrets and the two vars in wrangler.jsonc, then a deploy (all
 with the owner, never without). The terms of use name Paddle as the seller before payments open
 (`TODO(owner)` in terms.html, section 6).
 
+## 12. The inbox: Support's notices and conversations
+
+**BounceReel Support gives and tells, the account hears it the moment it happens** (migration
+0022). Everything is written to D1 first; the live part only brings it to the open pages at once.
+
+**What a superadmin does** (the account's page in the admin area, `supportCards` in
+[src/admin/main.ts](../src/admin/main.ts)):
+- **Beyond the plan**: extra room in the library and extra videos a day for this account alone
+  (`users.extra_library`, `extra_per_day`), added to its plan's limits wherever a plan is checked
+  (`entitlements`, `withExtras` in [worker/plans.ts](../worker/plans.ts)); a plan with no limit
+  keeps none, and a plan previewed shows the plan alone. The total shows under each field as it is
+  typed. A save writes its change_log line ("changed what … gets beyond the plan"); **more than
+  before is a gift notice**, less is not sent.
+- **Write to them**: a conversation, subject and message. The account answers in it while it is
+  open, and **cannot start one**: only a superadmin does, and closes or reopens it.
+- **Its plan**: a superadmin's change to the subscription that the account would notice (a plan
+  moved to, a plan back on, a plan ending, a new end date) is a plan notice (`planNotice` in
+  [worker/inbox.ts](../worker/inbox.ts)). Suspending sends nothing: the account cannot sign in. A
+  superadmin is never sent a gift (it has everything).
+
+**What the account sees** ([src/inbox.ts](../src/inbox.ts), [src/inbox.css](../src/inbox.css),
+started by `bindAccountChrome` on the studio, Videos and Account pages):
+- **The bell**, beside the theme button, with the unread count in red.
+- **The drop**: a notice arriving is shown at once in the middle of the screen, a card whose top is
+  its kind's colour (a gift the brand's violet with its figure, "+30", in the race's yellow; a plan
+  a deep sky with the plan's name; a message the yellow with its subject), Support's mark on a
+  white ball that drops in and bounces once (none with reduced motion), the words and **Got it**,
+  or **Reply** and **Later** for a message. Closing it in any way reads it. Several wait their turn.
+  Arriving at a page, the unread ones (three at most) are shown the same way, so a notice sent
+  while the account was away is not missed. A message in the conversation open on the screen is
+  read there instead, without a drop.
+- **The inbox** under the bell (a sheet from the bottom on a phone): every notice, the unread
+  tinted with a dot, **Mark all as read**; a gift or a plan opens in the drop again, a message opens
+  its conversation in place, Support's words in yellow on the left, the account's in ink on the
+  right, the answer box under them (Enter sends, Shift+Enter is a new line), or a line saying
+  Support closed it.
+- **The page's own numbers follow**: a gift or a plan notice raises `account-changed`, on which the
+  Videos page and the account page read the account again, and the studio its day and library.
+
+**The admin's Messages page** (`/admin/messages`, `messages` in main.ts): every conversation on the
+left, latest first, an unread answer in bold with a dot; the one open on the right, Support's
+messages on the right in violet, the account's on the left, the answer box, **Close** (asked first)
+and **Reopen**. The sidebar's **Messages** link carries the count of conversations with an unread
+answer, on every admin page. Unread is one for all superadmins (`threads.admin_seen_at`), as one
+support desk.
+
+**Delivery** ([worker/inbox.ts](../worker/inbox.ts)): an `Inbox` Durable Object per account
+(binding `INBOX`, named `user:<id>`), holding the WebSocket of each of its open pages
+(`GET /api/inbox/live`, [src/live.ts](../src/live.ts)). It uses the hibernation API: between
+messages it sleeps and an open page costs nothing; the page pings every 50 s (Cloudflare closes a
+WebSocket idle for 100 s) and the object answers without waking. A route that writes a notice or
+a message then sends an event to the accounts concerned after the answer (`deliver`, `waitUntil`):
+`notice`, `read` (other tabs follow), `message`, `thread` (closed or opened), `support` (the
+superadmins' count). A delivery that fails is logged, never the request's failure. A page that was
+closed, asleep or offline reads its inbox again on each (re)connection, which `src/live.ts` retries
+after 1, 2, 4… s, at most a minute, and at once when a hidden tab comes back. The live route checks
+the session like every route and the Origin like a write, since a browser sends cookies with
+another site's WebSocket too.
+
+**Words**: a notice's title, body and figure are stored as sent (`notifications`), so they read
+the same later; a message's own words are its body, kept with their line breaks.
+
 ## Changelog
 
 - 2026-10-20 - page created: accounts and roles, sessions and the hint cookie, passwords and one-time links, throttling, the session check for the API and the pages, plans and features, subscriptions without a cron, the change log, the admin area, the payment skeleton.
@@ -973,3 +1047,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-08 - automatic publishing has one switch, at the top: Every clip in the plan and each row's switch are gone (`PUT /api/admin/publishing/auto-all` with them); a clip on its way has Skip beside its status, a skipped one Put back.
 - 2026-12-08 - TikTok takes no part in automatic publishing until TikTok approves the app (`TIKTOK_AUTO`): its tile says By hand, its switch and the window for every clip are gone.
 - 2026-12-08 - the Publishing page says Development (or Test) environment outside production (`APP_ENVIRONMENT`), where automatic publishing sends nothing.
+- 2026-12-08 - the inbox (section 12): BounceReel Support gives more than the plan (library, videos a day), changes a plan and starts conversations the account answers while open; each reaches the account's open pages at once through an `Inbox` Durable Object per account, in the middle of the screen, and stays under a bell; the admin area's Messages page (migration 0022).

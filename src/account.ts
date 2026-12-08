@@ -529,3 +529,5 @@ const plansLoaded = api<PlansResponse>('GET', '/api/plans').then(
   () => null,
 );
 void Promise.all([loadAccount(), plansLoaded]).then(([a]) => bind(a));
+// Support gave more or changed the plan (src/inbox.ts): the plan card follows at once.
+document.addEventListener('account-changed', () => void loadAccount().then(renderPlan));

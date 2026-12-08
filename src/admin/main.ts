@@ -2,6 +2,7 @@ import {
   PLAN_TONES,
   CLIP_DAYS_MAX,
   CLIP_DAYS_MIN,
+  EXTRA_MAX,
   PRICE_INTERVALS,
   R2_FREE_BYTES,
   SUBSCRIPTION_STATUSES,
@@ -9,6 +10,8 @@ import {
   type AdminOverview,
   type AdminPlan,
   type AdminPlansResponse,
+  type AdminThreadResponse,
+  type AdminThreadsResponse,
   type AdminUser,
   type AdminUserResponse,
   type AdminUsersResponse,
@@ -28,6 +31,7 @@ import {
   type PublishingResponse,
   type ServerClip,
   type SweepResponse,
+  type ThreadMessage,
   type UserSort,
   type UserStatus,
 } from '../../shared/api.ts';
@@ -51,6 +55,7 @@ import {
   type Slot,
 } from '../../shared/schedule.ts';
 import { api } from '../api.ts';
+import { onConnect, onLive } from '../live.ts';
 import { loadAccount } from '../session.ts';
 import { formatPrice, planEmblem, priceLines } from '../site/pricing.ts';
 import { avatar, displayName, type Person } from '../ui/avatar.ts';
@@ -59,8 +64,8 @@ import { paintPreview, startPreview } from '../ui/preview.ts';
 import { bindThemeToggle } from '../ui/theme.ts';
 
 // The admin area (/admin, superadmins only: the Worker serves these pages to nobody else, and
-// checks the role again on every /api/admin request). One script for its seven pages, told apart
-// by <body data-view>: the overview, the users and one user, the plans, the log, the emails, the publishing. Lists are
+// checks the role again on every /api/admin request). One script for its pages, told apart by
+// <body data-view>: the overview, the users and one user, the plans, the log, the emails, the publishing, the messages. Lists are
 // filtered, sorted and paged by the server; this page only draws what it gets. The look is
 // src/console.css; the sidebar is the admin:nav partial.
 
@@ -89,6 +94,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...ch
 /** Line icons on a 24 px grid; console.css sets their size, stroke and colour. */
 const ICONS = {
   plus: 'M12 5v14M5 12h14',
+  check: 'm5 12.5 4.5 4.5L19 7.5',
   edit: 'M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4',
   left: 'm15 18-6-6 6-6',
   right: 'm9 18 6-6-6-6',
@@ -573,6 +579,10 @@ async function user(): Promise<void> {
     ),
   );
 
+  // From BounceReel Support: what the account gets beyond its plan, and a conversation with it. Both
+  // reach its open pages the moment they are saved (worker/routes/inbox.ts).
+  const support = u.role === 'superadmin' ? null : supportCards(id, u, data);
+
   root.replaceChildren(
     link('/admin/users', [icon('left'), 'Users'], 'back'),
     el(
@@ -591,10 +601,290 @@ async function user(): Promise<void> {
       ),
     ),
     el('div', 'columns wide-first', u.role === 'superadmin' ? everything : subscription, account),
+    ...(support ? [support] : []),
     danger,
     changes,
     videos,
   );
+}
+
+/**
+ * The account page's Support cards: Beyond the plan (extra room in the library, extra videos a day,
+ * on top of what the plan gives, saved together and told to the account when it is more), and
+ * Write to them (a conversation Support starts; the account answers while it is open), with the
+ * conversations already had, each a link to it on the Messages page.
+ */
+function supportCards(id: number, u: AdminUserResponse['user'], data: AdminUserResponse): HTMLElement {
+  const name = displayName(u);
+  const extra = (label: string, plan: number | null, given: number, max: number, unit: string) => {
+    const box = Object.assign(el('input'), { type: 'number', min: '0', max: String(max), step: '1', inputMode: 'numeric', value: String(given) });
+    const note = el('small');
+    const paint = () => {
+      const n = Math.max(0, Math.floor(Number(box.value) || 0));
+      note.textContent = plan === null ? `The plan has no limit here: nothing to add.` : `${count(plan + n, unit)} in all: the plan's ${plan.toLocaleString('en-US')}${n ? `, and ${n.toLocaleString('en-US')} from you` : ''}.`;
+    };
+    box.disabled = plan === null;
+    box.addEventListener('input', paint);
+    paint();
+    return { box, field: el('label', 'field', el('span', '', label), el('span', 'extra-input', el('b', '', '+'), box), note) };
+  };
+  const library = extra('Extra room in the library', data.planLimits.library, data.extras.library, EXTRA_MAX.library, 'video');
+  const perDay = extra('Extra videos a day', data.planLimits.perDay, data.extras.perDay, EXTRA_MAX.perDay, 'video');
+  const give = button([icon('plus'), 'Save and tell them'], '', async () => {
+    const next = { library: Math.max(0, Math.floor(Number(library.box.value) || 0)), perDay: Math.max(0, Math.floor(Number(perDay.box.value) || 0)) };
+    const more = next.library > data.extras.library || next.perDay > data.extras.perDay;
+    const ok = await act(() => api('PUT', `/api/admin/users/${id}/extras`, next), more ? `Saved: it is on ${name}’s screen now.` : 'Saved. Less than before is not sent as news.');
+    if (ok) void user();
+  });
+  const beyond = el(
+    'section',
+    'card support-card',
+    cardHead('Beyond the plan'),
+    el('p', 'card-text', `On top of what ${data.subscription?.planName ?? 'the plan'} gives, for ${name} alone. More than before reaches them at once, from BounceReel Support.`),
+    el('div', 'form-row', library.field, perDay.field),
+    el('div', 'row-actions', give),
+  );
+
+  const subject = Object.assign(el('input'), { type: 'text', maxLength: 120, placeholder: 'A new game is in your studio' });
+  const body = Object.assign(el('textarea'), { rows: 4, maxLength: 4000, placeholder: `Hi ${u.firstName || 'there'}, …` });
+  const send = button([icon('mail'), 'Send'], '', async () => {
+    try {
+      const { threadId } = await api<{ threadId: number }>('POST', `/api/admin/users/${id}/threads`, { subject: subject.value, body: body.value });
+      flash(`Sent: it is on ${name}’s screen now.`, 'ok');
+      location.assign(`/admin/messages?thread=${threadId}`);
+    } catch (err) {
+      flash(errorText(err), 'error');
+    }
+  });
+  const sync = () => (send.disabled = !subject.value.trim() || !body.value.trim());
+  subject.addEventListener('input', sync);
+  body.addEventListener('input', sync);
+  sync();
+  const past = data.threads.map((t) =>
+    el(
+      'li',
+      '',
+      link(`/admin/messages?thread=${t.id}`, [
+        el('strong', '', t.subject),
+        el('span', 'quiet', t.closedAt ? `Closed, ${date(t.closedAt)}` : `Open, last ${when(t.lastAt)}`),
+        t.unread ? tag('new answer', true) : null,
+      ]),
+    ),
+  );
+  const write = el(
+    'section',
+    'card support-card',
+    cardHead('Write to them'),
+    el('p', 'card-text', `A conversation from BounceReel Support, in the middle of ${name}’s screen. They can answer until you close it, and cannot start one themselves.`),
+    el('label', 'field', el('span', '', 'Subject'), subject),
+    el('label', 'field', el('span', '', 'Message'), body),
+    el('div', 'row-actions', send),
+    past.length ? el('ul', 'thread-links', ...past) : null,
+  );
+  return el('div', 'columns', beyond, write);
+}
+
+// ── Messages ──────────────────────────────────────────────────────────────
+
+/** The sidebar's count of conversations with an unread answer, kept live on every admin page (Start). */
+function paintMessagesCount(n: number): void {
+  const badge = document.getElementById('messages-count');
+  if (!badge) return;
+  badge.textContent = n > 99 ? '99+' : String(n);
+  badge.hidden = n === 0;
+}
+
+const shortTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+const shortDay = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+/** A conversation's moment in the list: the hour today, else the day. */
+const listTime = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? shortTime.format(new Date(iso)) : shortDay.format(new Date(iso)));
+
+/**
+ * The Messages page: Support's desk. Every conversation on the left, latest first, an unread answer
+ * marked; the one open on the right, Support's messages on the right side as the account sees its
+ * own, with the answer box, Close and Reopen. It follows the live connection: an answer arrives in
+ * place, the list moves, the count in the sidebar with it.
+ */
+async function messages(): Promise<void> {
+  let list = (await api<AdminThreadsResponse>('GET', '/api/admin/threads')).threads;
+  let openId = Number(new URLSearchParams(location.search).get('thread')) || list[0]?.id || 0;
+  let open: AdminThreadResponse['thread'] | null = null;
+  const listBox = el('ul', 'desk-list');
+  const pane = el('section', 'desk-thread');
+
+  const paintList = () => {
+    listBox.replaceChildren(
+      ...list.map((t) => {
+        const item = el(
+          'button',
+          `desk-item${t.id === openId ? ' current' : ''}${t.unread ? ' unread' : ''}`,
+          avatar({ ...t.user, id: t.user.id }),
+          el(
+            'span',
+            'desk-item-text',
+            el('span', 'desk-item-top', el('strong', '', displayName({ ...t.user, id: t.user.id })), el('small', '', listTime(t.lastAt))),
+            el('span', 'desk-item-subject', t.subject, t.closedAt ? el('em', '', 'Closed') : null),
+            t.last ? el('span', 'desk-item-last', `${t.last.fromSupport ? 'You: ' : ''}${t.last.body}`) : null,
+          ),
+          t.unread ? el('i', 'desk-dot') : null,
+        );
+        item.type = 'button';
+        item.addEventListener('click', () => void show(t.id));
+        return el('li', '', item);
+      }),
+    );
+    if (!list.length) listBox.replaceChildren(el('li', 'desk-empty', 'No conversation yet. Start one from an account’s page: Users, then the account, then Write to them.'));
+  };
+
+  const paintThread = () => {
+    if (!open) {
+      pane.replaceChildren(el('p', 'desk-none', list.length ? 'Pick a conversation.' : 'Conversations show here.'));
+      return;
+    }
+    const t = open;
+    const person = { ...t.user, id: t.user.id };
+    const toggle = t.closedAt
+      ? button([icon('restore'), 'Reopen'], 'ghost', () => void setClosed(false))
+      : button([icon('check'), 'Close'], 'ghost', async () => {
+          if (await ask({ title: 'Close this conversation?', text: `${displayName(person)} can no longer answer in it. You can reopen it later.`, yes: 'Close it' })) void setClosed(true);
+        });
+    const head = el(
+      'header',
+      'desk-head',
+      avatar(person),
+      el('div', 'desk-head-text', el('h2', '', t.subject), link(`/admin/user?id=${t.user.id}`, displayName(person), 'quiet')),
+      t.closedAt ? tag('closed') : tag('open', true),
+      toggle,
+    );
+    const bubbles = el(
+      'ol',
+      'bubbles desk-bubbles',
+      ...t.messages.map((m) =>
+        el('li', m.fromSupport ? 'bubble mine' : 'bubble them', el('p', '', m.body), el('small', '', `${m.fromSupport ? 'Support' : displayName(person)}, ${when(m.createdAt)}`)),
+      ),
+    );
+    let foot: HTMLElement;
+    if (t.closedAt) foot = el('p', 'thread-closed', `Closed ${when(t.closedAt)}. Reopen it to write again; ${displayName(person)} can answer then too.`);
+    else {
+      const box = Object.assign(el('textarea'), { rows: 2, maxLength: 4000, placeholder: `Write to ${displayName(person)} as BounceReel Support` });
+      box.setAttribute('aria-label', 'Your message');
+      const sendButton = button([icon('mail'), 'Send'], 'send', () => void sendMessage(box, sendButton));
+      sendButton.disabled = true;
+      box.addEventListener('input', () => {
+        sendButton.disabled = !box.value.trim();
+        box.style.height = 'auto';
+        box.style.height = `${Math.min(200, box.scrollHeight)}px`;
+      });
+      box.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+          event.preventDefault();
+          if (!sendButton.disabled) sendButton.click();
+        }
+      });
+      foot = el('div', 'composer', box, sendButton);
+    }
+    pane.replaceChildren(head, bubbles, foot);
+    bubbles.scrollTop = bubbles.scrollHeight;
+  };
+
+  const show = async (id: number) => {
+    openId = id;
+    history.replaceState(null, '', `/admin/messages?thread=${id}`);
+    paintList();
+    try {
+      open = (await api<AdminThreadResponse>('GET', `/api/admin/threads/${id}`)).thread;
+    } catch (err) {
+      flash(errorText(err), 'error');
+      return;
+    }
+    const row = list.find((t) => t.id === id);
+    if (row) row.unread = false;
+    paintList();
+    paintThread();
+  };
+
+  const sendMessage = async (box: HTMLTextAreaElement, sendButton: HTMLButtonElement) => {
+    const t = open;
+    if (!t) return;
+    sendButton.disabled = true;
+    box.disabled = true;
+    try {
+      const { message } = await api<{ message: ThreadMessage }>('POST', `/api/admin/threads/${t.id}/messages`, { body: box.value });
+      if (!t.messages.some((m) => m.id === message.id)) t.messages.push(message);
+      touch(t.id, message);
+      paintThread();
+    } catch (err) {
+      flash(errorText(err), 'error');
+      box.disabled = false;
+      sendButton.disabled = false;
+    }
+  };
+
+  const setClosed = async (close: boolean) => {
+    const t = open;
+    if (!t) return;
+    const ok = await act(() => api('POST', `/api/admin/threads/${t.id}/${close ? 'close' : 'reopen'}`), close ? 'Closed: they can no longer answer.' : 'Reopened: they can answer again.');
+    if (!ok) return;
+    t.closedAt = close ? new Date().toISOString() : null;
+    const row = list.find((r) => r.id === t.id);
+    if (row) row.closedAt = t.closedAt;
+    paintList();
+    paintThread();
+  };
+
+  /** A message in a conversation moves it to the top, with its last line. */
+  const touch = (id: number, m: ThreadMessage) => {
+    const row = list.find((t) => t.id === id);
+    if (!row) return;
+    row.lastAt = m.createdAt;
+    row.last = { fromSupport: m.fromSupport, body: m.body.slice(0, 160) };
+    list = [row, ...list.filter((t) => t !== row)];
+    paintList();
+  };
+
+  onLive((event) => {
+    if (event.type === 'message') {
+      if (!list.some((t) => t.id === event.threadId)) {
+        // A conversation started elsewhere: the list read again.
+        void api<AdminThreadsResponse>('GET', '/api/admin/threads').then((r) => ((list = r.threads), paintList()));
+        return;
+      }
+      if (open?.id === event.threadId) {
+        if (!open.messages.some((m) => m.id === event.message.id)) {
+          open.messages.push(event.message);
+          paintThread();
+        }
+        // Read as it arrives, since it is on the screen: the server is told, the count follows.
+        if (!event.message.fromSupport) void api('GET', `/api/admin/threads/${event.threadId}`).catch(() => undefined);
+      } else if (!event.message.fromSupport) {
+        const row = list.find((t) => t.id === event.threadId);
+        if (row) row.unread = true;
+      }
+      touch(event.threadId, event.message);
+    } else if (event.type === 'thread') {
+      const row = list.find((t) => t.id === event.threadId);
+      if (row) row.closedAt = event.closedAt;
+      if (open?.id === event.threadId) {
+        open.closedAt = event.closedAt;
+        paintThread();
+      }
+      paintList();
+    }
+  });
+  onConnect(() => {
+    void api<AdminThreadsResponse>('GET', '/api/admin/threads').then((r) => {
+      list = r.threads;
+      paintList();
+    });
+  });
+
+  root.replaceChildren(
+    viewHead('Messages', 'Conversations BounceReel Support started. The account answers while one is open; close it when it is done. Start one from an account’s page.'),
+    el('div', 'support-desk', el('aside', 'desk-side', listBox), pane),
+  );
+  paintList();
+  if (openId) await show(openId);
+  else paintThread();
 }
 
 // ── Plans ─────────────────────────────────────────────────────────────────
@@ -1024,6 +1314,8 @@ function describe(e: LogEntry): LogLine {
       return { tone: 'danger', icon: 'trash', text: [user, ' deleted their account'], by: null };
     case 'account deleted by a superadmin':
       return { tone: 'danger', icon: 'trash', text: [actor, ' deleted ', user], by: null };
+    case 'account extras changed':
+      return { tone: 'account', icon: 'plus', text: [actor, ' changed what ', user, ' gets beyond the plan'], by: null };
     case 'plan created':
       return { tone: 'plan', icon: 'plus', text: [actor, ' created the ', plan, ' plan'], by: null };
     case 'plan edited':
@@ -1040,7 +1332,7 @@ function describe(e: LogEntry): LogLine {
   return { tone: e.subject === 'plan' ? 'plan' : e.subject === 'account' ? 'account' : 'sub', icon: 'edit', text: [`${e.subject} ${e.action}: `, e.user ? user : plan], by };
 }
 
-const FIELD_LABELS: Record<string, string> = { plan: 'Plan', status: 'Status', endsAt: 'Ends', role: 'Role', source: 'Billing' };
+const FIELD_LABELS: Record<string, string> = { plan: 'Plan', status: 'Status', endsAt: 'Ends', role: 'Role', source: 'Billing', library: 'Extra in the library', perDay: 'Extra a day' };
 
 /** A plan's price in a few words: "$9 a month or $84 a year", "Free". */
 function priceWords(v: unknown): string {
@@ -1116,7 +1408,7 @@ function chips(e: LogEntry): HTMLElement[] {
   if (toPlan && fromPlan !== toPlan) out.push(chip('Plan', fromPlan, toPlan));
   const show = (k: string, v: unknown) =>
     v === null || v === undefined ? '—' : k === 'source' ? (v === 'paddle' ? 'Paddle' : 'by hand') : typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) ? day(v) : typeof v === 'object' ? '…' : String(v);
-  for (const k of ['status', 'endsAt', 'role', 'source']) {
+  for (const k of ['status', 'endsAt', 'role', 'source', 'library', 'perDay']) {
     if (!(k in before) && !(k in after)) continue;
     if (same(before[k], after[k])) continue;
     out.push(chip(FIELD_LABELS[k], k in before ? show(k, before[k]) : null, show(k, after[k])));
@@ -1899,7 +2191,10 @@ bindThemeToggle($('#theme'));
 const current = view === 'user' ? 'users' : view;
 for (const a of document.querySelectorAll<HTMLAnchorElement>('.side-nav a')) if (a.dataset.view === current) a.setAttribute('aria-current', 'page');
 
-const VIEWS: Record<string, () => Promise<void>> = { overview, users, user, plans: plansView, log: () => log(), emails, publishing };
+const VIEWS: Record<string, () => Promise<void>> = { overview, users, user, plans: plansView, log: () => log(), emails, publishing, messages };
+// The sidebar's Messages count, live on every admin page: read on each connection, moved by what arrives.
+onLive((event) => event.type === 'support' && paintMessagesCount(event.unread));
+onConnect(() => void api<AdminThreadsResponse>('GET', '/api/admin/threads').then((r) => paintMessagesCount(r.unread), () => undefined));
 void loadAccount()
   .then((account) => {
     me = account;

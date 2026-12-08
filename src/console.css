@@ -4071,3 +4071,241 @@ a.pub-mark:hover {
   color: var(--muted);
   font-size: 12.5px;
 }
+
+/* ── Support (src/admin/main.ts supportCards, messages): what Support gives and writes ── */
+
+/* The sidebar's count of conversations with an unread answer: the race's yellow on the night. */
+.nav-count {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #ffd23f;
+  color: #0d0b26;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.nav-count[hidden] {
+  display: none;
+}
+
+/* An extra beyond the plan: a plus before the number, the total under it as it is typed. */
+.extra-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.extra-input b {
+  color: var(--focus);
+  font-size: 20px;
+  font-weight: 800;
+}
+.console .extra-input input {
+  width: 110px;
+}
+.support-card textarea {
+  width: 100%;
+  resize: vertical;
+}
+.thread-links {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+.thread-links a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.thread-links a:hover {
+  background: var(--sunken);
+}
+.thread-links .quiet {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/*
+ * The Messages page: Support's desk, one surface in two panes. The conversations on the left, the
+ * one open marked in violet and an unread answer in bold with a dot; the conversation on the right,
+ * Support's own messages on the right side as the account sees its own (the bubbles of src/inbox.css).
+ */
+.support-desk {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  height: max(520px, calc(100vh - 230px));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--tile);
+  background: var(--surface);
+}
+.desk-side {
+  min-height: 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+}
+.desk-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+}
+.desk-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.desk-item:hover {
+  background: var(--sunken);
+}
+.desk-item.current {
+  background: color-mix(in srgb, var(--focus) 11%, transparent);
+}
+.desk-item:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.desk-item-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.desk-item-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.desk-item-top strong {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk-item.unread .desk-item-top strong {
+  font-weight: 800;
+}
+.desk-item-top small {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.desk-item-subject {
+  overflow: hidden;
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk-item-subject em {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-style: normal;
+}
+.desk-item-last {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk-dot {
+  width: 9px;
+  height: 9px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--focus);
+}
+.desk-empty,
+.desk-none {
+  margin: 0;
+  padding: 18px 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.desk-none {
+  align-self: center;
+  justify-self: center;
+}
+.desk-thread {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.desk-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.desk-head-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.desk-head-text h2 {
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk-head-text .quiet {
+  color: var(--muted);
+  font-size: 13px;
+}
+.desk-bubbles {
+  padding: 18px 22px;
+}
+.desk-bubbles .bubble {
+  max-width: 70%;
+}
+/* Support's own words on the desk: BounceReel Support's violet, as its notices are. */
+.desk-bubbles .bubble.mine {
+  background: var(--gift);
+  color: #ffffff;
+}
+.desk-thread .composer .button.send {
+  height: 42px;
+}
+
+@media (max-width: 860px) {
+  .support-desk {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: auto;
+  }
+  .desk-side {
+    max-height: 260px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .desk-thread {
+    min-height: 480px;
+  }
+}

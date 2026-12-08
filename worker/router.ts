@@ -36,6 +36,7 @@ import { forgot, googleCallback, googleStart, login, logout, reset, resetInfo, s
 import { checkout, client, portal, switchPlan, switchPreview, webhook } from './routes/billing.ts';
 import type { RouteHandler } from './routes/context.ts';
 import { connectTikTok, deleteTikTok, deleteTikTokEvery, getTikTok, putTikTokEvery, tiktokCallback } from './routes/tiktok.ts';
+import { getAdminThread, getInbox, getLive, getThread, getThreads, postClose, postRead, postReopen, postReply, postSupportMessage, postThread, putExtras } from './routes/inbox.ts';
 import { listPlans } from './routes/plans.ts';
 import { getSide, listSides } from './routes/sides.ts';
 import {
@@ -93,6 +94,11 @@ const ROUTES: Route[] = [
   { method: 'POST', pattern: /^\/api\/billing\/webhook$/, handler: webhook },
   { method: 'GET', pattern: /^\/api\/billing\/client$/, handler: client },
 
+  { method: 'GET', pattern: /^\/api\/inbox$/, handler: getInbox },
+  { method: 'GET', pattern: /^\/api\/inbox\/live$/, handler: getLive },
+  { method: 'POST', pattern: /^\/api\/inbox\/read$/, handler: postRead },
+  { method: 'GET', pattern: /^\/api\/inbox\/threads\/(?<id>\d+)$/, handler: getThread },
+  { method: 'POST', pattern: /^\/api\/inbox\/threads\/(?<id>\d+)\/messages$/, handler: postReply },
   { method: 'GET', pattern: /^\/api\/account$/, handler: getAccount },
   { method: 'DELETE', pattern: /^\/api\/account$/, handler: deleteAccount },
   { method: 'POST', pattern: /^\/api\/account\/day$/, handler: takeVideo },
@@ -120,6 +126,13 @@ const ROUTES: Route[] = [
   { method: 'GET', pattern: /^\/api\/admin\/users\/(?<id>\d+)$/, handler: getUser },
   { method: 'DELETE', pattern: /^\/api\/admin\/users\/(?<id>\d+)$/, handler: removeUser },
   { method: 'PUT', pattern: /^\/api\/admin\/users\/(?<id>\d+)\/subscription$/, handler: putSubscription },
+  { method: 'PUT', pattern: /^\/api\/admin\/users\/(?<id>\d+)\/extras$/, handler: putExtras },
+  { method: 'POST', pattern: /^\/api\/admin\/users\/(?<id>\d+)\/threads$/, handler: postThread },
+  { method: 'GET', pattern: /^\/api\/admin\/threads$/, handler: getThreads },
+  { method: 'GET', pattern: /^\/api\/admin\/threads\/(?<id>\d+)$/, handler: getAdminThread },
+  { method: 'POST', pattern: /^\/api\/admin\/threads\/(?<id>\d+)\/messages$/, handler: postSupportMessage },
+  { method: 'POST', pattern: /^\/api\/admin\/threads\/(?<id>\d+)\/close$/, handler: postClose },
+  { method: 'POST', pattern: /^\/api\/admin\/threads\/(?<id>\d+)\/reopen$/, handler: postReopen },
   { method: 'POST', pattern: /^\/api\/admin\/users\/(?<id>\d+)\/suspend$/, handler: suspendUser },
   { method: 'POST', pattern: /^\/api\/admin\/users\/(?<id>\d+)\/unsuspend$/, handler: unsuspendUser },
   { method: 'POST', pattern: /^\/api\/admin\/users\/(?<id>\d+)\/reset$/, handler: sendUserReset },

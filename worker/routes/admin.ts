@@ -31,10 +31,12 @@ import {
   deletePlan,
   insertPlan,
   logChange,
+  planFeaturesOf,
   planSnapshot,
   renewsAtPaddle,
   selectLog,
   selectPlan,
+  selectExtras,
   selectPlans,
   selectSubscription,
   selectSuperadminSubscriptions,
@@ -47,6 +49,7 @@ import { sendTestNotice } from '../mail/notices.ts';
 import { clipDaysValue, idParam, mailKindParam, scheduleValue } from '../validate.ts';
 import { forgetMissingClips, selectClipAccounts, selectClipRows, selectPublishingSettings, selectRecentJobs, selectVideos, setAutoPublishing, setClipDays, setLastTurn, setSchedule } from '../videos.ts';
 import { publisher, publishNextNow } from '../publisher.ts';
+import { countUnread, deliver, insertNotice, planNotice, selectAdminThreads } from '../inbox.ts';
 import { appEnvironment } from '../site.ts';
 import { sendReset } from './auth.ts';
 import { signedIn, type RouteContext } from './context.ts';
@@ -109,14 +112,17 @@ export async function listUsers({ env, url, now }: RouteContext): Promise<Respon
 /** GET /api/admin/users/:id: the account, its subscription and history, its videos (read-only). */
 export async function getUser({ env, params, now }: RouteContext): Promise<Response> {
   const id = idParam(params);
-  const [user, subscription, history, videos] = await Promise.all([
+  const [user, subscription, history, videos, extras, plan, threads] = await Promise.all([
     selectAdminUser(env.DB, id, now.toISOString()),
     selectSubscription(env.DB, id),
     selectLog(env.DB, 1, 100, id),
     selectVideos(env.DB, id, now),
+    selectExtras(env.DB, id),
+    planFeaturesOf(env.DB, id, now),
+    selectAdminThreads(env.DB, id, 20),
   ]);
   if (!user) throw noUser(id);
-  const body: AdminUserResponse = { user, subscription, history: history.entries, videos };
+  const body: AdminUserResponse = { user, subscription, history: history.entries, videos, extras, planLimits: { library: plan.library, perDay: plan.perDay }, threads };
   return json(body);
 }
 
@@ -173,6 +179,12 @@ export async function putSubscription(context: RouteContext): Promise<Response> 
       after: { planId, plan: planName, status, endsAt },
     }),
   ]);
+  // What changed for the account, told to it at once (worker/inbox.ts planNotice); a change it would not notice is not news.
+  const draft = planNotice(current, { planName, status, endsAt }, now);
+  if (draft) {
+    const notice = await insertNotice(env.DB, id, admin.id, draft, nowIso);
+    deliver(env, context.ctx, [id], { type: 'notice', notice, unread: await countUnread(env.DB, id) });
+  }
   return json({ subscription: await selectSubscription(env.DB, id) });
 }
 

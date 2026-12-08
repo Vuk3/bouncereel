@@ -612,7 +612,102 @@ export interface AdminUserResponse {
   subscription: Subscription | null;
   history: LogEntry[];
   videos: VideoSummary[];
+  /** What a superadmin gave it beyond its plan, and that plan's own limits, to show both. */
+  extras: Extras;
+  planLimits: { library: number | null; perDay: number | null };
+  /** The conversations Support started with it, newest first. */
+  threads: AdminThread[];
 }
+
+// ── The inbox: what BounceReel Support gives and tells an account (worker/inbox.ts, src/inbox.ts) ──
+
+/** Beyond the plan, per account, set by a superadmin; 0 is nothing given. Added wherever a plan is checked. */
+export interface Extras {
+  library: number;
+  perDay: number;
+}
+/** The most a superadmin gives at once: a typo, not a gift, beyond. */
+export const EXTRA_MAX = { library: 10_000, perDay: 100 } as const;
+
+/** gift: more than the plan; plan: its plan changed; message: Support wrote in a conversation. */
+export const NOTICE_KINDS = ['gift', 'plan', 'message'] as const;
+export type NoticeKind = (typeof NOTICE_KINDS)[number];
+
+/** One notice, as the account's inbox shows it. */
+export interface Notice {
+  id: number;
+  kind: NoticeKind;
+  title: string;
+  body: string;
+  /** Its one big word in the middle of the screen: "+30", a plan's name; null for a message. */
+  figure: string | null;
+  /** The conversation a message opens. */
+  threadId: number | null;
+  createdAt: string;
+  readAt: string | null;
+}
+
+/** GET /api/inbox: the latest notices, newest first, and how many of all are unread. */
+export interface InboxResponse {
+  notices: Notice[];
+  unread: number;
+}
+
+export interface ThreadMessage {
+  id: number;
+  /** Shown as BounceReel Support, whoever of the superadmins wrote it. */
+  fromSupport: boolean;
+  body: string;
+  createdAt: string;
+}
+
+/** A conversation Support started: the account answers in it while it is open. */
+export interface Thread {
+  id: number;
+  subject: string;
+  createdAt: string;
+  lastAt: string;
+  closedAt: string | null;
+  messages: ThreadMessage[];
+}
+export interface ThreadResponse {
+  thread: Thread;
+}
+
+/** A conversation on the admin's Messages page: whom it is with, and whether an answer is unread. */
+export interface AdminThread {
+  id: number;
+  subject: string;
+  user: { id: number; email: string | null; firstName: string | null; lastName: string | null; avatarUrl: string | null };
+  createdAt: string;
+  lastAt: string;
+  closedAt: string | null;
+  /** The account answered since a superadmin last read it. */
+  unread: boolean;
+  /** Its last message, a line of it. */
+  last: { fromSupport: boolean; body: string } | null;
+}
+export interface AdminThreadsResponse {
+  threads: AdminThread[];
+  /** Conversations with an unread answer. */
+  unread: number;
+}
+export interface AdminThreadResponse {
+  thread: Thread & { user: AdminThread['user'] };
+}
+
+/** What an open page hears on its live connection (GET /api/inbox/live), the moment it happens. */
+export type LiveEvent =
+  /** A notice for this account, and its unread count after it. */
+  | { type: 'notice'; notice: Notice; unread: number }
+  /** Notices read in another tab (null: all of them), and the unread count after. */
+  | { type: 'read'; ids: number[] | null; unread: number }
+  /** A message in a conversation, either side's: the account's and the superadmins' pages follow it. */
+  | { type: 'message'; threadId: number; message: ThreadMessage }
+  /** A conversation closed or opened again. */
+  | { type: 'thread'; threadId: number; closedAt: string | null }
+  /** For a superadmin: conversations with an unread answer. */
+  | { type: 'support'; unread: number };
 
 /** PUT /api/admin/users/:id/subscription: any of the three. */
 export interface SubscriptionBody {
