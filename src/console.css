@@ -1878,34 +1878,80 @@ a.pub-mark:hover {
   display: grid;
   gap: 16px;
 }
+/*
+ * The server's bar: four parts side by side, ruled apart rather than boxed, so it reads as one plane:
+ * the space used, then each setting with its name and control on one line and what it does under it.
+ */
 .pub-server-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px 28px;
-  padding: 16px 20px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 0;
+  padding: 18px 0;
   border-radius: 18px;
   background: var(--pub-bar);
 }
-.pub-storage {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-  gap: 2px 12px;
-  flex: 1 1 260px;
+/* Side by side beside the sidebar, one under another once they would be cramped: a rule only between neighbours. */
+@media (max-width: 1100px) {
+  .pub-server-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pub-server-bar .pub-setting {
+    border-left: 0;
+  }
+  .pub-setting + .pub-setting {
+    padding-top: 18px;
+    border-top: 1px solid var(--pub-edge);
+  }
 }
-.pub-storage strong {
+.pub-setting {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 22px;
+  border-left: 1px solid var(--pub-edge);
+}
+.pub-setting:first-child {
+  border-left: 0;
+}
+.pub-setting p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.pub-setting.warn p {
+  color: var(--pub-amber);
+  font-weight: 600;
+}
+.pub-setting-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+/* Its name over its control, the same in each part, so the four line up: name, control, what it does. */
+.pub-setting-control {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.pub-storage-figure {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 42px;
+}
+.pub-storage-figure strong {
   font-size: 28px;
   font-weight: 800;
   letter-spacing: -0.02em;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
-.pub-storage span {
+.pub-storage-figure span {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13.5px;
 }
 .pub-meter {
-  grid-column: 1 / -1;
   height: 8px;
   overflow: hidden;
   border-radius: 999px;
@@ -1941,7 +1987,7 @@ a.pub-mark:hover {
 }
 .pub-clip {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1.7fr) minmax(0, 1.1fr) minmax(0, 1fr) 64px auto 36px;
+  grid-template-columns: 44px minmax(0, 1.7fr) minmax(0, 1.3fr) minmax(0, 1fr) 64px 36px;
   align-items: center;
   gap: 16px;
   padding: 12px 16px 12px 12px;
@@ -2013,13 +2059,6 @@ a.pub-mark:hover {
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
-.pub-clip-auto {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 13px;
-}
 
 @media (max-width: 980px) {
   .pub-control-act {
@@ -2040,8 +2079,7 @@ a.pub-mark:hover {
     grid-row: span 3;
   }
   .pub-clip > .pub-clip-status,
-  .pub-clip > .pub-clip-ends,
-  .pub-clip > .pub-clip-auto {
+  .pub-clip > .pub-clip-ends {
     grid-column: 2 / -1;
   }
   .pub-clip > .icon-button {

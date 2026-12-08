@@ -648,21 +648,26 @@ on an `open-video` event; once it closes the page loads again what it may have c
   every turn goes where Each turn posts to says); a turn
   already past today, or with no clip, says so. The next turn to go is lit in its colour, "Up next, in 7 minutes". The page moves with the clock: each
   minute, turns gone by and the countdowns follow. **Which clip goes when**: the asking superadmin's
-  recordings on the server within their days, with their texts, their switch on, not set aside by a
+  recordings on the server within their days, with their texts, not skipped, not set aside by a
   failure and not under way, the oldest take first into the next turn (`waitingClips`,
   `assignClips`). Under it, one whose days end before its turn, and those waiting for their texts.
-- **On the server**, plain rows on the page itself: a bar with what the bucket holds, every file
-  counted (files.ts `countClips`, a list of `clips/`; "1.4 GB of 10.0 GB free, 8 recordings", past 10
-  GB R2 bills $0.015 a GB-month and does not stop), **Auto for all** (every recording in or out of
-  automatic publishing at once, `PUT /api/admin/publishing/auto-all`), the days an unposted take stays
-  (1 to 30, `CLIP_DAYS_DEFAULT` 30, saved on change: `PUT /api/admin/publishing`, which deletes
-  nothing: a file past the new days stays until a sweep), and **Refresh** (`POST
-  /api/admin/publishing/sweep`: reads the time again, deletes every file past its days, says what it
-  freed). Then **every recording of the asking superadmin whose file is in the bucket**, the first to
+- **On the server**, under a line saying what it is (every recording saved waits here until it is
+  on all three, then its file goes and the video stays in the library): **one bar in three parts,
+  each with its name, its control and a line on what it does**, ruled apart rather than boxed (one
+  under another below 1100 px). **Space used**: what the bucket holds, every file
+  counted (files.ts `countClips`, a list of `clips/`; "1.4 GB of the 10.0 GB free", past 10 GB R2
+  bills $0.015 a GB-month and does not stop), and how many recordings. **Delete
+  unposted clips after** N days (1 to 30, `CLIP_DAYS_DEFAULT` 30, saved on change: `PUT
+  /api/admin/publishing`, which deletes nothing: a file past the new days stays until a sweep).
+  **Clips past their days**: how many wait to be deleted (in the warning's colour) or none, and
+  **Clean up now** (`POST /api/admin/publishing/sweep`: reads the time again, deletes every file past
+  its days, says what it freed). Then **every recording of the asking superadmin whose file is in the bucket**, the first to
   run out first: its first frame, title, game and where it is posted, its status (its turn, Needs its
-  texts, Runs out before its turn, Waits for TikTok, Kept out, Failed with **Try again** and why, Past
-  its days), until when it stays (in how long, in the warning's colour on its last day), its size,
-  its own **Auto** (`PUT /api/admin/videos/:id/auto`) and **Delete** (after the site's question,
+  texts, Runs out before its turn, Waits for TikTok, Skipped, Failed, Past its days) with **the one
+  thing to do about it beside it**: **Skip** on one on its way (off automatic publishing, it waits for
+  a post by hand), **Put back** on a skipped one, **Try again** on a failed one with why it failed
+  (all `PUT /api/admin/videos/:id/auto`); until when it stays (in how long, in the warning's colour
+  on its last day), its size, and **Delete** (after the site's question,
   `DELETE /api/admin/videos/:id/clip`: its file and first frame go now, the video stays in the library).
 - **Last runs**, last on the page: a line a turn (or a start by hand), its time and day, the
   recording, and each platform as a mark, ✓ published (the mark links to the post), ✕ failed (why
@@ -672,7 +677,7 @@ on an `open-video` event; once it closes the page loads again what it may have c
 
 **A sweep brings the rows in line with the bucket** (videos.ts `forgetMissingClips`): a video whose
 MP4 is no longer there forgets it (`clip_at`, `clip_bytes` NULL), so days raised later never show a
-file that is gone as on the server, nor offer it to Publish. Refresh does it for every account with a
+file that is gone as on the server, nor offer it to Publish. Clean up now does it for every account with a
 file or a row (`selectClipAccounts`), a take for its own.
 
 ### Previewing a plan
@@ -767,10 +772,9 @@ The video routes (signed in, each account its own) are in
 | PUT | `/api/admin/publishing` | superadmin | `{ clipDays }`, a whole number from 1 to 30 → the same; deletes nothing; 400 `invalid_clipDays` |
 | DELETE | `/api/admin/videos/:id/clip` | superadmin | the video's file and first frame off the server now (the Publishing page's Delete); the video stays → 204; 404 `video_not_found` |
 | PUT | `/api/admin/publishing/auto` | superadmin | `{ on }`: automatic publishing on or off, for the asking superadmin's recordings; on, it owes the turns from now; the publisher's alarm set or cleared → the page; 400 `invalid_on` |
-| PUT | `/api/admin/publishing/auto-all` | superadmin | `{ on }`: every recording of the asking superadmin on the server in or out of automatic publishing (Auto for all), failures cleared → the page |
 | POST | `/api/admin/publishing/now` | superadmin | the next recording waiting starts now, out of turn → the page; 409 `nothing_waiting` |
 | PUT | `/api/admin/publishing/schedule` | superadmin | `{ windows: [{ from, to }] }`, 1 to 6 windows of "HH:MM" on Belgrade's clock, in order and apart → the same; 400 `invalid_schedule` with the reason |
-| POST | `/api/admin/publishing/sweep` | superadmin | Refresh: deletes every recording past its days from the bucket and forgets them on their rows → the same, `expired` empty, and `swept: { clips, bytes }` |
+| POST | `/api/admin/publishing/sweep` | superadmin | Clean up now: deletes every recording past its days from the bucket and forgets them on their rows → the same, `expired` empty, and `swept: { clips, bytes }` |
 
 | Status | Codes |
 | --- | --- |
@@ -965,3 +969,5 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-08 - the Publishing page: a glance at the next post and how far the plan is filled (with a nudge to record more), each window's hours in New York and Los Angeles, the next turn lit, the page following the clock each minute, a whole row on the server opening its recording.
 - 2026-12-08 - the Publishing page's Each turn posts to: Instagram and YouTube always, TikTok's own switch opening its posting window for every clip right on the page; the admin sidebar links to the Videos page.
 - 2026-12-08 - the Publishing page follows the site's theme, white in the light one, instead of always on the night.
+- 2026-12-08 - the server's bar on the Publishing page says what each part does: Space used, Every clip in the plan (was Auto for all), Delete unposted clips after, Clips past their days with Clean up now (was Refresh); a clip's switch reads In the plan.
+- 2026-12-08 - automatic publishing has one switch, at the top: Every clip in the plan and each row's switch are gone (`PUT /api/admin/publishing/auto-all` with them); a clip on its way has Skip beside its status, a skipped one Put back.

@@ -1356,7 +1356,7 @@ function makePlan(windows: ScheduleWindow[], clips: ServerClip[], clipDays: numb
 /** "17:00" from minutes into the day. */
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
-/** A switch drawn as a button, for the page's own switches (the master one and Auto for all). */
+/** A switch drawn as a button, for the page's own switches (automatic publishing's and TikTok's). */
 function switchButton(on: boolean, label: string, onClick: () => void, className = ''): HTMLButtonElement {
   const b = el('button', `pub-toggle ${on ? 'on' : ''} ${className}`.trim(), el('span', 'pub-toggle-knob'));
   b.type = 'button';
@@ -1392,8 +1392,8 @@ function groupRuns(jobs: PublishJob[]): Run[] {
  * three parts. The control strip: automatic publishing's one switch, the next post with its clock,
  * where each turn posts with TikTok's switch. The plan, whose schedule is edited in place: a column a clip of
  * the day, its window in its head, a column added or taken away, each change saved as it is made.
- * What is on the server: what it holds, Auto for all, the days an unposted take stays, and every
- * recording with when its days end, its status and its own Auto.
+ * What is on the server: what it holds, the days an unposted clip stays, those past their days, and
+ * every recording with when its days end, its status and what to do about it (Skip, Put back, Try again).
  */
 async function publishing(): Promise<void> {
   let data = await api<PublishingResponse>('GET', '/api/admin/publishing');
@@ -1773,7 +1773,7 @@ async function publishing(): Promise<void> {
     const bar = el('span', 'pub-meter', el('i'));
     bar.style.setProperty('--fill', `${Math.min(100, (bytes / R2_FREE_BYTES) * 100)}%`);
     bar.classList.toggle('full', bytes >= R2_FREE_BYTES * 0.9);
-    const refresh = button([icon('restore'), 'Refresh'], 'pub-ghost', async () => {
+    const refresh = button([icon('restore'), 'Clean up now'], 'pub-ghost small-ghost', async () => {
       try {
         const result = await api<SweepResponse>('POST', '/api/admin/publishing/sweep');
         data = result;
@@ -1783,24 +1783,16 @@ async function publishing(): Promise<void> {
       }
       draw();
     });
-    refresh.title = 'Reads the time again and deletes the recordings past their days';
-    const allOn = data.clips.length > 0 && data.clips.every((c) => c.auto && !c.autoFailedAt);
-    const autoAll = switchButton(allOn, 'Auto for all', async () => {
-      const ok = await act(async () => {
-        data = await api<PublishingResponse>('PUT', '/api/admin/publishing/auto-all', { on: !allOn });
-      }, allOn ? 'Every recording is kept out of automatic publishing.' : 'Every recording goes at its turn.');
-      if (ok) draw();
-    });
     const days = el('input');
     days.setAttribute('type', 'number');
     Object.assign(days, { name: 'clipDays', min: String(CLIP_DAYS_MIN), max: String(CLIP_DAYS_MAX), step: '1', inputMode: 'numeric', value: String(data.clipDays) });
-    days.setAttribute('aria-label', 'Days an unposted take stays');
+    days.setAttribute('aria-label', 'Days an unposted clip stays on the server');
     days.addEventListener('change', async () => {
       const n = Number(days.value);
       if (!Number.isInteger(n) || n < CLIP_DAYS_MIN || n > CLIP_DAYS_MAX) return flash(`Days must be a whole number from ${CLIP_DAYS_MIN} to ${CLIP_DAYS_MAX}.`, 'error');
       const ok = await act(async () => {
         data = await api<PublishingResponse>('PUT', '/api/admin/publishing', { clipDays: n });
-      }, `An unposted take now stays ${count(n, 'day')}.`);
+      }, `An unposted clip now stays ${count(n, 'day')}.`);
       if (ok) draw();
     });
     const STATUS: Record<ClipStatus['kind'], [string, string]> = {
@@ -1809,7 +1801,7 @@ async function publishing(): Promise<void> {
       texts: ['pill canceled', 'Needs its texts'],
       late: ['pill canceled', 'Runs out before its turn'],
       expired: ['pill suspended', 'Past its days'],
-      off: ['pill', 'Kept out'],
+      off: ['pill', 'Skipped'],
       failed: ['pill suspended', 'Failed'],
     };
     const listed = [...data.clips].sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt));
@@ -1819,22 +1811,26 @@ async function publishing(): Promise<void> {
       const [pillClass, pillText] = s ? STATUS[s.kind] : ['pill', 'Waiting'];
       const pill = el('span', pillClass, s?.kind === 'planned' ? `${dayWord(s.slot.at).replace(/^./, (l) => l.toUpperCase())}, ${slotClock.format(new Date(s.slot.at))}` : pillText);
       const failure = c.autoFailedAt ? data.jobs.find((j) => j.videoId === c.id && j.state === 'failed') : undefined;
-      const retry = c.autoFailedAt
-        ? button('Try again', 'pub-ghost small-ghost', async () => {
-            const ok = await act(async () => {
-              await api('PUT', `/api/admin/videos/${c.id}/auto`, { on: true });
-              await reload();
-            }, `“${c.title}” is back in the plan.`);
-            if (ok) draw();
-          })
-        : null;
-      const auto = switchButton(c.auto, `${c.title}: publish automatically`, async () => {
+      // Beside its status, the one thing to do about it: a failure tried again, a skipped clip put
+      // back, one on its way skipped (it then waits here to be posted by hand). Automatic publishing
+      // itself has one switch, at the top: these only say which clips it takes.
+      const setAuto = (on: boolean, done: string) => async () => {
         const ok = await act(async () => {
-          await api('PUT', `/api/admin/videos/${c.id}/auto`, { on: !c.auto });
+          await api('PUT', `/api/admin/videos/${c.id}/auto`, { on });
           await reload();
-        }, c.auto ? `“${c.title}” is kept out of automatic publishing.` : `“${c.title}” goes at its turn.`);
+        }, done);
         if (ok) draw();
-      });
+      };
+      const kind = s?.kind;
+      const action = c.autoFailedAt
+        ? button('Try again', 'pub-ghost small-ghost', setAuto(true, `“${c.title}” is back in the plan.`))
+        : kind === 'off'
+          ? button('Put back', 'pub-ghost small-ghost', setAuto(true, `“${c.title}” is back in the plan.`))
+          : kind === 'planned' || kind === 'late' || kind === 'texts'
+            ? Object.assign(button('Skip', 'pub-ghost small-ghost', setAuto(false, `“${c.title}” is skipped: it waits here for you to post it by hand.`)), {
+                title: 'Leave this clip out of automatic publishing: it waits here for you to post it by hand',
+              })
+            : null;
       const remove = iconButton('trash', `Delete “${c.title}” from the server`, async () => {
         if (!(await ask({ title: `Delete “${c.title}” from the server?`, text: `Its file goes now (${sizeText(c.bytes)}). The video stays in your library, and Publish asks for the file from your disk should you want it after all.`, yes: 'Delete the file', danger: true })))
           return;
@@ -1856,10 +1852,9 @@ async function publishing(): Promise<void> {
           el('span', '', `${GAME_LABELS[c.game as Game] ?? c.game}. ${where}.`),
           failure ? el('small', 'pub-run-why', `${failure.platform ? PLATFORM_NAMES[failure.platform] : 'It'}: ${failure.message ?? 'it failed'}`) : null,
         ),
-        el('div', 'pub-clip-status', pill, retry),
-        el('div', 'pub-clip-ends', el('span', '', ends > now ? `Until ${momentFormat.format(new Date(ends))}` : 'Its days are over'), el('small', ends - now < 86_400_000 ? 'soon' : '', ends > now ? inTime(c.expiresAt, now) : 'Deleted by the next take, or Refresh')),
+        el('div', 'pub-clip-status', pill, action),
+        el('div', 'pub-clip-ends', el('span', '', ends > now ? `Until ${momentFormat.format(new Date(ends))}` : 'Its days are over'), el('small', ends - now < 86_400_000 ? 'soon' : '', ends > now ? inTime(c.expiresAt, now) : 'Goes with your next recording, or Clean up now')),
         el('span', 'pub-clip-size', sizeText(c.bytes)),
-        el('label', 'pub-clip-auto', auto, el('span', '', 'Auto')),
         remove,
       );
       return openable(line, c.id, c.title, false);
@@ -1869,19 +1864,40 @@ async function publishing(): Promise<void> {
         'header',
         'pub-section-head',
         el('h2', '', 'On the server'),
-        el('p', '', 'A clip leaves once it is on Instagram, YouTube and TikTok. Click one to open it.'),
+        el('p', '', 'Every recording you save waits here to be posted. Once it is on Instagram, YouTube and TikTok its file is deleted from the server; the video stays in your library. Click one to open it.'),
       ),
+      // One bar, three parts, each saying what it is for: what the server holds, then the two
+      // that decide when a file leaves, each with its control and a line on it.
       el(
         'div',
         'pub-server-bar',
-        el('div', 'pub-storage', el('strong', '', sizeText(bytes)), el('span', '', `of ${sizeText(R2_FREE_BYTES)} free, ${count(files, 'recording')}`), bar),
-        el('label', 'pub-inline', autoAll, el('span', '', 'Auto for all')),
-        el('label', 'pub-inline', el('span', '', 'Unposted takes go after'), days, el('span', '', 'days')),
-        refresh,
+        el(
+          'div',
+          'pub-setting pub-storage',
+          el('span', 'pub-setting-name', 'Space used'),
+          el('div', 'pub-storage-figure', el('strong', '', sizeText(bytes)), el('span', '', `of the ${sizeText(R2_FREE_BYTES)} free`)),
+          bar,
+          el('p', '', `${count(files, 'recording')} on the server.`),
+        ),
+        el(
+          'div',
+          'pub-setting',
+          el('label', 'pub-setting-control', el('span', 'pub-setting-name', 'Delete unposted clips after'), el('span', 'pub-inline', days, el('span', '', 'days'))),
+          el('p', '', `A clip not yet on all three is deleted from the server after this, so the free ${sizeText(R2_FREE_BYTES)} never fills. Posted clips go at once.`),
+        ),
+        el(
+          'div',
+          data.expired.clips ? 'pub-setting warn' : 'pub-setting',
+          el('div', 'pub-setting-control', el('span', 'pub-setting-name', 'Clips past their days'), refresh),
+          el(
+            'p',
+            '',
+            data.expired.clips
+              ? `${count(data.expired.clips, 'clip')} (${sizeText(data.expired.bytes)}) ${data.expired.clips === 1 ? 'waits' : 'wait'} to be deleted. Your next recording deletes ${data.expired.clips === 1 ? 'it' : 'them'}, or clean up now.`
+              : 'None now. Those past their days are deleted when you save your next recording, or when you clean up.',
+          ),
+        ),
       ),
-      data.expired.clips === 0
-        ? ''
-        : el('p', 'pub-note warn', `${count(data.expired.clips, 'recording')} past ${count(data.clipDays, 'day')} (${sizeText(data.expired.bytes)}) ${data.expired.clips === 1 ? 'waits' : 'wait'} to be deleted: the next take deletes ${data.expired.clips === 1 ? 'it' : 'them'}, or Refresh now.`),
       rows.length ? el('ul', 'pub-clips', ...rows) : el('p', 'pub-muted', 'No recording of yours is on the server. Each take goes up as soon as it is saved.'),
     );
   };

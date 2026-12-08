@@ -297,8 +297,9 @@ export async function deleteClip(context: RouteContext): Promise<Response> {
 }
 
 /**
- * PUT /api/admin/videos/:id/auto { on }: the Publishing page's switch for one recording: off keeps it
- * out of automatic publishing. Either way it clears a failure that set it aside (Try again).
+ * PUT /api/admin/videos/:id/auto { on }: the Publishing page's Skip (off: kept out of automatic
+ * publishing, left to post by hand) and Put back. Either way it clears a failure that set it aside
+ * (Try again).
  */
 export async function putAuto(context: RouteContext): Promise<Response> {
   const id = videoId(context.params);

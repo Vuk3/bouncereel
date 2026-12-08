@@ -66,8 +66,8 @@ or with the browser's voice, opens as Music only (`savedConfig`,
 | `a_*`, `b_*` | name, sequence and special of the top (`a`) and bottom (`b`) ball, copied out of the config so sorting and grouping never parse JSON |
 | `winner`, `margin`, `lead_changes` | `'a'`/`'b'` (NULL only if nobody finished), seconds between the two at the line, how often the lead changed: from the prediction, which is the race |
 | `texts` | a superadmin's texts for posting it (`VideoTexts` as JSON: YouTube's title, description, tags and pinned comment, the TikTok and Instagram captions and pinned comments, when they were saved); NULL until pasted (section 6). Read and replaced whole, never queried by field |
-| `auto_off`, `auto_failed_at`, `tiktok_choices` | automatic publishing (section 7, Automatic publishing): 1 keeps it out (the Publishing page's switch); when its last automatic publish failed, which sets it aside until Try again; its TikTok post confirmed ahead in the posting window (Schedule), the creator's choices as JSON. 0, NULL, NULL until set |
-| `clip_at`, `clip_bytes` | when its file went up to the server (`clips/<account id>/<video id>.mp4` in the R2 bucket) and how big it is; NULL without one (section 7). Back to NULL the moment the video is posted on all three platforms (its file deleted then), or with the Publishing page's Delete. Past the days the Publishing page sets (`site_settings`, 30 until set) the file counts as gone whatever these say; a sweep (the next upload, or the Publishing page's Refresh) deletes it from the bucket and sets these back to NULL |
+| `auto_off`, `auto_failed_at`, `tiktok_choices` | automatic publishing (section 7, Automatic publishing): 1 keeps it out (the Publishing page's Skip, until Put back); when its last automatic publish failed, which sets it aside until Try again; its TikTok post confirmed ahead in the posting window (Schedule), the creator's choices as JSON. 0, NULL, NULL until set |
+| `clip_at`, `clip_bytes` | when its file went up to the server (`clips/<account id>/<video id>.mp4` in the R2 bucket) and how big it is; NULL without one (section 7). Back to NULL the moment the video is posted on all three platforms (its file deleted then), or with the Publishing page's Delete. Past the days the Publishing page sets (`site_settings`, 30 until set) the file counts as gone whatever these say; a sweep (the next upload, or the Publishing page's Clean up now) deletes it from the bucket and sets these back to NULL |
 
 **`publish_jobs`**, what automatic publishing did ([0021](../migrations/0021_auto_publishing.sql)): a row
 per recording and platform at a turn (`state` running, done or failed), or per turn with nothing to
@@ -105,7 +105,7 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 | POST | `/api/admin/videos/:id/clip/complete` | `{ uploadId, parts: [{ part, etag }] }`: the file put together, checked (an MP4, Instagram's 300 MB) and kept its days (the Publishing page's setting) → `{ clip }` |
 | PUT | `/api/admin/videos/:id/clip/cover` | the file's first frame, a JPEG of 2 MB at most, drawn by the page → 204 |
 | DELETE | `/api/admin/videos/:id/clip` | the file and its first frame off the server now (the Publishing page's Delete); the video stays → 204 |
-| PUT | `/api/admin/videos/:id/auto` | `{ on }`: the Publishing page's switch for the recording; either way it clears a failure that set it aside (Try again) → 204 |
+| PUT | `/api/admin/videos/:id/auto` | `{ on }`: the Publishing page's Skip (off: out of automatic publishing, left to post by hand) and Put back; either way it clears a failure that set it aside (Try again) → 204 |
 | PUT, DELETE | `/api/admin/tiktok/every` | TikTok's posting window's Every clip like this: its choices but the caption, kept for every recording's turn; DELETE stops it → 204 |
 | PUT, DELETE | `/api/admin/videos/:id/tiktok/schedule` | TikTok's posting window's Schedule for its turn: the creator's choices (as Post takes them, checked the same) kept for the turn; DELETE takes them back → 204 |
 | POST | `/api/admin/videos/:id/instagram` | hands the file to Instagram as a Reel with its Instagram caption, through a link it fetches the file from → `{ container }` |
@@ -368,7 +368,7 @@ YouTube's thumbnail: the Worker cannot cut a frame from a file. One that does no
 clip as it is, and YouTube's thumbnail to be set by hand. Nothing runs on a schedule, so a
 file's days end when it is read: the drawer and Publish treat an older one as gone, and each
 finished upload deletes the account's files older than the days from the bucket ([worker/files.ts](../worker/files.ts)
-`sweepClips`), as Refresh on the admin area's Publishing page does for every account at once. A
+`sweepClips`), as Clean up now on the admin area's Publishing page does for every account at once. A
 sweep then forgets, on the rows, every file it no longer finds (`forgetMissingClips`), so days
 raised later never show a deleted file as on the server; days raised before a sweep find the file
 still there. The same page plans which of these goes out when, from a schedule of clips a day
@@ -515,7 +515,7 @@ plan an object has 100,000 requests a day (an alarm is one; the publisher uses a
 up to fifteen minutes, and the 50 requests out a Worker may make per wake.
 
 **At a turn** (shared/schedule.ts, the minutes the page shows): the first recording waiting
-(`waitingClips`: on the server within its days, with its texts, its switch on, not set aside by a
+(`waitingClips`: on the server within its days, with its texts, not skipped (`auto_off`), not set aside by a
 failure, with somewhere left to go, oldest take first, and not already under way) starts on every
 platform it goes to (`goesTo`), a `publish_jobs` row each. A turn with none is noted `empty`. Each
 turn is dealt with once (`publisher_last_turn` in `site_settings`); one the publisher wakes more than
