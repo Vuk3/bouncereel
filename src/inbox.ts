@@ -142,6 +142,9 @@ export function startInbox(): void {
   window.addEventListener('resize', place);
 
   paintBadge();
+  // Read at once, and again on each live connection: what came while away is there even when the
+  // live part cannot connect. A notice shown is not shown twice (shown).
+  void sync();
   onConnect(() => void sync());
   onLive(hear);
 }

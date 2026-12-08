@@ -941,6 +941,13 @@ with the owner, never without). The terms of use name Paddle as the seller befor
   moved to, a plan back on, a plan ending, a new end date) is a plan notice (`planNotice` in
   [worker/inbox.ts](../worker/inbox.ts)). Suspending sends nothing: the account cannot sign in. A
   superadmin is never sent a gift (it has everything).
+- **A plan's end**, whoever ended it (a superadmin's end date, a cancellation at Paddle): with no
+  cron to see it end, **the account's first visit after its end date tells it** ("Your Pro plan has
+  ended", the day it ended and the plan it is on now). The inbox's read (`GET /api/inbox`, on every
+  page the inbox is on) checks the subscription first (`noticeEndedPlan`); the notice has the key
+  `plan-ended:<end date>` (migration 0023), one per account and key, so it is written once whether
+  that visit or a superadmin ending the plan there and then writes it first. A default plan never
+  ends; a plan renewed and ended again is told again.
 
 **What the account sees** ([src/inbox.ts](../src/inbox.ts), [src/inbox.css](../src/inbox.css),
 started by `bindAccountChrome` on the studio, Videos and Account pages):
@@ -1048,3 +1055,4 @@ the same later; a message's own words are its body, kept with their line breaks.
 - 2026-12-08 - TikTok takes no part in automatic publishing until TikTok approves the app (`TIKTOK_AUTO`): its tile says By hand, its switch and the window for every clip are gone.
 - 2026-12-08 - the Publishing page says Development (or Test) environment outside production (`APP_ENVIRONMENT`), where automatic publishing sends nothing.
 - 2026-12-08 - the inbox (section 12): BounceReel Support gives more than the plan (library, videos a day), changes a plan and starts conversations the account answers while open; each reaches the account's open pages at once through an `Inbox` Durable Object per account, in the middle of the screen, and stays under a bell; the admin area's Messages page (migration 0022).
+- 2026-12-08 - a plan's end is told once, on the account's first visit after its end date, or when a superadmin ends it (notice keys, migration 0023).

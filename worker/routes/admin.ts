@@ -183,7 +183,7 @@ export async function putSubscription(context: RouteContext): Promise<Response> 
   const draft = planNotice(current, { planName, status, endsAt }, now);
   if (draft) {
     const notice = await insertNotice(env.DB, id, admin.id, draft, nowIso);
-    deliver(env, context.ctx, [id], { type: 'notice', notice, unread: await countUnread(env.DB, id) });
+    if (notice) deliver(env, context.ctx, [id], { type: 'notice', notice, unread: await countUnread(env.DB, id) });
   }
   return json({ subscription: await selectSubscription(env.DB, id) });
 }

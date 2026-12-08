@@ -100,16 +100,39 @@ export interface NoticeDraft {
   body: string;
   figure?: string | null;
   threadId?: number | null;
+  /** The event it tells, for one that must reach the account once whoever writes it first (migration 0023). */
+  key?: string | null;
 }
 
-/** Writes a notice for the account; answers it as its inbox shows it. */
-export async function insertNotice(db: D1Database, userId: number, actorId: number | null, draft: NoticeDraft, at: string): Promise<Notice> {
+/** Writes a notice for the account; answers it as its inbox shows it, or null when one with its key is there already. */
+export async function insertNotice(db: D1Database, userId: number, actorId: number | null, draft: NoticeDraft, at: string): Promise<Notice | null> {
   const row = await db
-    .prepare(`INSERT INTO notifications (user_id, kind, title, body, figure, thread_id, actor_id, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) RETURNING ${NOTICE_COLUMNS}`)
-    .bind(userId, draft.kind, draft.title, draft.body, draft.figure ?? null, draft.threadId ?? null, actorId, at)
+    .prepare(
+      `INSERT INTO notifications (user_id, kind, title, body, figure, thread_id, actor_id, created_at, key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+       ON CONFLICT DO NOTHING RETURNING ${NOTICE_COLUMNS}`,
+    )
+    .bind(userId, draft.kind, draft.title, draft.body, draft.figure ?? null, draft.threadId ?? null, actorId, at, draft.key ?? null)
     .first<NoticeRow>();
-  if (!row) throw new Error('The notice was not written');
-  return toNotice(row);
+  return row ? toNotice(row) : null;
+}
+
+/**
+ * The account's plan ended (its end date passed) and it has not been told: told now, once. There is
+ * no cron to see a plan end, so the account's first visit after does (GET /api/inbox), whatever ended
+ * it (a superadmin's date, Paddle's cancellation); a superadmin ending it there and then writes the
+ * same notice under the same key, so it is never told twice. A default plan never ends.
+ */
+export async function noticeEndedPlan(db: D1Database, userId: number, now: Date): Promise<Notice | null> {
+  const row = await db
+    .prepare(
+      `SELECT s.ends_at, p.name, p.is_default, (SELECT name FROM plans WHERE is_default = 1) AS fallback
+         FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+        WHERE s.user_id = ?1 AND s.ends_at IS NOT NULL AND s.ends_at <= ?2`,
+    )
+    .bind(userId, now.toISOString())
+    .first<{ ends_at: string; name: string; is_default: number; fallback: string | null }>();
+  if (!row || row.is_default) return null;
+  return insertNotice(db, userId, null, endedNotice(row.name, row.ends_at, row.fallback), now.toISOString());
 }
 
 /** The account's latest notices, newest first. */
@@ -326,7 +349,7 @@ export function planNotice(before: Standing, after: Standing, now: Date): Notice
   }
   if (before.status === 'active' && after.status === 'canceled') {
     return over
-      ? { kind: 'plan', figure: plan, title: `Your ${plan} plan has ended`, body: 'BounceReel Support ended it today.' }
+      ? { kind: 'plan', figure: plan, title: `Your ${plan} plan has ended`, body: 'BounceReel Support ended it today.', key: after.endsAt ? endedKey(after.endsAt) : null }
       : { kind: 'plan', figure: plan, title: `Your ${plan} plan ends on ${until}`, body: `BounceReel Support canceled it: everything in it stays yours until ${until}.` };
   }
   if (after.status === 'active' && after.endsAt !== before.endsAt) {
@@ -335,4 +358,19 @@ export function planNotice(before: Standing, after: Standing, now: Date): Notice
       : { kind: 'plan', figure: plan, title: `${plan} has no end date now`, body: 'BounceReel Support took the end date off your plan: it carries on.' };
   }
   return null;
+}
+
+/** The key of a plan's end, one per end date: a plan renewed and ended again is told again. */
+const endedKey = (endsAt: string) => `plan-ended:${endsAt}`;
+
+/** What a plan's end says on the account's first visit after it. */
+function endedNotice(plan: string, endsAt: string, fallback: string | null): NoticeDraft {
+  const on = longDay.format(new Date(endsAt));
+  return {
+    kind: 'plan',
+    figure: plan,
+    title: `Your ${plan} plan has ended`,
+    body: `It ended on ${on}${fallback ? `, so your account is on ${fallback} now` : ''}. Pick a plan again whenever you want it back.`,
+    key: endedKey(endsAt),
+  };
 }

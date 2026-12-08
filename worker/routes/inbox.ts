@@ -12,6 +12,7 @@ import {
   insertThread,
   markRead,
   markThreadRead,
+  noticeEndedPlan,
   selectAdminThreads,
   selectNotices,
   selectSuperadminIds,
@@ -34,9 +35,14 @@ const closed = () => new HttpError(409, 'thread_closed', 'This conversation is c
 
 // ── The account's side ────────────────────────────────────────────────────
 
-/** GET /api/inbox: the account's latest notices and how many are unread. */
+/**
+ * GET /api/inbox: the account's latest notices and how many are unread. Read on every page the
+ * inbox is on, so it is also where a plan that ended since the last visit is told (noticeEndedPlan).
+ */
 export async function getInbox(context: RouteContext): Promise<Response> {
-  const me = signedIn(context).id;
+  const user = signedIn(context);
+  const me = user.id;
+  if (user.role !== 'superadmin') await noticeEndedPlan(context.env.DB, me, context.now);
   const [notices, unread] = await Promise.all([selectNotices(context.env.DB, me), countUnread(context.env.DB, me)]);
   const body: InboxResponse = { notices, unread };
   return json(body);
@@ -115,7 +121,7 @@ export async function putExtras(context: RouteContext): Promise<Response> {
   const draft = user.role === 'superadmin' ? null : giftNotice(before, after, plan);
   if (draft) {
     const notice = await insertNotice(env.DB, id, admin.id, draft, at);
-    deliver(env, context.ctx, [id], { type: 'notice', notice, unread: await countUnread(env.DB, id) });
+    if (notice) deliver(env, context.ctx, [id], { type: 'notice', notice, unread: await countUnread(env.DB, id) });
   }
   return json({ extras: after });
 }
@@ -132,7 +138,7 @@ export async function postThread(context: RouteContext): Promise<Response> {
   const at = now.toISOString();
   const { threadId } = await insertThread(env.DB, id, admin.id, subject, text, at);
   const notice = await insertNotice(env.DB, id, admin.id, { kind: 'message', title: subject, body: text, threadId }, at);
-  deliver(env, context.ctx, [id], { type: 'notice', notice, unread: await countUnread(env.DB, id) });
+  if (notice) deliver(env, context.ctx, [id], { type: 'notice', notice, unread: await countUnread(env.DB, id) });
   log('info', 'Conversation started', { by: admin.id, userId: id, threadId });
   return json({ threadId });
 }
@@ -173,7 +179,7 @@ export async function postSupportMessage(context: RouteContext): Promise<Respons
   const message = await insertMessage(env.DB, id, admin.id, true, text, at);
   const notice = await insertNotice(env.DB, thread.userId, admin.id, { kind: 'message', title: thread.subject, body: text, threadId: id }, at);
   const [admins, unread] = await Promise.all([selectSuperadminIds(env.DB), countUnread(env.DB, thread.userId)]);
-  deliver(env, context.ctx, [thread.userId], { type: 'notice', notice, unread });
+  if (notice) deliver(env, context.ctx, [thread.userId], { type: 'notice', notice, unread });
   deliver(env, context.ctx, [thread.userId, ...admins], { type: 'message', threadId: id, message });
   return json({ message });
 }
