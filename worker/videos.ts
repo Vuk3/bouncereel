@@ -338,6 +338,11 @@ export async function setAutoOff(db: D1Database, id: number, userId: number, off
   return result.meta.changes > 0;
 }
 
+/** The Publishing page's Auto for all: every recording of the account on the server in or out of automatic publishing at once, failures cleared. */
+export async function setAllAutoOff(db: D1Database, userId: number, off: boolean): Promise<void> {
+  await db.prepare('UPDATE videos SET auto_off = ?1, auto_failed_at = NULL WHERE user_id = ?2 AND clip_at IS NOT NULL').bind(off ? 1 : 0, userId).run();
+}
+
 /** Sets a recording aside after a failed automatic publish, so the next turn takes the next one. */
 export function setAutoFailed(db: D1Database, id: number, userId: number, at: string): D1PreparedStatement {
   return db.prepare('UPDATE videos SET auto_failed_at = ?1 WHERE id = ?2 AND user_id = ?3').bind(at, id, userId);

@@ -27,7 +27,6 @@ import {
   type PublishJob,
   type PublishingResponse,
   type ServerClip,
-  type SettingChange,
   type SweepResponse,
   type UserSort,
   type UserStatus,
@@ -1354,516 +1353,431 @@ function makePlan(windows: ScheduleWindow[], clips: ServerClip[], clipDays: numb
   return { plan, late, needsTexts: live.filter((c) => !c.hasTexts && due(c)), waiting, status };
 }
 
+/** "17:00" from minutes into the day. */
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+/** A switch drawn as a button, for the page's own switches (the master one and Auto for all). */
+function switchButton(on: boolean, label: string, onClick: () => void, className = ''): HTMLButtonElement {
+  const b = el('button', `pub-toggle ${on ? 'on' : ''} ${className}`.trim(), el('span', 'pub-toggle-knob'));
+  b.type = 'button';
+  b.setAttribute('role', 'switch');
+  b.setAttribute('aria-checked', String(on));
+  b.setAttribute('aria-label', label);
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+/** A turn's line in the runs: when, which recording, and each platform with how it went. */
+interface Run {
+  at: string;
+  byHand: boolean;
+  title: string;
+  jobs: PublishJob[];
+}
+
+/** The publisher's lines, newest first, as one run a turn (or a by-hand start): a recording's platforms side by side. */
+function groupRuns(jobs: PublishJob[]): Run[] {
+  const runs: Run[] = [];
+  for (const j of jobs) {
+    const at = j.turnAt ?? j.startedAt;
+    const last = runs.at(-1);
+    if (last && last.title === j.title && last.at.slice(0, 16) === at.slice(0, 16)) last.jobs.push(j);
+    else runs.push({ at, byHand: j.turnAt === null, title: j.title, jobs: [j] });
+  }
+  return runs;
+}
+
 /**
- * What goes out when, and what the server holds: the schedule (clips a day, each a window of the
- * owner's clock in which its minute is drawn each day), the plan it makes of the recordings on the
- * server, every recording with when its days end, and how long they stay. The plan follows the
- * schedule as it is being edited, before it is saved.
+ * The Publishing page, the channel's control room: one dark board, never the console's paper, in
+ * three parts. The control strip: automatic publishing's one switch, the next post with its clock,
+ * TikTok's standing, the last runs. The plan, whose schedule is edited in place: a column a clip of
+ * the day, its window in its head, a column added or taken away, each change saved as it is made.
+ * What is on the server: what it holds, Auto for all, the days an unposted take stays, and every
+ * recording with when its days end, its status and its own Auto.
  */
 async function publishing(): Promise<void> {
   let data = await api<PublishingResponse>('GET', '/api/admin/publishing');
-  let draft: ScheduleWindow[] = data.schedule.windows.map((w) => ({ ...w }));
-  const same = (a: ScheduleWindow[], b: ScheduleWindow[]) => a.length === b.length && a.every((w, i) => w.from === b[i].from && w.to === b[i].to);
+  let windows: ScheduleWindow[] = data.schedule.windows.map((w) => ({ ...w }));
+  const reload = async () => {
+    data = await api<PublishingResponse>('GET', '/api/admin/publishing');
+  };
+  const running = () => new Set(data.jobs.filter((j) => j.state === 'running' && j.videoId !== null).map((j) => j.videoId!));
+  const today = () => zonedDate(new Date());
+  const dayWord = (iso: string) => planDay(zonedDate(new Date(iso)), today()).replace(/^(Today|Tomorrow)$/, (w) => w.toLowerCase());
+  const chips = (platforms: Platform[]) => el('span', 'turn-platforms', ...platforms.map((p) => el('span', `platform-chip ${p}`, PLATFORM_NAMES[p])));
+  /** The windows the plan follows: the ones being edited when they read, else the saved ones. */
+  const planWindows = () => (scheduleProblem({ windows }) ? data.schedule.windows : windows);
+  const plan = () => makePlan(planWindows(), data.clips, data.clipDays, new Date(), running());
 
-  // ── Automatic publishing ──
-  const autoSwitch = Object.assign(el('input'), { type: 'checkbox' });
-  autoSwitch.setAttribute('role', 'switch');
-  autoSwitch.setAttribute('aria-label', 'Automatic publishing');
-  const autoState = el('div', 'auto-state');
-  const tiktokLine = el('div', 'auto-tiktok');
-  const autoNext = el('div', 'auto-next');
-  const history = el('div', '');
-  autoSwitch.addEventListener('change', async () => {
-    const on = autoSwitch.checked;
+  // ── The control strip ──
+  const control = el('section', 'pub-control');
+  const toggleAuto = async () => {
+    const on = !data.auto.on;
     if (
       on &&
       !(await ask({
         title: 'Turn on automatic publishing?',
-        text: 'From the next turn of the schedule, the next recording waiting goes to Instagram and YouTube by itself, and to TikTok where its post was confirmed ahead. Turns already past today are not made up.',
+        text: 'From the next turn of the plan, the next recording waiting goes out by itself: to Instagram and YouTube, and to TikTok as set. Turns already past today are not made up.',
         yes: 'Turn it on',
-      }))
-    ) {
-      autoSwitch.checked = false;
-      return;
-    }
-    autoSwitch.disabled = true;
-    const ok = await act(async () => {
-      data = await api<PublishingResponse>('PUT', '/api/admin/publishing/auto', { on });
-    }, on ? 'Automatic publishing is on: the next turn goes by itself.' : 'Automatic publishing is off: nothing posts by itself.');
-    if (!ok) autoSwitch.checked = !on;
-    autoSwitch.disabled = false;
-    draw();
-  });
-  const publishNow = button([icon('play'), 'Publish the next one now'], 'ghost', async () => {
-    const next = nextPlanned();
-    const title = next ? data.clips.find((c) => c.id === next.clipId)?.title : null;
-    if (
-      !(await ask({
-        title: 'Publish the next one now?',
-        text: title ? `“${title}” goes now, out of its turn, to ${listPlatforms(goesTo(data.clips.find((c) => c.id === next!.clipId)!))}.` : 'The next recording waiting goes now, out of its turn.',
-        yes: 'Publish it now',
       }))
     )
       return;
-    publishNow.disabled = true;
-    await act(async () => {
-      data = await api<PublishingResponse>('POST', '/api/admin/publishing/now');
-    }, 'It is going up: its progress shows below.');
-    publishNow.disabled = false;
-    draw();
-  });
-  /** The first turn of the saved schedule with a recording in it: what the publisher posts next. */
-  const nextPlanned = (): Planned | null => {
-    const running = new Set(data.jobs.filter((j) => j.state === 'running' && j.videoId !== null).map((j) => j.videoId!));
-    return makePlan(data.schedule.windows, data.clips, data.clipDays, new Date(), running).plan.find((t) => t.clipId !== null) ?? null;
+    const ok = await act(async () => {
+      data = await api<PublishingResponse>('PUT', '/api/admin/publishing/auto', { on });
+    }, on ? 'Automatic publishing is on.' : 'Automatic publishing is off: nothing goes out by itself.');
+    if (ok) draw();
   };
-  const drawAuto = () => {
-    const today = zonedDate(new Date());
-    const when = (iso: string) => `${planDay(zonedDate(new Date(iso)), today).replace(/^(Today|Tomorrow)$/, (w) => w.toLowerCase())} at ${slotClock.format(new Date(iso))}`;
-    autoSwitch.checked = data.auto.on;
-    const alarm = data.auto.alarmAt;
-    autoState.replaceChildren(
-      el('span', data.auto.on ? 'pill active' : 'pill', data.auto.on ? 'On' : 'Off'),
-      el(
-        'span',
-        data.auto.on && !alarm ? 'auto-warn' : '',
-        data.auto.on
-          ? alarm
-            ? `The publisher wakes ${when(alarm)}${data.auto.change.updatedBy ? `, for ${data.auto.change.updatedBy}’s recordings` : ''}.`
-            : 'On, but the publisher has no alarm set: turn it off and on again.'
-          : alarm
-            ? `Nothing posts by itself; the publisher wakes ${when(alarm)} only to finish what is under way.`
-            : 'Nothing posts by itself: publish from the Videos page, or turn it on.',
-      ),
-    );
-    const next = nextPlanned();
+  const publishNow = async () => {
+    const next = plan().plan.find((t) => t.clipId !== null);
     const clip = next ? data.clips.find((c) => c.id === next.clipId) : undefined;
-    autoNext.replaceChildren(
-      ...(next && clip
-        ? [
+    if (!(await ask({ title: 'Publish the next one now?', text: clip ? `“${clip.title}” goes out now, out of its turn, to ${listPlatforms(goesTo(clip))}.` : 'The next recording waiting goes out now.', yes: 'Publish it now' })))
+      return;
+    const ok = await act(async () => {
+      data = await api<PublishingResponse>('POST', '/api/admin/publishing/now');
+    }, 'It is going out: follow it under Last runs.');
+    if (ok) draw();
+  };
+  const stopEvery = async () => {
+    if (!(await ask({ title: 'Stop TikTok for every clip?', text: 'From now on a clip goes to TikTok only once it is scheduled on its own, in its TikTok window.', yes: 'Stop it' }))) return;
+    const ok = await act(async () => {
+      await api('DELETE', '/api/admin/tiktok/every');
+      await reload();
+    }, 'TikTok for every clip is stopped.');
+    if (ok) draw();
+  };
+  const runLine = (r: Run): HTMLElement => {
+    const lone = r.jobs.find((j) => j.platform === null);
+    const marks = r.jobs
+      .filter((j) => j.platform !== null)
+      .reverse()
+      .map((j) => {
+        const sign = j.state === 'done' ? '✓' : j.state === 'failed' ? '✕' : '…';
+        const mark = j.url ? Object.assign(link(j.url, [PLATFORM_NAMES[j.platform!], ` ${sign}`]), { target: '_blank', rel: 'noopener' }) : el('span', '', PLATFORM_NAMES[j.platform!], ` ${sign}`);
+        mark.className = `pub-mark ${j.platform} ${j.state}`;
+        if (j.message) mark.title = j.message;
+        return mark;
+      });
+    const why = r.jobs.filter((j) => j.state === 'failed' && j.message).map((j) => el('small', 'pub-run-why', `${j.platform ? PLATFORM_NAMES[j.platform] : 'It'}: ${j.message}`));
+    return el(
+      'li',
+      lone ? 'pub-run quiet' : 'pub-run',
+      el('span', 'pub-run-when', el('strong', '', slotClock.format(new Date(r.at))), el('small', '', r.byHand ? `${dayWord(r.at)}, by hand` : dayWord(r.at))),
+      el('span', 'pub-run-what', lone ? (lone.state === 'missed' ? 'Missed: the server was not awake' : 'No clip was ready') : r.title, ...why),
+      el('span', 'pub-run-marks', ...marks),
+    );
+  };
+  const drawControl = () => {
+    const on = data.auto.on;
+    const alarm = data.auto.alarmAt;
+    const state = on
+      ? alarm
+        ? `On. It wakes ${dayWord(alarm)} at ${slotClock.format(new Date(alarm))}.`
+        : 'On, but not set to wake: switch it off and on again.'
+      : 'Off. Nothing goes out by itself.';
+    const master = el(
+      'div',
+      on ? 'pub-master on' : 'pub-master',
+      switchButton(on, 'Automatic publishing', () => void toggleAuto(), 'big'),
+      el('div', 'pub-master-copy', el('strong', '', 'Automatic publishing'), el('span', on && !alarm ? 'pub-warn' : '', state)),
+    );
+    const next = plan().plan.find((t) => t.clipId !== null);
+    const clip = next ? data.clips.find((c) => c.id === next.clipId) : undefined;
+    const nowButton = button([icon('play'), 'Publish the next one now'], 'pub-ghost', () => void publishNow());
+    nowButton.disabled = !clip;
+    const nextBox =
+      next && clip
+        ? el(
+            'div',
+            'pub-next',
             clipThumb(clip, Date.now()),
             el(
               'div',
-              'auto-next-copy',
-              el('small', '', data.auto.on ? 'Next' : 'Next, once it is on'),
-              el('strong', '', `${when(next.at)} · ${clip.title}`),
-              el('span', 'turn-platforms', ...goesTo(clip).map((p) => el('span', `platform-chip ${p}`, PLATFORM_NAMES[p]))),
+              'pub-next-copy',
+              el('span', 'pub-next-label', on ? 'Goes out next' : 'Next, once it is on'),
+              el('strong', 'pub-next-time', slotClock.format(new Date(next.at))),
+              el('span', 'pub-next-when', `${dayWord(next.at)}, ${inTime(next.at, Date.now())}`),
+              el('span', 'pub-next-title', clip.title),
+              chips(goesTo(clip)),
             ),
-          ]
-        : [el('p', 'card-text', 'Nothing is planned: no recording waits with its texts and its switch on.')]),
-    );
-    publishNow.disabled = !next;
-    // TikTok for every clip, set once in TikTok's posting window, or each clip confirmed alone.
+          )
+        : el('div', 'pub-next empty', el('p', '', 'Nothing waits to go out. Record a clip, or paste the texts of one that needs them.'));
     const every = data.tiktokEvery;
-    if (every) {
-      const stop = button('Stop', 'ghost', async () => {
-        if (!(await ask({ title: 'Stop TikTok for every clip?', text: 'From now on a clip goes to TikTok only once it is scheduled alone in its posting window.', yes: 'Stop it' }))) return;
-        await act(async () => {
-          await api('DELETE', '/api/admin/tiktok/every');
-          data = await api<PublishingResponse>('GET', '/api/admin/publishing');
-        }, 'TikTok for every clip is stopped.');
-        draw();
-      });
-      tiktokLine.replaceChildren(
-        el('span', 'platform-chip tiktok', 'TikTok'),
-        el('span', '', `Every clip, for ‘${TIKTOK_AUDIENCE[every.privacy] ?? every.privacy}’, each with its own caption.`),
-        stop,
-      );
-    } else {
-      tiktokLine.replaceChildren(
-        el('span', 'platform-chip tiktok', 'TikTok'),
-        el('span', 'muted', 'Only the clips scheduled alone. To send every clip, choose once in any clip’s TikTok window on the Videos page and press Every clip like this.'),
-      );
-    }
-    const RESULT: Record<PublishJob['state'], [string, string]> = {
-      running: ['pill canceled', 'Going up…'],
-      done: ['pill active', 'Published'],
-      failed: ['pill suspended', 'Failed'],
-      empty: ['pill', 'No recording ready'],
-      missed: ['pill canceled', 'Missed'],
-    };
-    history.replaceChildren(
-      table(
-        ['When', 'Recording', 'Where', 'Result', ''],
-        data.jobs.map((j) =>
-          row(
-            el('div', 'clip-ends', el('span', '', momentFormat.format(new Date(j.turnAt ?? j.startedAt))), el('small', '', j.turnAt ? 'Its turn' : 'Started by hand')),
-            j.title || '—',
-            j.platform ? el('span', `platform-chip ${j.platform}`, PLATFORM_NAMES[j.platform]) : '—',
-            // A turn with nothing ready says it in its pill alone.
-            el('div', 'clip-status', el('span', RESULT[j.state][0], RESULT[j.state][1]), j.message && j.state !== 'empty' ? el('small', 'job-note', j.message) : null),
-            cell('row-end', j.url ? Object.assign(link(j.url, 'Open'), { target: '_blank', rel: 'noopener' }) : null),
-          ),
-        ),
-        'Nothing yet: each turn, and what went where, shows here.',
-        'wide jobs-table',
-      ),
+    const tiktok = el(
+      'p',
+      'pub-tiktok',
+      el('span', 'platform-chip tiktok', 'TikTok'),
+      every
+        ? el('span', '', `Every clip goes for ‘${TIKTOK_AUDIENCE[every.privacy] ?? every.privacy}’, each with its own caption.`)
+        : el('span', '', 'Only clips scheduled one by one. To send every clip, press Every clip like this in any clip’s TikTok window on the Videos page.'),
+      every ? button('Stop', 'pub-ghost small-ghost', () => void stopEvery()) : null,
     );
-    // While a publish is under way the page follows it, every ten seconds, while it is in view.
-    window.clearTimeout(following);
-    if (data.jobs.some((j) => j.state === 'running')) {
-      following = window.setTimeout(async () => {
-        if (document.hidden) return drawAuto();
-        try {
-          data = await api<PublishingResponse>('GET', '/api/admin/publishing');
-          draw();
-        } catch {
-          drawAuto();
-        }
-      }, 10_000);
-    }
+    const runs = groupRuns(data.jobs);
+    const older = runs.slice(4);
+    const runsBox = el(
+      'div',
+      'pub-runs',
+      el('h3', '', 'Last runs'),
+      runs.length ? el('ul', '', ...runs.slice(0, 4).map(runLine)) : el('p', 'pub-muted', 'Nothing has run yet. Each turn shows here, with where its clip went.'),
+      older.length ? el('details', 'pub-older', el('summary', '', `${count(older.length, 'earlier run')}`), el('ul', '', ...older.map(runLine))) : null,
+    );
+    control.replaceChildren(el('div', 'pub-control-top', master, nextBox, el('div', 'pub-control-act', nowButton)), tiktok, runsBox);
   };
-  let following = 0;
 
-  // ── The schedule ──
-  const countPicker = el('div', 'count-picker');
-  countPicker.setAttribute('role', 'radiogroup');
-  countPicker.setAttribute('aria-label', 'Clips a day');
-  const editors = el('div', 'slot-editors');
-  const scheduleProblemLine = el('p', 'schedule-problem');
-  const scheduleStatus = el('small', '');
-  const saveSchedule = button('Save the schedule', '', async () => {
-    const problem = scheduleProblem({ windows: draft });
-    if (problem) return flash(problem, 'error');
-    saveSchedule.disabled = true;
-    await act(async () => {
-      data = await api<PublishingResponse>('PUT', '/api/admin/publishing/schedule', { windows: draft });
-      draft = data.schedule.windows.map((w) => ({ ...w }));
-    }, `The schedule is saved: ${count(draft.length, 'clip')} a day.`);
-    draw();
-  });
-  const drawSchedule = () => {
-    countPicker.replaceChildren(
-      ...Array.from({ length: SLOTS_MAX - SLOTS_MIN + 1 }, (_, i) => {
-        const n = SLOTS_MIN + i;
-        const b = el('button', n === draft.length ? 'on' : '', String(n));
-        b.type = 'button';
-        b.setAttribute('role', 'radio');
-        b.setAttribute('aria-checked', String(n === draft.length));
-        b.addEventListener('click', () => {
-          if (n === draft.length) return;
-          draft = SCHEDULE_PRESETS[n].map((w) => ({ ...w }));
-          draw();
+  // ── The plan, with its schedule in its heads ──
+  const board = el('section', 'pub-board');
+  const saveState = el('span', 'pub-save');
+  const thead = el('thead');
+  const tbody = el('tbody');
+  const notes = el('div', 'pub-notes');
+  let saving = 0;
+  const queueSave = () => {
+    const problem = scheduleProblem({ windows });
+    saveState.textContent = problem ?? 'Saving…';
+    saveState.className = problem ? 'pub-save bad' : 'pub-save';
+    drawBody();
+    drawControl();
+    window.clearTimeout(saving);
+    if (problem) return;
+    saving = window.setTimeout(async () => {
+      try {
+        data = await api<PublishingResponse>('PUT', '/api/admin/publishing/schedule', { windows });
+        saveState.textContent = 'Saved';
+      } catch (err) {
+        saveState.textContent = errorText(err);
+        saveState.className = 'pub-save bad';
+      }
+      drawBody();
+      drawControl();
+    }, 500);
+  };
+  /** The window a new column starts with: an hour, two hours after the last ends; with no room left, the suggested times for one more. */
+  const addColumn = () => {
+    const start = toMinutes(windows.at(-1)!.to) + 120;
+    windows = start + 60 < 24 * 60 ? [...windows, { from: hhmm(start), to: hhmm(start + 60) }] : SCHEDULE_PRESETS[windows.length + 1].map((w) => ({ ...w }));
+    drawHead();
+    queueSave();
+  };
+  const drawHead = () => {
+    const heads = windows.map((w, i) => {
+      const time = (which: 'from' | 'to') => {
+        const input = el('input');
+        input.setAttribute('type', 'time');
+        Object.assign(input, { step: '60', value: w[which], required: true });
+        input.setAttribute('aria-label', `Clip ${i + 1}, ${which === 'from' ? 'from' : 'until'}`);
+        input.addEventListener('change', () => {
+          windows[i] = { ...windows[i], [which]: input.value };
+          queueSave();
         });
-        return b;
-      }),
-    );
-    editors.replaceChildren(
-      ...draft.map((w, i) => {
-        const time = (which: 'from' | 'to') => {
-          const input = el('input');
-          input.setAttribute('type', 'time');
-          Object.assign(input, { step: '60', value: w[which], required: true });
-          input.setAttribute('aria-label', `Clip ${i + 1}, ${which === 'from' ? 'from' : 'until'}`);
-          input.addEventListener('change', () => {
-            draft[i] = { ...draft[i], [which]: input.value };
-            drawLive();
-          });
-          return input;
-        };
-        const width = toMinutes(w.to) - toMinutes(w.from);
-        const editor = el(
-          'div',
-          'slot-editor',
-          el('span', 'slot-name', el('i', 'slot-dot'), `Clip ${i + 1}`),
-          el('div', 'slot-times', time('from'), el('span', '', 'to'), time('to')),
-          el('small', '', width > 0 ? `A minute drawn in this ${width}-minute window, new each day` : 'Set an end after the start'),
-        );
-        editor.style.setProperty('--slot', SLOT_COLOURS[i]);
-        return editor;
-      }),
-    );
+        return input;
+      };
+      const remove =
+        windows.length > SLOTS_MIN
+          ? iconButton('close', `Take clip ${i + 1} out of every day`, () => {
+              windows = windows.filter((_, k) => k !== i);
+              drawHead();
+              queueSave();
+            })
+          : null;
+      const th = el('th', 'turn-col', el('div', 'pub-slot', el('span', 'slot-name', el('i', 'slot-dot'), `Clip ${i + 1}`), remove), el('div', 'pub-slot-times', time('from'), el('span', '', 'to'), time('to')));
+      th.style.setProperty('--slot', SLOT_COLOURS[i]);
+      return th;
+    });
+    const add = windows.length < SLOTS_MAX ? el('th', 'pub-add', button([icon('plus'), 'Add a clip'], 'pub-ghost', addColumn)) : null;
+    thead.replaceChildren(el('tr', '', el('th', 'pub-day-head', 'Day'), ...heads, add));
   };
-
-  // ── How long a recording stays ──
-  const days = el('input');
-  days.setAttribute('type', 'number');
-  Object.assign(days, { name: 'clipDays', min: String(CLIP_DAYS_MIN), max: String(CLIP_DAYS_MAX), step: '1', inputMode: 'numeric' });
-  const daysStatus = el('small', '');
-  const saveDays = button('Save', '', async () => {
-    const n = Number(days.value);
-    if (!Number.isInteger(n) || n < CLIP_DAYS_MIN || n > CLIP_DAYS_MAX) return flash(`Days must be a whole number from ${CLIP_DAYS_MIN} to ${CLIP_DAYS_MAX}.`, 'error');
-    saveDays.disabled = true;
-    await act(async () => {
-      data = await api<PublishingResponse>('PUT', '/api/admin/publishing', { clipDays: n });
-    }, `A recording now stays ${count(n, 'day')} on the server.`);
-    draw();
-  });
-
-  // ── The plan and the server ──
-  const planHead = el('div', 'publish-draft');
-  const planTable = el('div', 'table-scroll');
-  const planNotes = el('div', 'publish-notes');
-  const total = el('div', 'storage-total');
-  const totalBar = el('div', 'storage-bar', el('i'));
-  totalBar.setAttribute('aria-hidden', 'true');
-  const totalNote = el('p', 'card-text');
-  const clipList = el('div', '');
-  const refresh = button([icon('restore'), 'Refresh'], 'ghost', async () => {
-    refresh.disabled = true;
-    try {
-      const result = await api<SweepResponse>('POST', '/api/admin/publishing/sweep');
-      data = result;
-      flash(
-        result.swept.clips || result.swept.bytes
-          ? `Deleted ${count(result.swept.clips, 'recording')} past ${count(result.clipDays, 'day')}: ${sizeText(result.swept.bytes)} freed.`
-          : `Nothing to delete: every recording is within ${count(result.clipDays, 'day')}.`,
-        'ok',
-      );
-    } catch (err) {
-      flash(errorText(err), 'error');
-    } finally {
-      refresh.disabled = false;
-      draw();
-    }
-  });
-  refresh.title = 'Reads the time again and deletes the recordings past their days from the server';
-
-  const changeLine = (c: SettingChange, fallback: string) => (c.updatedAt ? `Set by ${c.updatedBy ?? 'a deleted account'}, ${when(c.updatedAt)}.` : fallback);
-
-  /** What follows the schedule as it is typed: the window lines, the plan and the list. */
-  const drawLive = () => {
+  const drawBody = () => {
     const nowDate = new Date();
     const now = nowDate.getTime();
-    const problem = scheduleProblem({ windows: draft });
-    const edited = !same(draft, data.schedule.windows);
-    scheduleProblemLine.textContent = problem ?? '';
-    scheduleProblemLine.hidden = !problem;
-    saveSchedule.disabled = Boolean(problem) || !edited;
-    scheduleStatus.textContent = edited ? 'Not saved yet: the plan below shows it as it would be.' : changeLine(data.scheduleChange, `Not set yet: the suggested ${count(draft.length, 'clip')} a day.`);
-    for (const [i, editor] of [...editors.children].entries()) {
-      const w = draft[i];
-      const width = toMinutes(w.to) - toMinutes(w.from);
-      editor.querySelector('small')!.textContent = width > 0 ? `A minute drawn in this ${width}-minute window, new each day` : 'Set an end after the start';
-    }
-
-    const windows = problem ? data.schedule.windows : draft;
-    const running = new Set(data.jobs.filter((j) => j.state === 'running' && j.videoId !== null).map((j) => j.videoId!));
-    const { plan, late, needsTexts, waiting, status } = makePlan(windows, data.clips, data.clipDays, nowDate, running);
-    drawAuto();
+    const day = zonedDate(nowDate);
+    const shown = planWindows();
+    const { plan: turns, late, needsTexts } = plan();
     const byId = new Map(data.clips.map((c) => [c.id, c]));
-    const today = zonedDate(nowDate);
-
-    // The plan: a row a day, a column a clip of the day, from today to the last day with a clip (three days at least).
-    const lastPlanned = plan.filter((s) => s.clipId !== null).at(-1)?.date ?? today;
-    const lastDay = [addDays(today, 2), lastPlanned].sort().at(-1)!;
-    const turns = new Map(plan.map((s) => [`${s.date}|${s.index}`, s]));
-    const head = el(
-      'tr',
-      '',
-      el('th', '', 'Day'),
-      ...windows.map((w, i) => {
-        const th = el('th', 'turn-col', el('span', 'slot-name', el('i', 'slot-dot'), `Clip ${i + 1}`), el('small', '', `${w.from}–${w.to}`));
-        th.style.setProperty('--slot', SLOT_COLOURS[i]);
-        return th;
-      }),
-    );
+    const lastPlanned = turns.filter((t) => t.clipId !== null).at(-1)?.date ?? day;
+    const lastDay = [addDays(day, 2), lastPlanned].sort().at(-1)!;
+    const at = new Map(turns.map((t) => [`${t.date}|${t.index}`, t]));
     const rows: HTMLTableRowElement[] = [];
-    for (let date = today; date <= lastDay; date = addDays(date, 1)) {
-      const cells = windows.map((_, i) => {
-        const turn = turns.get(`${date}|${i}`);
+    for (let date = day; date <= lastDay; date = addDays(date, 1)) {
+      const cells = shown.map((_, i) => {
+        const turn = at.get(`${date}|${i}`);
         const td = el('td', 'turn-td');
         td.style.setProperty('--slot', SLOT_COLOURS[i]);
-        if (!turn) {
-          td.append(el('div', 'turn-cell past', el('span', '', 'Past')));
-          return td;
+        if (!turn) td.append(el('div', 'turn-cell past', el('span', '', 'Gone by')));
+        else {
+          const clip = turn.clipId === null ? undefined : byId.get(turn.clipId);
+          const time = slotClock.format(new Date(turn.at));
+          td.append(
+            clip
+              ? el(
+                  'div',
+                  'turn-cell filled',
+                  clipThumb(clip, now),
+                  el('div', 'turn-copy', el('strong', 'turn-time', time), el('span', 'turn-title', clip.title), chips(goesTo(clip)), el('small', '', `On the server until ${momentFormat.format(new Date(clip.expiresAt))}`)),
+                )
+              : el('div', 'turn-cell empty', el('strong', 'turn-time', time), el('span', '', 'No clip ready')),
+          );
         }
-        const at = slotClock.format(new Date(turn.at));
-        const clip = turn.clipId === null ? undefined : byId.get(turn.clipId);
-        if (!clip) {
-          td.append(el('div', 'turn-cell empty', el('strong', 'turn-time', at), el('span', '', 'No clip ready')));
-          return td;
-        }
-        const platforms = goesTo(clip);
-        td.append(
-          el(
-            'div',
-            'turn-cell filled',
-            clipThumb(clip, now),
-            el(
-              'div',
-              'turn-copy',
-              el('strong', 'turn-time', at),
-              el('span', 'turn-title', clip.title),
-              el('span', 'turn-platforms', ...platforms.map((p) => el('span', `platform-chip ${p}`, PLATFORM_NAMES[p]))),
-              el('small', '', `File until ${momentFormat.format(new Date(clip.expiresAt))}`),
-            ),
-          ),
-        );
         return td;
       });
-      rows.push(row(el('div', 'turn-day', el('strong', '', planDay(date, today)), el('small', '', date === today || date === addDays(today, 1) ? planDayFormat.format(zonedInstant(date, 720)) : '')), ...cells));
+      // Under the add column, the rows keep its width empty.
+      const spare = windows.length < SLOTS_MAX ? el('td', 'pub-add-td') : null;
+      rows.push(row(el('div', 'turn-day', el('strong', '', planDay(date, day)), el('small', '', date === day || date === addDays(day, 1) ? planDayFormat.format(zonedInstant(date, 720)) : '')), ...cells, spare));
     }
-    planTable.replaceChildren(el('table', 'data turns', el('thead', '', head), el('tbody', '', ...rows)));
-    planHead.textContent = edited && !problem ? 'Draft' : '';
-    planHead.hidden = !(edited && !problem);
-
+    tbody.replaceChildren(...rows);
     const titles = (ids: number[]) => ids.map((id) => `“${byId.get(id)?.title ?? id}”`).join(', ');
-    const notes = [
-      data.auto.on
-        ? el('p', 'publish-note on', icon('play'), el('span', '', 'Automatic publishing is on: each turn above goes by itself, to Instagram and YouTube, and to TikTok where its post was confirmed ahead (Schedule in its posting window on the Videos page).'))
-        : el('p', 'publish-note info', icon('pause'), el('span', '', 'Automatic publishing is off: this is the order it will follow once it is on. Until then, publish each one from the Videos page.')),
-      late.length
-        ? el('p', 'publish-note warn', icon('alert'), el('span', '', `${count(late.length, 'recording')} ${late.length === 1 ? 'runs' : 'run'} out before ${late.length === 1 ? 'its' : 'their'} turn: ${titles(late)}. Keep recordings longer below, or post more a day.`))
-        : null,
-      needsTexts.length
-        ? el('p', 'publish-note', icon('edit'), el('span', '', `${count(needsTexts.length, 'recording')} ${needsTexts.length === 1 ? 'waits' : 'wait'} for ${needsTexts.length === 1 ? 'its' : 'their'} texts and ${needsTexts.length === 1 ? 'is' : 'are'} left out until they are pasted on the Videos page: ${titles(needsTexts.map((c) => c.id))}.`))
-        : null,
-      waiting.length ? null : el('p', 'publish-note', icon('layers'), el('span', '', 'Nothing waits to go out: record more, or paste the texts of those that need them.')),
-    ];
-    planNotes.replaceChildren(...notes.filter((n): n is HTMLParagraphElement => n !== null));
+    notes.replaceChildren(
+      ...[
+        late.length ? el('p', 'pub-note warn', `${titles(late)} ${late.length === 1 ? 'runs' : 'run'} out before ${late.length === 1 ? 'its' : 'their'} turn. Keep unposted takes longer, or add a clip a day.`) : null,
+        needsTexts.length ? el('p', 'pub-note', `${titles(needsTexts.map((c) => c.id))} ${needsTexts.length === 1 ? 'waits' : 'wait'} for ${needsTexts.length === 1 ? 'its' : 'their'} texts: paste them on the Videos page to put ${needsTexts.length === 1 ? 'it' : 'them'} in the plan.`) : null,
+      ].filter((n): n is HTMLParagraphElement => n !== null),
+    );
+  };
+  board.append(
+    el('header', 'pub-section-head', el('h2', '', 'Plan'), el('p', '', 'A column for each clip of the day. Change its times in its head: each day a minute is drawn inside them, on Belgrade’s clock.'), saveState),
+    el('div', 'table-scroll pub-grid', el('table', 'data turns', thead, tbody)),
+    notes,
+  );
 
-    // Every recording on the server, the first to run out first.
-    const listed = [...data.clips].sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt));
-    const statusPillFor = (s: ClipStatus | undefined): HTMLElement => {
-      switch (s?.kind) {
-        case 'planned':
-          return el('span', 'pill active', `Goes ${planDay(s.slot.date, today).replace(/^(Today|Tomorrow)$/, (w) => w.toLowerCase())}, ${slotClock.format(new Date(s.slot.at))}`);
-        case 'tiktok':
-          return el('span', 'pill', 'Waits for TikTok');
-        case 'texts':
-          return el('span', 'pill canceled', 'Needs its texts');
-        case 'late':
-          return el('span', 'pill canceled', 'Runs out before its turn');
-        case 'expired':
-          return el('span', 'pill suspended', 'Past its days');
-        case 'off':
-          return el('span', 'pill', 'Kept out');
-        case 'failed':
-          return el('span', 'pill suspended', 'Failed: set aside');
-        default:
-          return el('span', 'pill', 'Waiting');
+  // ── What is on the server ──
+  const server = el('section', 'pub-server');
+  const drawServer = () => {
+    const now = Date.now();
+    const { status } = plan();
+    const bytes = data.held.bytes + data.expired.bytes;
+    const files = data.held.clips + data.expired.clips;
+    const bar = el('span', 'pub-meter', el('i'));
+    bar.style.setProperty('--fill', `${Math.min(100, (bytes / R2_FREE_BYTES) * 100)}%`);
+    bar.classList.toggle('full', bytes >= R2_FREE_BYTES * 0.9);
+    const refresh = button([icon('restore'), 'Refresh'], 'pub-ghost', async () => {
+      try {
+        const result = await api<SweepResponse>('POST', '/api/admin/publishing/sweep');
+        data = result;
+        flash(result.swept.clips || result.swept.bytes ? `Deleted ${count(result.swept.clips, 'recording')} past ${count(result.clipDays, 'day')}: ${sizeText(result.swept.bytes)} freed.` : 'Nothing to delete: every recording is within its days.', 'ok');
+      } catch (err) {
+        flash(errorText(err), 'error');
       }
+      draw();
+    });
+    refresh.title = 'Reads the time again and deletes the recordings past their days';
+    const allOn = data.clips.length > 0 && data.clips.every((c) => c.auto && !c.autoFailedAt);
+    const autoAll = switchButton(allOn, 'Auto for all', async () => {
+      const ok = await act(async () => {
+        data = await api<PublishingResponse>('PUT', '/api/admin/publishing/auto-all', { on: !allOn });
+      }, allOn ? 'Every recording is kept out of automatic publishing.' : 'Every recording goes at its turn.');
+      if (ok) draw();
+    });
+    const days = el('input');
+    days.setAttribute('type', 'number');
+    Object.assign(days, { name: 'clipDays', min: String(CLIP_DAYS_MIN), max: String(CLIP_DAYS_MAX), step: '1', inputMode: 'numeric', value: String(data.clipDays) });
+    days.setAttribute('aria-label', 'Days an unposted take stays');
+    days.addEventListener('change', async () => {
+      const n = Number(days.value);
+      if (!Number.isInteger(n) || n < CLIP_DAYS_MIN || n > CLIP_DAYS_MAX) return flash(`Days must be a whole number from ${CLIP_DAYS_MIN} to ${CLIP_DAYS_MAX}.`, 'error');
+      const ok = await act(async () => {
+        data = await api<PublishingResponse>('PUT', '/api/admin/publishing', { clipDays: n });
+      }, `An unposted take now stays ${count(n, 'day')}.`);
+      if (ok) draw();
+    });
+    const STATUS: Record<ClipStatus['kind'], [string, string]> = {
+      planned: ['pill active', ''],
+      tiktok: ['pill', 'Waits for TikTok'],
+      texts: ['pill canceled', 'Needs its texts'],
+      late: ['pill canceled', 'Runs out before its turn'],
+      expired: ['pill suspended', 'Past its days'],
+      off: ['pill', 'Kept out'],
+      failed: ['pill suspended', 'Failed'],
     };
-    clipList.replaceChildren(
-      table(
-        ['', 'Recording', 'Recorded', 'Its days end', 'Status', 'Auto', 'Size', ''],
-        listed.map((c) => {
-          const ends = Date.parse(c.expiresAt);
-          const lastDay = ends - now < 86_400_000;
-          const remove = iconButton('trash', `Delete “${c.title}” from the server`, async () => {
-            const sure = await ask({
-              title: `Delete “${c.title}” from the server?`,
-              text: `Its file goes now (${sizeText(c.bytes)}). The video stays in your library, and Publish asks for the file from your disk should you want it after all.`,
-              yes: 'Delete the file',
-              danger: true,
-            });
-            if (!sure) return;
-            remove.disabled = true;
+    const listed = [...data.clips].sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt));
+    const rows = listed.map((c) => {
+      const s = status.get(c.id);
+      const ends = Date.parse(c.expiresAt);
+      const [pillClass, pillText] = s ? STATUS[s.kind] : ['pill', 'Waiting'];
+      const pill = el('span', pillClass, s?.kind === 'planned' ? `${dayWord(s.slot.at).replace(/^./, (l) => l.toUpperCase())}, ${slotClock.format(new Date(s.slot.at))}` : pillText);
+      const failure = c.autoFailedAt ? data.jobs.find((j) => j.videoId === c.id && j.state === 'failed') : undefined;
+      const retry = c.autoFailedAt
+        ? button('Try again', 'pub-ghost small-ghost', async () => {
             const ok = await act(async () => {
-              await api('DELETE', `/api/admin/videos/${c.id}/clip`);
-              data = await api<PublishingResponse>('GET', '/api/admin/publishing');
-            }, `“${c.title}” is off the server: ${sizeText(c.bytes)} freed.`);
+              await api('PUT', `/api/admin/videos/${c.id}/auto`, { on: true });
+              await reload();
+            }, `“${c.title}” is back in the plan.`);
             if (ok) draw();
-            else remove.disabled = false;
-          });
-          // Its switch for automatic publishing: off keeps it out of the plan; either way a failure is cleared (Try again).
-          const auto = Object.assign(el('input'), { type: 'checkbox', checked: c.auto });
-          auto.setAttribute('role', 'switch');
-          auto.setAttribute('aria-label', `${c.title}: publish automatically`);
-          auto.addEventListener('change', async () => {
-            auto.disabled = true;
-            const on = auto.checked;
-            const ok = await act(async () => {
-              await api('PUT', `/api/admin/videos/${c.id}/auto`, { on });
-              data = await api<PublishingResponse>('GET', '/api/admin/publishing');
-            }, on ? `“${c.title}” goes at its turn.` : `“${c.title}” is kept out of automatic publishing.`);
-            if (!ok) auto.checked = !on;
-            draw();
-          });
-          const retry = c.autoFailedAt
-            ? button('Try again', 'ghost', async () => {
-                const ok = await act(async () => {
-                  await api('PUT', `/api/admin/videos/${c.id}/auto`, { on: true });
-                  data = await api<PublishingResponse>('GET', '/api/admin/publishing');
-                }, `“${c.title}” is back in the plan.`);
-                if (ok) draw();
-              })
-            : null;
-          const failure = c.autoFailedAt ? data.jobs.find((j) => j.videoId === c.id && j.state === 'failed') : undefined;
-          return row(
-            cell('thumb-cell', clipThumb(c, now)),
-            el(
-              'div',
-              'clip-name',
-              el('strong', '', c.title),
-              el('small', '', `${GAME_LABELS[c.game as Game] ?? c.game} · ${c.posted.length ? `on ${c.posted.map((p) => PLATFORM_NAMES[p]).join(', ')}` : 'not posted yet'}${c.tiktokReady && !c.posted.includes('tiktok') ? ' · TikTok confirmed' : ''}`),
-              failure ? el('small', 'clip-failure', `${failure.platform ? PLATFORM_NAMES[failure.platform] : 'It'}: ${failure.message ?? 'it failed'}`) : null,
-            ),
-            date(c.recordedAt),
-            ends > now
-              ? el('div', 'clip-ends', el('span', '', momentFormat.format(new Date(ends))), el('small', lastDay ? 'soon' : '', inTime(c.expiresAt, now)))
-              : el('div', 'clip-ends', el('span', '', momentFormat.format(new Date(ends))), el('small', 'soon', 'Deleted by the next take, or Refresh')),
-            el('div', 'clip-status', statusPillFor(status.get(c.id)), retry),
-            el('span', 'switch', auto),
-            cell('num', sizeText(c.bytes)),
-            cell('row-end', remove),
-          );
-        }),
-        'No recording of yours is on the server: each take goes up as soon as it is saved, and leaves once it is on Instagram, YouTube and TikTok.',
-        'wide clips-table',
+          })
+        : null;
+      const auto = switchButton(c.auto, `${c.title}: publish automatically`, async () => {
+        const ok = await act(async () => {
+          await api('PUT', `/api/admin/videos/${c.id}/auto`, { on: !c.auto });
+          await reload();
+        }, c.auto ? `“${c.title}” is kept out of automatic publishing.` : `“${c.title}” goes at its turn.`);
+        if (ok) draw();
+      });
+      const remove = iconButton('trash', `Delete “${c.title}” from the server`, async () => {
+        if (!(await ask({ title: `Delete “${c.title}” from the server?`, text: `Its file goes now (${sizeText(c.bytes)}). The video stays in your library, and Publish asks for the file from your disk should you want it after all.`, yes: 'Delete the file', danger: true })))
+          return;
+        const ok = await act(async () => {
+          await api('DELETE', `/api/admin/videos/${c.id}/clip`);
+          await reload();
+        }, `“${c.title}” is off the server: ${sizeText(c.bytes)} freed.`);
+        if (ok) draw();
+      });
+      const where = c.posted.length ? `On ${listPlatforms(c.posted)}` : 'Not posted yet';
+      return el(
+        'li',
+        c.auto ? 'pub-clip' : 'pub-clip off',
+        clipThumb(c, now),
+        el(
+          'div',
+          'pub-clip-name',
+          el('strong', '', c.title),
+          el('span', '', `${GAME_LABELS[c.game as Game] ?? c.game}. ${where}.`),
+          failure ? el('small', 'pub-run-why', `${failure.platform ? PLATFORM_NAMES[failure.platform] : 'It'}: ${failure.message ?? 'it failed'}`) : null,
+        ),
+        el('div', 'pub-clip-status', pill, retry),
+        el('div', 'pub-clip-ends', el('span', '', ends > now ? `Until ${momentFormat.format(new Date(ends))}` : 'Its days are over'), el('small', ends - now < 86_400_000 ? 'soon' : '', ends > now ? inTime(c.expiresAt, now) : 'Deleted by the next take, or Refresh')),
+        el('span', 'pub-clip-size', sizeText(c.bytes)),
+        el('label', 'pub-clip-auto', auto, el('span', '', 'Auto')),
+        remove,
+      );
+    });
+    server.replaceChildren(
+      el(
+        'header',
+        'pub-section-head',
+        el('h2', '', 'On the server'),
+        el('p', '', 'A recording leaves once it is on Instagram, YouTube and TikTok. One never posted everywhere goes after its days.'),
       ),
+      el(
+        'div',
+        'pub-server-bar',
+        el('div', 'pub-storage', el('strong', '', sizeText(bytes)), el('span', '', `of ${sizeText(R2_FREE_BYTES)} free, ${count(files, 'recording')}`), bar),
+        el('label', 'pub-inline', autoAll, el('span', '', 'Auto for all')),
+        el('label', 'pub-inline', el('span', '', 'Unposted takes go after'), days, el('span', '', 'days')),
+        refresh,
+      ),
+      data.expired.clips === 0
+        ? ''
+        : el('p', 'pub-note warn', `${count(data.expired.clips, 'recording')} past ${count(data.clipDays, 'day')} (${sizeText(data.expired.bytes)}) ${data.expired.clips === 1 ? 'waits' : 'wait'} to be deleted: the next take deletes ${data.expired.clips === 1 ? 'it' : 'them'}, or Refresh now.`),
+      rows.length ? el('ul', 'pub-clips', ...rows) : el('p', 'pub-muted', 'No recording of yours is on the server. Each take goes up as soon as it is saved.'),
     );
   };
 
-  /** Everything, from `data` as the server last answered. */
-  const draw = () => {
-    days.value = String(data.clipDays);
-    saveDays.disabled = false;
-    daysStatus.textContent = changeLine(data.clipDaysChange, `Not set yet: the default, ${count(data.clipDays, 'day')}.`);
-    // Everything in the bucket's clips, everyone's, first frames and files past their days included: what R2 counts.
-    const bytes = data.held.bytes + data.expired.bytes;
-    const clips = data.held.clips + data.expired.clips;
-    total.replaceChildren(el('strong', '', sizeText(bytes)), el('span', '', `of ${sizeText(R2_FREE_BYTES)} free · ${count(clips, 'recording')}`));
-    totalBar.style.setProperty('--fill', `${Math.min(100, (bytes / R2_FREE_BYTES) * 100)}%`);
-    totalBar.classList.toggle('full', bytes >= R2_FREE_BYTES * 0.9);
-    const one = data.expired.clips === 1;
-    totalNote.textContent = data.expired.clips
-      ? `${count(data.expired.clips, 'recording')} past ${count(data.clipDays, 'day')} (${sizeText(data.expired.bytes)}) ${one ? 'waits' : 'wait'} to be deleted: the next take deletes ${one ? 'it' : 'them'}, or Refresh now.`
-      : 'A recording leaves as soon as it is on Instagram, YouTube and TikTok, or with Delete below. Past 10 GB, R2 bills $0.015 a GB a month.';
-    drawSchedule();
-    drawLive();
+  // While a publish is under way the page follows it, every ten seconds, while it is in view.
+  let following = 0;
+  const follow = () => {
+    window.clearTimeout(following);
+    if (!data.jobs.some((j) => j.state === 'running')) return;
+    following = window.setTimeout(async () => {
+      if (!document.hidden) await reload().catch(() => undefined);
+      draw();
+    }, 10_000);
   };
+  const draw = () => {
+    drawControl();
+    drawBody();
+    drawServer();
+    follow();
+  };
+  drawHead();
   draw();
-
-  root.replaceChildren(
-    viewHead('Publishing', 'What goes out when, on your clock (Belgrade): the clips a day and their times, the plan they make of the recordings on the server, and what those take.'),
-    el(
-      'section',
-      'card auto-card',
-      cardHead('Automatic publishing', el('span', 'switch', autoSwitch)),
-      autoState,
-      tiktokLine,
-      autoNext,
-      el('div', 'row-actions', publishNow),
-      history,
-    ),
-    el('section', 'card storage-card', cardHead('On the server', refresh), total, totalBar, totalNote),
-    el(
-      'div',
-      'publish-grid',
-      el(
-        'section',
-        'card schedule-card',
-        cardHead('Schedule'),
-        el('p', 'card-text', 'How many clips go out a day, and for each a window: its minute is drawn in it, new every day, so posts never land at the same time. Picking a number starts from suggested times.'),
-        el('div', 'field', el('span', '', 'Clips a day'), countPicker),
-        editors,
-        scheduleProblemLine,
-        el('div', 'row-actions', saveSchedule, scheduleStatus),
-      ),
-      el(
-        'section',
-        'card',
-        cardHead('An unposted take stays'),
-        el('p', 'card-text', 'Each take goes to the server and leaves as soon as it is on Instagram, YouTube and TikTok. One never posted everywhere is deleted after these days: a safety for takes you do not post.'),
-        el('label', 'field', el('span', '', `Days (${CLIP_DAYS_MIN} to ${CLIP_DAYS_MAX})`), days),
-        el('div', 'row-actions', saveDays, daysStatus),
-      ),
-    ),
-    el('section', 'card publish-plan', cardHead('Plan', planHead), planTable, planNotes),
-    el('section', 'card publish-clips', cardHead('Recordings on the server'), clipList),
-  );
+  root.replaceChildren(viewHead('Publishing', 'What goes out when, and what waits on the server to go.'), control, board, server);
 }
 
 // ── Start ─────────────────────────────────────────────────────────────────

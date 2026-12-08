@@ -45,7 +45,7 @@ import {
 } from '../plans.ts';
 import { sendTestNotice } from '../mail/notices.ts';
 import { clipDaysValue, idParam, mailKindParam, scheduleValue } from '../validate.ts';
-import { forgetMissingClips, selectClipAccounts, selectClipRows, selectPublishingSettings, selectRecentJobs, selectVideos, setAutoPublishing, setClipDays, setLastTurn, setSchedule } from '../videos.ts';
+import { forgetMissingClips, selectClipAccounts, selectClipRows, selectPublishingSettings, selectRecentJobs, selectVideos, setAllAutoOff, setAutoPublishing, setClipDays, setLastTurn, setSchedule } from '../videos.ts';
 import { publisher, publishNextNow } from '../publisher.ts';
 import { sendReset } from './auth.ts';
 import { signedIn, type RouteContext } from './context.ts';
@@ -528,6 +528,15 @@ export async function putAutoPublishing(context: RouteContext): Promise<Response
   await context.env.DB.batch([setAutoPublishing(context.env.DB, on, me, now), ...(on ? [setLastTurn(context.env.DB, now, me, now)] : [])]);
   await publisher(context.env).rearm();
   log('info', 'Automatic publishing switched', { by: me, on });
+  return json(await publishing(context.env, context.now, me));
+}
+
+/** PUT /api/admin/publishing/auto-all { on }: every recording of the asking superadmin on the server in or out of automatic publishing (Auto for all). */
+export async function putAutoAll(context: RouteContext): Promise<Response> {
+  const { on } = await readJsonObject(context.request);
+  if (typeof on !== 'boolean') throw invalid('on', 'on must be true or false.');
+  const me = signedIn(context).id;
+  await setAllAutoOff(context.env.DB, me, !on);
   return json(await publishing(context.env, context.now, me));
 }
 
