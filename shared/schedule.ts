@@ -142,6 +142,18 @@ export interface Slot {
   at: string;
 }
 
+/** Every turn after `after` and at or before `upTo`, earliest first: the turns a publisher woken late still owes. */
+export function slotsBetween(schedule: Schedule, after: Date, upTo: Date): Slot[] {
+  const slots: Slot[] = [];
+  for (let date = zonedDate(after); date <= zonedDate(upTo); date = addDays(date, 1)) {
+    for (const [index, window] of schedule.windows.entries()) {
+      const at = zonedInstant(date, slotMinute(date, index, window));
+      if (at.getTime() > after.getTime() && at.getTime() <= upTo.getTime()) slots.push({ date, index, window, at: at.toISOString() });
+    }
+  }
+  return slots;
+}
+
 /** Every turn from `now` on for `days` days counting today, earliest first; today's past ones left out. */
 export function slotsFrom(schedule: Schedule, now: Date, days: number): Slot[] {
   const today = zonedDate(now);
@@ -154,6 +166,36 @@ export function slotsFrom(schedule: Schedule, now: Date, days: number): Slot[] {
     }
   }
   return slots;
+}
+
+/** What deciding whether a recording goes at a turn needs to know of it (a ServerClip has it all). */
+export interface Candidate {
+  id: number;
+  expiresAt: string;
+  hasTexts: boolean;
+  posted: Platform[];
+  auto: boolean;
+  autoFailedAt: string | null;
+  tiktokReady: boolean;
+}
+
+/**
+ * Where a recording goes by itself at its turn: Instagram and YouTube where it is not posted yet,
+ * and TikTok where its post was confirmed ahead and is not done.
+ */
+export function goesTo(c: Pick<Candidate, 'posted' | 'tiktokReady'>): Platform[] {
+  const platforms = AUTO_PLATFORMS.filter((p) => !c.posted.includes(p));
+  if (c.tiktokReady && !c.posted.includes('tiktok')) platforms.push('tiktok');
+  return platforms;
+}
+
+/**
+ * The recordings waiting for a turn, oldest take first (the order the list comes in): on the server
+ * within their days, with their texts, left on for automatic publishing, not set aside by a failure,
+ * and with somewhere left to go. The page's plan and the publisher take them from here alike.
+ */
+export function waitingClips<C extends Candidate>(clips: C[], now: Date): C[] {
+  return clips.filter((c) => Date.parse(c.expiresAt) > now.getTime() && c.hasTexts && c.auto && !c.autoFailedAt && goesTo(c).length > 0);
 }
 
 /** A clip waiting to go, in the order it goes: when its file's days end. */

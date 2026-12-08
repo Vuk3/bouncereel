@@ -2,6 +2,9 @@ import { errorResponse, HttpError } from './lib/http.ts';
 import { handlePage, isPage } from './pages.ts';
 import { handleApi } from './router.ts';
 
+// The Durable Object behind automatic publishing: Wrangler finds its class among the Worker's exports.
+export { Publisher } from './publisher.ts';
+
 export default {
   /**
    * Only what `run_worker_first` in wrangler.jsonc names reaches the Worker: /api/*, and the

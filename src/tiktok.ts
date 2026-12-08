@@ -1,4 +1,4 @@
-import type { Post, TikTokAccount, TikTokAccountResponse, TikTokCheckResponse, TikTokPostBody, TikTokStartResponse, VideoResponse, VideoSummary } from '../shared/api.ts';
+import type { Post, TikTokAccount, TikTokAccountResponse, TikTokCheckResponse, TikTokChoices, TikTokPostBody, TikTokStartResponse, VideoResponse, VideoSummary } from '../shared/api.ts';
 import { api, ApiError } from './api.ts';
 import { ask } from './ui/ask.ts';
 
@@ -20,6 +20,11 @@ import { ask } from './ui/ask.ts';
 //     take a few minutes to show on the profile.
 //
 // Send to drafts sends the video to the account's TikTok inbox instead, to finish and post in the app.
+//
+// Schedule for its turn keeps the same choices, made and consented to here, for the video's turn on
+// the admin area's Publishing page, where the publisher posts it with them (worker/publisher.ts):
+// nothing goes to TikTok until then. A video already scheduled says so at the top, with the way to
+// take it back; choosing again and scheduling replaces it.
 
 const PRIVACY_LABELS: Record<string, string> = {
   PUBLIC_TO_EVERYONE: 'Everyone',
@@ -57,6 +62,7 @@ const error = $('#tiktok-error');
 const legal = $('#tiktok-legal');
 const postButton = $<HTMLButtonElement>('#tiktok-post');
 const draftButton = $<HTMLButtonElement>('#tiktok-draft');
+const scheduleButton = $<HTMLButtonElement>('#tiktok-schedule');
 
 /** What the page learns when a post goes up: the post, to tick TikTok with, and the note to show. */
 export type TikTokDone = (post: Post | null, note: string) => void;
@@ -76,6 +82,7 @@ dialog.addEventListener('cancel', (event) => {
 function setFoot(show: boolean): void {
   postButton.hidden = !show;
   draftButton.hidden = !show;
+  scheduleButton.hidden = !show;
   legal.hidden = !show;
 }
 
@@ -89,10 +96,12 @@ export async function openTikTok(video: VideoSummary, done: TikTokDone): Promise
   if (!dialog.open) dialog.showModal();
   let account: TikTokAccount | null;
   let caption = '';
+  let scheduled: TikTokChoices | null = null;
   try {
     const [answer, detail] = await Promise.all([api<TikTokAccountResponse>('GET', '/api/admin/tiktok'), api<VideoResponse>('GET', `/api/videos/${video.id}`)]);
     account = answer.account;
     caption = detail.video.texts?.tiktok.caption ?? '';
+    scheduled = detail.video.tiktokSchedule;
   } catch (err) {
     if (session?.video !== video) return;
     body.replaceChildren(el('p', 'drawer-note', `TikTok could not be asked: ${errorText(err)}.`));
@@ -104,7 +113,7 @@ export async function openTikTok(video: VideoSummary, done: TikTokDone): Promise
     body.replaceChildren(connectBlock('Connect your TikTok account to post your videos to it from here.'));
     return;
   }
-  renderForm(video, account, caption);
+  renderForm(video, account, caption, scheduled);
 }
 
 /** The way to connect: TikTok's own consent page, back to the Videos page after. */
@@ -116,7 +125,7 @@ function connectBlock(text: string): HTMLElement {
   return box;
 }
 
-function renderForm(video: VideoSummary, account: TikTokAccount, caption: string): void {
+function renderForm(video: VideoSummary, account: TikTokAccount, caption: string, scheduled: TikTokChoices | null): void {
   const { creator } = account;
 
   // Who it goes to: the account's picture and name (user.info.basic), its nickname and @name (creator_info).
@@ -217,7 +226,18 @@ function renderForm(video: VideoSummary, account: TikTokAccount, caption: string
   const label = el('p', 'tiktok-label');
   disclosure.append(toggleRow, explain, options, label);
 
-  body.replaceChildren(who, preview, captionField, privacyField, interactions, disclosure);
+  // Already scheduled: what was chosen, and the way to take it back (the choices below start afresh, as TikTok wants).
+  const already = scheduled ? el('div', 'tiktok-scheduled') : null;
+  if (already && scheduled) {
+    const undo = el('button', 'text-copy', 'Remove it');
+    undo.type = 'button';
+    undo.addEventListener('click', () => void unschedule(video));
+    already.append(
+      el('p', '', `Scheduled for its turn: it goes to TikTok by itself, for ‘${PRIVACY_LABELS[scheduled.privacy] ?? scheduled.privacy}’, at its turn on the Publishing page. Choose again and schedule to change it.`),
+      undo,
+    );
+  }
+  body.replaceChildren(...(already ? [already] : []), who, preview, captionField, privacyField, interactions, disclosure);
 
   // Post only once there is an audience, a disclosure that says what it is, and a length it may post.
   const sync = () => {
@@ -240,6 +260,7 @@ function renderForm(video: VideoSummary, account: TikTokAccount, caption: string
     label.hidden = !label.textContent;
     const disclosureDone = !toggle.checked || yourBrand.checked || isBranded;
     postButton.disabled = !privacy.value || !disclosureDone || tooLong;
+    scheduleButton.disabled = postButton.disabled;
     postButton.title = !privacy.value
       ? 'Choose who can see it first'
       : !disclosureDone
@@ -247,6 +268,7 @@ function renderForm(video: VideoSummary, account: TikTokAccount, caption: string
         : tooLong
           ? 'This video is longer than the account may post'
           : '';
+    scheduleButton.title = postButton.title || 'Post it with these choices at its turn on the Publishing page, by itself';
     legal.replaceChildren(
       'By posting, you agree to TikTok’s ',
       ...(isBranded ? [link('Branded Content Policy', BRANDED_POLICY), ' and '] : []),
@@ -271,6 +293,43 @@ function renderForm(video: VideoSummary, account: TikTokAccount, caption: string
       brandedContent: branded.checked,
     });
   draftButton.onclick = () => void send(video, { mode: 'draft' });
+  scheduleButton.onclick = () =>
+    void schedule(video, {
+      title: captionBox.value,
+      privacy: privacy.value,
+      comment: comment.checked,
+      duet: duet.checked,
+      stitch: stitch.checked,
+      yourBrand: yourBrand.checked,
+      brandedContent: branded.checked,
+    });
+}
+
+/** Keeps the choices for the video's turn: the publisher posts it with them then (worker/publisher.ts). */
+async function schedule(video: VideoSummary, choices: TikTokChoices): Promise<void> {
+  if (!session || session.video !== video) return;
+  const current = session;
+  error.textContent = '';
+  setFoot(false);
+  try {
+    await api('PUT', `/api/admin/videos/${video.id}/tiktok/schedule`, choices);
+    finish(current, null, `Scheduled: it goes to TikTok for ‘${PRIVACY_LABELS[choices.privacy] ?? choices.privacy}’ by itself, at its turn on the Publishing page.`);
+  } catch (err) {
+    error.textContent = `Not scheduled: ${errorText(err)}.`;
+    setFoot(true);
+  }
+}
+
+async function unschedule(video: VideoSummary): Promise<void> {
+  if (!session || session.video !== video) return;
+  const { done } = session;
+  try {
+    await api('DELETE', `/api/admin/videos/${video.id}/tiktok/schedule`);
+    done(null, 'Its TikTok post is no longer scheduled: its turn posts it to Instagram and YouTube alone.');
+    await openTikTok(video, done);
+  } catch (err) {
+    error.textContent = `Not removed: ${errorText(err)}.`;
+  }
 }
 
 async function disconnect(): Promise<void> {

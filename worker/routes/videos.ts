@@ -1,6 +1,5 @@
 import {
   PLATFORM_LABELS,
-  postedEverywhere,
   type ClipPartResponse,
   type ClipResponse,
   type ClipUploadResponse,
@@ -29,7 +28,8 @@ import { errorFields, log } from '../lib/log.ts';
 import { entitlements } from '../plans.ts';
 import { siteOrigin } from '../site.ts';
 import { clipPart, clipParts, containerValue, parseNewVideo, platformParam, publishIdValue, tiktokChoices, videoId } from '../validate.ts';
-import { clearClip, deletePost, deleteVideo, forgetMissingClips, insertVideo, postOwner, selectClipDays, selectForPublish, selectPosts, selectVideo, selectVideos, updateClip, updateTexts, upsertPost, videoExists } from '../videos.ts';
+import { releaseIfPublished } from '../publisher.ts';
+import { clearClip, deletePost, deleteVideo, forgetMissingClips, insertVideo, postOwner, selectClipDays, selectForPublish, setAutoOff, setTikTokChoices, selectVideo, selectVideos, updateClip, updateTexts, upsertPost, videoExists } from '../videos.ts';
 import { postStatus, startPost } from '../tiktok.ts';
 import { publishShort, setThumbnail, shortState } from '../youtube.ts';
 import { signedIn, type RouteContext } from './context.ts';
@@ -135,31 +135,6 @@ export async function removeVideo(context: RouteContext): Promise<Response> {
   // Its file and its first frame go with it, past its days or not: a key already swept is fine.
   if (deleted.clip) context.ctx.waitUntil(Promise.all([deleteFile(context.env, clipKey(user.id, id)), deleteFile(context.env, coverKey(user.id, id))]));
   return noContent();
-}
-
-/**
- * YouTube takes a thumbnail only once it has processed the Short, and the Videos page asks for it for
- * up to ten minutes after the upload (setYoutubeThumbnail): the first frame stays that long, with a
- * margin, when YouTube was the last platform a recording went to.
- */
-const THUMBNAIL_WAIT_MS = 15 * 60_000;
-
-/**
- * Frees a recording's file once the video is posted on every platform, by Publish or marked by hand:
- * it has nowhere left to go, so it leaves the server at once rather than waiting out its days (the
- * Publishing page's safety for takes never posted). Each post is stored only once its platform no
- * longer needs the file (Instagram has fetched it, YouTube and TikTok have been sent it), so the
- * third post is the moment. Its first frame stays while YouTube may still want it as the thumbnail;
- * the thumbnail's route deletes it once set (`thumbnailSet`), and a sweep in any case. Cheap when it
- * does nothing: one read of the video's posts.
- */
-async function releaseIfPublished(env: Env, userId: number, id: number, now: Date, thumbnailSet = false): Promise<void> {
-  const posts = await selectPosts(env.DB, id, userId);
-  if (!postedEverywhere(posts)) return;
-  const youtube = posts.find((p) => p.platform === 'youtube');
-  const keepCover = !thumbnailSet && youtube !== undefined && now.getTime() - Date.parse(youtube.addedAt) < THUMBNAIL_WAIT_MS;
-  await Promise.all([deleteFile(env, clipKey(userId, id)), keepCover ? null : deleteFile(env, coverKey(userId, id)), clearClip(env.DB, id, userId)]);
-  log('info', 'Clip freed after publishing everywhere', { videoId: id, keptCover: keepCover });
 }
 
 /** releaseIfPublished after the answer, so a publish or a tick never waits on it; a failure is logged and the sweep has it later. */
@@ -318,6 +293,37 @@ export async function deleteClip(context: RouteContext): Promise<Response> {
   const id = videoId(context.params);
   if (!(await videoExists(context.env.DB, id, user.id))) throw noVideo(id);
   await Promise.all([deleteFile(context.env, clipKey(user.id, id)), deleteFile(context.env, coverKey(user.id, id)), clearClip(context.env.DB, id, user.id)]);
+  return noContent();
+}
+
+/**
+ * PUT /api/admin/videos/:id/auto { on }: the Publishing page's switch for one recording: off keeps it
+ * out of automatic publishing. Either way it clears a failure that set it aside (Try again).
+ */
+export async function putAuto(context: RouteContext): Promise<Response> {
+  const id = videoId(context.params);
+  const { on } = await readJsonObject(context.request);
+  if (typeof on !== 'boolean') throw new HttpError(400, 'invalid_on', 'on must be true or false.');
+  if (!(await setAutoOff(context.env.DB, id, signedIn(context).id, !on))) throw noVideo(id);
+  return noContent();
+}
+
+/**
+ * PUT /api/admin/videos/:id/tiktok/schedule: the TikTok posting window's Schedule, the creator's
+ * choices made and confirmed there now, kept for the video's turn, when the publisher posts it with
+ * them (worker/publisher.ts). The same choices and checks as Post; nothing goes to TikTok here.
+ */
+export async function putTikTokSchedule(context: RouteContext): Promise<Response> {
+  const id = videoId(context.params);
+  const { choices } = tiktokChoices({ ...(await readJsonObject(context.request)), mode: 'post' });
+  if (!(await setTikTokChoices(context.env.DB, id, signedIn(context).id, choices))) throw noVideo(id);
+  return noContent();
+}
+
+/** DELETE /api/admin/videos/:id/tiktok/schedule: takes the confirmed TikTok post back; the turn posts it to Instagram and YouTube alone. */
+export async function deleteTikTokSchedule(context: RouteContext): Promise<Response> {
+  const id = videoId(context.params);
+  if (!(await setTikTokChoices(context.env.DB, id, signedIn(context).id, null))) throw noVideo(id);
   return noContent();
 }
 

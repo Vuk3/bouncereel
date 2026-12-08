@@ -331,7 +331,8 @@ takes effect when it passes, with nothing scheduled.
   an empty local database. It holds the owner's real videos; the first local superadmin receives
   the ones recorded before accounts.
 - **No cron.** The account's five cron triggers are all Hoops'; nothing in BounceReel runs on
-  a schedule. A subscription's end date takes effect when a request reads it.
+  a cron. A subscription's end date takes effect when a request reads it. The one thing that runs on
+  its own is automatic publishing, woken by a Durable Object's alarm (worker/publisher.ts).
 - **Saved settings are versioned** (`bouncereel:config:v1:<account>`), one per account, and
   cleared when the account signs out of the browser. `mergeConfig` drops unknown keys and fills
   missing ones from the defaults, so an old save never breaks the page; a change of meaning

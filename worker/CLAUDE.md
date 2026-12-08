@@ -24,6 +24,7 @@ API, payments) · [video-library](../docs/video-library.md) (schema, routes, lin
 | a stored file (profile pictures, a superadmin's recordings, in R2) | [files.ts](./files.ts): the `FILES` bucket, private, served by a route behind the sign-in; a recording leaves only to be published: sent to YouTube and TikTok in pieces under 100 MB (no request out of a Worker may carry more), fetched by Instagram through a sealed link that lasts an hour; deleted once the video is posted on all three (`releaseIfPublished` in [routes/videos.ts](./routes/videos.ts)) |
 | publishing to Instagram, YouTube and TikTok | [instagram.ts](./instagram.ts) (Meta's Graph API, the system-user token `INSTAGRAM_TOKEN`), [youtube.ts](./youtube.ts) (the YouTube Data API, a refresh token), [tiktok.ts](./tiktok.ts) (the Content Posting API, its rotating grant sealed in `channel_tokens`, connected with [routes/tiktok.ts](./routes/tiktok.ts)); their routes under `/api/admin/` ([video-library §7](../docs/video-library.md#7-publishing-to-instagram-youtube-and-tiktok)) |
 | a setting a superadmin changes (the Publishing page) | a row of `site_settings` (migration 0020), read and written in [videos.ts](./videos.ts) (`selectPublishingSettings`, `setClipDays`, `setSchedule`), its routes in [routes/admin.ts](./routes/admin.ts); the days' default and range in [shared/api.ts](../shared/api.ts), the schedule's rules and plan in [shared/schedule.ts](../shared/schedule.ts), checked again here before storing. The recordings' files past their days: [files.ts](./files.ts) `countClips` and `sweepClips`, then the rows brought in line with `forgetMissingClips` ([videos.ts](./videos.ts)) |
+| automatic publishing | [publisher.ts](./publisher.ts): the `Publisher` Durable Object and its alarm, the turns and each platform's steps, kept in `publish_jobs` ([videos.ts](./videos.ts)); the plan's rules in [shared/schedule.ts](../shared/schedule.ts), shared with the page |
 | a mail | [mail/templates.ts](./mail/templates.ts) (words), [mail/resend.ts](./mail/resend.ts) (sending) |
 | a notice to the superadmins | its kind in `MAIL_KINDS` ([shared/api.ts](../shared/api.ts)), off until a superadmin turns it on ([admin.ts](./admin.ts) `mailEnabled`), its words in `noticeMail` ([mail/templates.ts](./mail/templates.ts)), sent with `notify` ([mail/notices.ts](./mail/notices.ts)), never with a name or an address; its row on the Emails page (`MAIL_COPY` in [src/admin/main.ts](../src/admin/main.ts)) |
 | an API shape | [shared/api.ts](../shared/api.ts), imported by the pages too |
@@ -49,7 +50,8 @@ API, payments) · [video-library](../docs/video-library.md) (schema, routes, lin
 - **Every change to a subscription, a plan or an account's standing writes a `change_log` line
   in the same batch** ([plans.ts](./plans.ts) `logChange`). The log is append-only.
 - **What an account may do is worked out per request** (`entitlements` in [plans.ts](./plans.ts));
-  there is no cron, and nothing may rely on one.
+  there is no cron, and nothing may rely on one. The one thing that runs on its own is automatic
+  publishing, woken by its Durable Object's alarm ([publisher.ts](./publisher.ts)), never by a cron.
 - **Handlers stay thin**: validate, query, map, `json(body)`. Throw
   `HttpError(status, code, message)` for anything the caller can act on; the code is a
   contract with the pages, the message is English and says what to do.

@@ -29,6 +29,7 @@ throttling, plans, subscriptions and the change log in
 | [0018_video_clips.sql](./0018_video_clips.sql) | `clip_at` and `clip_bytes` on `videos`: a superadmin's MP4 kept in R2, to publish to Instagram from the Videos page |
 | [0019_channel_tokens.sql](./0019_channel_tokens.sql) | `channel_tokens`: a platform's grant the Worker must write back as it changes (TikTok's rotating refresh token), sealed with a key from its client secret, one row per platform |
 | [0020_site_settings.sql](./0020_site_settings.sql) | `site_settings`: a setting a superadmin changes on the admin area's Publishing page, one row per key (`clip_days`: how many days a recording stays in R2; `schedule`: the clips a day and their windows, as JSON); no row is the default |
+| [0021_auto_publishing.sql](./0021_auto_publishing.sql) | `auto_off`, `auto_failed_at` and `tiktok_choices` on `videos` (automatic publishing's switch, a failure that set it aside, a TikTok post confirmed ahead); `publish_jobs`, what the publisher did and where a publish under way stands |
 
 ## Rules
 

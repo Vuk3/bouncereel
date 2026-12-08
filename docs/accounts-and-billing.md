@@ -440,7 +440,8 @@ customer and subscription ids (NULL until there is one), who changed it last and
 
 **What an account may do is worked out on every request** from that row and the clock
 (`entitlements` in [worker/plans.ts](../worker/plans.ts), two reads in one round trip). There
-is **no cron** (the account's five cron triggers are all Hoops'), so nothing has to run for an
+is **no cron** (the account's five cron triggers are all Hoops'; the one thing that runs on its own,
+automatic publishing, wakes with a Durable Object's alarm), so nothing has to run for an
 end date to take effect:
 
 | Status | `ends_at` | In force |
@@ -553,9 +554,9 @@ password, signing out and deleting.
   button, every game). A save the server refuses keeps the drawer open with its reason.
 - **Emails** (`/admin/emails`): the notices the Worker mails every superadmin by itself, a row
   each with a switch, for all superadmins at once (below).
-- **Publishing** (`/admin/publishing`): what goes out when. The clips a day and their times, the
-  plan they make of the recordings on the server, every recording with when its days end, and how
-  many days a recording stays (below).
+- **Publishing** (`/admin/publishing`): what goes out when, and automatic publishing. Its switch,
+  the clips a day and their times, the plan they make of the recordings on the server, every
+  recording with when its days end, and how many days a recording stays (below).
 
 ### The Emails page
 
@@ -571,6 +572,7 @@ the ones he wants.
 | Plan changed | the same subscription moves to another plan: from which to which, and what it now bills |
 | Subscription cancelled | a paying subscription is cancelled, at the period's end or at once: the plan, and the day it ends |
 | Refund or chargeback | Paddle approves an adjustment that pays money back (a full or partial refund, a chargeback): the kind, how much, the plan |
+| Not published | automatic publishing could not post a recording at its turn (worker/publisher.ts): the recording, the platform, why. In orange, with the Publishing page as its link; no account |
 
 **No notice names anyone** (the owner's choice): what happened, the plan, the account's number,
 and **Open the account in admin** (`/admin/user?id=`). Each goes to every superadmin that can sign
@@ -606,6 +608,15 @@ timer can follow the very plan the page shows. **A recording leaves the server a
 posted on Instagram, YouTube and TikTok** (video-library §7); the days are only the safety for a
 take never posted everywhere. The cards:
 
+- **Automatic publishing**, first: its switch in the head (turning it on asks first: "From the next
+  turn of the schedule, the next recording waiting goes … by itself"; `PUT /api/admin/publishing/auto`),
+  whether it is on and when the publisher wakes ("The publisher wakes today at 17:57, for Vuk's
+  recordings"; in red when it is on without an alarm), the next post with its first frame, time and
+  platforms, **Publish the next one now** (asked first; `POST /api/admin/publishing/now`, 409
+  `nothing_waiting` when none waits), and what the publisher did, newest first (forty lines): when
+  (its turn, or started by hand), the recording, where, the result (Going up…, Published, Failed, No
+  recording ready, Missed) with its note, and the post. While a publish is under way the page asks
+  again every ten seconds. How it works: [video-library §7, Automatic publishing](./video-library.md#automatic-publishing).
 - **On the server**, first and large: every file of the recordings in the bucket, everyone's, first
   frames and files past their days included (what R2 counts), read from the bucket itself on each
   load (files.ts `countClips`, a list of `clips/`, one of R2's Class A operations): "2.4 GB of 10.0
@@ -640,13 +651,17 @@ take never posted everywhere. The cards:
   into the next turn (`assignClips`). One whose days end before the next free turn is set aside, and
   the turn goes to the next (a note names it: keep recordings longer, or post more a day); one
   without its texts is left out until they are pasted (a note names it). TikTok is never in the plan:
-  its posting window wants the creator each time. A note says plainly that nothing is posted by
-  itself yet: the plan is the order a publisher on a timer would follow, and none runs.
+  each turn shows where the recording goes: Instagram and YouTube where it is not posted, TikTok
+  where its post was confirmed ahead. A note says whether automatic publishing is on (each turn goes
+  by itself) or off (the order it would follow). The plan leaves out what the publisher leaves out:
+  a recording switched off, set aside by a failure, or with a publish under way.
 - **Recordings on the server**: every recording of the asking superadmin whose file is in the
   bucket, the first to run out first: its first frame, title, game and where it is posted, when it
   was recorded, when its days end (in how long, in the warning's colour on its last day; past them,
   "Deleted by the next take, or Refresh"), its status (Goes today 17:57, Needs its texts, Runs out
-  before its turn, Waits for TikTok, Past its days), its size, and **Delete** (the bin; after the
+  before its turn, Waits for TikTok, Kept out, Failed: set aside with **Try again** and why, Past its
+  days), its **Auto** switch (on until turned off, `PUT /api/admin/videos/:id/auto`), its size, and
+  **Delete** (the bin; after the
   site's question, `DELETE /api/admin/videos/:id/clip`: its file and first frame go now, the video
   stays in the library), for a take that will not be posted. The total above drops by its size.
 
@@ -746,6 +761,8 @@ The video routes (signed in, each account its own) are in
 | GET | `/api/admin/publishing` | superadmin | the settings, the asking superadmin's recordings on the server and what the bucket holds → `{ clipDays, clipDaysChange, schedule: { windows }, scheduleChange, clips, held: { clips, bytes }, expired: { clips, bytes } }` (§9, The Publishing page) |
 | PUT | `/api/admin/publishing` | superadmin | `{ clipDays }`, a whole number from 1 to 30 → the same; deletes nothing; 400 `invalid_clipDays` |
 | DELETE | `/api/admin/videos/:id/clip` | superadmin | the video's file and first frame off the server now (the Publishing page's Delete); the video stays → 204; 404 `video_not_found` |
+| PUT | `/api/admin/publishing/auto` | superadmin | `{ on }`: automatic publishing on or off, for the asking superadmin's recordings; on, it owes the turns from now; the publisher's alarm set or cleared → the page; 400 `invalid_on` |
+| POST | `/api/admin/publishing/now` | superadmin | the next recording waiting starts now, out of turn → the page; 409 `nothing_waiting` |
 | PUT | `/api/admin/publishing/schedule` | superadmin | `{ windows: [{ from, to }] }`, 1 to 6 windows of "HH:MM" on Belgrade's clock, in order and apart → the same; 400 `invalid_schedule` with the reason |
 | POST | `/api/admin/publishing/sweep` | superadmin | Refresh: deletes every recording past its days from the bucket and forgets them on their rows → the same, `expired` empty, and `swept: { clips, bytes }` |
 
@@ -933,3 +950,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-08 - the Publishing page reads what is on the server from the bucket (within the days and past them, first frames included) and has Refresh, which sweeps every recording past its days now; every sweep forgets the files it no longer finds on their rows, so raising the days never shows a deleted file as on the server.
 - 2026-12-08 - the Publishing page plans what goes out when: a schedule (1 to 6 clips a day, each a window of Belgrade's clock in which a minute is drawn each day; `schedule` in `site_settings`, shared/schedule.ts), the plan it makes of the recordings on the server (oldest take first, those without texts or running out before their turn named), and every recording on the server with when its days end. Nothing is posted by itself yet.
 - 2026-12-08 - a recording leaves the server once it is posted on Instagram, YouTube and TikTok; the days (30 by default) only keep a take never posted everywhere. The Publishing page leads with what the server holds, every file counted, and lists each recording with Delete.
+- 2026-12-08 - automatic publishing on the Publishing page: its switch, when the publisher wakes, the next post, Publish the next one now, its history; each recording's Auto switch and Try again; the notice Not published on the Emails page.

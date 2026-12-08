@@ -25,7 +25,7 @@ import { countActiveSuperadmins, deleteUser, deleteUserSessions, findUserById, s
 import { listMailSettings, selectAdminUser, selectOverview, selectUsers, setMailEnabled } from '../admin.ts';
 import { clipKey, countClips, deleteFile, sweepClips } from '../files.ts';
 import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
-import { log } from '../lib/log.ts';
+import { errorFields, log } from '../lib/log.ts';
 import {
   defaultPlan,
   deletePlan,
@@ -45,7 +45,8 @@ import {
 } from '../plans.ts';
 import { sendTestNotice } from '../mail/notices.ts';
 import { clipDaysValue, idParam, mailKindParam, scheduleValue } from '../validate.ts';
-import { forgetMissingClips, selectClipAccounts, selectClipRows, selectPublishingSettings, selectVideos, setClipDays, setSchedule } from '../videos.ts';
+import { forgetMissingClips, selectClipAccounts, selectClipRows, selectPublishingSettings, selectRecentJobs, selectVideos, setAutoPublishing, setClipDays, setLastTurn, setSchedule } from '../videos.ts';
+import { publisher, publishNextNow } from '../publisher.ts';
 import { sendReset } from './auth.ts';
 import { signedIn, type RouteContext } from './context.ts';
 
@@ -457,14 +458,35 @@ export async function testMail(context: RouteContext): Promise<Response> {
 
 // ── The Publishing page: the schedule, and how long a recording stays ─────
 
-/** The settings, the asking superadmin's recordings on the server, and what the bucket holds of everyone's. */
+/** How many lines of what the publisher did the page shows: a week at three a day, with room. */
+const JOBS_SHOWN = 40;
+
+/** The settings, the asking superadmin's recordings on the server, what the bucket holds of everyone's, and automatic publishing's state and history. */
 async function publishing(env: Env, now: Date, userId: number): Promise<PublishingResponse> {
   const settings = await selectPublishingSettings(env.DB);
-  const [{ held, expired, present }, rows] = await Promise.all([countClips(env, now, settings.clipDays), selectClipRows(env.DB, userId)]);
+  const [{ held, expired, present }, rows, jobs, alarmAt] = await Promise.all([
+    countClips(env, now, settings.clipDays),
+    selectClipRows(env.DB, userId),
+    selectRecentJobs(env.DB, JOBS_SHOWN),
+    // The alarm lives in the publisher; a page that cannot reach it still shows the rest.
+    publisher(env)
+      .alarmAt()
+      .catch((err: unknown) => (log('warn', 'Publisher not reached', errorFields(err)), null)),
+  ]);
   const clips: ServerClip[] = rows
     .filter((row) => present.has(clipKey(userId, row.id)))
     .map((row) => ({ ...row, expiresAt: new Date(Date.parse(row.uploadedAt) + settings.clipDays * 86_400_000).toISOString() }));
-  return { ...settings, clips, held, expired };
+  return {
+    clipDays: settings.clipDays,
+    clipDaysChange: settings.clipDaysChange,
+    schedule: settings.schedule,
+    scheduleChange: settings.scheduleChange,
+    clips,
+    held,
+    expired,
+    auto: { on: settings.auto.on, change: settings.auto.change, alarmAt },
+    jobs,
+  };
 }
 
 /** GET /api/admin/publishing: the schedule, the days a recording stays, the recordings on the server, and what the bucket holds. */
@@ -484,10 +506,40 @@ export async function putPublishing(context: RouteContext): Promise<Response> {
   return json(await publishing(context.env, context.now, me));
 }
 
-/** PUT /api/admin/publishing/schedule { windows }: the clips a day and their windows on Belgrade's clock; 400 invalid_schedule says what is wrong. */
+/** PUT /api/admin/publishing/schedule { windows }: the clips a day and their windows on Belgrade's clock; 400 invalid_schedule says what is wrong. The publisher wakes for the new turns. */
 export async function putSchedule(context: RouteContext): Promise<Response> {
   const me = signedIn(context).id;
   await setSchedule(context.env.DB, scheduleValue(await readJsonObject(context.request)), me, context.now.toISOString()).run();
+  await publisher(context.env).rearm();
+  return json(await publishing(context.env, context.now, me));
+}
+
+/**
+ * PUT /api/admin/publishing/auto { on }: automatic publishing on or off, for the asking superadmin's
+ * recordings. Turned on, it owes the turns from now on, never the ones already past today; the
+ * publisher's alarm is set to the next turn, or cleared once nothing is under way.
+ */
+export async function putAutoPublishing(context: RouteContext): Promise<Response> {
+  const { on } = await readJsonObject(context.request);
+  if (typeof on !== 'boolean') throw invalid('on', 'on must be true or false.');
+  const me = signedIn(context).id;
+  const now = context.now.toISOString();
+  await context.env.DB.batch([setAutoPublishing(context.env.DB, on, me, now), ...(on ? [setLastTurn(context.env.DB, now, me, now)] : [])]);
+  await publisher(context.env).rearm();
+  log('info', 'Automatic publishing switched', { by: me, on });
+  return json(await publishing(context.env, context.now, me));
+}
+
+/**
+ * POST /api/admin/publishing/now: the next recording waiting starts now, out of turn, on every
+ * platform it goes to, by the same steps as a turn (worker/publisher.ts), whether automatic
+ * publishing is on or not; 409 when none waits.
+ */
+export async function publishNow(context: RouteContext): Promise<Response> {
+  const me = signedIn(context).id;
+  const started = await publishNextNow(context.env, me, context.now);
+  if (!started) throw new HttpError(409, 'nothing_waiting', 'No recording waits to go: one needs its texts, its switch on, and somewhere left to go.');
+  await publisher(context.env).rearm();
   return json(await publishing(context.env, context.now, me));
 }
 

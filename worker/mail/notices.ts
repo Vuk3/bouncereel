@@ -13,17 +13,20 @@ import { noticeMail, type NoticeFacts } from './templates.ts';
 // for every superadmin at once (worker/admin.ts mailEnabled), and none carries a name or an
 // address: what happened, the plan, and a link to the account in the admin area.
 
-/** What a notice needs of the request that brings it: the database, where the site is, and the way to work after the answer. */
+/**
+ * What a notice needs of what brings it: the database, where the site is, and the way to work after
+ * the answer (a request's context, or the publisher's Durable Object, which has a waitUntil too).
+ */
 interface Where {
   env: Env;
   url: URL;
-  ctx: ExecutionContext;
+  ctx: Pick<ExecutionContext, 'waitUntil'>;
   now: Date;
 }
 
-function links(env: Env, url: URL, accountId: number | null): { account: string; settings: string } {
+function links(env: Env, url: URL, accountId: number | null): { account: string; settings: string; publishing: string } {
   const origin = siteOrigin(env, url);
-  return { account: `${origin}/admin/user?id=${accountId ?? ''}`, settings: `${origin}/admin/emails` };
+  return { account: `${origin}/admin/user?id=${accountId ?? ''}`, settings: `${origin}/admin/emails`, publishing: `${origin}/admin/publishing` };
 }
 
 /** An amount in a currency's smallest unit, as Paddle and the plans keep it, in words: 8400 USD → "$84.00". */
@@ -85,6 +88,7 @@ export async function sendTestNotice(where: Where, kind: MailKind, me: { id: num
     plan_switch: { kind: 'plan_switch', from: name(first), to: name(second), billing: planBilling(second?.price ?? null) },
     cancellation: { kind: 'cancellation', plan: name(second), endsAt: new Date(now.getTime() + 20 * 86_400_000).toISOString() },
     refund: { kind: 'refund', what: 'Full refund', amount: second?.price ? money(second.price.yearly ?? second.price.amount, second.price.currency) : null, plan: name(second) },
+    publish_failed: { kind: 'publish_failed', title: 'Fibonacci Ball vs Doubling Ball', platform: 'Instagram', reason: 'Instagram did not take it: the file could not be fetched.' },
   };
   const linked = links(env, url, me.id);
   const mail = noticeMail(samples[kind], me.id, linked, now, true);

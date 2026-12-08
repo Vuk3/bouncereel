@@ -66,7 +66,14 @@ or with the browser's voice, opens as Music only (`savedConfig`,
 | `a_*`, `b_*` | name, sequence and special of the top (`a`) and bottom (`b`) ball, copied out of the config so sorting and grouping never parse JSON |
 | `winner`, `margin`, `lead_changes` | `'a'`/`'b'` (NULL only if nobody finished), seconds between the two at the line, how often the lead changed: from the prediction, which is the race |
 | `texts` | a superadmin's texts for posting it (`VideoTexts` as JSON: YouTube's title, description, tags and pinned comment, the TikTok and Instagram captions and pinned comments, when they were saved); NULL until pasted (section 6). Read and replaced whole, never queried by field |
+| `auto_off`, `auto_failed_at`, `tiktok_choices` | automatic publishing (section 7, Automatic publishing): 1 keeps it out (the Publishing page's switch); when its last automatic publish failed, which sets it aside until Try again; its TikTok post confirmed ahead in the posting window (Schedule), the creator's choices as JSON. 0, NULL, NULL until set |
 | `clip_at`, `clip_bytes` | when its file went up to the server (`clips/<account id>/<video id>.mp4` in the R2 bucket) and how big it is; NULL without one (section 7). Back to NULL the moment the video is posted on all three platforms (its file deleted then), or with the Publishing page's Delete. Past the days the Publishing page sets (`site_settings`, 30 until set) the file counts as gone whatever these say; a sweep (the next upload, or the Publishing page's Refresh) deletes it from the bucket and sets these back to NULL |
+
+**`publish_jobs`**, what automatic publishing did ([0021](../migrations/0021_auto_publishing.sql)): a row
+per recording and platform at a turn (`state` running, done or failed), or per turn with nothing to
+post (`empty`) or woken too late for (`missed`); `step`, `external` and `next_at` are where a publish
+under way stands between two wakes (Instagram's container, YouTube's video id, TikTok's publish id);
+`title` is copied so the history reads after the video is deleted, and `video_id` has no REFERENCES.
 
 **`posts`**, where a video went up: at most one per platform (`UNIQUE (video_id, platform)`).
 `platform` is `youtube`, `tiktok` or `instagram`; `url` is the link as given, made absolute,
@@ -98,6 +105,8 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 | POST | `/api/admin/videos/:id/clip/complete` | `{ uploadId, parts: [{ part, etag }] }`: the file put together, checked (an MP4, Instagram's 300 MB) and kept its days (the Publishing page's setting) → `{ clip }` |
 | PUT | `/api/admin/videos/:id/clip/cover` | the file's first frame, a JPEG of 2 MB at most, drawn by the page → 204 |
 | DELETE | `/api/admin/videos/:id/clip` | the file and its first frame off the server now (the Publishing page's Delete); the video stays → 204 |
+| PUT | `/api/admin/videos/:id/auto` | `{ on }`: the Publishing page's switch for the recording; either way it clears a failure that set it aside (Try again) → 204 |
+| PUT, DELETE | `/api/admin/videos/:id/tiktok/schedule` | TikTok's posting window's Schedule for its turn: the creator's choices (as Post takes them, checked the same) kept for the turn; DELETE takes them back → 204 |
 | POST | `/api/admin/videos/:id/instagram` | hands the file to Instagram as a Reel with its Instagram caption, through a link it fetches the file from → `{ container }` |
 | GET, HEAD | `/api/clip-links/<sealed>.mp4` | **public**: the file for Instagram's fetcher, whole or the range asked for, while its sealed link lasts (an hour); anything else 404 |
 | POST | `/api/admin/videos/:id/instagram/check` | `{ container }` → `{ state: 'processing' }`, `{ state: 'published', post, commented }` once ready (published, the post stored with its link, the pinned comment posted; `commented` null when there is none), or `{ state: 'failed', message }` |
@@ -355,8 +364,9 @@ finished upload deletes the account's files older than the days from the bucket 
 sweep then forgets, on the rows, every file it no longer finds (`forgetMissingClips`), so days
 raised later never show a deleted file as on the server; days raised before a sweep find the file
 still there. The same page plans which of these goes out when, from a schedule of clips a day
-([accounts-and-billing §9](./accounts-and-billing.md#the-publishing-page)); nothing posts by itself
-yet, so Publish here is still how a clip goes up. Deleting a video
+([accounts-and-billing §9](./accounts-and-billing.md#the-publishing-page)), and, switched on,
+posts each at its turn by itself (Automatic publishing, below); Publish here goes on working beside
+it, for a clip now. Deleting a video
 deletes its file; deleting the account, all of them. The bucket is private: a file leaves only to
 be published, sent by the Worker to YouTube and TikTok, fetched by Instagram through a sealed link
 that lasts an hour (below).
@@ -481,6 +491,56 @@ token from there is the secret `YOUTUBE_REFRESH_TOKEN`, with `YOUTUBE_CLIENT_SEC
 client's secret changes, or it goes six months unused; `youtube_grant` says to get a new one the
 same way.
 
+### Automatic publishing
+
+**Switched on on the admin area's Publishing page, each turn of its schedule posts the next
+recording by itself**: to Instagram and YouTube where it is not posted yet, and to TikTok where its
+post was confirmed ahead ([worker/publisher.ts](../worker/publisher.ts)). It publishes the recordings
+of the superadmin who switched it on. Nothing else changes: the files, the texts, the posts and their
+links are the ones Publish uses, and a post it makes is stored like Publish's.
+
+**The site has no cron** (the account's five cron triggers are all Hoops'), so a **Durable Object**
+wakes it: one object for the whole site (`PUBLISHER`, class `Publisher`, SQLite-backed, the only kind
+the free plan offers), whose alarm is always set to the next thing it owes, a turn or the next step of
+a publish under way, and cleared when it owes nothing. An alarm takes no cron trigger. On the free
+plan an object has 100,000 requests a day (an alarm is one; the publisher uses a few dozen), an alarm
+up to fifteen minutes, and the 50 requests out a Worker may make per wake.
+
+**At a turn** (shared/schedule.ts, the minutes the page shows): the first recording waiting
+(`waitingClips`: on the server within its days, with its texts, its switch on, not set aside by a
+failure, with somewhere left to go, oldest take first, and not already under way) starts on every
+platform it goes to (`goesTo`), a `publish_jobs` row each. A turn with none is noted `empty`. Each
+turn is dealt with once (`publisher_last_turn` in `site_settings`); one the publisher wakes more than
+half an hour late for is noted `missed`, not posted, so a long sleep never posts a burst. Switched
+on, it owes the turns from then on, never the ones already past that day.
+
+**A publish in steps**, one step a wake (the next due a second later), each kept on its row:
+
+| Platform | Steps |
+| --- | --- |
+| Instagram | `start`: the container, with the clip's sealed link (Publish's own way); `check` every 20 s until Instagram has prepared it, then publish, store the post, comment the pinned comment. Fifteen minutes at most |
+| YouTube | `start`: the upload (Publish's own `publishShort`), the post stored, the pinned comment; `thumbnail` every minute until YouTube has processed it, then the first frame. A thumbnail not set is a note, never a failure: the Short is up |
+| TikTok | `start`: what the account may post asked afresh (TikTok's guidelines: the audience chosen still offered, the length allowed), then the post with the creator's choices; `check` every 15 s until TikTok has published it, and the post stored (its link once TikTok's moderation gives it, else pasted later) |
+
+**A failure** in words (a platform's refusal, a file no longer there, texts missing, TikTok not
+connected) ends that publish: the row says why, the recording is **set aside** (`auto_failed_at`), so
+the next turn takes the next one, and **Not published** goes to the superadmins if they turned it on
+(the Emails page). **Try again** on the Publishing page puts it back. A post stored frees the file once
+the video is on all three (`releaseIfPublished`, as for Publish). A step that throws is caught, so the
+alarm chain never breaks; a whole wake that fails tries again in five minutes.
+
+**TikTok, confirmed ahead.** TikTok's content sharing guidelines want the creator to choose the
+audience (no default), the interactions and the disclosure, and to consent before the file is sent,
+which rules out a post nobody confirmed. So its posting window has **Schedule for its turn** beside
+Post: the same choices, the same declaration, kept on the video (`tiktok_choices`) instead of sent,
+and posted at its turn; nothing goes to TikTok until then. Opened again, the window says it is
+scheduled and for whom, with **Remove it**; choosing again and scheduling replaces it. A recording on
+Instagram and YouTube whose TikTok is not confirmed waits on the server for TikTok by hand. Until
+TikTok approves the app, its posts can only be private.
+
+**Publish the next one now** starts the next recording waiting at once, out of turn, by the same
+steps, whether automatic publishing is on or not: the way to see it work without waiting for a turn.
+
 ## 8. Adding statistics later
 
 Nothing fetches numbers yet: links only. The schema leaves room without a change to what
@@ -560,3 +620,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-08 - a sweep forgets the files it deleted on their rows, and the admin area's Publishing page sweeps every account's now with Refresh.
 - 2026-12-08 - the admin area's Publishing page plans which recording on the server goes out when (Instagram and YouTube; TikTok stays here, by hand).
 - 2026-12-08 - a recording leaves the server once it is posted on all three platforms (the page forgets it too); the days, 30 by default, only keep a take never posted everywhere; Delete on the Publishing page.
+- 2026-12-08 - automatic publishing (section 7): a Durable Object's alarm posts the next recording at each turn of the Publishing page's schedule, to Instagram and YouTube, and to TikTok when confirmed ahead in its posting window (Schedule for its turn); its steps and history in `publish_jobs`, a failure sets the recording aside (migration 0021).

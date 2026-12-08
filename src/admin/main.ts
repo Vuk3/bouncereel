@@ -24,6 +24,7 @@ import {
   type Price,
   type PriceInterval,
   type Platform,
+  type PublishJob,
   type PublishingResponse,
   type ServerClip,
   type SettingChange,
@@ -35,7 +36,7 @@ import { GAME_LABELS, GAMES, LOOK_LABELS, LOOKS, MAX_VIDEO_SECONDS, MIN_VIDEO_SE
 import {
   addDays,
   assignClips,
-  AUTO_PLATFORMS,
+  goesTo,
   SCHEDULE_PRESETS,
   SCHEDULE_TIME_ZONE,
   scheduleProblem,
@@ -44,6 +45,7 @@ import {
   slotsFrom,
   toMinutes,
   zonedDate,
+  waitingClips,
   zonedInstant,
   type ScheduleWindow,
   type Slot,
@@ -1198,6 +1200,7 @@ const MAIL_COPY: Record<MailKind, { title: string; text: string; band: string }>
   plan_switch: { title: 'Plan changed', text: 'A paying account moves to another plan: from which to which, and what it now bills.', band: '#0ea5e9' },
   cancellation: { title: 'Subscription cancelled', text: 'A paying account cancels: its plan, and the day it ends.', band: '#0d0b26' },
   refund: { title: 'Refund or chargeback', text: 'Money goes back: a refund made in Paddle, full or partial, or a bank’s chargeback, and how much.', band: '#d91f1a' },
+  publish_failed: { title: 'Not published', text: 'Automatic publishing could not post a recording at its turn: which one, on which platform, and why.', band: '#f97316' },
 };
 
 /** Who turned a notice last; every notice starts off. */
@@ -1278,6 +1281,12 @@ function sizeText(bytes: number): string {
 const SLOT_COLOURS = ['#ffd23f', '#0ea5e9', '#7c4dff', '#ff7a59', '#16a34a', '#d91f1a'];
 const PLATFORM_NAMES: Record<Platform, string> = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' };
 
+/** "Instagram, YouTube and TikTok". */
+function listPlatforms(platforms: Platform[]): string {
+  const names = platforms.map((p) => PLATFORM_NAMES[p]);
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? 'nowhere');
+}
+
 // The plan is on the owner's clock (shared/schedule.ts), whatever the viewer's.
 const zoned = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { ...options, timeZone: SCHEDULE_TIME_ZONE });
 const slotClock = zoned({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -1315,24 +1324,27 @@ function clipThumb(clip: ServerClip, now: number): HTMLElement {
 type Planned = Slot & { clipId: number | null };
 
 /** Where a recording on the server stands, for the list: its turn, or why it has none. */
-type ClipStatus = { kind: 'planned'; slot: Planned } | { kind: 'late' | 'texts' | 'tiktok' | 'expired' };
+type ClipStatus = { kind: 'planned'; slot: Planned } | { kind: 'late' | 'texts' | 'tiktok' | 'expired' | 'off' | 'failed' };
 
 /**
  * The plan from the schedule (the draft while it is being edited) and the recordings: those with
  * their texts and not yet on Instagram or YouTube, oldest take first, into the turns from now on.
  */
-function makePlan(windows: ScheduleWindow[], clips: ServerClip[], clipDays: number, now: Date) {
+function makePlan(windows: ScheduleWindow[], clips: ServerClip[], clipDays: number, now: Date, running: Set<number>) {
   const live = clips.filter((c) => Date.parse(c.expiresAt) > now.getTime());
-  const due = (c: ServerClip) => AUTO_PLATFORMS.some((p) => !c.posted.includes(p));
-  const waiting = live.filter((c) => c.hasTexts && due(c));
+  const due = (c: ServerClip) => goesTo(c).length > 0;
+  // The publisher's own rule (shared/schedule.ts), less one whose publish is under way, as it does.
+  const waiting = waitingClips(clips, now).filter((c) => !running.has(c.id));
   // Today and the days a recording can still last: past them every clip has run out.
   const { plan, late } = assignClips(slotsFrom({ windows }, now, clipDays + 1), waiting.map((c) => ({ id: c.id, expiresAt: c.expiresAt })));
   const status = new Map<number, ClipStatus>();
   for (const c of clips) {
     if (Date.parse(c.expiresAt) <= now.getTime()) status.set(c.id, { kind: 'expired' });
-    // On Instagram and YouTube both: it waits on the server only for TikTok, posted by hand, after which it goes.
+    // On Instagram and YouTube both, TikTok not confirmed ahead: it waits on the server only for TikTok, by hand.
     else if (!due(c)) status.set(c.id, { kind: 'tiktok' });
     else if (!c.hasTexts) status.set(c.id, { kind: 'texts' });
+    else if (!c.auto) status.set(c.id, { kind: 'off' });
+    else if (c.autoFailedAt) status.set(c.id, { kind: 'failed' });
   }
   for (const id of late) status.set(id, { kind: 'late' });
   for (const slot of plan) if (slot.clipId !== null) status.set(slot.clipId, { kind: 'planned', slot });
@@ -1349,6 +1361,133 @@ async function publishing(): Promise<void> {
   let data = await api<PublishingResponse>('GET', '/api/admin/publishing');
   let draft: ScheduleWindow[] = data.schedule.windows.map((w) => ({ ...w }));
   const same = (a: ScheduleWindow[], b: ScheduleWindow[]) => a.length === b.length && a.every((w, i) => w.from === b[i].from && w.to === b[i].to);
+
+  // ── Automatic publishing ──
+  const autoSwitch = Object.assign(el('input'), { type: 'checkbox' });
+  autoSwitch.setAttribute('role', 'switch');
+  autoSwitch.setAttribute('aria-label', 'Automatic publishing');
+  const autoState = el('div', 'auto-state');
+  const autoNext = el('div', 'auto-next');
+  const history = el('div', '');
+  autoSwitch.addEventListener('change', async () => {
+    const on = autoSwitch.checked;
+    if (
+      on &&
+      !(await ask({
+        title: 'Turn on automatic publishing?',
+        text: 'From the next turn of the schedule, the next recording waiting goes to Instagram and YouTube by itself, and to TikTok where its post was confirmed ahead. Turns already past today are not made up.',
+        yes: 'Turn it on',
+      }))
+    ) {
+      autoSwitch.checked = false;
+      return;
+    }
+    autoSwitch.disabled = true;
+    const ok = await act(async () => {
+      data = await api<PublishingResponse>('PUT', '/api/admin/publishing/auto', { on });
+    }, on ? 'Automatic publishing is on: the next turn goes by itself.' : 'Automatic publishing is off: nothing posts by itself.');
+    if (!ok) autoSwitch.checked = !on;
+    autoSwitch.disabled = false;
+    draw();
+  });
+  const publishNow = button([icon('play'), 'Publish the next one now'], 'ghost', async () => {
+    const next = nextPlanned();
+    const title = next ? data.clips.find((c) => c.id === next.clipId)?.title : null;
+    if (
+      !(await ask({
+        title: 'Publish the next one now?',
+        text: title ? `“${title}” goes now, out of its turn, to ${listPlatforms(goesTo(data.clips.find((c) => c.id === next!.clipId)!))}.` : 'The next recording waiting goes now, out of its turn.',
+        yes: 'Publish it now',
+      }))
+    )
+      return;
+    publishNow.disabled = true;
+    await act(async () => {
+      data = await api<PublishingResponse>('POST', '/api/admin/publishing/now');
+    }, 'It is going up: its progress shows below.');
+    publishNow.disabled = false;
+    draw();
+  });
+  /** The first turn of the saved schedule with a recording in it: what the publisher posts next. */
+  const nextPlanned = (): Planned | null => {
+    const running = new Set(data.jobs.filter((j) => j.state === 'running' && j.videoId !== null).map((j) => j.videoId!));
+    return makePlan(data.schedule.windows, data.clips, data.clipDays, new Date(), running).plan.find((t) => t.clipId !== null) ?? null;
+  };
+  const drawAuto = () => {
+    const today = zonedDate(new Date());
+    const when = (iso: string) => `${planDay(zonedDate(new Date(iso)), today).replace(/^(Today|Tomorrow)$/, (w) => w.toLowerCase())} at ${slotClock.format(new Date(iso))}`;
+    autoSwitch.checked = data.auto.on;
+    const alarm = data.auto.alarmAt;
+    autoState.replaceChildren(
+      el('span', data.auto.on ? 'pill active' : 'pill', data.auto.on ? 'On' : 'Off'),
+      el(
+        'span',
+        data.auto.on && !alarm ? 'auto-warn' : '',
+        data.auto.on
+          ? alarm
+            ? `The publisher wakes ${when(alarm)}${data.auto.change.updatedBy ? `, for ${data.auto.change.updatedBy}’s recordings` : ''}.`
+            : 'On, but the publisher has no alarm set: turn it off and on again.'
+          : alarm
+            ? `Nothing posts by itself; the publisher wakes ${when(alarm)} only to finish what is under way.`
+            : 'Nothing posts by itself: publish from the Videos page, or turn it on.',
+      ),
+    );
+    const next = nextPlanned();
+    const clip = next ? data.clips.find((c) => c.id === next.clipId) : undefined;
+    autoNext.replaceChildren(
+      ...(next && clip
+        ? [
+            clipThumb(clip, Date.now()),
+            el(
+              'div',
+              'auto-next-copy',
+              el('small', '', data.auto.on ? 'Next' : 'Next, once it is on'),
+              el('strong', '', `${when(next.at)} · ${clip.title}`),
+              el('span', 'turn-platforms', ...goesTo(clip).map((p) => el('span', `platform-chip ${p}`, PLATFORM_NAMES[p]))),
+            ),
+          ]
+        : [el('p', 'card-text', 'Nothing is planned: no recording waits with its texts and its switch on.')]),
+    );
+    publishNow.disabled = !next;
+    const RESULT: Record<PublishJob['state'], [string, string]> = {
+      running: ['pill canceled', 'Going up…'],
+      done: ['pill active', 'Published'],
+      failed: ['pill suspended', 'Failed'],
+      empty: ['pill', 'No recording ready'],
+      missed: ['pill canceled', 'Missed'],
+    };
+    history.replaceChildren(
+      table(
+        ['When', 'Recording', 'Where', 'Result', ''],
+        data.jobs.map((j) =>
+          row(
+            el('div', 'clip-ends', el('span', '', momentFormat.format(new Date(j.turnAt ?? j.startedAt))), el('small', '', j.turnAt ? 'Its turn' : 'Started by hand')),
+            j.title || '—',
+            j.platform ? el('span', `platform-chip ${j.platform}`, PLATFORM_NAMES[j.platform]) : '—',
+            // A turn with nothing ready says it in its pill alone.
+            el('div', 'clip-status', el('span', RESULT[j.state][0], RESULT[j.state][1]), j.message && j.state !== 'empty' ? el('small', 'job-note', j.message) : null),
+            cell('row-end', j.url ? Object.assign(link(j.url, 'Open'), { target: '_blank', rel: 'noopener' }) : null),
+          ),
+        ),
+        'Nothing yet: each turn, and what went where, shows here.',
+        'wide jobs-table',
+      ),
+    );
+    // While a publish is under way the page follows it, every ten seconds, while it is in view.
+    window.clearTimeout(following);
+    if (data.jobs.some((j) => j.state === 'running')) {
+      following = window.setTimeout(async () => {
+        if (document.hidden) return drawAuto();
+        try {
+          data = await api<PublishingResponse>('GET', '/api/admin/publishing');
+          draw();
+        } catch {
+          drawAuto();
+        }
+      }, 10_000);
+    }
+  };
+  let following = 0;
 
   // ── The schedule ──
   const countPicker = el('div', 'count-picker');
@@ -1402,7 +1541,7 @@ async function publishing(): Promise<void> {
           'slot-editor',
           el('span', 'slot-name', el('i', 'slot-dot'), `Clip ${i + 1}`),
           el('div', 'slot-times', time('from'), el('span', '', 'to'), time('to')),
-          el('small', '', width > 0 ? `A minute drawn in these ${count(width, 'minute')}, new each day` : 'Set an end after the start'),
+          el('small', '', width > 0 ? `A minute drawn in this ${width}-minute window, new each day` : 'Set an end after the start'),
         );
         editor.style.setProperty('--slot', SLOT_COLOURS[i]);
         return editor;
@@ -1469,11 +1608,13 @@ async function publishing(): Promise<void> {
     for (const [i, editor] of [...editors.children].entries()) {
       const w = draft[i];
       const width = toMinutes(w.to) - toMinutes(w.from);
-      editor.querySelector('small')!.textContent = width > 0 ? `A minute drawn in these ${count(width, 'minute')}, new each day` : 'Set an end after the start';
+      editor.querySelector('small')!.textContent = width > 0 ? `A minute drawn in this ${width}-minute window, new each day` : 'Set an end after the start';
     }
 
     const windows = problem ? data.schedule.windows : draft;
-    const { plan, late, needsTexts, waiting, status } = makePlan(windows, data.clips, data.clipDays, nowDate);
+    const running = new Set(data.jobs.filter((j) => j.state === 'running' && j.videoId !== null).map((j) => j.videoId!));
+    const { plan, late, needsTexts, waiting, status } = makePlan(windows, data.clips, data.clipDays, nowDate, running);
+    drawAuto();
     const byId = new Map(data.clips.map((c) => [c.id, c]));
     const today = zonedDate(nowDate);
 
@@ -1507,7 +1648,7 @@ async function publishing(): Promise<void> {
           td.append(el('div', 'turn-cell empty', el('strong', 'turn-time', at), el('span', '', 'No clip ready')));
           return td;
         }
-        const goesTo = AUTO_PLATFORMS.filter((p) => !clip.posted.includes(p));
+        const platforms = goesTo(clip);
         td.append(
           el(
             'div',
@@ -1518,7 +1659,7 @@ async function publishing(): Promise<void> {
               'turn-copy',
               el('strong', 'turn-time', at),
               el('span', 'turn-title', clip.title),
-              el('span', 'turn-platforms', ...goesTo.map((p) => el('span', `platform-chip ${p}`, PLATFORM_NAMES[p]))),
+              el('span', 'turn-platforms', ...platforms.map((p) => el('span', `platform-chip ${p}`, PLATFORM_NAMES[p]))),
               el('small', '', `File until ${momentFormat.format(new Date(clip.expiresAt))}`),
             ),
           ),
@@ -1533,7 +1674,9 @@ async function publishing(): Promise<void> {
 
     const titles = (ids: number[]) => ids.map((id) => `“${byId.get(id)?.title ?? id}”`).join(', ');
     const notes = [
-      el('p', 'publish-note info', icon('alert'), el('span', '', 'Nothing is posted by itself yet: this is the order automatic publishing will follow. Until it runs, publish each one from the Videos page, TikTok always from there.')),
+      data.auto.on
+        ? el('p', 'publish-note on', icon('play'), el('span', '', 'Automatic publishing is on: each turn above goes by itself, to Instagram and YouTube, and to TikTok where its post was confirmed ahead (Schedule in its posting window on the Videos page).'))
+        : el('p', 'publish-note info', icon('pause'), el('span', '', 'Automatic publishing is off: this is the order it will follow once it is on. Until then, publish each one from the Videos page.')),
       late.length
         ? el('p', 'publish-note warn', icon('alert'), el('span', '', `${count(late.length, 'recording')} ${late.length === 1 ? 'runs' : 'run'} out before ${late.length === 1 ? 'its' : 'their'} turn: ${titles(late)}. Keep recordings longer below, or post more a day.`))
         : null,
@@ -1558,13 +1701,17 @@ async function publishing(): Promise<void> {
           return el('span', 'pill canceled', 'Runs out before its turn');
         case 'expired':
           return el('span', 'pill suspended', 'Past its days');
+        case 'off':
+          return el('span', 'pill', 'Kept out');
+        case 'failed':
+          return el('span', 'pill suspended', 'Failed: set aside');
         default:
           return el('span', 'pill', 'Waiting');
       }
     };
     clipList.replaceChildren(
       table(
-        ['', 'Recording', 'Recorded', 'Its days end', 'Status', 'Size', ''],
+        ['', 'Recording', 'Recorded', 'Its days end', 'Status', 'Auto', 'Size', ''],
         listed.map((c) => {
           const ends = Date.parse(c.expiresAt);
           const lastDay = ends - now < 86_400_000;
@@ -1584,14 +1731,45 @@ async function publishing(): Promise<void> {
             if (ok) draw();
             else remove.disabled = false;
           });
+          // Its switch for automatic publishing: off keeps it out of the plan; either way a failure is cleared (Try again).
+          const auto = Object.assign(el('input'), { type: 'checkbox', checked: c.auto });
+          auto.setAttribute('role', 'switch');
+          auto.setAttribute('aria-label', `${c.title}: publish automatically`);
+          auto.addEventListener('change', async () => {
+            auto.disabled = true;
+            const on = auto.checked;
+            const ok = await act(async () => {
+              await api('PUT', `/api/admin/videos/${c.id}/auto`, { on });
+              data = await api<PublishingResponse>('GET', '/api/admin/publishing');
+            }, on ? `“${c.title}” goes at its turn.` : `“${c.title}” is kept out of automatic publishing.`);
+            if (!ok) auto.checked = !on;
+            draw();
+          });
+          const retry = c.autoFailedAt
+            ? button('Try again', 'ghost', async () => {
+                const ok = await act(async () => {
+                  await api('PUT', `/api/admin/videos/${c.id}/auto`, { on: true });
+                  data = await api<PublishingResponse>('GET', '/api/admin/publishing');
+                }, `“${c.title}” is back in the plan.`);
+                if (ok) draw();
+              })
+            : null;
+          const failure = c.autoFailedAt ? data.jobs.find((j) => j.videoId === c.id && j.state === 'failed') : undefined;
           return row(
             cell('thumb-cell', clipThumb(c, now)),
-            el('div', 'clip-name', el('strong', '', c.title), el('small', '', `${GAME_LABELS[c.game as Game] ?? c.game} · ${c.posted.length ? `on ${c.posted.map((p) => PLATFORM_NAMES[p]).join(', ')}` : 'not posted yet'}`)),
+            el(
+              'div',
+              'clip-name',
+              el('strong', '', c.title),
+              el('small', '', `${GAME_LABELS[c.game as Game] ?? c.game} · ${c.posted.length ? `on ${c.posted.map((p) => PLATFORM_NAMES[p]).join(', ')}` : 'not posted yet'}${c.tiktokReady && !c.posted.includes('tiktok') ? ' · TikTok confirmed' : ''}`),
+              failure ? el('small', 'clip-failure', `${failure.platform ? PLATFORM_NAMES[failure.platform] : 'It'}: ${failure.message ?? 'it failed'}`) : null,
+            ),
             date(c.recordedAt),
             ends > now
               ? el('div', 'clip-ends', el('span', '', momentFormat.format(new Date(ends))), el('small', lastDay ? 'soon' : '', inTime(c.expiresAt, now)))
               : el('div', 'clip-ends', el('span', '', momentFormat.format(new Date(ends))), el('small', 'soon', 'Deleted by the next take, or Refresh')),
-            statusPillFor(status.get(c.id)),
+            el('div', 'clip-status', statusPillFor(status.get(c.id)), retry),
+            el('span', 'switch', auto),
             cell('num', sizeText(c.bytes)),
             cell('row-end', remove),
           );
@@ -1624,6 +1802,15 @@ async function publishing(): Promise<void> {
 
   root.replaceChildren(
     viewHead('Publishing', 'What goes out when, on your clock (Belgrade): the clips a day and their times, the plan they make of the recordings on the server, and what those take.'),
+    el(
+      'section',
+      'card auto-card',
+      cardHead('Automatic publishing', el('span', 'switch', autoSwitch)),
+      autoState,
+      autoNext,
+      el('div', 'row-actions', publishNow),
+      history,
+    ),
     el('section', 'card storage-card', cardHead('On the server', refresh), total, totalBar, totalNote),
     el(
       'div',

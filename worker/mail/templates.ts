@@ -248,7 +248,8 @@ export type NoticeFacts =
   | { kind: 'new_subscription'; plan: string; billing: string | null }
   | { kind: 'plan_switch'; from: string; to: string; billing: string | null }
   | { kind: 'cancellation'; plan: string; endsAt: string | null }
-  | { kind: 'refund'; what: 'Full refund' | 'Partial refund' | 'Chargeback'; amount: string | null; plan: string | null };
+  | { kind: 'refund'; what: 'Full refund' | 'Partial refund' | 'Chargeback'; amount: string | null; plan: string | null }
+  | { kind: 'publish_failed'; title: string; platform: string; reason: string };
 
 interface NoticeCopy {
   subject: string;
@@ -326,6 +327,18 @@ function noticeCopy(f: NoticeFacts, account: string): NoticeCopy {
         lead: f.what === 'Chargeback' ? 'A bank took a payment back.' : `A ${f.what.toLowerCase()} was made in Paddle.`,
         facts: [['Kind', f.what], ['Plan', f.plan ?? 'Not known'], who],
       };
+    // Automatic publishing (worker/publisher.ts), in orange: nothing about an account, so no Account row.
+    case 'publish_failed':
+      return {
+        subject: `Not published on ${f.platform}: ${f.title}`,
+        preview: `${f.title} did not go up on ${f.platform}.`,
+        label: 'Not published',
+        accent: '#f97316',
+        tag: ['#ffedd5', '#9a3412'],
+        heading: `${f.title} did not go up`,
+        lead: `Automatic publishing could not post it on ${f.platform} at its turn. It is set aside: the next turn takes the next recording, and Try again on the Publishing page puts it back.`,
+        facts: [['Recording', f.title], ['Platform', f.platform], ['Why', f.reason]],
+      };
   }
 }
 
@@ -334,7 +347,7 @@ function noticeCopy(f: NoticeFacts, account: string): NoticeCopy {
  * to the account in the admin area; under it, where to choose which notices arrive. A test from the
  * Emails page says so in its subject and its first line.
  */
-export function noticeMail(f: NoticeFacts, accountId: number | null, links: { account: string; settings: string }, at: Date, test = false) {
+export function noticeMail(f: NoticeFacts, accountId: number | null, links: { account: string; settings: string; publishing: string }, at: Date, test = false) {
   const c = noticeCopy(f, accountId === null ? 'Deleted since' : `#${accountId}`);
   const host = SITE_URL.replace('https://', '');
   const subject = test ? `Test: ${c.subject}` : c.subject;
@@ -347,7 +360,9 @@ export function noticeMail(f: NoticeFacts, accountId: number | null, links: { ac
                     </tr>`,
     )
     .join('');
-  const target = accountId === null ? links.settings : links.account;
+  // A failed publish leads to the Publishing page, where Try again is; an account's notice to the account.
+  const [target, where] =
+    f.kind === 'publish_failed' ? [links.publishing, 'The Publishing page'] : accountId === null ? [links.settings, 'The admin area'] : [links.account, 'The account in admin'];
   const body = `${test ? `<p style="margin:0 0 18px;padding:10px 14px;background:${PAGE};border-radius:8px;font-size:13px;color:${TEXT};">A test from the Emails page: nothing happened. This is how the mail looks.</p>` : ''}
                   <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;">
                     <tr>
@@ -360,7 +375,7 @@ export function noticeMail(f: NoticeFacts, accountId: number | null, links: { ac
                   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid ${LINE};border-bottom:1px solid ${LINE};">
                     ${rows}
                   </table>
-                  ${button(target, accountId === null ? 'Open the admin area' : 'Open the account in admin')}`;
+                  ${button(target, `Open ${where.charAt(0).toLowerCase()}${where.slice(1)}`)}`;
   const footer = `You get this as a superadmin of BounceReel. Choose which of these reach you on the <a href="${esc(links.settings)}" style="color:${MUTED};">Emails page</a>.<br>
             <a href="${SITE_URL}" style="color:${MUTED};text-decoration:none;">${host}</a>`;
   const html = layout({ title: subject, preview: c.preview, accent: c.accent, admin: true, body, footer });
@@ -373,7 +388,7 @@ export function noticeMail(f: NoticeFacts, accountId: number | null, links: { ac
     '',
     ...c.facts.map(([label, value]) => `${label}: ${value}`),
     '',
-    `${accountId === null ? 'The admin area' : 'The account in admin'}: ${target}`,
+    `${where}: ${target}`,
     '',
     '--',
     `You get this as a superadmin of BounceReel. Choose which of these reach you: ${links.settings}`,

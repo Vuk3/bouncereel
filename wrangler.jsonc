@@ -64,6 +64,15 @@
 		{ "binding": "FILES", "bucket_name": "bouncereel" }
 	],
 
+	// Automatic publishing (worker/publisher.ts): one object for the whole site, whose alarm wakes the
+	// Worker at each turn of the Publishing page's schedule. An alarm is not a cron trigger, so it
+	// takes none of the account's five (all Hoops'). The free plan offers only SQLite-backed objects,
+	// hence `new_sqlite_classes`; a migration tag is never edited once deployed, only added to.
+	"durable_objects": {
+		"bindings": [{ "name": "PUBLISHER", "class_name": "Publisher" }]
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Publisher"] }],
+
 	"d1_databases": [
 		{
 			"binding": "DB",

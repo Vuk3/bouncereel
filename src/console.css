@@ -1238,6 +1238,81 @@
   text-align: right;
 }
 
+/*
+ * Automatic publishing, first on the page: its switch in the card's head, whether it is on and when
+ * the publisher wakes, the next post with its first frame, Publish the next one now, and what the
+ * publisher did, newest first.
+ */
+.auto-card {
+  background: color-mix(in srgb, var(--ok) 5%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 20%, transparent);
+}
+.auto-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 14.5px;
+}
+.auto-warn {
+  color: var(--rec);
+  font-weight: 600;
+}
+.auto-next {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.auto-next .clip-thumb {
+  width: 44px;
+}
+.auto-next > p {
+  grid-column: 1 / -1;
+}
+.auto-next-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.auto-next-copy small {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.auto-card .table-scroll {
+  margin-inline: -24px;
+}
+.auto-card > * {
+  min-width: 0;
+}
+.data.jobs-table {
+  min-width: 760px;
+}
+.clip-status {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+.job-note {
+  max-width: 340px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.clip-failure {
+  color: var(--rec) !important;
+}
+.publish-note.on {
+  background: color-mix(in srgb, var(--ok) 10%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 35%, transparent);
+}
+
 /* Clips a day: one of six, side by side. */
 .count-picker {
   display: inline-flex;
@@ -1447,6 +1522,12 @@
 }
 .platform-chip.youtube {
   background: #e62117;
+}
+.platform-chip.tiktok {
+  background: #010101;
+  box-shadow:
+    -1.5px 0 0 #25f4ee,
+    1.5px 0 0 #fe2c55;
 }
 .publish-notes {
   display: grid;
@@ -2677,6 +2758,17 @@
 }
 .tiktok-legal a {
   color: var(--ink);
+}
+/* A video already scheduled for its turn (src/tiktok.ts): what was chosen, and Remove it. */
+.tiktok-scheduled {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ok) 10%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 35%, transparent);
+  font-size: 14px;
 }
 .tiktok-connect {
   display: grid;

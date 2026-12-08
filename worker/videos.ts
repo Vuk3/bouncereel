@@ -1,4 +1,4 @@
-import { CLIP_DAYS_DEFAULT, CLIP_DAYS_MAX, CLIP_DAYS_MIN, type SettingChange, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type Post, type VideoClip, type VideoDetail, type VideoSummary, type VideoTexts } from '../shared/api.ts';
+import { CLIP_DAYS_DEFAULT, CLIP_DAYS_MAX, CLIP_DAYS_MIN, PLATFORMS, type PublishJob, type SettingChange, type TikTokChoices, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type Post, type VideoClip, type VideoDetail, type VideoSummary, type VideoTexts } from '../shared/api.ts';
 import { cleanSchedule, DEFAULT_SCHEDULE, scheduleProblem, type Schedule } from '../shared/schedule.ts';
 import type { PostLink } from '../shared/links.ts';
 
@@ -124,9 +124,9 @@ function toClip(at: string | null, bytes: number | null, now: Date, days: number
 export async function selectVideo(db: D1Database, id: number, userId: number, now: Date): Promise<VideoDetail | null> {
   const [video, posts, clipDays] = await Promise.all([
     db
-      .prepare(`SELECT ${SUMMARY_COLUMNS}, config, texts FROM videos WHERE id = ?1 AND user_id = ?2`)
+      .prepare(`SELECT ${SUMMARY_COLUMNS}, config, texts, tiktok_choices FROM videos WHERE id = ?1 AND user_id = ?2`)
       .bind(id, userId)
-      .first<VideoRow & { config: string; texts: string | null }>(),
+      .first<VideoRow & { config: string; texts: string | null; tiktok_choices: string | null }>(),
     db.prepare(`SELECT ${POST_COLUMNS} FROM posts WHERE video_id = ?1 AND user_id = ?2 ORDER BY platform`).bind(id, userId).all<PostRow>(),
     selectClipDays(db),
   ]);
@@ -135,6 +135,7 @@ export async function selectVideo(db: D1Database, id: number, userId: number, no
     ...toSummary(video, posts.results.map(toPost), now, clipDays),
     config: JSON.parse(video.config),
     texts: video.texts ? (JSON.parse(video.texts) as VideoTexts) : null,
+    tiktokSchedule: video.tiktok_choices ? (JSON.parse(video.tiktok_choices) as TikTokChoices) : null,
   };
 }
 
@@ -165,15 +166,21 @@ export async function selectClipDays(db: D1Database): Promise<number> {
 }
 
 /** The Publishing page's settings with who set each last; a setting without a row, or one that does not read, is its default. */
-export async function selectPublishingSettings(db: D1Database): Promise<{ clipDays: number; clipDaysChange: SettingChange; schedule: Schedule; scheduleChange: SettingChange }> {
+export async function selectPublishingSettings(db: D1Database): Promise<{
+  clipDays: number;
+  clipDaysChange: SettingChange;
+  schedule: Schedule;
+  scheduleChange: SettingChange;
+  auto: { on: boolean; userId: number | null; change: SettingChange };
+}> {
   const { results } = await db
     .prepare(
-      `SELECT s.key, s.value, s.updated_at,
+      `SELECT s.key, s.value, s.updated_at, s.user_id,
               COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS updated_by
          FROM site_settings s LEFT JOIN users u ON u.id = s.user_id
-        WHERE s.key IN ('clip_days', 'schedule')`,
+        WHERE s.key IN ('clip_days', 'schedule', 'auto_publish')`,
     )
-    .all<{ key: string; value: string; updated_at: string; updated_by: string | null }>();
+    .all<{ key: string; value: string; updated_at: string; user_id: number | null; updated_by: string | null }>();
   const rows = new Map(results.map((r) => [r.key, r]));
   const none: SettingChange = { updatedAt: null, updatedBy: null };
   const change = (key: string): SettingChange => {
@@ -187,6 +194,8 @@ export async function selectPublishingSettings(db: D1Database): Promise<{ clipDa
     clipDaysChange: clipDays === null ? none : change('clip_days'),
     schedule: schedule ?? DEFAULT_SCHEDULE,
     scheduleChange: schedule === null ? none : change('schedule'),
+    // Off until a superadmin turns it on; it publishes that superadmin's recordings.
+    auto: { on: rows.get('auto_publish')?.value === 'on', userId: rows.get('auto_publish')?.user_id ?? null, change: change('auto_publish') },
   };
 }
 
@@ -215,6 +224,28 @@ export function setClipDays(db: D1Database, days: number, userId: number, now: s
   return setSetting(db, 'clip_days', String(days), userId, now);
 }
 
+/** Turns automatic publishing on or off; the one who turns it on is whose recordings it publishes. */
+export function setAutoPublishing(db: D1Database, on: boolean, userId: number, now: string): D1PreparedStatement {
+  return setSetting(db, 'auto_publish', on ? 'on' : 'off', userId, now);
+}
+
+/**
+ * The last turn the publisher has dealt with (posted, found nothing for, or missed), so each turn is
+ * dealt with once; null before the first. Kept beside the settings, written by the publisher alone.
+ */
+export async function selectLastTurn(db: D1Database): Promise<string | null> {
+  return db.prepare("SELECT value FROM site_settings WHERE key = 'publisher_last_turn'").first<string>('value');
+}
+
+export function setLastTurn(db: D1Database, at: string, userId: number | null, now: string): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO site_settings (key, value, updated_at, user_id) VALUES ('publisher_last_turn', ?1, ?2, ?3)
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, user_id = excluded.user_id`,
+    )
+    .bind(at, now, userId);
+}
+
 /** Sets the clips a day and their windows, and says who did. */
 export function setSchedule(db: D1Database, schedule: Schedule, userId: number, now: string): D1PreparedStatement {
   return setSetting(db, 'schedule', JSON.stringify(cleanSchedule(schedule)), userId, now);
@@ -224,15 +255,41 @@ export function setSchedule(db: D1Database, schedule: Schedule, userId: number, 
  * An account's videos with a file on their row, oldest take first, with the platforms each is
  * marked posted on: the Publishing page keeps those whose file the bucket still has. Two queries.
  */
-export async function selectClipRows(db: D1Database, userId: number): Promise<{ id: number; title: string; game: string; recordedAt: string; uploadedAt: string; bytes: number; hasTexts: boolean; posted: Platform[] }[]> {
+export interface ClipRow {
+  id: number;
+  title: string;
+  game: string;
+  recordedAt: string;
+  uploadedAt: string;
+  bytes: number;
+  hasTexts: boolean;
+  posted: Platform[];
+  auto: boolean;
+  autoFailedAt: string | null;
+  tiktokReady: boolean;
+}
+
+export async function selectClipRows(db: D1Database, userId: number): Promise<ClipRow[]> {
   const [videos, posts] = await Promise.all([
     db
       .prepare(
-        `SELECT id, title, game, recorded_at, clip_at, clip_bytes, texts IS NOT NULL AS has_texts
+        `SELECT id, title, game, recorded_at, clip_at, clip_bytes, texts IS NOT NULL AS has_texts,
+                auto_off, auto_failed_at, tiktok_choices IS NOT NULL AS tiktok_ready
            FROM videos WHERE user_id = ?1 AND clip_at IS NOT NULL ORDER BY recorded_at, id`,
       )
       .bind(userId)
-      .all<{ id: number; title: string; game: string; recorded_at: string; clip_at: string; clip_bytes: number | null; has_texts: number }>(),
+      .all<{
+        id: number;
+        title: string;
+        game: string;
+        recorded_at: string;
+        clip_at: string;
+        clip_bytes: number | null;
+        has_texts: number;
+        auto_off: number;
+        auto_failed_at: string | null;
+        tiktok_ready: number;
+      }>(),
     db
       .prepare('SELECT video_id, platform FROM posts WHERE user_id = ?1 AND video_id IN (SELECT id FROM videos WHERE user_id = ?1 AND clip_at IS NOT NULL)')
       .bind(userId)
@@ -249,7 +306,154 @@ export async function selectClipRows(db: D1Database, userId: number): Promise<{ 
     bytes: v.clip_bytes ?? 0,
     hasTexts: v.has_texts === 1,
     posted: posted.get(v.id) ?? [],
+    auto: v.auto_off === 0,
+    autoFailedAt: v.auto_failed_at,
+    tiktokReady: v.tiktok_ready === 1,
   }));
+}
+
+// ── Automatic publishing (migrations/0021_auto_publishing.sql, worker/publisher.ts) ─
+
+/** The Publishing page's switch for one recording: off keeps it out of automatic publishing. Clears a failure either way, as Try again does. */
+export async function setAutoOff(db: D1Database, id: number, userId: number, off: boolean): Promise<boolean> {
+  const result = await db.prepare('UPDATE videos SET auto_off = ?1, auto_failed_at = NULL WHERE id = ?2 AND user_id = ?3').bind(off ? 1 : 0, id, userId).run();
+  return result.meta.changes > 0;
+}
+
+/** Sets a recording aside after a failed automatic publish, so the next turn takes the next one. */
+export function setAutoFailed(db: D1Database, id: number, userId: number, at: string): D1PreparedStatement {
+  return db.prepare('UPDATE videos SET auto_failed_at = ?1 WHERE id = ?2 AND user_id = ?3').bind(at, id, userId);
+}
+
+/** A TikTok post confirmed ahead in the posting window (Schedule), or none. */
+export async function setTikTokChoices(db: D1Database, id: number, userId: number, choices: TikTokChoices | null): Promise<boolean> {
+  const result = await db
+    .prepare('UPDATE videos SET tiktok_choices = ?1, auto_failed_at = NULL WHERE id = ?2 AND user_id = ?3')
+    .bind(choices ? JSON.stringify(choices) : null, id, userId)
+    .run();
+  return result.meta.changes > 0;
+}
+
+/** What the publisher needs to post a recording at its turn: its texts, its TikTok choices and its posts (the file is looked at in the bucket). */
+export async function selectForAuto(
+  db: D1Database,
+  id: number,
+  userId: number,
+): Promise<{ title: string; seconds: number; texts: VideoTexts | null; tiktok: TikTokChoices | null; bytes: number | null; posts: Post[] } | null> {
+  const [video, posts] = await Promise.all([
+    db
+      .prepare('SELECT title, seconds, texts, tiktok_choices, clip_bytes FROM videos WHERE id = ?1 AND user_id = ?2')
+      .bind(id, userId)
+      .first<{ title: string; seconds: number; texts: string | null; tiktok_choices: string | null; clip_bytes: number | null }>(),
+    selectPosts(db, id, userId),
+  ]);
+  if (!video) return null;
+  return {
+    title: video.title,
+    seconds: video.seconds,
+    texts: video.texts ? (JSON.parse(video.texts) as VideoTexts) : null,
+    tiktok: video.tiktok_choices ? (JSON.parse(video.tiktok_choices) as TikTokChoices) : null,
+    bytes: video.clip_bytes,
+    posts,
+  };
+}
+
+interface JobRow {
+  id: number;
+  video_id: number | null;
+  user_id: number | null;
+  title: string;
+  platform: string | null;
+  turn_at: string | null;
+  state: PublishJob['state'];
+  step: string;
+  external: string | null;
+  attempts: number;
+  next_at: string;
+  started_at: string;
+  updated_at: string;
+  url: string | null;
+  message: string | null;
+}
+
+/** A step of the publisher's work as it keeps it: the row, read back. */
+export interface Job {
+  id: number;
+  videoId: number | null;
+  userId: number | null;
+  title: string;
+  platform: Platform | null;
+  turnAt: string | null;
+  state: PublishJob['state'];
+  step: string;
+  external: string | null;
+  attempts: number;
+  nextAt: string;
+  startedAt: string;
+}
+
+function toJob(r: JobRow): Job {
+  const platform = PLATFORMS.find((p) => p === r.platform) ?? null;
+  return { id: r.id, videoId: r.video_id, userId: r.user_id, title: r.title, platform, turnAt: r.turn_at, state: r.state, step: r.step, external: r.external, attempts: r.attempts, nextAt: r.next_at, startedAt: r.started_at };
+}
+
+/** A new line of the publisher's work: a recording's platform to start now, or a turn's own line (empty, missed). */
+export function insertJob(
+  db: D1Database,
+  j: { videoId: number | null; userId: number | null; title: string; platform: Platform | null; turnAt: string | null; state: PublishJob['state']; message?: string | null },
+  now: string,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO publish_jobs (video_id, user_id, title, platform, turn_at, state, step, next_at, started_at, updated_at, message)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'start', ?7, ?7, ?7, ?8)`,
+    )
+    .bind(j.videoId, j.userId, j.title, j.platform, j.turnAt, j.state, now, j.message ?? null);
+}
+
+/** The running steps due by `now`, the earliest first: the publisher takes a few each wake. */
+export async function selectDueJobs(db: D1Database, now: Date, limit: number): Promise<Job[]> {
+  const { results } = await db
+    .prepare("SELECT * FROM publish_jobs WHERE state = 'running' AND next_at <= ?1 ORDER BY next_at, id LIMIT ?2")
+    .bind(now.toISOString(), limit)
+    .all<JobRow>();
+  return results.map(toJob);
+}
+
+/** When the next running step is due; null when none runs. */
+export async function selectNextJobAt(db: D1Database): Promise<string | null> {
+  return db.prepare("SELECT MIN(next_at) AS at FROM publish_jobs WHERE state = 'running'").first<string | null>('at');
+}
+
+/** The videos with a step still running, which a turn must not take again. */
+export async function selectRunningVideoIds(db: D1Database): Promise<Set<number>> {
+  const { results } = await db.prepare("SELECT DISTINCT video_id FROM publish_jobs WHERE state = 'running' AND video_id IS NOT NULL").all<{ video_id: number }>();
+  return new Set(results.map((r) => r.video_id));
+}
+
+/** Moves a step on: its next step and when, or its end with a link or a message. */
+export function updateJob(
+  db: D1Database,
+  id: number,
+  change: { state: PublishJob['state']; step?: string; external?: string | null; attempts?: number; nextAt?: string; url?: string | null; message?: string | null },
+  now: string,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE publish_jobs SET state = ?1, step = COALESCE(?2, step), external = COALESCE(?3, external), attempts = COALESCE(?4, attempts),
+              next_at = COALESCE(?5, next_at), url = COALESCE(?6, url), message = COALESCE(?7, message), updated_at = ?8
+        WHERE id = ?9`,
+    )
+    .bind(change.state, change.step ?? null, change.external ?? null, change.attempts ?? null, change.nextAt ?? null, change.url ?? null, change.message ?? null, now, id);
+}
+
+/** The latest of what the publisher did, newest first, for the Publishing page. */
+export async function selectRecentJobs(db: D1Database, limit: number): Promise<PublishJob[]> {
+  const { results } = await db.prepare('SELECT * FROM publish_jobs ORDER BY started_at DESC, id DESC LIMIT ?1').bind(limit).all<JobRow>();
+  return results.map((r) => {
+    const j = toJob(r);
+    return { id: j.id, videoId: j.videoId, title: j.title, platform: j.platform, turnAt: j.turnAt, state: j.state, startedAt: j.startedAt, updatedAt: r.updated_at, url: r.url, message: r.message };
+  });
 }
 
 /**

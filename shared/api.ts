@@ -142,6 +142,19 @@ export interface VideoDetail extends VideoSummary {
   config: unknown;
   /** What to post with it on each platform; null until pasted. */
   texts: VideoTexts | null;
+  /** A superadmin's TikTok post confirmed ahead in the posting window (Schedule), posted at its turn; null without one. */
+  tiktokSchedule: TikTokChoices | null;
+}
+
+/** The TikTok posting window's choices, made by the creator: the caption, who can see it, what viewers may do, the disclosure. */
+export interface TikTokChoices {
+  title: string;
+  privacy: string;
+  comment: boolean;
+  duet: boolean;
+  stitch: boolean;
+  yourBrand: boolean;
+  brandedContent: boolean;
 }
 
 /**
@@ -672,7 +685,7 @@ export type MailResult = 'sent' | 'failed' | 'off';
  * the admin area's Emails page lists them. None carries a name or an address: what happened, the
  * plan, and a link to the account in the admin area.
  */
-export const MAIL_KINDS = ['new_member', 'new_subscription', 'plan_switch', 'cancellation', 'refund'] as const;
+export const MAIL_KINDS = ['new_member', 'new_subscription', 'plan_switch', 'cancellation', 'refund', 'publish_failed'] as const;
 export type MailKind = (typeof MAIL_KINDS)[number];
 
 /** One notice on the Emails page: on or off for every superadmin, and who turned it last. */
@@ -718,6 +731,40 @@ export interface ServerClip {
   hasTexts: boolean;
   /** The platforms it is marked posted on, by hand or by Publish. */
   posted: Platform[];
+  /** Whether automatic publishing may take it (the page's switch, on until turned off). */
+  auto: boolean;
+  /** When its last automatic publish failed: set aside until Try again; null otherwise. */
+  autoFailedAt: string | null;
+  /** Whether its TikTok post is confirmed ahead (the posting window's Schedule), so it goes to TikTok at its turn too. */
+  tiktokReady: boolean;
+}
+
+/**
+ * What automatic publishing did (worker/publisher.ts): a recording on a platform at a turn, or a turn
+ * with nothing to post. `running` has more steps to come; the others are over.
+ */
+export interface PublishJob {
+  id: number;
+  videoId: number | null;
+  title: string;
+  /** Null for a turn's own line: one with no recording ready (`empty`), or one woken too late for (`missed`). */
+  platform: Platform | null;
+  /** The turn it went out at; null for Publish the next one now. ISO 8601, UTC. */
+  turnAt: string | null;
+  state: 'running' | 'done' | 'failed' | 'empty' | 'missed';
+  startedAt: string;
+  updatedAt: string;
+  /** The post, once there is one. */
+  url: string | null;
+  /** What happened, in words: why it failed, or a note on one that went (no thumbnail, private on TikTok). */
+  message: string | null;
+}
+
+/** Automatic publishing's switch, who turned it last, and when the publisher wakes next (its alarm); null when it sleeps. */
+export interface AutoPublishing {
+  on: boolean;
+  change: SettingChange;
+  alarmAt: string | null;
 }
 
 /**
@@ -737,6 +784,9 @@ export interface PublishingResponse {
   clips: ServerClip[];
   held: ClipTally;
   expired: ClipTally;
+  auto: AutoPublishing;
+  /** The latest of what automatic publishing did, newest first. */
+  jobs: PublishJob[];
 }
 
 /** POST /api/admin/publishing/sweep: the page as it stands after the sweep (nothing past its days), and what it deleted. */
