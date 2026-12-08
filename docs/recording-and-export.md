@@ -116,25 +116,34 @@ clock, said 30.0 s. A warm device moves the clock within 12–66 ms, so the wait
 ([src/batch.ts](../src/batch.ts)); the studio itself is as it was, and is put back as it was when the
 board closes.
 
-- **The shelf** (left), a tab a game: Goal Rush's classic matches (the 201 of `CLASSICS`, searched
-  as the pickers search), a match built from two pickers, the dice (clubs or players, a pool); Arena
-  Clash's battle built from a flag picker (2 to 12 flags), the dice (how many flags, a region); the
-  race's built-in matchups (`PRESETS`) and the dice. **Picked, a clip joins the end of the line**,
-  its row showing its place there; picked again, it leaves.
-- **The line** (right): each clip a ticket with its place set large in its game's colour (the race
-  violet, Arena Clash sky, Goal Rush green), its **Winner** (a battle's flags or a match's sides, or
-  Random; a race's winner is balancing's), a match's **Goals** (the goal difference), its **Length**
-  (the line's, or its own), up, down, out, and **its settings** (the sliders icon): a window over
-  the board with its game's card as the studio has it (sides or flags, winner, goals, New match,
-  Random sides, New battle, Random flags, New race, New matchup, a built-in matchup), its length,
-  sound, look and follow button, and under them the studio's own settings tabs on the same config
+- **The shelf** (left), a switch of the three games, each with its count in the line: Goal Rush's
+  classic matches (the 201 of `CLASSICS`, searched as the pickers search), the dice (clubs or
+  players, a pool) and a match of your own (folded); Arena Clash's dice (how many flags, a region)
+  and a battle built from a flag picker (2 to 12 flags); the race's dice (rolled at the line's
+  length, from the studio's settings as a race) and built-in matchups (`PRESETS`). **Picked, a clip
+  joins the end of the line**, its row showing its place there; picked again, it leaves.
+- **The line** (right) **is a storyboard**: each clip a slate, 9:16 and dark as its video is (the
+  game's colour deepened), its sides glowing in their stage colours (crests one over the other, flags
+  round a ring, balls), their names in the videos' lettering (Rubik), its take number as on a
+  clapper, its length, the game, a crown on the winner picked. Under each, its name and picks and its
+  tools: **Winner** (a battle's flags or a match's sides, or Random; a race's winner is balancing's),
+  a match's **goal difference**, its **Length** (the line's, or its own). The slates of a row line up
+  (one grid, its rows shared): a name on two lines lowers the tools beside it too. A slate is dragged to move
+  it (or moved with its arrows on hover), taken out with its ×, and **opens its settings** (a click on
+  it, or its sliders): a window over the board with the clip's poster on the left, following each
+  change, and on the right its game's card as the studio has it (sides or flags, winner, goals, New
+  match, Random sides, New battle, Random flags, New race, New matchup, a built-in matchup), its
+  length, sound, look and follow button, and the studio's own settings tabs on the same config
   (`Panel`, [src/ui/panel.ts](../src/ui/panel.ts)). Save keeps them with the clip.
-- **The foot**: the line's length, **Also save each to Downloads** (off: each take is on the server
-  and in Videos, and Chrome asks once to allow many downloads when it is on), how long the line
-  takes (each clip's length and about 8 s), and **Record N clips**.
+- **The foot**: the whole line as a timeline (a segment a clip, as wide as it is long, in its game's
+  colour), the length of every clip without its own, **Also save each to Downloads** (off: each take
+  is on the server and in Videos; Chrome asks once to allow many downloads when it is on), and
+  **Record N clips** with how long the line takes (each clip's length and about 8 s).
 
 **Recording the line**: the board moves to a column on the left, over the studio's panel, so the
-take shows on the canvas; the screen is kept on (Wake Lock, asked again when the tab comes back).
+take shows on the canvas: the take under way as a large slate (REC, its progress along its foot),
+its seconds left large under it, the clips to come as small slates, the timeline with a playhead,
+Stop after this clip. The screen is kept on (Wake Lock, asked again when the tab comes back).
 The sound is unlocked in the click itself (a browser starts sound only in answer to one, and the
 takes come after balancing). For each clip in order: its config (`configFor`: its own settings, or
 from where it comes on the studio's sound, voice and look, with its winner, goals and length, a new
@@ -142,7 +151,8 @@ seed), balanced as the studio balances (`balanceFor`: a race at once, a battle o
 frames), then **the studio's own Record** (`recordTake`): the same narration, sound check, recorder
 and recovery from a dead take. Its end (`finishRecording`, with `batchTake` set) skips the sheet,
 downloads only when asked, saves to the library and sends the file to the server as Record's own
-take does, and answers the board. A clip that will not balance or whose take fails is marked, with
+take does, and answers the board. A race the dice rolled that will not balance at its clip's length is rolled again there (up to
+four times), said on its slate. A clip that will not balance or whose take fails is marked, with
 why, and the line goes on; Record again records what is waiting or failed. **Stop after this clip**
 ends the line there. Each ticket's place fills like a reel while it records; the foot says which
 clip, how long is left and how many are saved, then how many are still going up to the server.
@@ -304,3 +314,4 @@ falls.
 - 2026-12-07 - a take the browser writes nothing for is caught 6 s in and taken again on the spot, then by reloading the page, then by saying to quit the browser, with no video of the day spent; an empty file is never downloaded or saved; stopping waits 4 s at most.
 - 2026-12-07 - the sound is made and recorded at 48 kHz whatever the output device runs at (AirPods in a call gave takes at 24 kHz); a dead take whose sound clock will not move reloads the page at once.
 - 2026-12-08 - Batch (§1a): a superadmin picks clips of the three games into a line, each with its winner, goals, length or every setting in its own window, and records them one after another, each the studio's own take, saved and sent to the server.
+- 2026-12-08 - the Batch board as a storyboard: each clip a 9:16 slate drawn as its video, dragged to move, the slates of a row lined up, its settings beside its poster; the line as a timeline with a playhead; the take under way large while it records; a rolled race re-rolled at its length when it will not balance.

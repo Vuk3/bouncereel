@@ -1,23 +1,39 @@
 /*
- * The Batch board (src/batch.ts), a superadmin's, over the studio: the shelf on the left (the three
- * games' clips to pick), the line on the right (what records, in order), the foot (the line's length,
- * Downloads, Record). In the site's theme. Its one loud thing is the line's numbers: each clip's place,
- * set large in a column of its game's colour (the race violet, Arena Clash sky, Goal Rush green), which
- * fills from the bottom like a reel while that clip records. While the line records, the board moves
- * aside to a column on the left, over the studio's panel, so the take shows on the canvas beside it.
+ * The Batch board (src/batch.ts), a superadmin's, over the studio. The board is in the site's theme;
+ * its clips are not: each is a slate drawn as its video will be, 9:16 and dark, its sides glowing in
+ * their own colours, their names in the videos' lettering (Rubik). Colour comes from the games, one
+ * each, as a field: the race violet, Arena Clash sky, Goal Rush green, on the shelf's switch, the
+ * slates' grounds, the timeline's segments. Its one moving thing answers the line: the playhead and
+ * the countdown while it records.
  */
 .batch,
 .batch-modal {
   --race: #7c4dff;
-  --arena: #0b84c6;
-  --goal: #15803d;
-  --game: var(--race);
-}
-[data-game='arena-clash'] {
-  --game: var(--arena);
-}
-[data-game='goal-rush'] {
+  --race-deep: #170d33;
+  --arena: #0ea5e9;
+  --arena-deep: #061a2c;
+  --goal: #22c55e;
+  --goal-deep: #04210f;
   --game: var(--goal);
+  --deep: var(--goal-deep);
+}
+.batch [data-game='ball-race'],
+.batch-modal[data-game='ball-race'],
+.batch-modal [data-game='ball-race'] {
+  --game: var(--race);
+  --deep: var(--race-deep);
+}
+.batch [data-game='arena-clash'],
+.batch-modal[data-game='arena-clash'],
+.batch-modal [data-game='arena-clash'] {
+  --game: var(--arena);
+  --deep: var(--arena-deep);
+}
+.batch [data-game='goal-rush'],
+.batch-modal[data-game='goal-rush'],
+.batch-modal [data-game='goal-rush'] {
+  --game: var(--goal);
+  --deep: var(--goal-deep);
 }
 
 .batch-open svg {
@@ -27,25 +43,34 @@
   stroke: currentColor;
   stroke-width: 1.9;
 }
+.batch svg,
+.batch-modal svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
+/* ── The board ── */
 .batch {
   position: fixed;
   z-index: 50;
-  inset: 12px;
+  inset: 14px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 24px;
   background: var(--surface);
-  box-shadow: 0 40px 120px -30px rgb(0 0 0 / 0.45), 0 0 0 100vmax rgb(10 12 20 / 0.35);
+  box-shadow: 0 40px 120px -30px rgb(0 0 0 / 0.5), 0 0 0 100vmax rgb(8 9 14 / 0.45);
   color: var(--ink);
-  animation: batch-in 0.2s ease-out;
+  animation: batch-fade 0.18s ease-out;
 }
 .batch[hidden] {
   display: none;
 }
-@keyframes batch-in {
+@keyframes batch-fade {
   from {
     opacity: 0;
   }
@@ -54,12 +79,11 @@ body.batch-open {
   overflow: hidden;
 }
 
-/* ── The head ── */
 .batch-head {
   display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 20px 24px 16px;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 22px 16px 26px;
   border-bottom: 1px solid var(--line);
 }
 .batch-titles {
@@ -68,19 +92,42 @@ body.batch-open {
 }
 .batch-titles h2 {
   margin: 0;
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
 .batch-titles p {
-  margin: 4px 0 0;
+  margin: 3px 0 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13.5px;
+}
+.batch-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.batch-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px 5px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--game) 12%, transparent);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.batch-count i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--game);
 }
 
 .batch-body {
   display: grid;
-  grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
+  grid-template-columns: 372px minmax(0, 1fr);
   min-height: 0;
 }
 
@@ -88,205 +135,194 @@ body.batch-open {
 .batch-shelf {
   display: flex;
   flex-direction: column;
-  gap: 14px;
   min-height: 0;
-  padding: 18px 18px 24px;
-  overflow-y: auto;
   border-right: 1px solid var(--line);
   background: var(--sunken);
 }
-.batch-tabs {
+.batch-games {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-.batch-tab {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  height: 40px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  gap: 4px;
+  margin: 14px 14px 0;
+  padding: 4px;
+  border-radius: 14px;
   background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.batch-game {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 9px 4px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
   color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+.batch-game img {
+  width: 22px;
+  height: 22px;
+}
+.batch-game b {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--game);
+  color: #ffffff;
+  font-size: 10.5px;
+  line-height: 17px;
+}
+.batch-game:hover {
+  color: var(--ink);
+}
+.batch-game.on {
+  background: var(--game);
+  color: #ffffff;
+}
+.batch-game.on img {
+  padding: 2px;
+  border-radius: 7px;
+  background: #ffffff;
+}
+.batch-game.on b {
+  background: #ffffff;
+  color: var(--game);
+}
+.batch-game:focus-visible,
+.batch-pick:focus-visible,
+.poster-open:focus-visible,
+.slate-act:focus-visible,
+.batch-roll-btn:focus-visible,
+.batch-go:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.batch-shelf-scroll {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-height: 0;
+  padding: 14px 14px 28px;
+  overflow-y: auto;
+}
+.batch-block {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.batch-block > header h3 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 750;
+}
+.batch-block > header p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.batch-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.batch-roll {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.batch-roll-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
   font-size: 13px;
   font-weight: 650;
   cursor: pointer;
 }
-.batch-tab img {
-  width: 18px;
-  height: 18px;
-}
-.batch-tab.on {
+.batch-roll-btn:hover {
   border-color: var(--game);
-  background: var(--game);
-  color: #ffffff;
+  color: var(--game);
 }
-.batch-tab.on img {
-  padding: 2px;
-  border-radius: 6px;
-  background: #ffffff;
-}
-.batch-search {
-  position: relative;
-  display: block;
-}
-.batch-search svg {
-  position: absolute;
-  top: 50%;
-  left: 12px;
+.batch-roll-btn svg {
   width: 16px;
   height: 16px;
-  transform: translateY(-50%);
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 2;
-  stroke-linecap: round;
 }
-.batch-search .batch-search-input {
-  width: 100%;
-  height: 40px;
-  padding: 0 12px 0 38px;
-  border: 1px solid var(--line-strong);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-}
-.batch-shelf-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 750;
-}
-.batch-group {
+.batch-versus {
   display: grid;
-  gap: 6px;
-}
-.batch-picks {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.batch-pick {
-  display: grid;
-  grid-template-columns: 26px auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
+  gap: 8px;
+}
+/* A set width, so a row of the same columns with an empty "vs" lines up with the sides above it. */
+.batch-vs {
+  width: 20px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.batch-build-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.batch-fold summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  width: 100%;
-  padding: 7px 10px 7px 8px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
+  list-style: none;
   cursor: pointer;
 }
-.batch-pick:hover {
-  background: var(--surface);
+.batch-fold summary::-webkit-details-marker {
+  display: none;
 }
-/* Its box: empty, or its place in the line, in its game's colour. */
-.batch-pick-box {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 7px;
-  font-size: 12px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-.batch-pick.on .batch-pick-box {
-  border-color: var(--game);
-  background: var(--game);
-  color: #ffffff;
-}
-.batch-pick.on {
-  background: color-mix(in srgb, var(--game) 9%, transparent);
-}
-.batch-pick-pics {
-  display: flex;
-}
-.batch-pick-pics img {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  object-fit: cover;
-  box-shadow: 0 0 0 2px var(--sunken);
-}
-.batch-pick-pics img + img {
-  margin-left: -6px;
-}
-.batch-pick-text {
-  display: grid;
-  min-width: 0;
-}
-.batch-pick-text strong {
-  overflow: hidden;
+.batch-fold summary h3 {
+  margin: 0;
   font-size: 13.5px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: 750;
 }
-.batch-pick-text small {
-  color: var(--muted);
-  font-size: 12px;
-}
-.batch-build,
-.batch-dice {
-  display: grid;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-}
-.batch-build p,
-.batch-dice p,
-.batch-shelf-note {
+.batch-fold summary p {
   margin: 2px 0 0;
   color: var(--muted);
   font-size: 12.5px;
 }
-.batch-build-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-}
-.batch-vs {
+.batch-fold summary svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
+  transition: transform 0.15s;
 }
-.batch-build-actions,
-.batch-dice-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+.batch-fold[open] summary svg {
+  transform: rotate(90deg);
 }
-.batch-build-actions {
-  justify-content: flex-end;
+.batch-fold summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: 6px;
 }
-.batch-dice-actions .button svg,
-.batch-build-actions .button svg,
-.batch-modal .button svg,
-.batch-go svg {
+.batch-add svg {
   width: 15px;
   height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .batch-chips {
   display: flex;
@@ -297,9 +333,10 @@ body.batch-open {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 4px 3px 4px;
+  padding: 3px 3px 3px 4px;
   border-radius: 999px;
   background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
   font-size: 12.5px;
   font-weight: 650;
 }
@@ -332,285 +369,753 @@ body.batch-open {
 .batch-chip-x svg {
   width: 12px;
   height: 12px;
-  fill: none;
-  stroke: currentColor;
   stroke-width: 2.4;
-  stroke-linecap: round;
+}
+.batch-search {
+  position: relative;
+  display: block;
+}
+.batch-search svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+.batch-search .batch-search-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px 0 38px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+}
+.batch-group {
+  display: grid;
+}
+.batch-group-title {
+  position: sticky;
+  top: -14px;
+  z-index: 1;
+  margin: 0;
+  padding: 10px 6px 6px;
+  background: var(--sunken);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 750;
+}
+.batch-picks {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.batch-pick {
+  display: grid;
+  grid-template-columns: 24px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.batch-pick:hover {
+  background: var(--surface);
+}
+.batch-pick-box {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.batch-pick-box svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.4;
+}
+.batch-pick:hover .batch-pick-box {
+  box-shadow: inset 0 0 0 1.5px var(--game);
+  color: var(--game);
+}
+.batch-pick.on .batch-pick-box {
+  background: var(--game);
+  box-shadow: none;
+  color: #ffffff;
+}
+.batch-pick.on {
+  background: color-mix(in srgb, var(--game) 10%, transparent);
+}
+.batch-pick-pics {
+  display: flex;
+}
+.batch-pick-pics img {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px var(--sunken);
+}
+.batch-pick-pics img + img {
+  margin-left: -7px;
+}
+.batch-pick-text {
+  display: grid;
+  min-width: 0;
+}
+.batch-pick-text strong {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.batch-pick-text small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.batch-none {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.batch-select,
+.slate-select {
+  height: 34px;
+  padding: 0 28px 0 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
-/* ── The line ── */
-.batch-line {
+/* ── The stage: the storyboard ── */
+.batch-stage {
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
-.batch-line-head {
+.batch-stage-head {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 10px;
-  padding: 18px 24px 8px;
+  gap: 4px 12px;
+  padding: 18px 28px 6px;
 }
-.batch-line-head h3 {
+.batch-stage-head h3 {
   margin: 0;
   font-size: 15px;
-  font-weight: 750;
+  font-weight: 800;
 }
-.batch-line-head span {
+.batch-stage-head span {
   color: var(--muted);
   font-size: 13px;
 }
-.batch-tickets {
+.storyboard {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
   align-content: start;
-  gap: 8px;
+  gap: 26px 18px;
   margin: 0;
-  padding: 6px 24px 24px;
+  padding: 14px 28px 34px;
   overflow-y: auto;
   list-style: none;
 }
-.batch-ticket {
-  --fill: 0;
+
+/* A slate: its poster, its name and picks, its tools. Its three rows are the storyboard's own
+   (subgrid), so the slates of one row line up: a name on two lines lowers the tools of every slate
+   beside it with its own, rather than leaving its tools out of line. */
+.slate {
+  position: relative;
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto;
-  min-height: 84px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  align-content: start;
+  row-gap: 10px;
+  min-width: 0;
 }
-/* The clip's place, large, in its game's colour: a reel that fills while it records. */
-.batch-num {
+.slate-frame {
+  position: relative;
+}
+.poster-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.poster-open:hover:not(:disabled) {
+  transform: translateY(-3px);
+}
+.poster-open:hover:not(:disabled) .poster {
+  box-shadow: 0 0 0 2px var(--game), 0 18px 40px -18px var(--game);
+}
+.poster-open:disabled {
+  cursor: default;
+}
+.slate-actions {
+  position: absolute;
+  top: 40px;
+  right: 8px;
+  display: grid;
+  gap: 6px;
+  opacity: 0;
+  transform: translateX(4px);
+  transition: opacity 0.15s, transform 0.15s;
+}
+.slate:hover .slate-actions,
+.slate:focus-within .slate-actions {
+  opacity: 1;
+  transform: none;
+}
+.slate-act {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(8 9 14 / 0.72);
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+}
+.slate-act:hover {
+  background: #ffffff;
+  color: #0b0c10;
+}
+.slate-act svg {
+  width: 15px;
+  height: 15px;
+}
+.slate-caption {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 2px;
+}
+.slate-caption strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 13.5px;
+  font-weight: 750;
+  line-height: 1.3;
+}
+.slate-caption span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.slate-caption .slate-chip {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--sunken);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.slate-caption .slate-chip.failed {
+  background: color-mix(in srgb, var(--rec) 14%, transparent);
+  color: var(--rec);
+}
+.slate-caption .slate-chip.done {
+  background: color-mix(in srgb, #22c55e 16%, transparent);
+  color: light-dark(#157a46, #5ee39a);
+}
+.slate-tools {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.slate-tools .slate-select {
+  width: 100%;
+  height: 32px;
+  font-size: 12.5px;
+}
+.slate-note {
+  display: flex;
+  gap: 6px;
+  margin: 4px 0 0;
+  color: var(--rec);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.slate-note svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.slate-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: light-dark(#157a46, #5ee39a);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.slate-state svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.6;
+}
+.slate.state-done .poster {
+  filter: saturate(0.6) brightness(0.8);
+}
+.slate.dragging {
+  opacity: 0.35;
+}
+/* Where a dragged slate lands: a bar in the gap before or after it. */
+.slate.drop-before::before,
+.slate.drop-after::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--focus);
+}
+.slate.drop-before::before {
+  left: -11px;
+}
+.slate.drop-after::after {
+  right: -11px;
+}
+
+/* ── The poster: a clip as its video will be ── */
+.poster {
+  position: relative;
+  display: block;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: 16px;
+  background: radial-gradient(120% 70% at 50% 36%, color-mix(in srgb, var(--game) 34%, var(--deep)) 0%, var(--deep) 58%, #040507 100%);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 12px 30px -16px rgb(0 0 0 / 0.6);
+  color: #ffffff;
+  font-family: var(--font-video);
+  text-align: center;
+  transition: box-shadow 0.18s;
+}
+.poster-take {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  z-index: 2;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #0b0c10;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.poster-len {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 2;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.14);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.poster-art {
+  position: absolute;
+  inset: 13% 0 32%;
+}
+.poster-art.duel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6%;
+}
+.poster-disc {
   position: relative;
   display: grid;
   place-items: center;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--game) 13%, var(--surface));
-  color: var(--game);
-  font-size: 26px;
-  font-weight: 850;
-  letter-spacing: -0.04em;
-  /* The site's tabular zero is slashed: a place on its own has no column to keep. */
-  font-variant-numeric: normal;
+  width: 40%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #0b0c10;
+  box-shadow: 0 0 0 2.5px var(--glow), 0 0 22px 2px color-mix(in srgb, var(--glow) 55%, transparent);
 }
-.batch-num > b,
-.batch-num > svg {
-  position: relative;
-  z-index: 1;
-  font-weight: inherit;
+.poster-disc img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
 }
-.batch-num > svg {
-  width: 26px;
-  height: 26px;
-  fill: none;
-  stroke: #ffffff;
-  stroke-width: 2.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.poster-disc.ball {
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--glow) 55%, #ffffff), var(--glow) 60%, color-mix(in srgb, var(--glow) 70%, #000000));
 }
-.batch-fill {
+.poster-disc.ball b {
+  color: rgb(255 255 255 / 0.92);
+  font-size: 18px;
+  font-weight: 900;
+}
+.poster-disc.won {
+  box-shadow: 0 0 0 3px #ffd23f, 0 0 26px 4px rgb(255 210 63 / 0.55);
+}
+.poster-crown {
   position: absolute;
-  inset: auto 0 0 0;
-  height: calc(var(--fill) * 100%);
-  background: var(--game);
-  transition: height 0.25s linear;
-}
-/* Recording: a deeper ground and a white number, which reads over the ground and the fill alike. */
-.batch-ticket.state-recording .batch-num {
-  background: color-mix(in srgb, var(--game) 42%, var(--surface));
-  color: #ffffff;
-}
-.batch-ticket.state-done .batch-num {
-  background: var(--game);
-}
-.batch-ticket.state-done {
-  opacity: 0.72;
-}
-.batch-ticket.state-recording {
-  border-color: var(--game);
-  box-shadow: 0 0 0 1px var(--game), 0 14px 34px -18px var(--game);
-}
-.batch-ticket.state-failed {
-  border-color: color-mix(in srgb, var(--rec) 45%, var(--line));
-}
-.batch-ticket-main {
+  top: -13px;
+  left: 50%;
   display: grid;
-  align-content: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 12px 16px;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffd23f;
+  color: #2a1d00;
+  transform: translateX(-50%);
 }
-.batch-ticket-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
+.poster-crown svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+  stroke-width: 1.4;
 }
-.batch-ticket-name {
-  overflow: hidden;
-  font-size: 15.5px;
-  font-weight: 750;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.poster-vs {
+  color: rgb(255 255 255 / 0.7);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
 }
-.batch-ticket-meta {
-  color: var(--muted);
-  font-size: 12.5px;
+.poster-art.arena {
+  display: grid;
+  place-items: center;
 }
-.batch-state {
-  margin-left: auto;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--sunken);
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.poster-ring {
+  position: relative;
+  width: 84%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.22), 0 0 30px -6px var(--game);
 }
-.batch-state.recording {
-  background: var(--rec-fill);
-  color: #ffffff;
+.poster-ring .poster-disc {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: clamp(16%, calc(38% - var(--n) * 2.4%), 32%);
+  transform: translate(-50%, -50%);
 }
-.batch-state.balancing {
-  background: color-mix(in srgb, var(--game) 14%, transparent);
-  color: var(--game);
+.poster-ring .poster-crown {
+  top: -11px;
+  width: 18px;
+  height: 18px;
 }
-.batch-state.done {
-  background: color-mix(in srgb, #16a34a 14%, transparent);
-  color: light-dark(#157a46, #5ee39a);
+.poster-ring .poster-crown svg {
+  width: 11px;
+  height: 11px;
 }
-.batch-state.failed {
-  background: color-mix(in srgb, var(--rec) 12%, transparent);
-  color: var(--rec);
-}
-.batch-ticket-note {
+.poster-names {
+  position: absolute;
+  inset: auto 8% 12%;
+  display: -webkit-box;
+  max-height: 22%;
   margin: 0;
-  color: var(--muted);
-  font-size: 12.5px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.08;
+  text-shadow: 0 2px 10px rgb(0 0 0 / 0.6);
+  white-space: pre-line;
 }
-.batch-ticket.state-failed .batch-ticket-note {
-  color: var(--rec);
+.poster-names.many {
+  -webkit-line-clamp: 4;
+  font-size: 10.5px;
+  line-height: 1.12;
 }
-.batch-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-}
-.batch-tool {
+.poster-game {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 600;
+  gap: 5px;
+  color: rgb(255 255 255 / 0.72);
+  font-family: var(--font);
+  font-size: 10.5px;
+  font-weight: 650;
   white-space: nowrap;
+  transform: translateX(-50%);
 }
-.batch-tool.quiet {
-  font-weight: 500;
+.poster-game img {
+  width: 13px;
+  height: 13px;
 }
-.batch-tool-wide {
-  display: grid;
-  gap: 8px;
-}
-.batch-select {
-  height: 32px;
-  padding: 0 28px 0 10px;
-  border-radius: 9px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.batch-ticket-actions {
-  display: flex;
+/* Between the take and the length, in the top row: clear of the art below. */
+.poster-rec {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 0 12px 0 4px;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--rec-fill);
+  font-size: 11px;
+  font-weight: 800;
 }
-/* The settings: the one action each clip asks for most, so in its game's colour. */
-.batch-open-studio {
-  color: var(--game) !important;
+.poster-rec i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffffff;
+  animation: batch-rec 1s steps(2, start) infinite;
 }
-.batch-empty {
-  margin: 6px 24px 24px;
-  padding: 36px 28px;
-  border: 1.5px dashed var(--line-strong);
-  border-radius: 18px;
+@keyframes batch-rec {
+  to {
+    visibility: hidden;
+  }
 }
-.batch-empty strong {
-  font-size: 16px;
+.poster-bar {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: rgb(255 255 255 / 0.14);
 }
-.batch-empty p {
-  margin: 6px 0 0;
-  max-width: 46ch;
+.poster-bar i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--game);
+  transition: width 0.2s linear;
+}
+.poster-done {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.poster-done svg {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 50%;
+  background: var(--game);
+  stroke-width: 3;
+}
+/* The slot after the last: where the next pick goes. */
+.poster-empty {
+  display: grid;
+  place-items: center;
+  padding: 18%;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
   color: var(--muted);
+  font-family: var(--font);
+}
+.poster-empty .poster-take {
+  background: var(--sunken);
+  color: var(--muted);
+}
+.poster-empty p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+/* A poster set large: the take under way, the settings window's. */
+.poster.big .poster-take,
+.poster.big .poster-len {
+  top: 12px;
   font-size: 14px;
 }
+.poster.big .poster-take {
+  left: 12px;
+}
+.poster.big .poster-len {
+  right: 12px;
+}
+.poster.big .poster-names {
+  font-size: 19px;
+}
+.poster.big .poster-names.many {
+  font-size: 14px;
+}
+.poster.big .poster-vs {
+  font-size: 14px;
+}
+.poster.big .poster-game {
+  bottom: 12px;
+  font-size: 12.5px;
+}
+.poster.big .poster-disc.ball b {
+  font-size: 28px;
+}
 
-/* ── The foot ── */
+/* ── The foot: the timeline, the line's settings, Record ── */
 .batch-foot {
+  display: grid;
+  gap: 12px;
+  padding: 14px 22px 16px 26px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.timeline {
+  position: relative;
+  display: flex;
+  gap: 3px;
+  height: 26px;
+}
+.timeline-seg {
+  position: relative;
+  display: grid;
+  flex-basis: 0;
+  place-items: center;
+  min-width: 20px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--game) 22%, var(--surface));
+}
+.timeline-seg i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--fill, 0) * 100%);
+  background: var(--game);
+}
+.timeline-seg b {
+  position: relative;
+  color: color-mix(in srgb, var(--game) 80%, var(--ink));
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.timeline-seg.state-done {
+  background: var(--game);
+}
+.timeline-seg.state-done b,
+.timeline-seg.state-recording b {
+  color: #ffffff;
+}
+.timeline-seg.state-failed {
+  background: color-mix(in srgb, var(--rec) 22%, var(--surface));
+}
+.timeline-head {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  left: 0;
+  display: none;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--surface);
+  transition: left 0.2s linear;
+}
+.batch.running .timeline-head {
+  display: block;
+}
+.batch-foot-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 22px;
-  padding: 14px 24px;
-  border-top: 1px solid var(--line);
-  background: var(--surface);
 }
-.batch-sum {
+.batch-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.batch-field > span {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.batch-sum,
+.batch-live {
   flex: 1;
-  min-width: 160px;
+  min-width: 180px;
+  margin: 0;
   color: var(--muted);
   font-size: 13px;
 }
-.batch-go {
-  height: 46px;
-  padding: 0 22px;
-  border-radius: 14px;
-  background: var(--rec-fill);
-  border-color: var(--rec-fill);
-  color: #ffffff;
-  font-size: 15px;
+.batch-live {
+  color: var(--ink);
+  font-weight: 650;
 }
-.batch-go svg {
-  fill: currentColor;
-  stroke: none;
+.batch-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: 54px;
+  padding: 0 22px 0 18px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--rec-fill);
+  color: #ffffff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 12px 28px -14px var(--rec-fill);
+  transition: transform 0.15s, background-color 0.15s;
 }
 .batch-go:hover:not(:disabled) {
   background: color-mix(in srgb, var(--rec-fill) 88%, #000000);
+  transform: translateY(-1px);
 }
-.batch-progress {
-  position: relative;
+.batch-go:disabled {
+  opacity: 0.4;
+  cursor: default;
+  box-shadow: none;
+}
+.batch-go-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 0 4px rgb(255 255 255 / 0.25);
+}
+.batch-go-text {
   display: grid;
-  flex: 1;
-  min-width: 200px;
-  height: 46px;
-  align-items: center;
-  overflow: hidden;
-  border-radius: 12px;
-  background: var(--sunken);
+  line-height: 1.2;
 }
-.batch-progress i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 0;
-  background: color-mix(in srgb, var(--rec-fill) 22%, transparent);
-  transition: width 0.25s linear;
+.batch-go-text b {
+  font-size: 15px;
+  font-weight: 800;
 }
-.batch-progress-text {
-  position: relative;
-  padding: 0 14px;
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.batch-go-text small {
+  font-size: 12px;
+  opacity: 0.85;
 }
 
-/* While the line records: a column on the left, the canvas beside it in view. */
+/* ── While the line records: a column on the left, the canvas beside it ── */
 .batch.running {
-  inset: 12px auto 12px 12px;
-  width: min(460px, calc(100vw - 24px));
-  box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.5);
+  inset: 14px auto 14px 14px;
+  width: min(420px, calc(100vw - 28px));
+  box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.55);
 }
 .batch.running .batch-body {
   grid-template-columns: minmax(0, 1fr);
@@ -618,130 +1123,245 @@ body.batch-open {
 .batch.running .batch-shelf {
   display: none;
 }
-.batch.running .batch-tickets {
-  padding-inline: 16px;
+.batch.running .batch-stage {
+  overflow-y: auto;
+  padding: 18px 22px 22px;
 }
 .batch.running .batch-foot {
-  padding-inline: 16px;
+  padding-inline: 22px;
 }
-.batch.running .batch-ticket {
-  grid-template-columns: 56px minmax(0, 1fr);
-  min-height: 64px;
-}
-
-/* ── A clip's settings ── */
-.batch-modal {
-  width: min(880px, 94vw);
-  max-width: none;
-  max-height: 90vh;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 40px 120px -30px rgb(0 0 0 / 0.5);
-}
-.batch-modal[open] {
-  display: flex;
-  flex-direction: column;
-  animation: batch-in 0.18s ease-out;
-}
-.batch-modal::backdrop {
-  background: rgb(10 12 20 / 0.45);
-}
-.batch-modal-head {
+.dock-now {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto;
-  align-items: stretch;
-  border-bottom: 1px solid var(--line);
+  gap: 14px;
 }
-.batch-modal-head .batch-num {
-  font-size: 24px;
+.dock-poster {
+  position: relative;
+  width: min(100%, 220px);
+  justify-self: center;
 }
-.batch-modal-head > .icon-button {
-  align-self: center;
-  margin-right: 14px;
+/* The seconds left, large under the take: the one number to read from across the room. */
+.dock-count:not(:empty) {
+  color: var(--ink);
+  font-family: var(--font-video);
+  font-size: 56px;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
-.batch-modal-titles {
-  padding: 16px 18px;
-  min-width: 0;
+.dock-count:empty {
+  display: none;
 }
-.batch-modal-titles h2 {
-  margin: 0;
-  overflow: hidden;
-  font-size: 19px;
+.dock-what {
+  display: grid;
+  gap: 3px;
+  text-align: center;
+}
+.dock-what strong {
+  font-size: 16px;
   font-weight: 800;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.batch-modal-titles p {
-  margin: 3px 0 0;
+.dock-state {
   color: var(--muted);
   font-size: 13px;
 }
-.batch-modal-body {
+.dock-title {
+  margin: 20px 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 750;
+}
+.dock-next {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 6px;
+  overflow-x: auto;
+  list-style: none;
+}
+.dock-next li {
+  flex: none;
+  width: 92px;
+}
+.dock-next .poster-take,
+.dock-next .poster-len {
+  top: 6px;
+  padding: 1px 5px;
+  font-size: 10px;
+}
+.dock-next .poster-take {
+  left: 6px;
+}
+.dock-next .poster-len {
+  right: 6px;
+}
+.dock-next .poster-names {
+  font-size: 8.5px;
+}
+.dock-next .poster-game,
+.dock-next .poster-crown {
+  display: none;
+}
+
+/* ── A clip's settings: its poster beside every option ── */
+.batch-modal {
+  width: min(1060px, 95vw);
+  max-width: none;
+  height: min(860px, 92vh);
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 40px 120px -30px rgb(0 0 0 / 0.55);
+}
+.batch-modal[open] {
+  animation: batch-fade 0.16s ease-out;
+}
+.batch-modal::backdrop {
+  background: rgb(8 9 14 / 0.5);
+}
+.sheet {
   display: grid;
-  gap: 12px;
-  padding: 16px 18px 20px;
+  grid-template-columns: 320px minmax(0, 1fr);
+  height: 100%;
+}
+.sheet-side {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 28px;
+  background: radial-gradient(120% 80% at 50% 30%, color-mix(in srgb, var(--game) 22%, var(--deep)), #040507 85%);
+  color: rgb(255 255 255 / 0.7);
+}
+.sheet-poster {
+  width: 100%;
+  max-width: 250px;
+}
+.sheet-side p {
+  margin: 0;
+  max-width: 26ch;
+  font-size: 12.5px;
+  text-align: center;
+}
+.sheet-main {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+}
+.sheet-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px 18px 14px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet-titles {
+  flex: 1;
+  min-width: 0;
+}
+.sheet-titles p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.sheet-titles h2 {
+  margin: 2px 0 0;
+  overflow: hidden;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet-body {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 18px 24px 24px;
   overflow-y: auto;
   background: var(--sunken);
 }
-.batch-modal-card {
+.sheet-card {
   display: grid;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 18px;
   background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
-.batch-modal-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 18px;
-}
-.batch-modal-balls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
+.sheet-card > h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: 14px;
+  font-weight: 800;
 }
-.batch-modal-tabs {
-  margin: 0 -4px;
+.sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
 }
-.batch-modal-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 18px;
-  border-top: 1px solid var(--line);
+.sheet .batch-field {
+  display: grid;
+  gap: 6px;
 }
-.batch-modal-foot p {
-  flex: 1;
+.sheet .batch-field .batch-select {
+  width: 100%;
+  height: 38px;
+}
+.sheet-note {
   margin: 0;
   color: var(--muted);
   font-size: 12.5px;
 }
+.sheet-tabs {
+  margin: 0 -6px;
+}
+.sheet-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+}
+.sheet-save svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
+}
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .batch-body {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 45%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 44%) minmax(0, 1fr);
   }
   .batch-shelf {
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
-  .batch-ticket {
-    grid-template-columns: 52px minmax(0, 1fr);
+  .batch-counts {
+    display: none;
   }
-  .batch-ticket-actions {
-    grid-column: 2;
-    padding: 0 12px 10px;
+  .storyboard {
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+    padding-inline: 18px;
+  }
+  .sheet {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .sheet-side {
+    grid-template-columns: 120px minmax(0, 1fr);
+    padding: 14px 18px;
+  }
+  .sheet-side p {
+    text-align: left;
+  }
+  .batch-modal {
+    height: 94vh;
   }
 }
 
@@ -750,8 +1370,13 @@ body.batch-open {
   .batch-modal[open] {
     animation: none;
   }
-  .batch-fill,
-  .batch-progress i {
+  .poster-open,
+  .slate-actions,
+  .timeline-head,
+  .poster-bar i {
     transition: none;
+  }
+  .poster-rec i {
+    animation: none;
   }
 }
