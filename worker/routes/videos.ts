@@ -28,7 +28,7 @@ import { errorFields, log } from '../lib/log.ts';
 import { entitlements } from '../plans.ts';
 import { siteOrigin } from '../site.ts';
 import { clipPart, clipParts, containerValue, parseNewVideo, platformParam, publishIdValue, tiktokChoices, videoId } from '../validate.ts';
-import { clearClip, deletePost, deleteVideo, insertVideo, postOwner, selectClipDays, selectForPublish, selectVideo, selectVideos, updateClip, updateTexts, upsertPost, videoExists } from '../videos.ts';
+import { clearClip, deletePost, deleteVideo, forgetMissingClips, insertVideo, postOwner, selectClipDays, selectForPublish, selectVideo, selectVideos, updateClip, updateTexts, upsertPost, videoExists } from '../videos.ts';
 import { postStatus, startPost } from '../tiktok.ts';
 import { publishShort, setThumbnail, shortState } from '../youtube.ts';
 import { signedIn, type RouteContext } from './context.ts';
@@ -251,7 +251,11 @@ export async function completeClipUpload(context: RouteContext): Promise<Respons
     await deleteFile(env, key);
     throw noVideo(id);
   }
-  ctx.waitUntil(sweepClips(env, user.id, now, days).catch((err: unknown) => log('warn', 'Old clips not swept', { userId: user.id, ...errorFields(err) })));
+  ctx.waitUntil(
+    sweepClips(env, now, days, user.id)
+      .then(({ kept }) => forgetMissingClips(env.DB, user.id, kept.get(user.id) ?? [], now))
+      .catch((err: unknown) => log('warn', 'Old clips not swept', { userId: user.id, ...errorFields(err) })),
+  );
   const body: ClipResponse = { clip };
   return json(body);
 }

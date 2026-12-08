@@ -13,6 +13,7 @@ import {
   type PreviewResponse,
   type Price,
   type PublishingResponse,
+  type SweepResponse,
   type Subscription,
   type SubscriptionStatus,
   type UserStatus,
@@ -21,8 +22,9 @@ import { featuresProblem, readFeatures } from '../../shared/features.ts';
 import { previewCookie } from '../auth/session.ts';
 import { countActiveSuperadmins, deleteUser, deleteUserSessions, findUserById, setSuspended } from '../auth/store.ts';
 import { listMailSettings, selectAdminUser, selectOverview, selectUsers, setMailEnabled } from '../admin.ts';
-import { deleteFile } from '../files.ts';
+import { countClips, deleteFile, sweepClips } from '../files.ts';
 import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
+import { log } from '../lib/log.ts';
 import {
   defaultPlan,
   deletePlan,
@@ -42,7 +44,7 @@ import {
 } from '../plans.ts';
 import { sendTestNotice } from '../mail/notices.ts';
 import { clipDaysValue, idParam, mailKindParam } from '../validate.ts';
-import { selectClipDaysSetting, selectClipsHeld, selectVideos, setClipDays } from '../videos.ts';
+import { forgetMissingClips, selectClipAccounts, selectClipDaysSetting, selectVideos, setClipDays } from '../videos.ts';
 import { sendReset } from './auth.ts';
 import { signedIn, type RouteContext } from './context.ts';
 
@@ -454,29 +456,49 @@ export async function testMail(context: RouteContext): Promise<Response> {
 
 // ── The Publishing page: how long a recording stays on the server ─────────
 
-async function publishingResponse(env: Env, now: Date): Promise<Response> {
+/** The setting, and what the bucket holds of the recordings under it. */
+async function publishing(env: Env, now: Date): Promise<PublishingResponse> {
   const setting = await selectClipDaysSetting(env.DB);
-  const body: PublishingResponse = {
-    clipDays: setting.days,
-    updatedAt: setting.updatedAt,
-    updatedBy: setting.updatedBy,
-    held: await selectClipsHeld(env.DB, setting.days, now),
-  };
-  return json(body);
+  const { held, expired } = await countClips(env, now, setting.days);
+  return { clipDays: setting.days, updatedAt: setting.updatedAt, updatedBy: setting.updatedBy, held, expired };
 }
 
-/** GET /api/admin/publishing: the days a recording stays on the server, and what the server holds within them. */
+/** GET /api/admin/publishing: the days a recording stays on the server, and what the bucket holds within them and past them. */
 export async function getPublishing({ env, now }: RouteContext): Promise<Response> {
-  return publishingResponse(env, now);
+  return json(await publishing(env, now));
 }
 
 /**
  * PUT /api/admin/publishing { clipDays }: sets the days. It counts at once for what the Videos page
- * shows and Publish accepts; the bucket itself is swept only by the next recording (files.ts), so
- * fewer days free the space then, and more days do not bring back a file already swept.
+ * shows and Publish accepts. No file goes here: a recording past the new days stays in the bucket
+ * until a sweep (the next take's, or Refresh), so days raised again before it find it still there.
  */
 export async function putPublishing(context: RouteContext): Promise<Response> {
   const { clipDays } = await readJsonObject(context.request);
   await setClipDays(context.env.DB, clipDaysValue(clipDays), signedIn(context).id, context.now.toISOString()).run();
-  return publishingResponse(context.env, context.now);
+  return json(await publishing(context.env, context.now));
+}
+
+/**
+ * POST /api/admin/publishing/sweep: Refresh on the Publishing page. Reads the time again, deletes
+ * every superadmin's recordings past their days from the bucket, and brings each account's rows in
+ * line with what is left (videos.ts forgetMissingClips), the accounts with a file in the bucket and
+ * those with one on a row.
+ */
+export async function sweepPublishing(context: RouteContext): Promise<Response> {
+  const { env, now } = context;
+  const setting = await selectClipDaysSetting(env.DB);
+  const { held, swept, kept } = await sweepClips(env, now, setting.days, null);
+  const accounts = new Set([...kept.keys(), ...(await selectClipAccounts(env.DB))]);
+  await Promise.all([...accounts].map((id) => forgetMissingClips(env.DB, id, kept.get(id) ?? [], now)));
+  log('info', 'Clips swept', { by: signedIn(context).id, days: setting.days, clips: swept.clips, bytes: swept.bytes });
+  const body: SweepResponse = {
+    clipDays: setting.days,
+    updatedAt: setting.updatedAt,
+    updatedBy: setting.updatedBy,
+    held,
+    expired: { clips: 0, bytes: 0 },
+    swept,
+  };
+  return json(body);
 }

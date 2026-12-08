@@ -1,4 +1,4 @@
-import { CLIP_MAX_BYTES } from '../shared/api.ts';
+import { CLIP_MAX_BYTES, type ClipTally } from '../shared/api.ts';
 import { randomToken } from './auth/crypto.ts';
 import { HttpError, privateFile } from './lib/http.ts';
 import { errorFields, log } from './lib/log.ts';
@@ -179,18 +179,58 @@ export async function finishClip(env: Env, key: string, uploadId: string, parts:
   return size;
 }
 
+/** A recording's account and video from its key, "clips/12/345.mp4" → 12 and 345; null for a first frame (.jpg). */
+function clipIds(key: string): { userId: number; videoId: number } | null {
+  const m = /^clips\/(\d+)\/(\d+)\.mp4$/.exec(key);
+  return m ? { userId: Number(m[1]), videoId: Number(m[2]) } : null;
+}
+
+function tally(objects: R2Object[]): ClipTally {
+  return { clips: objects.filter((o) => clipIds(o.key)).length, bytes: objects.reduce((sum, o) => sum + o.size, 0) };
+}
+
 /**
- * Deletes the account's clips older than `days` (the Publishing page's setting, videos.ts
- * selectClipDays). Their time is up whatever the rows say (videos.ts reads `clip_at` against the
- * request's time); nothing runs on a schedule here (worker/CLAUDE.md), so each finished upload
- * sweeps the ones before it. A month of takes at the most is under a hundred objects (a take and
- * its first frame, three a day): one list of up to 1,000.
+ * The recordings' files, every account's (`userId` null) or one's, split at `days` before `now`:
+ * within them, and past them. Page after page, as a list gives 1,000 at most; a month of takes is
+ * some two hundred objects (a take and its first frame, three a day). A list is one of R2's Class A
+ * operations, a million a month free.
  */
-export async function sweepClips(env: Env, userId: number, now: Date, days: number): Promise<void> {
+async function clipFiles(env: Env, now: Date, days: number, userId: number | null): Promise<{ held: R2Object[]; expired: R2Object[] }> {
   const before = now.getTime() - days * 86_400_000;
-  const listed = await env.FILES.list({ prefix: `clips/${userId}/`, limit: 1000 });
-  const old = listed.objects.filter((o) => o.uploaded.getTime() < before).map((o) => o.key);
-  if (old.length) await env.FILES.delete(old);
+  const all: R2Object[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await env.FILES.list({ prefix: userId === null ? 'clips/' : `clips/${userId}/`, cursor, limit: 1000 });
+    all.push(...page.objects);
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  return { held: all.filter((o) => o.uploaded.getTime() >= before), expired: all.filter((o) => o.uploaded.getTime() < before) };
+}
+
+/** What the bucket holds of every superadmin's recordings now, within their days and past them (the Publishing page). */
+export async function countClips(env: Env, now: Date, days: number): Promise<{ held: ClipTally; expired: ClipTally }> {
+  const { held, expired } = await clipFiles(env, now, days, null);
+  return { held: tally(held), expired: tally(expired) };
+}
+
+/**
+ * Deletes the recordings past their `days` (the Publishing page's setting, videos.ts
+ * selectClipDays), every account's or one's. Their time is up whatever the rows say (videos.ts
+ * reads `clip_at` against the request's time); nothing runs on a schedule here (worker/CLAUDE.md),
+ * so each finished upload sweeps the account's, and the Publishing page's Refresh everyone's.
+ * `kept` is each account's videos whose MP4 is still there, for videos.ts forgetMissingClips to
+ * bring the rows in line with the bucket.
+ */
+export async function sweepClips(env: Env, now: Date, days: number, userId: number | null): Promise<{ held: ClipTally; swept: ClipTally; kept: Map<number, number[]> }> {
+  const { held, expired } = await clipFiles(env, now, days, userId);
+  // A delete takes 1,000 keys at most, and costs nothing (DeleteObject is one of R2's free operations).
+  for (let i = 0; i < expired.length; i += 1000) await env.FILES.delete(expired.slice(i, i + 1000).map((o) => o.key));
+  const kept = new Map<number, number[]>();
+  for (const o of held) {
+    const ids = clipIds(o.key);
+    if (ids) kept.set(ids.userId, [...(kept.get(ids.userId) ?? []), ids.videoId]);
+  }
+  return { held: tally(held), swept: tally(expired), kept };
 }
 
 /** Deletes every clip of an account (one deleting itself). */

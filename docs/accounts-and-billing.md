@@ -598,14 +598,26 @@ them alone, whether it is on or not; "Test:" in its subject and a note in it) an
 
 **How long a recording waits on the server** ([video-library §7](./video-library.md#7-publishing-to-instagram-youtube-and-tiktok)):
 one number, the days (`clip_days`, 1 to 30, in `site_settings`, migration 0020; `CLIP_DAYS_DEFAULT`, 14,
-until a superadmin sets one). `GET` and `PUT /api/admin/publishing` read and set it; it counts at
-once for what the Videos page shows and Publish accepts, and the next recording sweeps the files
-past it from the bucket (nothing runs on a schedule). Under the field the page says what the
-longest takes come to at three a day (225 MB each) and, as a bar, what the server holds now
-(`selectClipsHeld`: the recordings within their days, from `clip_bytes`, the first frames' 0.2 MB
-each apart) against the 10 GB R2 stores free a month; past it R2 bills by the GB. Who set the
-number last and when is shown beside Save. The page is where the other settings of publishing
-go; for now it has this one.
+until a superadmin sets one). Two cards:
+
+- **How long a recording stays**: the days, what the longest takes come to at three a day (225 MB
+  each) under the field, Save, and who set the number last and when. `PUT /api/admin/publishing`
+  sets it; it counts at once for what the Videos page shows and Publish accepts. **Save deletes
+  nothing**: a file past the new days stays in the bucket until a sweep, so days raised again
+  before one find it still there.
+- **On the server**: what the bucket holds of every superadmin's recordings, read from the bucket
+  itself on each load (files.ts `countClips`, a list of `clips/`, one of R2's Class A operations):
+  a bar of what is within its days, first frames included, against the 10 GB R2 stores free a month
+  (past it R2 bills $0.015 a GB-month, on each day's peak, and does not stop), and how many are past
+  their days waiting to be deleted. **Refresh** (`POST /api/admin/publishing/sweep`) reads the time
+  again, deletes every file past its days and says what it freed ("Deleted 2 recordings past 14
+  days: 450 MB freed", or that there was nothing to delete). Nothing runs on a schedule: besides
+  Refresh, each take sweeps its own account's files.
+
+**A sweep brings the rows in line with the bucket** (videos.ts `forgetMissingClips`): a video whose
+MP4 is no longer there forgets it (`clip_at`, `clip_bytes` NULL), so days raised later never show a
+file that is gone as on the server, nor offer it to Publish. Refresh does it for every account with a
+file or a row (`selectClipAccounts`), a take for its own.
 
 ### Previewing a plan
 
@@ -695,8 +707,9 @@ The video routes (signed in, each account its own) are in
 | GET | `/api/admin/mails` | superadmin | every notice to the superadmins, on or off, and whether mail goes out → `{ mails, resend }` (§9, The Emails page) |
 | PUT | `/api/admin/mails/:kind` | superadmin | `{ enabled }`: that notice on or off for every superadmin → `{ mails, resend }`; 404 for a kind there is not |
 | POST | `/api/admin/mails/:kind/test` | superadmin | that notice as it would arrive, to the asking superadmin alone → `{ mail: 'sent' \| 'failed' \| 'off' }` |
-| GET | `/api/admin/publishing` | superadmin | the days a recording stays on the server and what the server holds within them → `{ clipDays, updatedAt, updatedBy, held: { clips, bytes } }` (§9, The Publishing page) |
-| PUT | `/api/admin/publishing` | superadmin | `{ clipDays }`, a whole number from 1 to 30 → the same; 400 `invalid_clipDays` |
+| GET | `/api/admin/publishing` | superadmin | the days a recording stays on the server and what the bucket holds within them and past them → `{ clipDays, updatedAt, updatedBy, held: { clips, bytes }, expired: { clips, bytes } }` (§9, The Publishing page) |
+| PUT | `/api/admin/publishing` | superadmin | `{ clipDays }`, a whole number from 1 to 30 → the same; deletes nothing; 400 `invalid_clipDays` |
+| POST | `/api/admin/publishing/sweep` | superadmin | Refresh: deletes every recording past its days from the bucket and forgets them on their rows → the same, `expired` empty, and `swept: { clips, bytes }` |
 
 | Status | Codes |
 | --- | --- |
@@ -879,3 +892,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-07 - the public list names `/api/billing/client` and the clip links Instagram fetches a Reel's file from.
 - 2026-12-07 - the account page's and the admin area's questions (remove the photo, sign out everywhere, delete, suspend, cancel a subscription, archive or delete a plan) are the site's own dialog (src/ui/ask.ts), not the browser's.
 - 2026-12-08 - the Publishing page (`/admin/publishing`, migration 0020 `site_settings`): how many days a superadmin's recording stays on the server, in place of a constant of 7; its range, default and what the page shows of R2's free 10 GB.
+- 2026-12-08 - the Publishing page reads what is on the server from the bucket (within the days and past them, first frames included) and has Refresh, which sweeps every recording past its days now; every sweep forgets the files it no longer finds on their rows, so raising the days never shows a deleted file as on the server.

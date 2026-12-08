@@ -24,6 +24,7 @@ import {
   type Price,
   type PriceInterval,
   type PublishingResponse,
+  type SweepResponse,
   type UserSort,
   type UserStatus,
 } from '../../shared/api.ts';
@@ -1258,31 +1259,41 @@ const LONGEST_TAKE_BYTES = 225_000_000;
 const TAKES_A_DAY = 3;
 
 /**
- * How long a recording stays on the server to be published, and what the server holds now against
- * the 10 GB R2 stores free. The days count at once for the Videos page and Publish; the bucket is
- * swept by the next recording.
+ * How long a recording stays on the server to be published, and what the bucket holds now against
+ * the 10 GB R2 stores free. The days count at once for the Videos page and Publish; a file past them
+ * is deleted by the next take, or now by Refresh, which reads the time again and sweeps.
  */
 async function publishing(): Promise<void> {
   let data = await api<PublishingResponse>('GET', '/api/admin/publishing');
   const days = el('input');
   days.setAttribute('type', 'number');
   Object.assign(days, { name: 'clipDays', min: String(CLIP_DAYS_MIN), max: String(CLIP_DAYS_MAX), step: '1', inputMode: 'numeric' });
-  days.value = String(data.clipDays);
   const worst = el('small', '');
   const worstCase = () => {
     const n = Number(days.value);
     worst.textContent = Number.isInteger(n) && n > 0 ? `At ${TAKES_A_DAY} of the longest takes a day (${sizeText(LONGEST_TAKE_BYTES)} each), ${count(n, 'day')} come to ${sizeText(TAKES_A_DAY * LONGEST_TAKE_BYTES * n)}.` : '';
   };
   days.addEventListener('input', worstCase);
-  const held = el('div', 'meters');
   const status = el('small', '');
-  const drawHeld = () => {
-    const bar = meter(['On the server now'], `${sizeText(data.held.bytes)} of ${sizeText(R2_FREE_BYTES)}`, data.held.bytes, R2_FREE_BYTES, `${count(data.held.clips, 'recording')} within their ${count(data.clipDays, 'day')}. R2 stores 10 GB free a month; past that it is billed by the GB.`);
-    bar.classList.toggle('full', data.held.bytes >= R2_FREE_BYTES * 0.9);
-    held.replaceChildren(bar);
+  const held = el('div', 'meters');
+  const expired = el('p', 'card-text');
+  const draw = () => {
     days.value = String(data.clipDays);
-    status.textContent = data.updatedAt ? `Set by ${data.updatedBy ?? 'a deleted account'}, ${when(data.updatedAt)}.` : `Not set yet: the default, ${count(data.clipDays, 'day')}.`;
     worstCase();
+    status.textContent = data.updatedAt ? `Set by ${data.updatedBy ?? 'a deleted account'}, ${when(data.updatedAt)}.` : `Not set yet: the default, ${count(data.clipDays, 'day')}.`;
+    const bar = meter(
+      ['Within their days'],
+      `${sizeText(data.held.bytes)} of ${sizeText(R2_FREE_BYTES)}`,
+      data.held.bytes,
+      R2_FREE_BYTES,
+      `${count(data.held.clips, 'recording')} within ${count(data.clipDays, 'day')}, with their first frames. R2 stores 10 GB free a month; past that it bills $0.015 a GB.`,
+    );
+    bar.classList.toggle('full', data.held.bytes + data.expired.bytes >= R2_FREE_BYTES * 0.9);
+    held.replaceChildren(bar);
+    const one = data.expired.clips === 1;
+    expired.textContent = data.expired.clips
+      ? `${count(data.expired.clips, 'recording')} past ${count(data.clipDays, 'day')} (${sizeText(data.expired.bytes)}) ${one ? 'waits' : 'wait'} to be deleted: the next take deletes ${one ? 'it' : 'them'}, or Refresh now.`
+      : `Nothing past ${count(data.clipDays, 'day')}: the server holds only what can still be published.`;
   };
   const save = button('Save', '', async () => {
     const n = Number(days.value);
@@ -1292,20 +1303,39 @@ async function publishing(): Promise<void> {
       data = await api<PublishingResponse>('PUT', '/api/admin/publishing', { clipDays: n });
     }, `A recording now stays ${count(n, 'day')} on the server.`);
     save.disabled = false;
-    drawHeld();
+    draw();
   });
-  drawHeld();
+  const refresh = button([icon('restore'), 'Refresh'], 'ghost', async () => {
+    refresh.disabled = true;
+    try {
+      const result = await api<SweepResponse>('POST', '/api/admin/publishing/sweep');
+      data = result;
+      flash(
+        result.swept.clips || result.swept.bytes
+          ? `Deleted ${count(result.swept.clips, 'recording')} past ${count(result.clipDays, 'day')}: ${sizeText(result.swept.bytes)} freed.`
+          : `Nothing to delete: every recording is within ${count(result.clipDays, 'day')}.`,
+        'ok',
+      );
+    } catch (err) {
+      flash(errorText(err), 'error');
+    } finally {
+      refresh.disabled = false;
+      draw();
+    }
+  });
+  refresh.title = 'Reads the time again and deletes the recordings past their days from the server';
+  draw();
   root.replaceChildren(
-    viewHead('Publishing', 'How long a recording waits on the server to be published to Instagram and YouTube.'),
+    viewHead('Publishing', 'How long a recording waits on the server to be published to Instagram, YouTube and TikTok.'),
     el(
       'section',
       'card',
       cardHead('How long a recording stays'),
-      el('p', 'card-text', 'A recording is sent to the server after each take and deleted once its days are over. Fewer days free space at the next recording; more days do not bring back a file already deleted.'),
+      el('p', 'card-text', 'A recording is sent to the server after each take. Past its days it is no longer offered to publish, and its file is deleted by the next take, or by Refresh below.'),
       el('label', 'field', el('span', '', `Days (${CLIP_DAYS_MIN} to ${CLIP_DAYS_MAX})`), days, worst),
-      held,
       el('div', 'row-actions', save, status),
     ),
+    el('section', 'card', cardHead('On the server', refresh), held, expired),
   );
 }
 

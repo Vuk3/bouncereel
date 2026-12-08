@@ -152,7 +152,7 @@ export async function clearClip(db: D1Database, id: number, userId: number): Pro
 // ── How long a recording stays (migrations/0020_site_settings.sql) ─────────
 
 /** A stored value as a number of days: a whole number within the Publishing page's range, else none (the default stands). */
-function clipDaysValue(value: string | null | undefined): number | null {
+function storedClipDays(value: string | null | undefined): number | null {
   const days = Number(value);
   return value != null && Number.isInteger(days) && days >= CLIP_DAYS_MIN && days <= CLIP_DAYS_MAX ? days : null;
 }
@@ -160,7 +160,7 @@ function clipDaysValue(value: string | null | undefined): number | null {
 /** How many days a recording stays on the server: what a superadmin set, else CLIP_DAYS_DEFAULT. Read per request, so a change counts at once. */
 export async function selectClipDays(db: D1Database): Promise<number> {
   const value = await db.prepare("SELECT value FROM site_settings WHERE key = 'clip_days'").first<string>('value');
-  return clipDaysValue(value) ?? CLIP_DAYS_DEFAULT;
+  return storedClipDays(value) ?? CLIP_DAYS_DEFAULT;
 }
 
 /** The setting with who set it last, for the Publishing page; both null while it is the default. */
@@ -173,7 +173,7 @@ export async function selectClipDaysSetting(db: D1Database): Promise<{ days: num
         WHERE s.key = 'clip_days'`,
     )
     .first<{ value: string; updated_at: string; updated_by: string | null }>();
-  const days = clipDaysValue(row?.value);
+  const days = storedClipDays(row?.value);
   return days === null || !row ? { days: CLIP_DAYS_DEFAULT, updatedAt: null, updatedBy: null } : { days, updatedAt: row.updated_at, updatedBy: row.updated_by };
 }
 
@@ -187,14 +187,33 @@ export function setClipDays(db: D1Database, days: number, userId: number, now: s
     .bind(String(days), now, userId);
 }
 
-/** The recordings still within their days, whoever's, and the bytes they take: what the Publishing page sets against R2's free 10 GB. */
-export async function selectClipsHeld(db: D1Database, days: number, now: Date): Promise<{ clips: number; bytes: number }> {
-  const since = new Date(now.getTime() - days * 86_400_000).toISOString();
-  const row = await db
-    .prepare('SELECT COUNT(*) AS clips, COALESCE(SUM(clip_bytes), 0) AS bytes FROM videos WHERE clip_at IS NOT NULL AND clip_at > ?1')
-    .bind(since)
-    .first<{ clips: number; bytes: number }>();
-  return { clips: row?.clips ?? 0, bytes: row?.bytes ?? 0 };
+/**
+ * The accounts with a recording on its row, so the Publishing page's Refresh can bring each one's
+ * rows in line with the bucket. Only a superadmin's videos ever have one (the clip routes are
+ * /api/admin/*). It reads ids alone, across accounts, as the admin overview's counts do; each write
+ * after it names its account.
+ */
+export async function selectClipAccounts(db: D1Database): Promise<number[]> {
+  const { results } = await db.prepare('SELECT DISTINCT user_id FROM videos WHERE clip_at IS NOT NULL AND user_id IS NOT NULL').all<{ user_id: number }>();
+  return results.map((r) => r.user_id);
+}
+
+/**
+ * Makes an account's rows say what the bucket holds, after a sweep (files.ts sweepClips): a video
+ * whose MP4 is not among `kept` forgets its file (clip_at and clip_bytes back to NULL). Without it a
+ * file swept past its days would show again as on the server, and be counted, once the days are
+ * raised. A row stamped after `now`, the sweeping request's time (a take that finished after it
+ * began), is left alone; one finishing in the moment between the list and this update would lose its
+ * mark, and the Videos page would simply send its file again.
+ */
+export async function forgetMissingClips(db: D1Database, userId: number, kept: number[], now: Date): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE videos SET clip_at = NULL, clip_bytes = NULL
+        WHERE user_id = ?1 AND clip_at IS NOT NULL AND clip_at <= ?2 AND id NOT IN (SELECT value FROM json_each(?3))`,
+    )
+    .bind(userId, now.toISOString(), JSON.stringify(kept))
+    .run();
 }
 
 /** What publishing a video to a platform needs to know: its texts, its file while its days last, and its post there if it has one. */

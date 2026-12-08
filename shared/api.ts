@@ -679,10 +679,16 @@ export interface MailsResponse {
   resend: boolean;
 }
 
+/** Recordings' files in the bucket: how many recordings (MP4s), and the bytes of every file, their first frames with them. */
+export interface ClipTally {
+  clips: number;
+  bytes: number;
+}
+
 /**
  * GET /api/admin/publishing, PUT /api/admin/publishing `{ clipDays }`: the Publishing page's
- * settings and what the server holds under them. `held` is the recordings still within their days,
- * the bucket's real use apart from their first frames (some 0.2 MB each).
+ * settings and what the bucket holds of every superadmin's recordings, read from the bucket itself:
+ * within their days, and past them until a sweep deletes them.
  */
 export interface PublishingResponse {
   /** How many days a recording stays on the server (CLIP_DAYS_MIN to CLIP_DAYS_MAX); CLIP_DAYS_DEFAULT until set. */
@@ -690,5 +696,11 @@ export interface PublishingResponse {
   /** When it was last set and by whom (the superadmin's name, else address); null while it is the default. */
   updatedAt: string | null;
   updatedBy: string | null;
-  held: { clips: number; bytes: number };
+  held: ClipTally;
+  expired: ClipTally;
+}
+
+/** POST /api/admin/publishing/sweep: the page as it stands after the sweep (nothing past its days), and what it deleted. */
+export interface SweepResponse extends PublishingResponse {
+  swept: ClipTally;
 }
