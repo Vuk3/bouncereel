@@ -621,8 +621,10 @@ on an `open-video` event; once it closes the page loads again what it may have c
 - **The plan's head**, a lit strip: automatic publishing's **one switch**, large (turning it on asks
   first; `PUT /api/admin/publishing/auto`), with whether it is on and when the publisher wakes ("On.
   It wakes today at 20:42", in red when it is on without an alarm); **Publish the next one now**
-  (asked first; `POST /api/admin/publishing/now`, 409 `nothing_waiting`); and TikTok's standing
-  (every clip, for whom, with **Stop**, or posted by hand).
+  (asked first; `POST /api/admin/publishing/now`, 409 `nothing_waiting`); a glance at the **next**
+  post (its time and how long until it; it opens the clip) and at how far the plan is **planned**
+  (how many clips, through which day, in yellow with "Record more" when that is under a day and a
+  half away); and TikTok's standing (every clip, for whom, with **Stop**, or posted by hand).
 - **The plan**, a panel, **its schedule edited in place**: a row a day, from today to the last day
   with a clip (three at least), **a column a clip of the day**, its head in its colour (yellow, sky,
   violet, coral, green, red) holding its window as two time fields, and × to take it out of every
@@ -632,10 +634,12 @@ on an `open-video` event; once it closes the page loads again what it may have c
   Europe's afternoon, 18:30–19:30 for Europe's evening and New York's lunch, taken from 2026's
   studies of when Shorts and Reels do best, to reach Europe and America at once). Each
   change is saved as it is made (`PUT /api/admin/publishing/schedule`, half a second after the last;
-  "Saving…", "Saved", or what is wrong in red, which the plan does not follow). Each turn: its
-  minute, the clip's first frame, title, and until when its file is on the server (no platforms:
+  "Saving…", "Saved", or what is wrong in red, which the plan does not follow). Under each window, the same hours
+  in New York and Los Angeles. Each turn: its minute, the clip's first frame, title, and until when
+  its file is on the server (no platforms:
   every turn goes to Instagram and YouTube, and TikTok is posted by hand or set for every clip); a turn
-  already past today, or with no clip, says so. **Which clip goes when**: the asking superadmin's
+  already past today, or with no clip, says so. The next turn to go is lit in its colour, "Up next, in 7 minutes". The page moves with the clock: each
+  minute, turns gone by and the countdowns follow. **Which clip goes when**: the asking superadmin's
   recordings on the server within their days, with their texts, their switch on, not set aside by a
   failure and not under way, the oldest take first into the next turn (`waitingClips`,
   `assignClips`). Under it, one whose days end before its turn, and those waiting for their texts.
@@ -950,3 +954,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-08 - the plan's turns and the next post no longer list platforms: every turn goes to the same ones, so they said nothing.
 - 2026-12-08 - the Publishing page reads in order: the plan (automatic publishing's switch in its head), what is on the server, the last runs; any recording on it opens the Videos page's own drawer, hosted; the default three windows are eight hours apart (04, 12 and 20 in Belgrade).
 - 2026-12-08 - the default three windows follow 2026's posting-time studies for Europe and America together (00:00, 15:30 and 18:30 in Belgrade) instead of an even eight hours.
+- 2026-12-08 - the Publishing page: a glance at the next post and how far the plan is filled (with a nudge to record more), each window's hours in New York and Los Angeles, the next turn lit, the page following the clock each minute, a whole row on the server opening its recording.

@@ -1409,14 +1409,22 @@ async function publishing(): Promise<void> {
   const plan = () => makePlan(planWindows(), data.clips, data.clipDays, new Date(), running());
 
   /** Makes a recording's part of the page open its drawer, the Videos page's own (src/dashboard.ts, hosted here). */
-  const openable = <T extends HTMLElement>(node: T, id: number, title: string): T => {
+  const openable = <T extends HTMLElement>(node: T, id: number, title: string, asButton = true): T => {
     node.classList.add('pub-open');
-    node.tabIndex = 0;
-    node.setAttribute('role', 'button');
-    node.setAttribute('aria-label', `Open “${title}”`);
+    // A row holding its own controls is clicked with the mouse only; its title is the button (no button inside a button).
+    if (asButton) {
+      node.tabIndex = 0;
+      node.setAttribute('role', 'button');
+      node.setAttribute('aria-label', `Open “${title}”`);
+    }
     const go = () => document.dispatchEvent(new CustomEvent('open-video', { detail: id }));
-    node.addEventListener('click', go);
+    // A row that opens may hold its own switch, buttons or fields: those keep their own click.
+    const own = (event: Event) => event.target !== node && (event.target as Element).closest('button:not(.pub-clip-title), a, input, label, select') !== null;
+    node.addEventListener('click', (event) => {
+      if (!own(event)) go();
+    });
     node.addEventListener('keydown', (event) => {
+      if (own(event)) return;
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         go();
@@ -1519,8 +1527,36 @@ async function publishing(): Promise<void> {
         : el('span', '', 'Posted by hand from the Videos page, or for every clip once set in a clip’s TikTok window.'),
       every ? button('Stop', 'pub-ghost small-ghost', () => void stopEvery()) : null,
     );
-    control.replaceChildren(el('div', 'pub-control-top', master, el('div', 'pub-control-act', nowButton)), tiktok);
+    control.replaceChildren(el('div', 'pub-control-top', master, el('div', 'pub-control-act', nowButton)), glance(), tiktok);
     drawRuns();
+  };
+  /**
+   * The strip's glance: the next post and how long until it, and how far ahead recordings fill the
+   * plan, with a warning when that is under a day and a half (time to record more).
+   */
+  const glance = (): HTMLElement => {
+    const now = Date.now();
+    const filled = plan().plan.filter((t) => t.clipId !== null);
+    const next = filled[0];
+    const clip = next ? data.clips.find((c) => c.id === next.clipId) : undefined;
+    const last = filled.at(-1);
+    const nextBox =
+      next && clip
+        ? openable(
+            el('div', 'pub-glance-item', el('small', '', 'Next'), el('strong', '', `${slotClock.format(new Date(next.at))}, ${inTime(next.at, now)}`), el('span', '', clip.title)),
+            clip.id,
+            clip.title,
+          )
+        : el('div', 'pub-glance-item', el('small', '', 'Next'), el('strong', '', 'Nothing planned'), el('span', '', 'Record a clip, or paste its texts.'));
+    const short = !last || Date.parse(last.at) - now < 36 * 3_600_000;
+    const reach = el(
+      'div',
+      short ? 'pub-glance-item warn' : 'pub-glance-item',
+      el('small', '', 'Planned'),
+      el('strong', '', last ? `${count(filled.length, 'clip')}, through ${planDay(last.date, zonedDate(new Date())).replace(/^(Today|Tomorrow)$/, (w) => w.toLowerCase())}` : 'No clips'),
+      el('span', '', short ? 'Record more to keep the plan full.' : `The last goes at ${slotClock.format(new Date(last.at))}.`),
+    );
+    return el('div', 'pub-glance', nextBox, reach);
   };
   /** What the publisher did, last on the page: four runs, the rest folded. */
   const runsSection = el('section', 'pub-runs');
@@ -1528,7 +1564,7 @@ async function publishing(): Promise<void> {
     const runs = groupRuns(data.jobs);
     const older = runs.slice(4);
     runsSection.replaceChildren(
-      el('header', 'pub-section-head', el('h2', '', 'Last runs'), el('p', '', 'Each turn, and where its clip went: ✓ published (open the post), ✕ failed (why under it).')),
+      el('header', 'pub-section-head', el('h2', '', 'Last runs'), el('p', '', '✓ published: click to open the post. ✕ failed: the reason is under it.')),
       runs.length ? el('ul', '', ...runs.slice(0, 4).map(runLine)) : el('p', 'pub-muted', 'Nothing has run yet. Each turn shows here, with where its clip went.'),
       older.length ? el('details', 'pub-older', el('summary', '', `${count(older.length, 'earlier run')}`), el('ul', '', ...older.map(runLine))) : '',
     );
@@ -1577,6 +1613,7 @@ async function publishing(): Promise<void> {
         input.setAttribute('aria-label', `Clip ${i + 1}, ${which === 'from' ? 'from' : 'until'}`);
         input.addEventListener('change', () => {
           windows[i] = { ...windows[i], [which]: input.value };
+          drawAbroad();
           queueSave();
         });
         return input;
@@ -1589,12 +1626,32 @@ async function publishing(): Promise<void> {
               queueSave();
             })
           : null;
-      const th = el('th', 'turn-col', el('div', 'pub-slot', el('span', 'slot-name', el('i', 'slot-dot'), `Clip ${i + 1}`), remove), el('div', 'pub-slot-times', time('from'), el('span', '', 'to'), time('to')));
+      const abroad = el('div', 'pub-slot-abroad');
+      const th = el('th', 'turn-col', el('div', 'pub-slot', el('span', 'slot-name', el('i', 'slot-dot'), `Clip ${i + 1}`), remove), el('div', 'pub-slot-times', time('from'), el('span', '', 'to'), time('to')), abroad);
+      abroadLines.set(i, abroad);
       th.style.setProperty('--slot', SLOT_COLOURS[i]);
       return th;
     });
     const add = windows.length < SLOTS_MAX ? el('th', 'pub-add', button([icon('plus'), 'Add a clip'], 'pub-ghost', addColumn)) : null;
     thead.replaceChildren(el('tr', '', el('th', 'pub-day-head', 'Day'), ...heads, add));
+    drawAbroad();
+  };
+  /** Each column's window in New York and Los Angeles, today, kept in step with its fields (the owner aims at America too). */
+  const abroadLines = new Map<number, HTMLElement>();
+  const drawAbroad = () => {
+    const day = zonedDate(new Date());
+    for (const [i, line] of abroadLines) {
+      const w = windows[i];
+      if (!w || Number.isNaN(toMinutes(w.from)) || Number.isNaN(toMinutes(w.to))) {
+        line.replaceChildren();
+        continue;
+      }
+      const span = (zone: string, label: string) => {
+        const f = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: zone });
+        return el('span', '', `${f.format(zonedInstant(day, toMinutes(w.from)))}–${f.format(zonedInstant(day, toMinutes(w.to)))} ${label}`);
+      };
+      line.replaceChildren(span('America/New_York', 'New York'), span('America/Los_Angeles', 'Los Angeles'));
+    }
   };
   const drawBody = () => {
     const nowDate = new Date();
@@ -1606,6 +1663,7 @@ async function publishing(): Promise<void> {
     const lastPlanned = turns.filter((t) => t.clipId !== null).at(-1)?.date ?? day;
     const lastDay = [addDays(day, 2), lastPlanned].sort().at(-1)!;
     const at = new Map(turns.map((t) => [`${t.date}|${t.index}`, t]));
+    const upNext = turns.find((t) => t.clipId !== null);
     const rows: HTMLTableRowElement[] = [];
     for (let date = day; date <= lastDay; date = addDays(date, 1)) {
       const cells = shown.map((_, i) => {
@@ -1620,9 +1678,16 @@ async function publishing(): Promise<void> {
             clip
               ? openable(el(
                   'div',
-                  'turn-cell filled',
+                  turn === upNext ? 'turn-cell filled next' : 'turn-cell filled',
                   clipThumb(clip, now),
-                  el('div', 'turn-copy', el('strong', 'turn-time', time), el('span', 'turn-title', clip.title), el('small', '', `On the server until ${momentFormat.format(new Date(clip.expiresAt))}`)),
+                  el(
+                    'div',
+                    'turn-copy',
+                    turn === upNext ? el('span', 'turn-next', `Up next, ${inTime(turn.at, now)}`) : null,
+                    el('strong', 'turn-time', time),
+                    el('span', 'turn-title', clip.title),
+                    el('small', '', `On the server until ${momentFormat.format(new Date(clip.expiresAt))}`),
+                  ),
                 ), clip.id, clip.title)
               : el('div', 'turn-cell empty', el('strong', 'turn-time', time), el('span', '', 'No clip ready')),
           );
@@ -1644,7 +1709,7 @@ async function publishing(): Promise<void> {
   };
   board.append(
     control,
-    el('header', 'pub-section-head', el('h2', '', 'Plan'), el('p', '', 'A column for each clip of the day. Change its times in its head: each day a minute is drawn inside them, on Belgrade’s clock.'), saveState),
+    el('header', 'pub-section-head', el('h2', '', 'Plan'), el('p', '', 'Each column is one clip a day, Belgrade time. Set its window in its head; the exact minute changes every day.'), saveState),
     el('div', 'table-scroll pub-grid', el('table', 'data turns', thead, tbody)),
     notes,
   );
@@ -1731,30 +1796,31 @@ async function publishing(): Promise<void> {
         if (ok) draw();
       });
       const where = c.posted.length ? `On ${listPlatforms(c.posted)}` : 'Not posted yet';
-      return el(
+      const line = el(
         'li',
         c.auto ? 'pub-clip' : 'pub-clip off',
-        openable(clipThumb(c, now), c.id, c.title),
-        openable(el(
+        clipThumb(c, now),
+        el(
           'div',
           'pub-clip-name',
-          el('strong', '', c.title),
+          Object.assign(el('button', 'pub-clip-title', c.title), { type: 'button', title: `Open “${c.title}”` }),
           el('span', '', `${GAME_LABELS[c.game as Game] ?? c.game}. ${where}.`),
           failure ? el('small', 'pub-run-why', `${failure.platform ? PLATFORM_NAMES[failure.platform] : 'It'}: ${failure.message ?? 'it failed'}`) : null,
-        ), c.id, c.title),
+        ),
         el('div', 'pub-clip-status', pill, retry),
         el('div', 'pub-clip-ends', el('span', '', ends > now ? `Until ${momentFormat.format(new Date(ends))}` : 'Its days are over'), el('small', ends - now < 86_400_000 ? 'soon' : '', ends > now ? inTime(c.expiresAt, now) : 'Deleted by the next take, or Refresh')),
         el('span', 'pub-clip-size', sizeText(c.bytes)),
         el('label', 'pub-clip-auto', auto, el('span', '', 'Auto')),
         remove,
       );
+      return openable(line, c.id, c.title, false);
     });
     server.replaceChildren(
       el(
         'header',
         'pub-section-head',
         el('h2', '', 'On the server'),
-        el('p', '', 'A recording leaves once it is on Instagram, YouTube and TikTok. One never posted everywhere goes after its days.'),
+        el('p', '', 'A clip leaves once it is on Instagram, YouTube and TikTok. Click one to open it.'),
       ),
       el(
         'div',
@@ -1781,6 +1847,12 @@ async function publishing(): Promise<void> {
       draw();
     }, 10_000);
   };
+  // The clock moves while the page is open: each minute, turns gone by and the countdowns follow.
+  window.setInterval(() => {
+    if (document.hidden) return;
+    drawControl();
+    drawBody();
+  }, 60_000);
   const draw = () => {
     drawControl();
     drawBody();
