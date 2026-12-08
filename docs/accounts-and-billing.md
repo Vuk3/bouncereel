@@ -630,7 +630,8 @@ on an `open-video` event; once it closes the page loads again what it may have c
   [src/tiktok.ts](../src/tiktok.ts), loaded on use): the account, who can see each video (nothing
   chosen), comments, Duet and Stitch, the disclosure, TikTok's declaration, and **Post every clip
   like this** (`PUT /api/admin/tiktok/every`). On, it says for whom with **Change**, and switching it
-  off asks first (`DELETE`). Off, it counts the clips still scheduled for TikTok on their own.
+  off asks first (`DELETE`). Off, it says that clips go to TikTok only by hand, or names the one
+  still set in its own TikTok window (Schedule for its turn; it opens), or counts them.
 - **The plan**, a panel, **its schedule edited in place**: a row a day, from today to the last day
   with a clip (three at least), **a column a clip of the day**, its head in its colour (yellow, sky,
   violet, coral, green, red) holding its window as two time fields, and × to take it out of every

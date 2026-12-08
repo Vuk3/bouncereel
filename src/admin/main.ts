@@ -1491,26 +1491,36 @@ async function publishing(): Promise<void> {
   };
   /**
    * Where every turn posts, under the glance: Instagram and YouTube always, TikTok by its own switch,
-   * which opens its window to turn it on. One clip scheduled for TikTok on its own still goes there.
+   * which opens its window to turn it on. While it is off, a clip set for TikTok in its own window
+   * (Schedule for its turn) still goes there: named when it is one, and it opens, so the exception
+   * is never a mystery.
    */
   const where = (): HTMLElement => {
     const every = data.tiktokEvery;
     const now = Date.now();
-    const own = data.clips.filter((c) => c.tiktokReady && !c.posted.includes('tiktok') && Date.parse(c.expiresAt) > now).length;
+    const own = data.clips.filter((c) => c.tiktokReady && !c.posted.includes('tiktok') && Date.parse(c.expiresAt) > now);
     const item = (platform: Platform, kind: string, line: (string | HTMLElement)[], end: HTMLElement, off = false) =>
       el('div', `pub-where-item ${platform}${off ? ' off' : ''}`, el('div', 'pub-where-copy', el('strong', '', PLATFORM_NAMES[platform], el('small', '', kind)), el('span', '', ...line)), end);
-    const change = el('button', 'pub-text', 'Change');
-    change.type = 'button';
-    change.addEventListener('click', () => void setTikTok());
+    const textButton = (text: string, onClick: () => void) => {
+      const b = el('button', 'pub-text', text);
+      b.type = 'button';
+      b.addEventListener('click', onClick);
+      return b;
+    };
+    const offLine: (string | HTMLElement)[] =
+      own.length === 0
+        ? ['Off. Clips go to TikTok only when you post them by hand.']
+        : own.length === 1
+          ? ['Off. Only ', textButton(own[0].title, () => document.dispatchEvent(new CustomEvent('open-video', { detail: own[0].id }))), ' goes, set in its own TikTok window.']
+          : [`Off. Only ${count(own.length, 'clip')} go, each set in its own TikTok window.`];
     const tiktok = every
-      ? item('tiktok', 'Videos', [`Every turn, for ‘${TIKTOK_AUDIENCE[every.privacy] ?? every.privacy}’. `, change], switchButton(true, 'TikTok at every turn', () => void stopTikTok()))
-      : item(
+      ? item(
           'tiktok',
           'Videos',
-          [own ? `Off. Only ${count(own, 'clip')} scheduled on ${own === 1 ? 'its' : 'their'} own.` : 'Off. Turn it on to choose who sees them.'],
-          switchButton(false, 'TikTok at every turn', () => void setTikTok()),
-          true,
-        );
+          [`Every turn, for ‘${TIKTOK_AUDIENCE[every.privacy] ?? every.privacy}’. `, textButton('Change', () => void setTikTok())],
+          switchButton(true, 'TikTok at every turn', () => void stopTikTok()),
+        )
+      : item('tiktok', 'Videos', offLine, switchButton(false, 'TikTok at every turn', () => void setTikTok()), true);
     return el(
       'div',
       'pub-where',
