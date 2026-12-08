@@ -35,6 +35,8 @@
     <link rel="stylesheet" href="/src/style.css" />
     <!-- The inbox: its bell, the drop in the middle of the screen, a conversation (src/inbox.ts). -->
     <link rel="stylesheet" href="/src/inbox.css" />
+    <!-- A superadmin's Batch board over the studio (src/batch.ts). -->
+    <link rel="stylesheet" href="/src/batch.css" />
     <!-- One drawing at three sizes (scripts/stills.ts): the tab's 32 px, 512 px for search results,
          180 px for the iOS home screen. -->
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
@@ -312,6 +314,11 @@
             <svg class="solid icon-record" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" /></svg>
             <svg class="solid icon-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2" /></svg>
             <span>Record</span>
+          </button>
+          <!-- A superadmin's Batch (src/batch.ts): many takes in a line, recorded one after another. Hidden for everyone else. -->
+          <button id="batch-open" type="button" class="button ghost batch-open" hidden title="Pick many clips and record them one after another">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="4.5" rx="1.5" /><rect x="3.5" y="10" width="17" height="4.5" rx="1.5" /><rect x="3.5" y="16" width="17" height="4.5" rx="1.5" /></svg>
+            Batch
           </button>
           <!-- A first visit's one hint (app.ts showHint): gone after the first Play or Record, and remembered. -->
           <p id="first-hint" class="first-hint" hidden>Play to watch this race, Record to make the MP4.</p>

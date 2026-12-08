@@ -12,6 +12,7 @@ YouTube Shorts, TikTok and Reels want, and the ffmpeg line for anything else.
 | what goes into the audio | [docs/sound-and-narration.md](./sound-and-narration.md) |
 | what is saved to the library after a recording | [docs/video-library.md](./video-library.md#4-what-record-saves) |
 | a superadmin's take sent to the server for Instagram | [docs/video-library.md](./video-library.md#7-publishing-to-instagram-youtube-and-tiktok) |
+| a superadmin's Batch: many takes in a line, recorded one after another | [src/batch.ts](../src/batch.ts), [src/batch.css](../src/batch.css); in [src/app.ts](../src/app.ts) `batchHost`, `balanceFor`, `recordTake` and `batchTake` in `finishRecording` ([§1a](#1a-a-batch-many-takes-in-a-line)) |
 
 ## 1. Making a recording
 
@@ -108,6 +109,51 @@ clock, said 30.0 s. A warm device moves the clock within 12–66 ms, so the wait
   takes the canvas from whatever it holds, so the marks go as Record is pressed: `record` sets
   `takePending` and draws a frame without them (`drawFrame`) before anything else, and from then
   until the take ends no frame has them.
+
+## 1a. A batch: many takes in a line
+
+**Batch**, beside Record, for a superadmin alone (`superadminView`), opens a board over the studio
+([src/batch.ts](../src/batch.ts)); the studio itself is as it was, and is put back as it was when the
+board closes.
+
+- **The shelf** (left), a tab a game: Goal Rush's classic matches (the 201 of `CLASSICS`, searched
+  as the pickers search), a match built from two pickers, the dice (clubs or players, a pool); Arena
+  Clash's battle built from a flag picker (2 to 12 flags), the dice (how many flags, a region); the
+  race's built-in matchups (`PRESETS`) and the dice. **Picked, a clip joins the end of the line**,
+  its row showing its place there; picked again, it leaves.
+- **The line** (right): each clip a ticket with its place set large in its game's colour (the race
+  violet, Arena Clash sky, Goal Rush green), its **Winner** (a battle's flags or a match's sides, or
+  Random; a race's winner is balancing's), a match's **Goals** (the goal difference), its **Length**
+  (the line's, or its own), up, down, out, and **its settings** (the sliders icon): a window over
+  the board with its game's card as the studio has it (sides or flags, winner, goals, New match,
+  Random sides, New battle, Random flags, New race, New matchup, a built-in matchup), its length,
+  sound, look and follow button, and under them the studio's own settings tabs on the same config
+  (`Panel`, [src/ui/panel.ts](../src/ui/panel.ts)). Save keeps them with the clip.
+- **The foot**: the line's length, **Also save each to Downloads** (off: each take is on the server
+  and in Videos, and Chrome asks once to allow many downloads when it is on), how long the line
+  takes (each clip's length and about 8 s), and **Record N clips**.
+
+**Recording the line**: the board moves to a column on the left, over the studio's panel, so the
+take shows on the canvas; the screen is kept on (Wake Lock, asked again when the tab comes back).
+The sound is unlocked in the click itself (a browser starts sound only in answer to one, and the
+takes come after balancing). For each clip in order: its config (`configFor`: its own settings, or
+from where it comes on the studio's sound, voice and look, with its winner, goals and length, a new
+seed), balanced as the studio balances (`balanceFor`: a race at once, a battle or a match between
+frames), then **the studio's own Record** (`recordTake`): the same narration, sound check, recorder
+and recovery from a dead take. Its end (`finishRecording`, with `batchTake` set) skips the sheet,
+downloads only when asked, saves to the library and sends the file to the server as Record's own
+take does, and answers the board. A clip that will not balance or whose take fails is marked, with
+why, and the line goes on; Record again records what is waiting or failed. **Stop after this clip**
+ends the line there. Each ticket's place fills like a reel while it records; the foot says which
+clip, how long is left and how many are saved, then how many are still going up to the server.
+
+**The line is kept** per account in `localStorage` (`bouncereel:batch:v1:<id>`), so a reload (the
+second dead take reloads the page) finds it, the take that was under way waiting again.
+
+**A zip at the end was weighed and left**: the browser would hold every file until then (3 to 4 GB
+for twenty), and a failure late in the line would lose them all; each take is on the server the
+moment it ends. The takes go into the Publishing plan once their texts are pasted (Videos, Copy N
+without texts, `/bouncereel-post`).
 
 ## 2. Where it ends
 
@@ -257,3 +303,4 @@ falls.
 - 2026-12-06 - a superadmin's MP4 also goes to the server after the take, for a week, to publish to Instagram from the Videos page ([video-library §7](./video-library.md#7-publishing-to-instagram-youtube-and-tiktok)).
 - 2026-12-07 - a take the browser writes nothing for is caught 6 s in and taken again on the spot, then by reloading the page, then by saying to quit the browser, with no video of the day spent; an empty file is never downloaded or saved; stopping waits 4 s at most.
 - 2026-12-07 - the sound is made and recorded at 48 kHz whatever the output device runs at (AirPods in a call gave takes at 24 kHz); a dead take whose sound clock will not move reloads the page at once.
+- 2026-12-08 - Batch (§1a): a superadmin picks clips of the three games into a line, each with its winner, goals, length or every setting in its own window, and records them one after another, each the studio's own take, saved and sent to the server.

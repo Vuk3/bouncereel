@@ -1,0 +1,757 @@
+/*
+ * The Batch board (src/batch.ts), a superadmin's, over the studio: the shelf on the left (the three
+ * games' clips to pick), the line on the right (what records, in order), the foot (the line's length,
+ * Downloads, Record). In the site's theme. Its one loud thing is the line's numbers: each clip's place,
+ * set large in a column of its game's colour (the race violet, Arena Clash sky, Goal Rush green), which
+ * fills from the bottom like a reel while that clip records. While the line records, the board moves
+ * aside to a column on the left, over the studio's panel, so the take shows on the canvas beside it.
+ */
+.batch,
+.batch-modal {
+  --race: #7c4dff;
+  --arena: #0b84c6;
+  --goal: #15803d;
+  --game: var(--race);
+}
+[data-game='arena-clash'] {
+  --game: var(--arena);
+}
+[data-game='goal-rush'] {
+  --game: var(--goal);
+}
+
+.batch-open svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+}
+
+.batch {
+  position: fixed;
+  z-index: 50;
+  inset: 12px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 40px 120px -30px rgb(0 0 0 / 0.45), 0 0 0 100vmax rgb(10 12 20 / 0.35);
+  color: var(--ink);
+  animation: batch-in 0.2s ease-out;
+}
+.batch[hidden] {
+  display: none;
+}
+@keyframes batch-in {
+  from {
+    opacity: 0;
+  }
+}
+body.batch-open {
+  overflow: hidden;
+}
+
+/* ── The head ── */
+.batch-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.batch-titles {
+  flex: 1;
+  min-width: 0;
+}
+.batch-titles h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.batch-titles p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.batch-body {
+  display: grid;
+  grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
+  min-height: 0;
+}
+
+/* ── The shelf ── */
+.batch-shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 18px 18px 24px;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+  background: var(--sunken);
+}
+.batch-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.batch-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.batch-tab img {
+  width: 18px;
+  height: 18px;
+}
+.batch-tab.on {
+  border-color: var(--game);
+  background: var(--game);
+  color: #ffffff;
+}
+.batch-tab.on img {
+  padding: 2px;
+  border-radius: 6px;
+  background: #ffffff;
+}
+.batch-search {
+  position: relative;
+  display: block;
+}
+.batch-search svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.batch-search .batch-search-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px 0 38px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+.batch-shelf-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 750;
+}
+.batch-group {
+  display: grid;
+  gap: 6px;
+}
+.batch-picks {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.batch-pick {
+  display: grid;
+  grid-template-columns: 26px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px 7px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.batch-pick:hover {
+  background: var(--surface);
+}
+/* Its box: empty, or its place in the line, in its game's colour. */
+.batch-pick-box {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.batch-pick.on .batch-pick-box {
+  border-color: var(--game);
+  background: var(--game);
+  color: #ffffff;
+}
+.batch-pick.on {
+  background: color-mix(in srgb, var(--game) 9%, transparent);
+}
+.batch-pick-pics {
+  display: flex;
+}
+.batch-pick-pics img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px var(--sunken);
+}
+.batch-pick-pics img + img {
+  margin-left: -6px;
+}
+.batch-pick-text {
+  display: grid;
+  min-width: 0;
+}
+.batch-pick-text strong {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.batch-pick-text small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.batch-build,
+.batch-dice {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.batch-build p,
+.batch-dice p,
+.batch-shelf-note {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.batch-build-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.batch-vs {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.batch-build-actions,
+.batch-dice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.batch-build-actions {
+  justify-content: flex-end;
+}
+.batch-dice-actions .button svg,
+.batch-build-actions .button svg,
+.batch-modal .button svg,
+.batch-go svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.batch-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.batch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 4px;
+  border-radius: 999px;
+  background: var(--sunken);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.batch-chip img {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.batch-chip-x {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.batch-chip-x:hover:not(:disabled) {
+  background: var(--line);
+  color: var(--ink);
+}
+.batch-chip-x:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.batch-chip-x svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+/* ── The line ── */
+.batch-line {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.batch-line-head {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 10px;
+  padding: 18px 24px 8px;
+}
+.batch-line-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 750;
+}
+.batch-line-head span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.batch-tickets {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 24px 24px;
+  overflow-y: auto;
+  list-style: none;
+}
+.batch-ticket {
+  --fill: 0;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  min-height: 84px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+/* The clip's place, large, in its game's colour: a reel that fills while it records. */
+.batch-num {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--game) 13%, var(--surface));
+  color: var(--game);
+  font-size: 26px;
+  font-weight: 850;
+  letter-spacing: -0.04em;
+  /* The site's tabular zero is slashed: a place on its own has no column to keep. */
+  font-variant-numeric: normal;
+}
+.batch-num > b,
+.batch-num > svg {
+  position: relative;
+  z-index: 1;
+  font-weight: inherit;
+}
+.batch-num > svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.batch-fill {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: calc(var(--fill) * 100%);
+  background: var(--game);
+  transition: height 0.25s linear;
+}
+/* Recording: a deeper ground and a white number, which reads over the ground and the fill alike. */
+.batch-ticket.state-recording .batch-num {
+  background: color-mix(in srgb, var(--game) 42%, var(--surface));
+  color: #ffffff;
+}
+.batch-ticket.state-done .batch-num {
+  background: var(--game);
+}
+.batch-ticket.state-done {
+  opacity: 0.72;
+}
+.batch-ticket.state-recording {
+  border-color: var(--game);
+  box-shadow: 0 0 0 1px var(--game), 0 14px 34px -18px var(--game);
+}
+.batch-ticket.state-failed {
+  border-color: color-mix(in srgb, var(--rec) 45%, var(--line));
+}
+.batch-ticket-main {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 16px;
+}
+.batch-ticket-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.batch-ticket-name {
+  overflow: hidden;
+  font-size: 15.5px;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.batch-ticket-meta {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.batch-state {
+  margin-left: auto;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--sunken);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.batch-state.recording {
+  background: var(--rec-fill);
+  color: #ffffff;
+}
+.batch-state.balancing {
+  background: color-mix(in srgb, var(--game) 14%, transparent);
+  color: var(--game);
+}
+.batch-state.done {
+  background: color-mix(in srgb, #16a34a 14%, transparent);
+  color: light-dark(#157a46, #5ee39a);
+}
+.batch-state.failed {
+  background: color-mix(in srgb, var(--rec) 12%, transparent);
+  color: var(--rec);
+}
+.batch-ticket-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.batch-ticket.state-failed .batch-ticket-note {
+  color: var(--rec);
+}
+.batch-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.batch-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.batch-tool.quiet {
+  font-weight: 500;
+}
+.batch-tool-wide {
+  display: grid;
+  gap: 8px;
+}
+.batch-select {
+  height: 32px;
+  padding: 0 28px 0 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.batch-ticket-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 12px 0 4px;
+}
+/* The settings: the one action each clip asks for most, so in its game's colour. */
+.batch-open-studio {
+  color: var(--game) !important;
+}
+.batch-empty {
+  margin: 6px 24px 24px;
+  padding: 36px 28px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 18px;
+}
+.batch-empty strong {
+  font-size: 16px;
+}
+.batch-empty p {
+  margin: 6px 0 0;
+  max-width: 46ch;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* ── The foot ── */
+.batch-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 22px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.batch-sum {
+  flex: 1;
+  min-width: 160px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.batch-go {
+  height: 46px;
+  padding: 0 22px;
+  border-radius: 14px;
+  background: var(--rec-fill);
+  border-color: var(--rec-fill);
+  color: #ffffff;
+  font-size: 15px;
+}
+.batch-go svg {
+  fill: currentColor;
+  stroke: none;
+}
+.batch-go:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--rec-fill) 88%, #000000);
+}
+.batch-progress {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-width: 200px;
+  height: 46px;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--sunken);
+}
+.batch-progress i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: color-mix(in srgb, var(--rec-fill) 22%, transparent);
+  transition: width 0.25s linear;
+}
+.batch-progress-text {
+  position: relative;
+  padding: 0 14px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* While the line records: a column on the left, the canvas beside it in view. */
+.batch.running {
+  inset: 12px auto 12px 12px;
+  width: min(460px, calc(100vw - 24px));
+  box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.5);
+}
+.batch.running .batch-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+.batch.running .batch-shelf {
+  display: none;
+}
+.batch.running .batch-tickets {
+  padding-inline: 16px;
+}
+.batch.running .batch-foot {
+  padding-inline: 16px;
+}
+.batch.running .batch-ticket {
+  grid-template-columns: 56px minmax(0, 1fr);
+  min-height: 64px;
+}
+
+/* ── A clip's settings ── */
+.batch-modal {
+  width: min(880px, 94vw);
+  max-width: none;
+  max-height: 90vh;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 40px 120px -30px rgb(0 0 0 / 0.5);
+}
+.batch-modal[open] {
+  display: flex;
+  flex-direction: column;
+  animation: batch-in 0.18s ease-out;
+}
+.batch-modal::backdrop {
+  background: rgb(10 12 20 / 0.45);
+}
+.batch-modal-head {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: stretch;
+  border-bottom: 1px solid var(--line);
+}
+.batch-modal-head .batch-num {
+  font-size: 24px;
+}
+.batch-modal-head > .icon-button {
+  align-self: center;
+  margin-right: 14px;
+}
+.batch-modal-titles {
+  padding: 16px 18px;
+  min-width: 0;
+}
+.batch-modal-titles h2 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 19px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.batch-modal-titles p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.batch-modal-body {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px 20px;
+  overflow-y: auto;
+  background: var(--sunken);
+}
+.batch-modal-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.batch-modal-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+.batch-modal-balls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+}
+.batch-modal-tabs {
+  margin: 0 -4px;
+}
+.batch-modal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--line);
+}
+.batch-modal-foot p {
+  flex: 1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+@media (max-width: 900px) {
+  .batch-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 45%) minmax(0, 1fr);
+  }
+  .batch-shelf {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .batch-ticket {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+  .batch-ticket-actions {
+    grid-column: 2;
+    padding: 0 12px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .batch,
+  .batch-modal[open] {
+    animation: none;
+  }
+  .batch-fill,
+  .batch-progress i {
+    transition: none;
+  }
+}

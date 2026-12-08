@@ -36,6 +36,7 @@ import { classicsOf, pairKey } from './football/classics.ts';
 import { kitIcon, sideColors } from './football/kits.ts';
 import { loadSideIndex, loadSidePictures, sideKind, sideSrc } from './football/pictures.ts';
 import { MATCH_POOLS, groupLabel, side, sideName, sidesOf } from './football/teams.ts';
+import { Batch, type BatchHost, type TakeResult } from './batch.ts';
 import { uploadClip } from './clip.ts';
 import { addToLibrary, APP_VERSION, postPrompt, retryPending, type Saved } from './library.ts';
 import { download, describeType, EMPTY_TAKE_BYTES, pickType, Recorder, testedBrowser } from './record/recorder.ts';
@@ -202,6 +203,13 @@ export class App {
    */
   private searchJob = 0;
   private pending: Config | null = null;
+  /**
+   * A take the Batch board asked for (recordTake): whether it also goes to Downloads, and who hears
+   * that it started and how it ended. Its end skips the sheet; null for Record's own takes.
+   */
+  private batchTake: { download: boolean; started: () => void; done: (result: TakeResult) => void } | null = null;
+  /** The Batch board, a superadmin's, made on its first opening. */
+  private batch: Batch | null = null;
   private readonly panel: Panel;
   /**
    * Whether the dice may give a ball a power. The dice's own setting, kept apart from the config
@@ -768,6 +776,7 @@ export class App {
     this.soundFrom = { wall: performance.now(), audio: this.audio?.ctx.currentTime ?? 0 };
     this.soundLost = 0;
     document.body.classList.add('recording');
+    this.batchTake?.started();
     $<HTMLFieldSetElement>('#controls').disabled = true;
     $('#rec-note').textContent = 'Keep this tab in front, and do not connect or switch headphones: either spoils the take.';
     $('#rec-actions').hidden = true;
@@ -887,14 +896,23 @@ export class App {
       return;
     }
     this.takeWhole();
+    const take = this.batchTake;
     const name = `${slug(this.title())}-seed-${slug(this.cfg.seed)}.${rec.extension}`;
-    download(blob, name);
+    // A batch's take goes to Downloads only when the board asks: the server keeps it (keepClip).
+    if (!take || take.download) download(blob, name);
     const entry = this.libraryEntry(name, rec.type, seconds, stoppedEarly);
     const saved = await addToLibrary(entry, this.account.account.id);
     if (saved.added) this.account.library.count++;
     if (saved.added && entry.game === 'goal-rush') {
       this.count(entry.match);
       this.syncMatch();
+    }
+    // A batch's take: no sheet, the board goes on to the next; up to the server as Record's own.
+    if (take) {
+      this.batchTake = null;
+      if (saved.id !== null && rec.type.startsWith('video/mp4')) void this.keepClip(saved.id, blob);
+      take.done(saved.id !== null ? { ok: true } : { ok: false, why: saved.message });
+      return;
     }
     // What the video is about, to write its posts from: a superadmin's tool (docs/video-library.md §6).
     const admin = superadminView(this.account);
@@ -1048,6 +1066,69 @@ export class App {
     } finally {
       this.uploads--;
     }
+  }
+
+  // ── The Batch board's host (src/batch.ts) ─────────────────────────────────
+
+  /** What the board asks of the studio: its settings and dice, balancing, showing a config, one take. */
+  private batchHost(): BatchHost {
+    return {
+      accountId: this.account.account.id,
+      maxSeconds: this.features.maxSeconds,
+      base: () => structuredClone(this.pending ?? this.cfg),
+      dice: () => ({ powers: this.powers && this.features.powers, region: this.region, pools: { ...this.pools } }),
+      balance: (cfg) => this.balanceFor(cfg),
+      show: (cfg) => this.loadMatchup(cfg),
+      record: (cfg, download, started) => this.recordTake(cfg, download, started),
+      uploading: () => this.uploads,
+      unlock: () => void this.unlock(),
+    };
+  }
+
+  /**
+   * Balances a clip for the board as the studio balances its own: a race at once (this seed, then
+   * new ones, then new layers, as Rebalance does), a battle or a match a dozen milliseconds a slice
+   * between frames (searchGame). Null when nothing balances.
+   */
+  private async balanceFor(cfg: Config): Promise<Config | null> {
+    if (cfg.game === 'ball-race') {
+      for (let i = 0; i < 9; i++) {
+        const balanced = balance(i ? { ...cfg, seed: String(1 + Math.floor(Math.random() * 999_999)) } : cfg);
+        if (balanced) return balanced;
+      }
+      return relayer(cfg, String(1 + Math.floor(Math.random() * 999_999)));
+    }
+    const search = cfg.game === 'goal-rush' ? searchMatch(cfg) : searchBattle(cfg);
+    for (;;) {
+      const until = performance.now() + 12;
+      let step = search.next();
+      while (!step.done && performance.now() < until) step = search.next();
+      if (step.done) return step.value;
+      await new Promise((resolve) => window.setTimeout(resolve, 0));
+    }
+  }
+
+  /**
+   * One take of a balanced clip for the board: the studio shows it, then Record runs as ever (its
+   * narration, its sound check, its recovery from a dead take, which keeps `batchTake` for the take
+   * it makes again). The answer comes when the take is saved (finishRecording), or at once when
+   * Record started none.
+   */
+  private recordTake(cfg: Config, download: boolean, started: () => void): Promise<TakeResult> {
+    return new Promise((resolve) => {
+      this.setConfig(cfg);
+      this.batchTake = { download, started, done: resolve };
+      void (async () => {
+        // setConfig starts the run over; Record waits for that start to finish, as a click would.
+        while (this.starting) await new Promise((r) => window.setTimeout(r, 50));
+        await this.record();
+        const take = this.batchTake;
+        if (take?.done === resolve && !this.recorder && !this.recovering) {
+          this.batchTake = null;
+          resolve({ ok: false, why: 'The take did not start: the sound did not come on, or the browser refused to record' });
+        }
+      })();
+    });
   }
 
   /**
@@ -2717,10 +2798,14 @@ export class App {
       else if (this.elapsed > 0) this.restart();
     });
     $('#record').addEventListener('click', () => void this.record());
+    // A superadmin's Batch: many takes in a line (src/batch.ts), the studio's own Record for each.
+    const batch = $<HTMLButtonElement>('#batch-open');
+    batch.hidden = !superadminView(this.account);
+    batch.addEventListener('click', () => (this.batch ??= new Batch(this.batchHost())).open());
 
     window.addEventListener('keydown', (e) => {
-      // The record question has the keys while it is open: Enter answers it, Escape closes it.
-      if (document.querySelector('dialog[open]')) return;
+      // The record question has the keys while it is open: Enter answers it, Escape closes it; the Batch board has its own.
+      if (document.querySelector('dialog[open]') || document.body.classList.contains('batch-open')) return;
       const target = e.target as HTMLElement;
       // A focused tab takes Space and the arrow keys itself.
       if (target.closest('input, select, textarea, [role="tab"]') || e.metaKey || e.ctrlKey) return;

@@ -69,7 +69,7 @@ enough to read whole before the real work starts.
 | balancing, video length and pacing, random matchups, sequences, specials, presets | [docs/matchups-and-balancing.md](docs/matchups-and-balancing.md) |
 | the video's look: the three looks, layout, layers, stats and chips, the power tag, winner card, the loop, the watermark, effects, fonts, the opening title, the meters and LEAD CHANGE, the last layer | [docs/look-and-layout.md](docs/look-and-layout.md) |
 | sound, melodies, the narrator's two lines, the voices and loading Kokoro, the Sound field | [docs/sound-and-narration.md](docs/sound-and-narration.md) |
-| recording, formats, the sound in the file, export for the platforms | [docs/recording-and-export.md](docs/recording-and-export.md) |
+| recording, formats, the sound in the file, export for the platforms, a superadmin's Batch (many takes in a line) | [docs/recording-and-export.md](docs/recording-and-export.md) |
 | scripts, the studio's panel, checking in a browser, storage, conventions for working here | [docs/development.md](docs/development.md) |
 | Cloudflare, the Worker's config and settings, headers, indexing, deploy and the cut-over, releases, limits | [docs/build-and-deploy.md](docs/build-and-deploy.md) |
 | the video library: schema, API routes, links, saving after Record, the Videos page | [docs/video-library.md](docs/video-library.md) |
