@@ -27,8 +27,10 @@ import { ask } from './ui/ask.ts';
 // take it back; choosing again and scheduling replaces it.
 //
 // Every clip like this keeps the choices (all but the caption, which is each video's own) for every
-// recording's turn from now on, so none needs its own Schedule; the Publishing page shows it and
-// stops it. One clip's own Schedule still wins for that clip.
+// recording's turn from now on, so none needs its own Schedule. One clip's own Schedule still wins
+// for that clip. The Publishing page opens the same window without a video (openTikTokEvery), from
+// its TikTok switch: the account, who can see it, the rest, the declaration, and one button, Post
+// every clip like this; no preview and no caption, which are each video's own at its turn.
 
 const PRIVACY_LABELS: Record<string, string> = {
   PUBLIC_TO_EVERYONE: 'Everyone',
@@ -72,8 +74,12 @@ const everyButton = $<HTMLButtonElement>('#tiktok-every');
 /** What the page learns when a post goes up: the post, to tick TikTok with, and the note to show. */
 export type TikTokDone = (post: Post | null, note: string) => void;
 
-/** The window's state while it shows one video; replaced each time it opens. */
-let session: { video: VideoSummary; done: TikTokDone; busy: boolean } | null = null;
+/**
+ * The window's state while it is open, replaced each time it opens: one video, or none when it
+ * sets every clip's choices (with those in force, if any).
+ */
+type Session = { video: VideoSummary | null; every: TikTokEvery | null; done: TikTokDone; busy: boolean };
+let session: Session | null = null;
 
 $('#tiktok-close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (event) => {
@@ -84,18 +90,33 @@ dialog.addEventListener('cancel', (event) => {
   if (session?.busy) event.preventDefault();
 });
 
+/** The foot's buttons: a video's four, or for every clip its one, then the button that goes ahead. */
 function setFoot(show: boolean): void {
-  postButton.hidden = !show;
-  draftButton.hidden = !show;
-  scheduleButton.hidden = !show;
+  const one = !session?.video;
+  postButton.hidden = !show || one;
+  draftButton.hidden = !show || one;
+  scheduleButton.hidden = !show || one;
   everyButton.hidden = !show;
   legal.hidden = !show;
 }
 
 /** Opens the window on a video whose file is on the server (the page sends it first when it is not). */
-export async function openTikTok(video: VideoSummary, done: TikTokDone): Promise<void> {
-  session = { video, done, busy: false };
-  $('#tiktok-what').textContent = video.title;
+export function openTikTok(video: VideoSummary, done: TikTokDone): Promise<void> {
+  return open({ video, every: null, done, busy: false });
+}
+
+/** Opens the window for every clip's turn (the Publishing page's TikTok switch), with the choices in force if any. */
+export function openTikTokEvery(every: TikTokEvery | null, done: TikTokDone): Promise<void> {
+  return open({ video: null, every, done, busy: false });
+}
+
+async function open(current: Session): Promise<void> {
+  session = current;
+  const { video } = current;
+  $('#tiktok-title').textContent = video ? 'Post to TikTok' : 'TikTok at every turn';
+  $('#tiktok-what').textContent = video ? video.title : 'Each clip goes with its own TikTok caption, at its turn of the plan.';
+  everyButton.textContent = video ? 'Every clip like this' : 'Post every clip like this';
+  everyButton.className = video ? 'button ghost' : 'button';
   error.textContent = '';
   setFoot(false);
   body.replaceChildren(el('p', 'drawer-note', 'Asking TikTok for your account…'));
@@ -104,22 +125,22 @@ export async function openTikTok(video: VideoSummary, done: TikTokDone): Promise
   let caption = '';
   let scheduled: TikTokChoices | null = null;
   try {
-    const [answer, detail] = await Promise.all([api<TikTokAccountResponse>('GET', '/api/admin/tiktok'), api<VideoResponse>('GET', `/api/videos/${video.id}`)]);
+    const [answer, detail] = await Promise.all([api<TikTokAccountResponse>('GET', '/api/admin/tiktok'), video ? api<VideoResponse>('GET', `/api/videos/${video.id}`) : null]);
     account = answer.account;
-    caption = detail.video.texts?.tiktok.caption ?? '';
-    scheduled = detail.video.tiktokSchedule;
+    caption = detail?.video.texts?.tiktok.caption ?? '';
+    scheduled = detail?.video.tiktokSchedule ?? null;
   } catch (err) {
-    if (session?.video !== video) return;
+    if (session !== current) return;
     body.replaceChildren(el('p', 'drawer-note', `TikTok could not be asked: ${errorText(err)}.`));
     if (err instanceof ApiError && err.code === 'tiktok_grant') body.append(connectBlock('Connect it again to post.'));
     return;
   }
-  if (session?.video !== video) return;
+  if (session !== current) return;
   if (!account) {
     body.replaceChildren(connectBlock('Connect your TikTok account to post your videos to it from here.'));
     return;
   }
-  renderForm(video, account, caption, scheduled);
+  renderForm(current, account, caption, scheduled);
 }
 
 /** The way to connect: TikTok's own consent page, back to the Videos page after. */
@@ -131,8 +152,9 @@ function connectBlock(text: string): HTMLElement {
   return box;
 }
 
-function renderForm(video: VideoSummary, account: TikTokAccount, caption: string, scheduled: TikTokChoices | null): void {
+function renderForm(current: Session, account: TikTokAccount, caption: string, scheduled: TikTokChoices | null): void {
   const { creator } = account;
+  const { video } = current;
 
   // Who it goes to: the account's picture and name (user.info.basic), its nickname and @name (creator_info).
   const who = el('div', 'tiktok-account');
@@ -148,23 +170,27 @@ function renderForm(video: VideoSummary, account: TikTokAccount, caption: string
   off.addEventListener('click', () => void disconnect());
   who.append(avatar, names, off);
 
-  // The video itself, its first frame, and whether its length is one this account may post.
-  const preview = el('div', 'tiktok-preview');
-  const frame = el('img');
-  frame.src = `/api/admin/videos/${video.id}/clip/cover?v=${encodeURIComponent(video.clip?.uploadedAt ?? '')}`;
-  frame.alt = `The first frame of “${video.title}”`;
-  frame.width = 108;
-  frame.height = 192;
-  // A file sent before first frames went up with it has none: the frame stays black, said so.
-  frame.addEventListener('error', () => frame.replaceWith(el('span', 'tiktok-noframe', 'No preview')), { once: true });
-  const facts = el('div', 'tiktok-preview-facts');
-  const seconds = Math.round(video.seconds);
+  // The video itself, its first frame, and whether its length is one this account may post. For
+  // every clip there is none to show: each is checked at its turn, and one too long fails there.
+  const seconds = video ? Math.round(video.seconds) : 0;
   const tooLong = creator.maxSeconds > 0 && seconds > creator.maxSeconds;
-  facts.append(el('strong', '', video.title), el('span', '', `${seconds} s, 1080 × 1920, its first frame as the cover`));
-  if (tooLong) facts.append(el('span', 'tiktok-warn', `This account may post videos of up to ${creator.maxSeconds} s.`));
-  preview.append(frame, facts);
+  let preview: HTMLElement | null = null;
+  if (video) {
+    preview = el('div', 'tiktok-preview');
+    const frame = el('img');
+    frame.src = `/api/admin/videos/${video.id}/clip/cover?v=${encodeURIComponent(video.clip?.uploadedAt ?? '')}`;
+    frame.alt = `The first frame of “${video.title}”`;
+    frame.width = 108;
+    frame.height = 192;
+    // A file sent before first frames went up with it has none: the frame stays black, said so.
+    frame.addEventListener('error', () => frame.replaceWith(el('span', 'tiktok-noframe', 'No preview')), { once: true });
+    const facts = el('div', 'tiktok-preview-facts');
+    facts.append(el('strong', '', video.title), el('span', '', `${seconds} s, 1080 × 1920, its first frame as the cover`));
+    if (tooLong) facts.append(el('span', 'tiktok-warn', `This account may post videos of up to ${creator.maxSeconds} s.`));
+    preview.append(frame, facts);
+  }
 
-  // The caption, the video's own to start from, the creator's to change.
+  // The caption, the video's own to start from, the creator's to change; for every clip, each one's own.
   const captionField = el('label', 'field');
   const captionBox = el('textarea');
   captionBox.rows = 4;
@@ -188,7 +214,7 @@ function renderForm(video: VideoSummary, account: TikTokAccount, caption: string
     privacy.append(item);
   }
   const privacyNote = el('small');
-  privacyField.append(el('span', '', 'Who can see this video'), privacy, privacyNote);
+  privacyField.append(el('span', '', video ? 'Who can see this video' : 'Who can see each video'), privacy, privacyNote);
 
   // Comments, Duet and Stitch: off until turned on, greyed where the account has them off.
   const interactions = el('fieldset', 'tiktok-checks');
@@ -232,18 +258,23 @@ function renderForm(video: VideoSummary, account: TikTokAccount, caption: string
   const label = el('p', 'tiktok-label');
   disclosure.append(toggleRow, explain, options, label);
 
-  // Already scheduled: what was chosen, and the way to take it back (the choices below start afresh, as TikTok wants).
-  const already = scheduled ? el('div', 'tiktok-scheduled') : null;
-  if (already && scheduled) {
+  // Already scheduled, or every clip already set: what was chosen (the choices below start afresh, as
+  // TikTok wants), and for one video the way to take it back; every clip's stops at its switch.
+  let already: HTMLElement | null = null;
+  if (video && scheduled) {
     const undo = el('button', 'text-copy', 'Remove it');
     undo.type = 'button';
     undo.addEventListener('click', () => void unschedule(video));
+    already = el('div', 'tiktok-scheduled');
     already.append(
       el('p', '', `Scheduled for its turn: it goes to TikTok by itself, for ‘${PRIVACY_LABELS[scheduled.privacy] ?? scheduled.privacy}’, at its turn on the Publishing page. Choose again and schedule to change it.`),
       undo,
     );
+  } else if (!video && current.every) {
+    already = el('div', 'tiktok-scheduled');
+    already.append(el('p', '', `Now every clip goes for ‘${PRIVACY_LABELS[current.every.privacy] ?? current.every.privacy}’. Choose again to change it.`));
   }
-  body.replaceChildren(...(already ? [already] : []), who, preview, captionField, privacyField, interactions, disclosure);
+  body.replaceChildren(...[already, who, preview, video ? captionField : null, privacyField, interactions, disclosure].filter((node) => node !== null));
 
   // Post only once there is an audience, a disclosure that says what it is, and a length it may post.
   const sync = () => {
@@ -289,6 +320,16 @@ function renderForm(video: VideoSummary, account: TikTokAccount, caption: string
   draftButton.disabled = tooLong;
   setFoot(true);
 
+  everyButton.onclick = () =>
+    void everyClip({
+      privacy: privacy.value,
+      comment: comment.checked,
+      duet: duet.checked,
+      stitch: stitch.checked,
+      yourBrand: yourBrand.checked,
+      brandedContent: branded.checked,
+    });
+  if (!video) return;
   postButton.onclick = () =>
     void send(video, {
       mode: 'post',
@@ -301,15 +342,6 @@ function renderForm(video: VideoSummary, account: TikTokAccount, caption: string
       brandedContent: branded.checked,
     });
   draftButton.onclick = () => void send(video, { mode: 'draft' });
-  everyButton.onclick = () =>
-    void everyClip({
-      privacy: privacy.value,
-      comment: comment.checked,
-      duet: duet.checked,
-      stitch: stitch.checked,
-      yourBrand: yourBrand.checked,
-      brandedContent: branded.checked,
-    });
   scheduleButton.onclick = () =>
     void schedule(video, {
       title: captionBox.value,
@@ -337,23 +369,33 @@ async function schedule(video: VideoSummary, choices: TikTokChoices): Promise<vo
   }
 }
 
-/** Keeps the choices for every recording's turn from now on, after one question that says what they are. */
+/**
+ * Keeps the choices for every recording's turn from now on. From a video's window, after one
+ * question that says what they are (the button sits beside that video's Post); from the Publishing
+ * page's, whose one button says it, at once.
+ */
 async function everyClip(every: TikTokEvery): Promise<void> {
   if (!session) return;
   const current = session;
   const audience = PRIVACY_LABELS[every.privacy] ?? every.privacy;
   const allowed = [every.comment && 'comments', every.duet && 'Duet', every.stitch && 'Stitch'].filter(Boolean).join(', ');
-  const sure = await ask({
-    title: 'Post every clip to TikTok like this?',
-    text: `From now on, each recording goes to TikTok at its turn by itself, for ‘${audience}’${allowed ? `, with ${allowed} on` : ''}, each with its own TikTok caption. By posting, you agree to TikTok’s Music Usage Confirmation. You can stop it on the Publishing page.`,
-    yes: 'Every clip like this',
-  });
-  if (!sure || session !== current) return;
+  if (current.video) {
+    const sure = await ask({
+      title: 'Post every clip to TikTok like this?',
+      text: `From now on, each recording goes to TikTok at its turn by itself, for ‘${audience}’${allowed ? `, with ${allowed} on` : ''}, each with its own TikTok caption. By posting, you agree to TikTok’s Music Usage Confirmation. You can stop it with the TikTok switch on the Publishing page.`,
+      yes: 'Every clip like this',
+    });
+    if (!sure || session !== current) return;
+  }
   error.textContent = '';
   setFoot(false);
   try {
     await api('PUT', '/api/admin/tiktok/every', every);
-    finish(current, null, `Every clip goes to TikTok for ‘${audience}’ at its turn, by itself. Stop it on the Publishing page.`);
+    finish(
+      current,
+      null,
+      current.video ? `Every clip goes to TikTok for ‘${audience}’ at its turn, by itself. Stop it with the TikTok switch on the Publishing page.` : `TikTok is on at every turn, for ‘${audience}’.`,
+    );
   } catch (err) {
     error.textContent = `Not set: ${errorText(err)}.`;
     setFoot(true);
@@ -374,10 +416,10 @@ async function unschedule(video: VideoSummary): Promise<void> {
 
 async function disconnect(): Promise<void> {
   if (!session || !(await ask({ title: 'Disconnect TikTok?', text: 'Posting to it from here stops until it is connected again.', yes: 'Disconnect' }))) return;
-  const { video, done } = session;
+  const { video, every, done } = session;
   try {
     await api('DELETE', '/api/admin/tiktok');
-    await openTikTok(video, done);
+    await open({ video, every, done, busy: false });
   } catch (err) {
     error.textContent = `Not disconnected: ${errorText(err)}.`;
   }
@@ -438,10 +480,15 @@ async function follow(video: VideoSummary, publishId: string): Promise<Exclude<T
   throw new Error('TikTok took more than ten minutes, so it was not followed to the end: look on your profile before posting it again');
 }
 
-function finish(current: NonNullable<typeof session>, post: Post | null, note: string): void {
+function finish(current: Session, post: Post | null, note: string): void {
   current.busy = false;
   current.done(post, note);
   if (session !== current) return;
+  // From the Publishing page the window just closes: the page itself shows what changed.
+  if (!current.video) {
+    dialog.close();
+    return;
+  }
   sayStatus(note);
   const close = el('button', 'button', 'Done');
   close.type = 'button';

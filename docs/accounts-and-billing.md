@@ -489,8 +489,8 @@ into the log**: a deleted account leaves only its number ("account 12 (deleted)"
 
 `/admin`, superadmins only (section 5). The design system as a console
 ([src/console.css](../src/console.css), its tokens from style.css): a side nav on the night
-(#0d0b26, white words, the focus ring yellow) with the five pages, the studio and the theme (a bar
-across the top on a narrow screen), the page on a whisper of the race's violet, each figure under a
+(#0d0b26, white words, the focus ring yellow) with the six pages, then the studio, the Videos page
+(the superadmin's own library) and the theme (a bar across the top on a narrow screen), the page on a whisper of the race's violet, each figure under a
 bar in one of the games' colours,
 tiles with a hairline edge and 18 px corners, ink for the action that matters, numbers on their
 own set wide and heavy, tabular figures only in table columns. The account page uses the same
@@ -624,7 +624,13 @@ on an `open-video` event; once it closes the page loads again what it may have c
   (asked first; `POST /api/admin/publishing/now`, 409 `nothing_waiting`); a glance at the **next**
   post (its time and how long until it; it opens the clip) and at how far the plan is **planned**
   (how many clips, through which day, in yellow with "Record more" when that is under a day and a
-  half away); and TikTok's standing (every clip, for whom, with **Stop**, or posted by hand).
+  half away); and **Each turn posts to**, a tile a platform with its colour down its edge:
+  Instagram (Reels) and YouTube (Shorts) say **Always**; **TikTok has its own switch**. Off, it
+  opens TikTok's own posting window, here, with no video in it (`openTikTokEvery` in
+  [src/tiktok.ts](../src/tiktok.ts), loaded on use): the account, who can see each video (nothing
+  chosen), comments, Duet and Stitch, the disclosure, TikTok's declaration, and **Post every clip
+  like this** (`PUT /api/admin/tiktok/every`). On, it says for whom with **Change**, and switching it
+  off asks first (`DELETE`). Off, it counts the clips still scheduled for TikTok on their own.
 - **The plan**, a panel, **its schedule edited in place**: a row a day, from today to the last day
   with a clip (three at least), **a column a clip of the day**, its head in its colour (yellow, sky,
   violet, coral, green, red) holding its window as two time fields, and × to take it out of every
@@ -637,7 +643,7 @@ on an `open-video` event; once it closes the page loads again what it may have c
   "Saving…", "Saved", or what is wrong in red, which the plan does not follow). Under each window, the same hours
   in New York and Los Angeles. Each turn: its minute, the clip's first frame, title, and until when
   its file is on the server (no platforms:
-  every turn goes to Instagram and YouTube, and TikTok is posted by hand or set for every clip); a turn
+  every turn goes where Each turn posts to says); a turn
   already past today, or with no clip, says so. The next turn to go is lit in its colour, "Up next, in 7 minutes". The page moves with the clock: each
   minute, turns gone by and the countdowns follow. **Which clip goes when**: the asking superadmin's
   recordings on the server within their days, with their texts, their switch on, not set aside by a
@@ -955,3 +961,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-08 - the Publishing page reads in order: the plan (automatic publishing's switch in its head), what is on the server, the last runs; any recording on it opens the Videos page's own drawer, hosted; the default three windows are eight hours apart (04, 12 and 20 in Belgrade).
 - 2026-12-08 - the default three windows follow 2026's posting-time studies for Europe and America together (00:00, 15:30 and 18:30 in Belgrade) instead of an even eight hours.
 - 2026-12-08 - the Publishing page: a glance at the next post and how far the plan is filled (with a nudge to record more), each window's hours in New York and Los Angeles, the next turn lit, the page following the clock each minute, a whole row on the server opening its recording.
+- 2026-12-08 - the Publishing page's Each turn posts to: Instagram and YouTube always, TikTok's own switch opening its posting window for every clip right on the page; the admin sidebar links to the Videos page.

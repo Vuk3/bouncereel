@@ -547,7 +547,8 @@ scheduled and for whom, with **Remove it**; choosing again and scheduling replac
 in `site_settings`, all but the caption, which is each video's own TikTok caption), after a question
 that says what they are and carries TikTok's declaration; the owner chose it so no clip needs its own
 confirmation, knowing TikTok's guidelines ask for each post's own and its review may not accept it.
-The Publishing page says it is on and stops it. A clip's own Schedule still wins for that clip. A
+The Publishing page's TikTok switch sets it too, opening the same window with no video in it (no
+preview and no caption; its one button, **Post every clip like this**, is the consent), and stops it. A clip's own Schedule still wins for that clip. A
 recording on Instagram and YouTube whose TikTok is neither scheduled nor covered waits on the server
 for TikTok by hand. Until TikTok approves the app, its posts can only be private.
 
@@ -636,3 +637,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-08 - automatic publishing (section 7): a Durable Object's alarm posts the next recording at each turn of the Publishing page's schedule, to Instagram and YouTube, and to TikTok when confirmed ahead in its posting window (Schedule for its turn); its steps and history in `publish_jobs`, a failure sets the recording aside (migration 0021).
 - 2026-12-08 - TikTok for every clip: Every clip like this in the posting window keeps its choices for every recording's turn, each with its own caption; the Publishing page stops it.
 - 2026-12-08 - the video drawer is also hosted on the admin area's Publishing page (section 6), the same script and dialogs.
+- 2026-12-08 - the TikTok posting window also opens with no video, from the Publishing page's TikTok switch, to set every clip's choices there.

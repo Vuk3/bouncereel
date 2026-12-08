@@ -1373,13 +1373,102 @@ body[data-view='publishing'] .console-main {
 .pub-glance-item.warn span {
   color: #fde68a;
 }
-.pub-tiktok {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
+/*
+ * Where every turn posts: one tile a platform, its brand colour down its edge. Instagram and YouTube
+ * say Always; TikTok carries its switch, and when off its edge goes grey with the tile dimmed, so
+ * the row reads at a glance as two on, one off.
+ */
+.pub-where {
+  display: grid;
+  gap: 8px;
+}
+.pub-where-head {
+  margin: 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.pub-where-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+.pub-where-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 14px 12px 20px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: rgb(5 3 20 / 0.32);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+.pub-where-item::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+}
+.pub-where-item.instagram::before {
+  background: linear-gradient(180deg, #f58529, #dd2a7b 55%, #8134af);
+}
+.pub-where-item.youtube::before {
+  background: #e62117;
+}
+.pub-where-item.tiktok::before {
+  background: linear-gradient(180deg, #25f4ee, #fe2c55);
+}
+.pub-where-item.off::before {
+  background: rgb(255 255 255 / 0.2);
+}
+.pub-where-item.off .pub-where-copy {
+  opacity: 0.7;
+}
+.pub-where-copy {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.pub-where-copy strong {
+  font-size: 15px;
+}
+.pub-where-copy strong small {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.pub-where-copy span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.pub-where-always {
+  flex: none;
+  color: var(--pub-live);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+/* A word in a line that does something: Change, in the TikTok tile. */
+.pub-text {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #c4b5fd;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.pub-text:hover {
+  color: #ffffff;
+}
+.pub-text:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 .pub-runs {
   display: grid;

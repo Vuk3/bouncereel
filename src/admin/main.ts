@@ -1467,13 +1467,62 @@ async function publishing(): Promise<void> {
     }, 'It is going out: follow it under Last runs.');
     if (ok) draw();
   };
-  const stopEvery = async () => {
-    if (!(await ask({ title: 'Stop TikTok for every clip?', text: 'From now on a clip goes to TikTok only once it is scheduled on its own, in its TikTok window.', yes: 'Stop it' }))) return;
+  /**
+   * TikTok's own window for every clip's choices (src/tiktok.ts, here with the drawer): who can see
+   * them and the rest, which TikTok's guidelines want chosen there, not defaulted. Loaded on use, as
+   * its module looks for its window as it loads, and only this admin page has it.
+   */
+  const setTikTok = async () => {
+    const { openTikTokEvery } = await import('../tiktok.ts');
+    void openTikTokEvery(data.tiktokEvery, (_post, note) => {
+      flash(note, 'ok');
+      void reload()
+        .then(draw)
+        .catch(() => undefined);
+    });
+  };
+  const stopTikTok = async () => {
+    if (!(await ask({ title: 'Stop TikTok at every turn?', text: 'Turns go to Instagram and YouTube alone. A clip still goes to TikTok when you post it by hand, or schedule it on its own.', yes: 'Stop it' }))) return;
     const ok = await act(async () => {
       await api('DELETE', '/api/admin/tiktok/every');
       await reload();
-    }, 'TikTok for every clip is stopped.');
+    }, 'TikTok is off at turns.');
     if (ok) draw();
+  };
+  /**
+   * Where every turn posts, under the glance: Instagram and YouTube always, TikTok by its own switch,
+   * which opens its window to turn it on. One clip scheduled for TikTok on its own still goes there.
+   */
+  const where = (): HTMLElement => {
+    const every = data.tiktokEvery;
+    const now = Date.now();
+    const own = data.clips.filter((c) => c.tiktokReady && !c.posted.includes('tiktok') && Date.parse(c.expiresAt) > now).length;
+    const item = (platform: Platform, kind: string, line: (string | HTMLElement)[], end: HTMLElement, off = false) =>
+      el('div', `pub-where-item ${platform}${off ? ' off' : ''}`, el('div', 'pub-where-copy', el('strong', '', PLATFORM_NAMES[platform], el('small', '', kind)), el('span', '', ...line)), end);
+    const change = el('button', 'pub-text', 'Change');
+    change.type = 'button';
+    change.addEventListener('click', () => void setTikTok());
+    const tiktok = every
+      ? item('tiktok', 'Videos', [`Every turn, for ‘${TIKTOK_AUDIENCE[every.privacy] ?? every.privacy}’. `, change], switchButton(true, 'TikTok at every turn', () => void stopTikTok()))
+      : item(
+          'tiktok',
+          'Videos',
+          [own ? `Off. Only ${count(own, 'clip')} scheduled on ${own === 1 ? 'its' : 'their'} own.` : 'Off. Turn it on to choose who sees them.'],
+          switchButton(false, 'TikTok at every turn', () => void setTikTok()),
+          true,
+        );
+    return el(
+      'div',
+      'pub-where',
+      el('p', 'pub-where-head', 'Each turn posts to'),
+      el(
+        'div',
+        'pub-where-list',
+        item('instagram', 'Reels', ['Every turn'], el('span', 'pub-where-always', 'Always')),
+        item('youtube', 'Shorts', ['Every turn'], el('span', 'pub-where-always', 'Always')),
+        tiktok,
+      ),
+    );
   };
   const runLine = (r: Run): HTMLElement => {
     const lone = r.jobs.find((j) => j.platform === null);
@@ -1517,17 +1566,7 @@ async function publishing(): Promise<void> {
     const next = plan().plan.find((t) => t.clipId !== null);
     const nowButton = button([icon('play'), 'Publish the next one now'], 'pub-ghost', () => void publishNow());
     nowButton.disabled = !next;
-    const every = data.tiktokEvery;
-    const tiktok = el(
-      'p',
-      'pub-tiktok',
-      el('span', 'platform-chip tiktok', 'TikTok'),
-      every
-        ? el('span', '', `Every clip goes for ‘${TIKTOK_AUDIENCE[every.privacy] ?? every.privacy}’, each with its own caption.`)
-        : el('span', '', 'Posted by hand from the Videos page, or for every clip once set in a clip’s TikTok window.'),
-      every ? button('Stop', 'pub-ghost small-ghost', () => void stopEvery()) : null,
-    );
-    control.replaceChildren(el('div', 'pub-control-top', master, el('div', 'pub-control-act', nowButton)), glance(), tiktok);
+    control.replaceChildren(el('div', 'pub-control-top', master, el('div', 'pub-control-act', nowButton)), glance(), where());
     drawRuns();
   };
   /**
