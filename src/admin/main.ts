@@ -1388,9 +1388,9 @@ function groupRuns(jobs: PublishJob[]): Run[] {
 }
 
 /**
- * The Publishing page, the channel's control room: one dark board, never the console's paper, in
+ * The Publishing page, the channel's control room, in the site's theme like every admin page, in
  * three parts. The control strip: automatic publishing's one switch, the next post with its clock,
- * TikTok's standing, the last runs. The plan, whose schedule is edited in place: a column a clip of
+ * where each turn posts with TikTok's switch. The plan, whose schedule is edited in place: a column a clip of
  * the day, its window in its head, a column added or taken away, each change saved as it is made.
  * What is on the server: what it holds, Auto for all, the days an unposted take stays, and every
  * recording with when its days end, its status and its own Auto.

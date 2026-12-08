@@ -608,10 +608,11 @@ shared by the page and the Worker, so the publisher posts the very plan the page
 recording leaves the server as soon as it is posted on Instagram, YouTube and TikTok**; the days are
 only the safety for a take never posted everywhere.
 
-**The page is the channel's control room, always on the night** (the brand's #0d0b26 with a violet
-and a sky glow, in either theme; never the console's paper): the console's tokens get their night
-values in its main column outright (`body[data-view='publishing'] .console-main` in console.css; the
-dialogs keep the site's theme). Three parts, in the order the owner reads them: what goes out when,
+**The page is the channel's control room, in the site's theme like every admin page** (white in the
+light theme, on the console's ground; the night in the dark one), its colour in planes: the control
+strip a violet plane with white tiles in it, the plan's columns in each clip of the day's colour, the
+server's bar violet over its rows. Its colours are variables on `body[data-view='publishing']` in
+console.css, set again under `:root[data-theme='dark']` (so `color-mix` takes them in either theme). Three parts, in the order the owner reads them: what goes out when,
 what is on the server, what has been done. **Any recording on it opens the Videos page's own
 drawer** (where it went up, its details, its texts, Publish, Delete): a plan turn, a row on the
 server, a run's title. The Videos page's script is loaded here too, hosted (src/dashboard.ts,
@@ -963,3 +964,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-08 - the default three windows follow 2026's posting-time studies for Europe and America together (00:00, 15:30 and 18:30 in Belgrade) instead of an even eight hours.
 - 2026-12-08 - the Publishing page: a glance at the next post and how far the plan is filled (with a nudge to record more), each window's hours in New York and Los Angeles, the next turn lit, the page following the clock each minute, a whole row on the server opening its recording.
 - 2026-12-08 - the Publishing page's Each turn posts to: Instagram and YouTube always, TikTok's own switch opening its posting window for every clip right on the page; the admin sidebar links to the Videos page.
+- 2026-12-08 - the Publishing page follows the site's theme, white in the light one, instead of always on the night.
