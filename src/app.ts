@@ -1024,7 +1024,7 @@ export class App {
   }
 
   /**
-   * A superadmin's take up to the server, where it waits a week to be published to Instagram from
+   * A superadmin's take up to the server, where it waits its days to be published to Instagram from
    * the Videos page (src/clip.ts, docs/video-library.md §7). In the background, said on the sheet
    * while it shows this take. One that does not go up is sent from the disk on the Videos page.
    */

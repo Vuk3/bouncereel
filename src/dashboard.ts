@@ -566,7 +566,7 @@ function clipTag(clip: NonNullable<VideoSummary['clip']>): HTMLElement {
   const today = ends.toDateString() === new Date().toDateString();
   const when = lastDay ? `${today ? 'today' : 'tomorrow'}, ${timeFormat.format(ends)}` : dayFormat.format(ends);
   const tag = el('span', lastDay ? 'tag warn' : 'tag', `On the server until ${when}`);
-  tag.title = 'Its file stays on the server a week after it went up, to publish it; after that Publish asks for the file.';
+  tag.title = 'Its file stays on the server for the days the Publishing page sets, to publish it; after that Publish asks for the file.';
   return tag;
 }
 
@@ -891,7 +891,7 @@ function textsGroup(video: VideoSummary, platform: Platform, fields: [string, st
 //
 // Publish puts a video up on YouTube or Instagram with its pasted texts (docs/video-library.md §7):
 // a button under each tick of a row and under All (Publish all), and one under each platform's texts
-// in the drawer. Its file is the one the studio sent up after the take while its week lasts; after
+// in the drawer. Its file is the one the studio sent up after the take while its days last; after
 // that, or when it never went up, Publish asks for it first and sends it. Where a publish stands is
 // kept here by video and platform, so the row's button and the drawer's line say the same, and a
 // redraw of either keeps it.
@@ -1104,7 +1104,7 @@ async function publishOne(video: VideoSummary, platform: Platform): Promise<void
     refresh(video, platform);
     ended(video, platform, note, false);
   } catch (err) {
-    // A file whose week ran out since the page loaded: the next Publish asks for it.
+    // A file whose days ran out since the page loaded: the next Publish asks for it.
     if (err instanceof ApiError && err.code === 'no_clip') video.clip = null;
     ended(video, platform, `Not published: ${errorText(err)}.`, true);
   }

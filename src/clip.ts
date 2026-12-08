@@ -1,9 +1,9 @@
 import { CLIP_MAX_BYTES, type ApiErrorBody, type ClipPartResponse, type ClipResponse, type ClipUploadResponse, type VideoClip } from '../shared/api.ts';
 import { api, ApiError } from './api.ts';
 
-// A superadmin's recording up to the server, where it stays a week to be published to Instagram
+// A superadmin's recording up to the server, where it stays for the days the Publishing page sets, to be published to Instagram
 // from the Videos page (docs/video-library.md §7). The studio sends each take as soon as the library
-// has it; the Videos page sends one again from the disk when its week is over or it never went up.
+// has it; the Videos page sends one again from the disk when its days are over or it never went up.
 //
 // In parts the server sizes (worker/files.ts CLIP_PART_BYTES: a request body has a limit the
 // longest take is over), one after another, each tried again on a dropped connection or a server

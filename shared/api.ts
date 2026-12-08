@@ -115,7 +115,7 @@ export interface VideoSummary {
   posts: Post[];
   /** Whether texts for posting it were pasted (a superadmin's, PUT /api/admin/videos/:id/texts). */
   hasTexts: boolean;
-  /** Its file on the server, a superadmin's for a week after it went up; null without one, or once the week is over. */
+  /** Its file on the server, a superadmin's for the days the Publishing page sets after it went up; null without one, or once they are over. */
   clip: VideoClip | null;
 }
 
@@ -143,14 +143,23 @@ export interface VideoDetail extends VideoSummary {
   texts: VideoTexts | null;
 }
 
-/** How long a superadmin's recording stays on the server to be published: long enough to write its texts and post it. */
-export const CLIP_DAYS = 7;
+/**
+ * How many days a superadmin's recording stays on the server to be published, until the Publishing
+ * page sets another: 14, because a take is up to ~225 MB (90 s) and three a day for 14 days is
+ * ~9.5 GB, under the 10 GB R2 stores free (docs/build-and-deploy.md, Limits).
+ */
+export const CLIP_DAYS_DEFAULT = 14;
+/** The Publishing page's range: a day at least; at most a month, where even one longest take a day is some 7 GB. */
+export const CLIP_DAYS_MIN = 1;
+export const CLIP_DAYS_MAX = 30;
+/** What R2 stores free a month: the bar on the Publishing page is drawn against it. */
+export const R2_FREE_BYTES = 10_000_000_000;
 /** The largest file Instagram takes as a Reel; a BounceReel take is about 2.5 MB a second, some 225 MB at the longest (90 s). */
 export const CLIP_MAX_BYTES = 300_000_000;
 
 /** A video's file on the server (worker/files.ts), there to be published to Instagram. */
 export interface VideoClip {
-  /** When it went up, and when its week is over: ISO 8601, UTC. */
+  /** When it went up, and when its days are over: ISO 8601, UTC. */
   uploadedAt: string;
   expiresAt: string;
   bytes: number;
@@ -668,4 +677,18 @@ export interface MailSetting {
 export interface MailsResponse {
   mails: MailSetting[];
   resend: boolean;
+}
+
+/**
+ * GET /api/admin/publishing, PUT /api/admin/publishing `{ clipDays }`: the Publishing page's
+ * settings and what the server holds under them. `held` is the recordings still within their days,
+ * the bucket's real use apart from their first frames (some 0.2 MB each).
+ */
+export interface PublishingResponse {
+  /** How many days a recording stays on the server (CLIP_DAYS_MIN to CLIP_DAYS_MAX); CLIP_DAYS_DEFAULT until set. */
+  clipDays: number;
+  /** When it was last set and by whom (the superadmin's name, else address); null while it is the default. */
+  updatedAt: string | null;
+  updatedBy: string | null;
+  held: { clips: number; bytes: number };
 }

@@ -1171,6 +1171,14 @@
 }
 
 /*
+ * The admin area's Publishing page (admin/main.ts publishing): the days field is a number of a few
+ * digits, so it stays narrow instead of the card's width.
+ */
+.console input[name='clipDays'] {
+  max-width: 160px;
+}
+
+/*
  * The admin area's Emails page (admin/main.ts emails): a row per notice to the superadmins, its
  * swatch in the colour of the band it arrives under (worker/mail/templates.ts), what it says, who
  * turned it last, a test to oneself and its switch. A notice that is off is quieter.

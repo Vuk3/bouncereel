@@ -12,6 +12,7 @@ import {
   type PlanBody,
   type PreviewResponse,
   type Price,
+  type PublishingResponse,
   type Subscription,
   type SubscriptionStatus,
   type UserStatus,
@@ -40,8 +41,8 @@ import {
   updateSubscription,
 } from '../plans.ts';
 import { sendTestNotice } from '../mail/notices.ts';
-import { idParam, mailKindParam } from '../validate.ts';
-import { selectVideos } from '../videos.ts';
+import { clipDaysValue, idParam, mailKindParam } from '../validate.ts';
+import { selectClipDaysSetting, selectClipsHeld, selectVideos, setClipDays } from '../videos.ts';
 import { sendReset } from './auth.ts';
 import { signedIn, type RouteContext } from './context.ts';
 
@@ -449,4 +450,33 @@ export async function testMail(context: RouteContext): Promise<Response> {
   const me = signedIn(context);
   const mail: MailResult = await sendTestNotice(context, kind, me);
   return json({ mail });
+}
+
+// ── The Publishing page: how long a recording stays on the server ─────────
+
+async function publishingResponse(env: Env, now: Date): Promise<Response> {
+  const setting = await selectClipDaysSetting(env.DB);
+  const body: PublishingResponse = {
+    clipDays: setting.days,
+    updatedAt: setting.updatedAt,
+    updatedBy: setting.updatedBy,
+    held: await selectClipsHeld(env.DB, setting.days, now),
+  };
+  return json(body);
+}
+
+/** GET /api/admin/publishing: the days a recording stays on the server, and what the server holds within them. */
+export async function getPublishing({ env, now }: RouteContext): Promise<Response> {
+  return publishingResponse(env, now);
+}
+
+/**
+ * PUT /api/admin/publishing { clipDays }: sets the days. It counts at once for what the Videos page
+ * shows and Publish accepts; the bucket itself is swept only by the next recording (files.ts), so
+ * fewer days free the space then, and more days do not bring back a file already swept.
+ */
+export async function putPublishing(context: RouteContext): Promise<Response> {
+  const { clipDays } = await readJsonObject(context.request);
+  await setClipDays(context.env.DB, clipDaysValue(clipDays), signedIn(context).id, context.now.toISOString()).run();
+  return publishingResponse(context.env, context.now);
 }

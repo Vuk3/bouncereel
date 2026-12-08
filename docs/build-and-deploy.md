@@ -87,7 +87,7 @@ npm run admin -- you@example.com     # a local superadmin: open the printed link
 | `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN` | secrets: that client's secret, and the channel's refresh token from Google's OAuth Playground | publishing to YouTube answers 503 `youtube_off`; the rest of the site is unaffected |
 | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | secrets: the TikTok app's credentials, its sandbox's until TikTok approves it, then its live app's (a swap needs no deploy, and reads as not connected until TikTok is connected again) | publishing to TikTok answers 503 `tiktok_off`; the rest of the site is unaffected |
 | `DB` | D1 binding | nothing works |
-| `FILES` | R2 binding, the bucket `bouncereel` (profile pictures under `avatars/`, a superadmin's recordings for a week under `clips/`) | the deploy fails while the bucket does not exist; locally Wrangler keeps its own |
+| `FILES` | R2 binding, the bucket `bouncereel` (profile pictures under `avatars/`, a superadmin's recordings under `clips/`, for the days the admin area's Publishing page sets) | the deploy fails while the bucket does not exist; locally Wrangler keeps its own |
 | `ASSETS` | assets binding | the pages behind the sign-in cannot be served |
 
 **Cross-origin isolation on every page.** Kokoro runs ONNX on every CPU core only with
@@ -260,7 +260,7 @@ Workers Free plan:
 | 5 cron triggers per account | **all five are Hoops'**. BounceReel has no cron, on purpose: an end date takes effect when it is read, and old throttle counters are cleared by the next write |
 | D1: 5 M rows read, 100,000 written a day, 500 MB a database | a video is one row, a link one more; the Videos page reads the account's videos and links once a load; a sign-in reads and writes a handful |
 | 100 MB per request body | a superadmin's recording goes up in parts of 32 MiB (a 90 s take is over 200 MB) and streams into R2. The same holds for a request out of the Worker (Cloudflare answers 413): YouTube gets the file in pieces of 64 MiB, TikTok in chunks of 40 MB, and Instagram fetches it through a sealed link, a response being of any size. None of it passes through the Worker's code, so it costs no CPU time ([video-library §7](./video-library.md#7-publishing-to-instagram-youtube-and-tiktok)) |
-| R2: 10 GB stored, 1 M writes, 10 M reads a month free | a superadmin's recordings stay a week: five takes a day is some 8 GB at most; each part is one write |
+| R2: 10 GB stored, 1 M writes, 10 M reads a month free | a superadmin's recordings stay the days the Publishing page sets (14 until set): three takes a day of the longest, 90 s, is some 9.5 GB at 14 days, and the page shows what is held against the 10 GB; past it R2 bills by the GB, it does not stop; each part is one write |
 | Resend free plan: 100 mails a day, 3,000 a month | a sign-up sends one (its welcome, with Google too), and one notice per superadmin once New member is turned on (the Emails page); a purchase one per superadmin once its notice is; forgot and the banner are throttled per address |
 
 ## Changelog
@@ -286,3 +286,4 @@ Workers Free plan:
 - 2026-12-06 - YouTube publishing's settings: `YOUTUBE_CLIENT_ID` in `vars`, the secrets `YOUTUBE_CLIENT_SECRET` and `YOUTUBE_REFRESH_TOKEN`.
 - 2026-12-07 - TikTok publishing's settings: the secrets `TIKTOK_CLIENT_KEY` and `TIKTOK_CLIENT_SECRET` (sandbox until TikTok approves the app).
 - 2026-12-07 - the 100 MB limit holds for requests out of the Worker too: how each platform gets a take over it.
+- 2026-12-08 - migration 0020 (`site_settings`, the Publishing page's days), applied by `npm run deploy` before the code; R2's limit row follows the setting instead of a week.

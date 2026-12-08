@@ -1,6 +1,9 @@
 import {
   PLAN_TONES,
+  CLIP_DAYS_MAX,
+  CLIP_DAYS_MIN,
   PRICE_INTERVALS,
+  R2_FREE_BYTES,
   SUBSCRIPTION_STATUSES,
   type AccountResponse,
   type AdminOverview,
@@ -20,6 +23,7 @@ import {
   type PlanTone,
   type Price,
   type PriceInterval,
+  type PublishingResponse,
   type UserSort,
   type UserStatus,
 } from '../../shared/api.ts';
@@ -33,8 +37,8 @@ import { paintPreview, startPreview } from '../ui/preview.ts';
 import { bindThemeToggle } from '../ui/theme.ts';
 
 // The admin area (/admin, superadmins only: the Worker serves these pages to nobody else, and
-// checks the role again on every /api/admin request). One script for its six pages, told apart
-// by <body data-view>: the overview, the users and one user, the plans, the log, the emails. Lists are
+// checks the role again on every /api/admin request). One script for its seven pages, told apart
+// by <body data-view>: the overview, the users and one user, the plans, the log, the emails, the publishing. Lists are
 // filtered, sorted and paged by the server; this page only draws what it gets. The look is
 // src/console.css; the sidebar is the admin:nav partial.
 
@@ -1239,13 +1243,79 @@ async function emails(): Promise<void> {
   );
 }
 
+// ── The Publishing page ────────────────────────────────────────────────────
+
+/** A size as the page says it: whole MB under a GB, a GB to one decimal above (decimal units, as R2 counts them). */
+function sizeText(bytes: number): string {
+  return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6).toLocaleString('en-US')} MB`;
+}
+
+/**
+ * The longest take (90 s) and how many a day are made: the worst case the page weighs the days
+ * against R2's free 10 GB with (worker CLIP_MAX_BYTES's comment: some 225 MB at the longest).
+ */
+const LONGEST_TAKE_BYTES = 225_000_000;
+const TAKES_A_DAY = 3;
+
+/**
+ * How long a recording stays on the server to be published, and what the server holds now against
+ * the 10 GB R2 stores free. The days count at once for the Videos page and Publish; the bucket is
+ * swept by the next recording.
+ */
+async function publishing(): Promise<void> {
+  let data = await api<PublishingResponse>('GET', '/api/admin/publishing');
+  const days = el('input');
+  days.setAttribute('type', 'number');
+  Object.assign(days, { name: 'clipDays', min: String(CLIP_DAYS_MIN), max: String(CLIP_DAYS_MAX), step: '1', inputMode: 'numeric' });
+  days.value = String(data.clipDays);
+  const worst = el('small', '');
+  const worstCase = () => {
+    const n = Number(days.value);
+    worst.textContent = Number.isInteger(n) && n > 0 ? `At ${TAKES_A_DAY} of the longest takes a day (${sizeText(LONGEST_TAKE_BYTES)} each), ${count(n, 'day')} come to ${sizeText(TAKES_A_DAY * LONGEST_TAKE_BYTES * n)}.` : '';
+  };
+  days.addEventListener('input', worstCase);
+  const held = el('div', 'meters');
+  const status = el('small', '');
+  const drawHeld = () => {
+    const bar = meter(['On the server now'], `${sizeText(data.held.bytes)} of ${sizeText(R2_FREE_BYTES)}`, data.held.bytes, R2_FREE_BYTES, `${count(data.held.clips, 'recording')} within their ${count(data.clipDays, 'day')}. R2 stores 10 GB free a month; past that it is billed by the GB.`);
+    bar.classList.toggle('full', data.held.bytes >= R2_FREE_BYTES * 0.9);
+    held.replaceChildren(bar);
+    days.value = String(data.clipDays);
+    status.textContent = data.updatedAt ? `Set by ${data.updatedBy ?? 'a deleted account'}, ${when(data.updatedAt)}.` : `Not set yet: the default, ${count(data.clipDays, 'day')}.`;
+    worstCase();
+  };
+  const save = button('Save', '', async () => {
+    const n = Number(days.value);
+    if (!Number.isInteger(n) || n < CLIP_DAYS_MIN || n > CLIP_DAYS_MAX) return flash(`Days must be a whole number from ${CLIP_DAYS_MIN} to ${CLIP_DAYS_MAX}.`, 'error');
+    save.disabled = true;
+    await act(async () => {
+      data = await api<PublishingResponse>('PUT', '/api/admin/publishing', { clipDays: n });
+    }, `A recording now stays ${count(n, 'day')} on the server.`);
+    save.disabled = false;
+    drawHeld();
+  });
+  drawHeld();
+  root.replaceChildren(
+    viewHead('Publishing', 'How long a recording waits on the server to be published to Instagram and YouTube.'),
+    el(
+      'section',
+      'card',
+      cardHead('How long a recording stays'),
+      el('p', 'card-text', 'A recording is sent to the server after each take and deleted once its days are over. Fewer days free space at the next recording; more days do not bring back a file already deleted.'),
+      el('label', 'field', el('span', '', `Days (${CLIP_DAYS_MIN} to ${CLIP_DAYS_MAX})`), days, worst),
+      held,
+      el('div', 'row-actions', save, status),
+    ),
+  );
+}
+
 // ── Start ─────────────────────────────────────────────────────────────────
 
 bindThemeToggle($('#theme'));
 const current = view === 'user' ? 'users' : view;
 for (const a of document.querySelectorAll<HTMLAnchorElement>('.side-nav a')) if (a.dataset.view === current) a.setAttribute('aria-current', 'page');
 
-const VIEWS: Record<string, () => Promise<void>> = { overview, users, user, plans: plansView, log: () => log(), emails };
+const VIEWS: Record<string, () => Promise<void>> = { overview, users, user, plans: plansView, log: () => log(), emails, publishing };
 void loadAccount()
   .then((account) => {
     me = account;

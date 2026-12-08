@@ -1,4 +1,4 @@
-import { CLIP_DAYS, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type Post, type VideoClip, type VideoDetail, type VideoSummary, type VideoTexts } from '../shared/api.ts';
+import { CLIP_DAYS_DEFAULT, CLIP_DAYS_MAX, CLIP_DAYS_MIN, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type Post, type VideoClip, type VideoDetail, type VideoSummary, type VideoTexts } from '../shared/api.ts';
 import type { PostLink } from '../shared/links.ts';
 
 // Every D1 query of the video library, and the mappers from rows (migrations/0001_initial.sql,
@@ -64,7 +64,7 @@ function toPost(row: PostRow): Post {
   return { platform: row.platform, url: row.url, externalId: row.external_id, addedAt: row.added_at };
 }
 
-function toSummary(row: VideoRow, posts: Post[], now: Date): VideoSummary {
+function toSummary(row: VideoRow, posts: Post[], now: Date, clipDays: number): VideoSummary {
   return {
     id: row.id,
     game: row.game,
@@ -93,15 +93,16 @@ function toSummary(row: VideoRow, posts: Post[], now: Date): VideoSummary {
     colors: row.game === 'ball-race' && typeof row.a_color === 'string' && typeof row.b_color === 'string' ? { a: row.a_color, b: row.b_color } : null,
     posts,
     hasTexts: row.has_texts === 1,
-    clip: toClip(row.clip_at, row.clip_bytes, now),
+    clip: toClip(row.clip_at, row.clip_bytes, now, clipDays),
   };
 }
 
 /** An account's videos, newest first, each with its posts. Two queries, whatever the count. */
 export async function selectVideos(db: D1Database, userId: number, now: Date): Promise<VideoSummary[]> {
-  const [videos, posts] = await Promise.all([
+  const [videos, posts, clipDays] = await Promise.all([
     db.prepare(`SELECT ${SUMMARY_COLUMNS} FROM videos WHERE user_id = ?1 ORDER BY recorded_at DESC, id DESC`).bind(userId).all<VideoRow>(),
     db.prepare(`SELECT ${POST_COLUMNS} FROM posts WHERE user_id = ?1 ORDER BY platform`).bind(userId).all<PostRow>(),
+    selectClipDays(db),
   ]);
   const byVideo = new Map<number, Post[]>();
   for (const row of posts.results) {
@@ -109,37 +110,38 @@ export async function selectVideos(db: D1Database, userId: number, now: Date): P
     list.push(toPost(row));
     byVideo.set(row.video_id, list);
   }
-  return videos.results.map((row) => toSummary(row, byVideo.get(row.id) ?? [], now));
+  return videos.results.map((row) => toSummary(row, byVideo.get(row.id) ?? [], now, clipDays));
 }
 
-/** A video's file on the server, while its week lasts: after that it is gone, whatever the bucket still holds until the next sweep (files.ts). */
-function toClip(at: string | null, bytes: number | null, now: Date): VideoClip | null {
+/** A video's file on the server, while its days last: after that it is gone, whatever the bucket still holds until the next sweep (files.ts). */
+function toClip(at: string | null, bytes: number | null, now: Date, days: number): VideoClip | null {
   if (!at || bytes === null) return null;
-  const expires = Date.parse(at) + CLIP_DAYS * 86_400_000;
+  const expires = Date.parse(at) + days * 86_400_000;
   return expires > now.getTime() ? { uploadedAt: at, expiresAt: new Date(expires).toISOString(), bytes } : null;
 }
 
 export async function selectVideo(db: D1Database, id: number, userId: number, now: Date): Promise<VideoDetail | null> {
-  const [video, posts] = await Promise.all([
+  const [video, posts, clipDays] = await Promise.all([
     db
       .prepare(`SELECT ${SUMMARY_COLUMNS}, config, texts FROM videos WHERE id = ?1 AND user_id = ?2`)
       .bind(id, userId)
       .first<VideoRow & { config: string; texts: string | null }>(),
     db.prepare(`SELECT ${POST_COLUMNS} FROM posts WHERE video_id = ?1 AND user_id = ?2 ORDER BY platform`).bind(id, userId).all<PostRow>(),
+    selectClipDays(db),
   ]);
   if (!video) return null;
   return {
-    ...toSummary(video, posts.results.map(toPost), now),
+    ...toSummary(video, posts.results.map(toPost), now, clipDays),
     config: JSON.parse(video.config),
     texts: video.texts ? (JSON.parse(video.texts) as VideoTexts) : null,
   };
 }
 
-/** Records that a video's file is on the server; false when the account has no such video (deleted while it went up). */
-export async function updateClip(db: D1Database, id: number, userId: number, now: Date, bytes: number): Promise<VideoClip | null> {
+/** Records that a video's file is on the server for `days`; null when the account has no such video (deleted while it went up). */
+export async function updateClip(db: D1Database, id: number, userId: number, now: Date, bytes: number, days: number): Promise<VideoClip | null> {
   const at = now.toISOString();
   const result = await db.prepare('UPDATE videos SET clip_at = ?1, clip_bytes = ?2 WHERE id = ?3 AND user_id = ?4').bind(at, bytes, id, userId).run();
-  return result.meta.changes > 0 ? toClip(at, bytes, now) : null;
+  return result.meta.changes > 0 ? toClip(at, bytes, now, days) : null;
 }
 
 /** Forgets a video's file: one that replaced it was refused and deleted (files.ts finishClip), taking the old one's place in the bucket with it. */
@@ -147,7 +149,55 @@ export async function clearClip(db: D1Database, id: number, userId: number): Pro
   await db.prepare('UPDATE videos SET clip_at = NULL, clip_bytes = NULL WHERE id = ?1 AND user_id = ?2').bind(id, userId).run();
 }
 
-/** What publishing a video to a platform needs to know: its texts, its file while its week lasts, and its post there if it has one. */
+// ── How long a recording stays (migrations/0020_site_settings.sql) ─────────
+
+/** A stored value as a number of days: a whole number within the Publishing page's range, else none (the default stands). */
+function clipDaysValue(value: string | null | undefined): number | null {
+  const days = Number(value);
+  return value != null && Number.isInteger(days) && days >= CLIP_DAYS_MIN && days <= CLIP_DAYS_MAX ? days : null;
+}
+
+/** How many days a recording stays on the server: what a superadmin set, else CLIP_DAYS_DEFAULT. Read per request, so a change counts at once. */
+export async function selectClipDays(db: D1Database): Promise<number> {
+  const value = await db.prepare("SELECT value FROM site_settings WHERE key = 'clip_days'").first<string>('value');
+  return clipDaysValue(value) ?? CLIP_DAYS_DEFAULT;
+}
+
+/** The setting with who set it last, for the Publishing page; both null while it is the default. */
+export async function selectClipDaysSetting(db: D1Database): Promise<{ days: number; updatedAt: string | null; updatedBy: string | null }> {
+  const row = await db
+    .prepare(
+      `SELECT s.value, s.updated_at,
+              COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS updated_by
+         FROM site_settings s LEFT JOIN users u ON u.id = s.user_id
+        WHERE s.key = 'clip_days'`,
+    )
+    .first<{ value: string; updated_at: string; updated_by: string | null }>();
+  const days = clipDaysValue(row?.value);
+  return days === null || !row ? { days: CLIP_DAYS_DEFAULT, updatedAt: null, updatedBy: null } : { days, updatedAt: row.updated_at, updatedBy: row.updated_by };
+}
+
+/** Sets how many days a recording stays, and says who did. */
+export function setClipDays(db: D1Database, days: number, userId: number, now: string): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO site_settings (key, value, updated_at, user_id) VALUES ('clip_days', ?1, ?2, ?3)
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, user_id = excluded.user_id`,
+    )
+    .bind(String(days), now, userId);
+}
+
+/** The recordings still within their days, whoever's, and the bytes they take: what the Publishing page sets against R2's free 10 GB. */
+export async function selectClipsHeld(db: D1Database, days: number, now: Date): Promise<{ clips: number; bytes: number }> {
+  const since = new Date(now.getTime() - days * 86_400_000).toISOString();
+  const row = await db
+    .prepare('SELECT COUNT(*) AS clips, COALESCE(SUM(clip_bytes), 0) AS bytes FROM videos WHERE clip_at IS NOT NULL AND clip_at > ?1')
+    .bind(since)
+    .first<{ clips: number; bytes: number }>();
+  return { clips: row?.clips ?? 0, bytes: row?.bytes ?? 0 };
+}
+
+/** What publishing a video to a platform needs to know: its texts, its file while its days last, and its post there if it has one. */
 export async function selectForPublish(
   db: D1Database,
   id: number,
@@ -155,14 +205,15 @@ export async function selectForPublish(
   platform: Platform,
   now: Date,
 ): Promise<{ texts: VideoTexts | null; clip: VideoClip | null; posted: Post | null } | null> {
-  const [video, post] = await Promise.all([
+  const [video, post, clipDays] = await Promise.all([
     db.prepare('SELECT texts, clip_at, clip_bytes FROM videos WHERE id = ?1 AND user_id = ?2').bind(id, userId).first<{ texts: string | null; clip_at: string | null; clip_bytes: number | null }>(),
     db.prepare(`SELECT ${POST_COLUMNS} FROM posts WHERE video_id = ?1 AND user_id = ?2 AND platform = ?3`).bind(id, userId, platform).first<PostRow>(),
+    selectClipDays(db),
   ]);
   if (!video) return null;
   return {
     texts: video.texts ? (JSON.parse(video.texts) as VideoTexts) : null,
-    clip: toClip(video.clip_at, video.clip_bytes, now),
+    clip: toClip(video.clip_at, video.clip_bytes, now, clipDays),
     posted: post ? toPost(post) : null,
   };
 }

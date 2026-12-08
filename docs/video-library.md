@@ -23,7 +23,7 @@ Instagram, YouTube and TikTok from it, and how statistics or another game would 
 
 ## 1. A video is its config
 
-The MP4 is not kept: only a superadmin's goes to the server, for a week, to be published to
+The MP4 is not kept: only a superadmin's goes to the server, for the days the admin area's Publishing page sets (14 until set), to be published to
 Instagram, YouTube and TikTok (section 7). A video's row holds its whole `Config`
 ([config.ts](../src/config.ts)), and the simulation is deterministic
 ([simulation](./simulation.md)): the same config replays the same race, the same
@@ -66,7 +66,7 @@ or with the browser's voice, opens as Music only (`savedConfig`,
 | `a_*`, `b_*` | name, sequence and special of the top (`a`) and bottom (`b`) ball, copied out of the config so sorting and grouping never parse JSON |
 | `winner`, `margin`, `lead_changes` | `'a'`/`'b'` (NULL only if nobody finished), seconds between the two at the line, how often the lead changed: from the prediction, which is the race |
 | `texts` | a superadmin's texts for posting it (`VideoTexts` as JSON: YouTube's title, description, tags and pinned comment, the TikTok and Instagram captions and pinned comments, when they were saved); NULL until pasted (section 6). Read and replaced whole, never queried by field |
-| `clip_at`, `clip_bytes` | when its file went up to the server (`clips/<account id>/<video id>.mp4` in the R2 bucket) and how big it is; NULL without one (section 7). Past a week the file counts as gone whatever these say, and the next upload sweeps it from the bucket |
+| `clip_at`, `clip_bytes` | when its file went up to the server (`clips/<account id>/<video id>.mp4` in the R2 bucket) and how big it is; NULL without one (section 7). Past the days the Publishing page sets (`site_settings`, 14 until set) the file counts as gone whatever these say, and the next upload sweeps it from the bucket |
 
 **`posts`**, where a video went up: at most one per platform (`UNIQUE (video_id, platform)`).
 `platform` is `youtube`, `tiktok` or `instagram`; `url` is the link as given, made absolute,
@@ -95,7 +95,7 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 | PUT | `/api/admin/videos/:id/texts` | superadmin only (the router checks the role for `/api/admin/*`), and only the superadmin's own video: set or replace its texts, `PostTexts` → `{ texts }` with `savedAt` |
 | POST | `/api/admin/videos/:id/clip` | starts the upload of the video's file in parts, replacing any before → `{ uploadId, partBytes }` (section 7) |
 | PUT | `/api/admin/videos/:id/clip/parts/:part?upload=…` | one part, its bytes as the body (with their length, `partBytes` at most) → `{ etag }` |
-| POST | `/api/admin/videos/:id/clip/complete` | `{ uploadId, parts: [{ part, etag }] }`: the file put together, checked (an MP4, Instagram's 300 MB) and kept a week → `{ clip }` |
+| POST | `/api/admin/videos/:id/clip/complete` | `{ uploadId, parts: [{ part, etag }] }`: the file put together, checked (an MP4, Instagram's 300 MB) and kept its days (the Publishing page's setting) → `{ clip }` |
 | PUT | `/api/admin/videos/:id/clip/cover` | the file's first frame, a JPEG of 2 MB at most, drawn by the page → 204 |
 | POST | `/api/admin/videos/:id/instagram` | hands the file to Instagram as a Reel with its Instagram caption, through a link it fetches the file from → `{ container }` |
 | GET, HEAD | `/api/clip-links/<sealed>.mp4` | **public**: the file for Instagram's fetcher, whole or the range asked for, while its sealed link lasts (an hour); anything else 404 |
@@ -118,7 +118,7 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 | `post_taken` (409) | that post is already linked to another of the account's videos |
 | `not_in_plan` (403) | the video is a game the plan does not make (Arena Clash or Goal Rush on a plan that does not make it, `gameAllowed`), with a winner picked or the narrator's opening written without `chooseWinner` or `customText`, longer than the plan's longest, or made with a sound, a look, a power or the follow button the plan does not include |
 | `library_full` (403) | the account's library holds as many videos as its plan keeps |
-| `no_texts`, `no_clip`, `already_posted` (409) | publishing a video with no texts pasted, with no file on the server (never sent, or its week over), or already marked posted on Instagram (by hand or by Publish): untick it first |
+| `no_texts`, `no_clip`, `already_posted` (409) | publishing a video with no texts pasted, with no file on the server (never sent, or its days over), or already marked posted on Instagram (by hand or by Publish): untick it first |
 | `upload_gone` (409) | a part or the end of an upload R2 no longer has open (finished, or started again) |
 | `not_on_youtube` (409) | a thumbnail for a video with no YouTube post |
 | `invalid_cover` (400, 415), `cover_too_large` (413) | the first frame is empty, not a JPEG, or over 2 MB |
@@ -336,13 +336,15 @@ it (section 4); [src/clip.ts](../src/clip.ts) sends it in parts the server sizes
 one after another, each tried again on a dropped connection or a server error. Each part streams
 into an R2 multipart upload ([worker/files.ts](../worker/files.ts)); the end of it checks the bytes
 (an MP4's `ftyp`) and Instagram's 300 MB, and keeps the file under `clips/<account id>/<video id>.mp4`
-for a week (`CLIP_DAYS`), `clip_at` and `clip_bytes` on its row. Then the page draws the file's
+for the days the admin area's Publishing page sets (`clip_days` in `site_settings`, `CLIP_DAYS_DEFAULT` = 14 until set, read per request by `selectClipDays`), `clip_at` and `clip_bytes` on its row. Then the page draws the file's
 first frame (a video element never shown, at 1080×1920, a JPEG of about 0.2 MB: the title frame the
 bouncereel-post skill saves too) and sends it beside it, `clips/<account id>/<video id>.jpg`, for
 YouTube's thumbnail: the Worker cannot cut a frame from a file. One that does not go up leaves the
 clip as it is, and YouTube's thumbnail to be set by hand. Nothing runs on a schedule, so a
-file's week ends when it is read: the drawer and Publish treat an older one as gone, and each
-finished upload deletes the account's files older than a week from the bucket. Deleting a video
+file's days end when it is read: the drawer and Publish treat an older one as gone, and each
+finished upload deletes the account's files older than the days from the bucket (so fewer days free
+the space at the next take, and more days do not bring back a file already deleted: Publish finds it
+not in the bucket and asks for it again). Deleting a video
 deletes its file; deleting the account, all of them. The bucket is private: a file leaves only to
 be published, sent by the Worker to YouTube and TikTok, fetched by Instagram through a sealed link
 that lasts an hour (below).
@@ -542,3 +544,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-07 - a take over 100 MB went to neither YouTube nor Instagram (Cloudflare's 413 on a request out of the Worker): YouTube gets it in pieces of 64 MiB, Instagram fetches it through a sealed link that lasts an hour (`/api/clip-links/…`, public), TikTok's chunks are 40 MB.
 - 2026-12-07 - several videos' texts at once: Copy N without texts (the twenty newest with none, not posted everywhere) for /bouncereel-post, which answers with a list; Paste texts saves each with its video.
 - 2026-12-07 - every question on the Videos page (delete, untick, publish, a file of another name, disconnect TikTok) is the site's own dialog (src/ui/ask.ts), not the browser's.
+- 2026-12-08 - how long a recording stays on the server is a setting (`clip_days` in `site_settings`, migration 0020; 14 until set, 1 to 30) on the admin area's Publishing page, in place of the constant 7: the Videos page, Publish and the sweep read it per request.

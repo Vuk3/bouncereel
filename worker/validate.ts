@@ -1,4 +1,4 @@
-import { FLAG_CODE, MAIL_KINDS, PLATFORMS, SIDE_ID, type MailKind, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type RaceSide, type RaceSummary } from '../shared/api.ts';
+import { CLIP_DAYS_MAX, CLIP_DAYS_MIN, FLAG_CODE, MAIL_KINDS, PLATFORMS, SIDE_ID, type MailKind, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type RaceSide, type RaceSummary } from '../shared/api.ts';
 import { HttpError } from './lib/http.ts';
 
 // Request bodies and path parameters, checked before anything touches D1. Each failure is a
@@ -253,6 +253,11 @@ export function mailKindParam(params: Record<string, string | undefined>): MailK
   const kind = MAIL_KINDS.find((k) => k === params.kind);
   if (!kind) throw new HttpError(404, 'not_found', `No notice called ${params.kind}: use ${MAIL_KINDS.join(', ')}.`);
   return kind;
+}
+
+/** The days a recording stays on the server (the Publishing page): a whole number from CLIP_DAYS_MIN to CLIP_DAYS_MAX. */
+export function clipDaysValue(value: unknown): number {
+  return integer(value, 'clipDays', CLIP_DAYS_MIN, CLIP_DAYS_MAX);
 }
 
 /** A name for a profile (sign-up, the account page): trimmed, its spaces single, 60 characters at most; empty is none. */

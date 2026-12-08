@@ -28,7 +28,7 @@ import { errorFields, log } from '../lib/log.ts';
 import { entitlements } from '../plans.ts';
 import { siteOrigin } from '../site.ts';
 import { clipPart, clipParts, containerValue, parseNewVideo, platformParam, publishIdValue, tiktokChoices, videoId } from '../validate.ts';
-import { clearClip, deletePost, deleteVideo, insertVideo, postOwner, selectForPublish, selectVideo, selectVideos, updateClip, updateTexts, upsertPost, videoExists } from '../videos.ts';
+import { clearClip, deletePost, deleteVideo, insertVideo, postOwner, selectClipDays, selectForPublish, selectVideo, selectVideos, updateClip, updateTexts, upsertPost, videoExists } from '../videos.ts';
 import { postStatus, startPost } from '../tiktok.ts';
 import { publishShort, setThumbnail, shortState } from '../youtube.ts';
 import { signedIn, type RouteContext } from './context.ts';
@@ -131,7 +131,7 @@ export async function removeVideo(context: RouteContext): Promise<Response> {
   const id = videoId(context.params);
   const deleted = await deleteVideo(context.env.DB, id, user.id);
   if (!deleted) throw noVideo(id);
-  // Its file and its first frame go with it, past a week or not: a key already swept is fine.
+  // Its file and its first frame go with it, past its days or not: a key already swept is fine.
   if (deleted.clip) context.ctx.waitUntil(Promise.all([deleteFile(context.env, clipKey(user.id, id)), deleteFile(context.env, coverKey(user.id, id))]));
   return noContent();
 }
@@ -230,7 +230,7 @@ export async function putClipUploadPart(context: RouteContext): Promise<Response
   return json(body);
 }
 
-/** POST /api/admin/videos/:id/clip/complete: puts the parts together, checks the file, and keeps it a week. */
+/** POST /api/admin/videos/:id/clip/complete: puts the parts together, checks the file, and keeps it for the days the Publishing page sets. */
 export async function completeClipUpload(context: RouteContext): Promise<Response> {
   const user = signedIn(context);
   const { env, params, request, now, ctx } = context;
@@ -245,12 +245,13 @@ export async function completeClipUpload(context: RouteContext): Promise<Respons
     if (err instanceof HttpError && err.code !== 'upload_gone') await clearClip(env.DB, id, user.id);
     throw err;
   }
-  const clip = await updateClip(env.DB, id, user.id, now, bytes);
+  const days = await selectClipDays(env.DB);
+  const clip = await updateClip(env.DB, id, user.id, now, bytes, days);
   if (!clip) {
     await deleteFile(env, key);
     throw noVideo(id);
   }
-  ctx.waitUntil(sweepClips(env, user.id, now).catch((err: unknown) => log('warn', 'Old clips not swept', { userId: user.id, ...errorFields(err) })));
+  ctx.waitUntil(sweepClips(env, user.id, now, days).catch((err: unknown) => log('warn', 'Old clips not swept', { userId: user.id, ...errorFields(err) })));
   const body: ClipResponse = { clip };
   return json(body);
 }
@@ -294,7 +295,7 @@ export async function startInstagram(context: RouteContext): Promise<Response> {
   if (video.posted) throw alreadyPosted('instagram');
   const caption = video.texts?.instagram.caption;
   if (!caption) throw noTexts();
-  // Looked at first, so Instagram is never given a link to a file the week has swept.
+  // Looked at first, so Instagram is never given a link to a file the sweep has taken.
   if (!video.clip || !(await env.FILES.head(clipKey(user.id, id)))) throw noClip();
   const link = await clipLink(env, siteOrigin(env, url), user.id, id, now);
   const body: ReelResponse = { container: await startReel(env, caption, link) };
@@ -358,7 +359,7 @@ export async function publishYoutube(context: RouteContext): Promise<Response> {
   const texts = video.texts?.youtube;
   if (!texts) throw noTexts();
   const key = clipKey(user.id, id);
-  // Looked at before YouTube is asked, so a file the week has swept never starts an upload.
+  // Looked at before YouTube is asked, so a file the sweep has taken never starts an upload.
   const file = video.clip ? await env.FILES.head(key) : null;
   if (!file) throw noClip();
   const read = async (offset: number, length: number) => (await env.FILES.get(key, { range: { offset, length } })) ?? Promise.reject(noClip());

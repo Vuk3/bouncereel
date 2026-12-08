@@ -1,11 +1,11 @@
-import { CLIP_DAYS, CLIP_MAX_BYTES } from '../shared/api.ts';
+import { CLIP_MAX_BYTES } from '../shared/api.ts';
 import { randomToken } from './auth/crypto.ts';
 import { HttpError, privateFile } from './lib/http.ts';
 import { errorFields, log } from './lib/log.ts';
 
 // Files that are not rows, in R2 (the FILES bucket, wrangler.jsonc): profile pictures under
 // avatars/<account id>/<random name>, and a superadmin's recordings under
-// clips/<account id>/<video id>.mp4 for a week, with their first frame beside them (.jpg), to
+// clips/<account id>/<video id>.mp4 for the days the Publishing page sets, with their first frame beside them (.jpg), to
 // publish to Instagram, YouTube and TikTok (worker/instagram.ts, youtube.ts, tiktok.ts).
 // Nothing in the bucket is public: GET /api/avatars/… serves a picture to its own account and to
 // a superadmin (routes/account.ts getAvatar), and a clip leaves only for those three: sent to
@@ -180,13 +180,14 @@ export async function finishClip(env: Env, key: string, uploadId: string, parts:
 }
 
 /**
- * Deletes the account's clips older than a week (CLIP_DAYS). Their time is up whatever the rows
- * say (videos.ts reads `clip_at` against the request's time); nothing runs on a schedule here
- * (worker/CLAUDE.md), so each finished upload sweeps the ones before it. A week of takes is a few
- * dozen objects: one list.
+ * Deletes the account's clips older than `days` (the Publishing page's setting, videos.ts
+ * selectClipDays). Their time is up whatever the rows say (videos.ts reads `clip_at` against the
+ * request's time); nothing runs on a schedule here (worker/CLAUDE.md), so each finished upload
+ * sweeps the ones before it. A month of takes at the most is under a hundred objects (a take and
+ * its first frame, three a day): one list of up to 1,000.
  */
-export async function sweepClips(env: Env, userId: number, now: Date): Promise<void> {
-  const before = now.getTime() - CLIP_DAYS * 86_400_000;
+export async function sweepClips(env: Env, userId: number, now: Date, days: number): Promise<void> {
+  const before = now.getTime() - days * 86_400_000;
   const listed = await env.FILES.list({ prefix: `clips/${userId}/`, limit: 1000 });
   const old = listed.objects.filter((o) => o.uploaded.getTime() < before).map((o) => o.key);
   if (old.length) await env.FILES.delete(old);

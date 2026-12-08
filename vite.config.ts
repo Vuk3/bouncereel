@@ -71,6 +71,7 @@ const PAGES = {
   adminPlans: 'admin/plans.html',
   adminLog: 'admin/log.html',
   adminEmails: 'admin/emails.html',
+  adminPublishing: 'admin/publishing.html',
 };
 
 function partial(name: string): string {
