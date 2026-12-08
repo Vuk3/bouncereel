@@ -5,12 +5,16 @@
     <link rel="stylesheet" href="/src/console.css" />
     <title>Publishing · Admin · BounceReel</title>
   </head>
-  <body data-view="publishing" class="console">
+  <body data-view="publishing" data-video-drawer="hosted" class="console">
     <div class="console-shell">
       <!-- admin:nav -->
       <main id="view" class="console-main" aria-busy="true"></main>
     </div>
+    <!-- app:video-dialogs -->
+
     <p id="toast" class="toast" role="status" hidden></p>
     <script type="module" src="/src/admin/main.ts"></script>
+    <!-- The Videos page's drawer, hosted: a recording opens it here as it does there (src/dashboard.ts). -->
+    <script type="module" src="/src/dashboard.ts"></script>
   </body>
 </html>

@@ -153,6 +153,8 @@ function pairsOnce(html: string): string {
  *   <!-- site:header -->, <!-- site:footer -->   the public site's header and footer
  *   <!-- app:head -->, <!-- app:theme -->, <!-- admin:nav -->   the same for the pages behind
  *                                 the sign-in (account, admin), which use the studio's styles
+ *   <!-- app:video-dialogs -->    the video drawer and TikTok's posting window, on the Videos page
+ *                                 and on the admin's Publishing page
  *   data-signups="open|closed", data-google="on|off"   one of two versions of a place that
  *                                 depends on a switch (pairs() above)
  *   <!-- site:social -->, <!-- site:follow -->, %SAME_AS%   BounceReel's accounts (SOCIAL): the
@@ -178,6 +180,7 @@ function sitePartials(): Plugin {
             .replace('<!-- app:head -->', partial('app-head'))
             .replace('<!-- admin:nav -->', partial('admin-nav'))
             .replace('<!-- app:theme -->', partial('theme-button'))
+            .replace('<!-- app:video-dialogs -->', partial('video-dialogs'))
             .replace('<!-- site:social -->', SOCIAL_ROW)
             .replace('<!-- site:follow -->', FOLLOW)
             .replace(/<!-- game:icon ([a-z-]+) -->/g, (_, id: string) => gameIcon(id)),

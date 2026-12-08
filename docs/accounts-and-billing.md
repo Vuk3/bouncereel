@@ -610,24 +610,26 @@ only the safety for a take never posted everywhere.
 
 **The page is the channel's control room, always on the night** (the brand's #0d0b26 with a violet
 and a sky glow, in either theme; never the console's paper): the console's tokens get their night
-values on it outright (`body[data-view='publishing']` in console.css). Three parts, each its own kind
-of surface:
+values in its main column outright (`body[data-view='publishing'] .console-main` in console.css; the
+dialogs keep the site's theme). Three parts, in the order the owner reads them: what goes out when,
+what is on the server, what has been done. **Any recording on it opens the Videos page's own
+drawer** (where it went up, its details, its texts, Publish, Delete): a plan turn, a row on the
+server, a run's title. The Videos page's script is loaded here too, hosted (src/dashboard.ts,
+`data-video-drawer="hosted"`, the dialogs from src/site/partials/video-dialogs.html), and opens it
+on an `open-video` event; once it closes the page loads again what it may have changed.
 
-- **The control strip**, a lit plane. Automatic publishing's **one switch**, large (turning it on asks
-  first; `PUT /api/admin/publishing/auto`), with whether it is on and when the publisher wakes ("On. It
-  wakes today at 17:57", in red when it is on without an alarm); the next post with its first frame,
-  its time as a big clock, how long until it and its title; **Publish the next one
-  now** (asked first; `POST /api/admin/publishing/now`, 409 `nothing_waiting`); TikTok's standing
-  (every clip, for whom, with **Stop**, or clip by clip); and **Last runs**: a line a turn (or a
-  start by hand), its time and day, the recording, and each platform as a mark, ✓ published (the
-  mark links to the post), ✕ failed (why under it), … under way; a turn with nothing ready, or
-  missed, says so. Four lines, the rest under "earlier runs". While a publish is under way the page
-  asks again every ten seconds.
+- **The plan's head**, a lit strip: automatic publishing's **one switch**, large (turning it on asks
+  first; `PUT /api/admin/publishing/auto`), with whether it is on and when the publisher wakes ("On.
+  It wakes today at 20:42", in red when it is on without an alarm); **Publish the next one now**
+  (asked first; `POST /api/admin/publishing/now`, 409 `nothing_waiting`); and TikTok's standing
+  (every clip, for whom, with **Stop**, or posted by hand).
 - **The plan**, a panel, **its schedule edited in place**: a row a day, from today to the last day
   with a clip (three at least), **a column a clip of the day**, its head in its colour (yellow, sky,
   violet, coral, green, red) holding its window as two time fields, and × to take it out of every
   day (while more than one is left); **Add a clip** adds a column, an hour long two hours after the
-  last ends, or the suggested times for one more when the evening is full (`SCHEDULE_PRESETS`). Each
+  last ends, or the suggested times for one more when the evening is full (`SCHEDULE_PRESETS`;
+  for three, the default, eight hours apart: 04–05 for the evening across the United States, 12–13
+  for Europe's lunch, 20–21 for Europe's evening, the owner's choice to reach both). Each
   change is saved as it is made (`PUT /api/admin/publishing/schedule`, half a second after the last;
   "Saving…", "Saved", or what is wrong in red, which the plan does not follow). Each turn: its
   minute, the clip's first frame, title, and until when its file is on the server (no platforms:
@@ -649,6 +651,11 @@ of surface:
   its days), until when it stays (in how long, in the warning's colour on its last day), its size,
   its own **Auto** (`PUT /api/admin/videos/:id/auto`) and **Delete** (after the site's question,
   `DELETE /api/admin/videos/:id/clip`: its file and first frame go now, the video stays in the library).
+- **Last runs**, last on the page: a line a turn (or a start by hand), its time and day, the
+  recording, and each platform as a mark, ✓ published (the mark links to the post), ✕ failed (why
+  under it), … under way; a turn with nothing ready, or missed, says so. Four lines, the rest under
+  "earlier runs". While a publish is under way the page asks again every ten seconds. Posts made by
+  hand on the Videos page show in the plan and the list (the clip leaves them), not here.
 
 **A sweep brings the rows in line with the bucket** (videos.ts `forgetMissingClips`): a video whose
 MP4 is no longer there forgets it (`clip_at`, `clip_bytes` NULL), so days raised later never show a
@@ -940,3 +947,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-08 - the Publishing page says whether every clip goes to TikTok (set once in its posting window) and stops it.
 - 2026-12-08 - the Publishing page redesigned as the channel's control room, always on the night: the control strip (one switch, the next post's clock, TikTok, last runs a line a turn), the plan with its schedule edited in its column heads (add or take out a clip of the day, saved as it changes), and what is on the server with Auto for all and the days in one bar.
 - 2026-12-08 - the plan's turns and the next post no longer list platforms: every turn goes to the same ones, so they said nothing.
+- 2026-12-08 - the Publishing page reads in order: the plan (automatic publishing's switch in its head), what is on the server, the last runs; any recording on it opens the Videos page's own drawer, hosted; the default three windows are eight hours apart (04, 12 and 20 in Belgrade).

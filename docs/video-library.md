@@ -207,6 +207,13 @@ without `https://`, accepts only `http(s)`, compares host names exactly (so
 
 ## 6. The Videos page
 
+The page's drawer (one video: where it went up, its facts, its texts, Publish, Delete) is also
+**hosted on the admin area's Publishing page**: the same script runs there for the drawer alone
+(src/dashboard.ts `HOSTED`, `data-video-drawer="hosted"` on that page's body, the dialogs shared from
+src/site/partials/video-dialogs.html), opened by an `open-video` event with the video's id; it tells
+the page `video-drawer-closed` so the page loads what changed. Nothing of the list, the statistics or
+the header runs there.
+
 `/app/videos` ([app/videos.html](../app/videos.html), [src/dashboard.ts](../src/dashboard.ts)),
 linked from the ▶-in-a-box button in the studio's panel header. It is one of the console pages,
 with the account page's top bar (Studio, Videos, Account, Admin for a superadmin) and its look,
@@ -628,3 +635,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-08 - a recording leaves the server once it is posted on all three platforms (the page forgets it too); the days, 30 by default, only keep a take never posted everywhere; Delete on the Publishing page.
 - 2026-12-08 - automatic publishing (section 7): a Durable Object's alarm posts the next recording at each turn of the Publishing page's schedule, to Instagram and YouTube, and to TikTok when confirmed ahead in its posting window (Schedule for its turn); its steps and history in `publish_jobs`, a failure sets the recording aside (migration 0021).
 - 2026-12-08 - TikTok for every clip: Every clip like this in the posting window keeps its choices for every recording's turn, each with its own caption; the Publishing page stops it.
+- 2026-12-08 - the video drawer is also hosted on the admin area's Publishing page (section 6), the same script and dialogs.

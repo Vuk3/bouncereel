@@ -1408,8 +1408,31 @@ async function publishing(): Promise<void> {
   const planWindows = () => (scheduleProblem({ windows }) ? data.schedule.windows : windows);
   const plan = () => makePlan(planWindows(), data.clips, data.clipDays, new Date(), running());
 
+  /** Makes a recording's part of the page open its drawer, the Videos page's own (src/dashboard.ts, hosted here). */
+  const openable = <T extends HTMLElement>(node: T, id: number, title: string): T => {
+    node.classList.add('pub-open');
+    node.tabIndex = 0;
+    node.setAttribute('role', 'button');
+    node.setAttribute('aria-label', `Open “${title}”`);
+    const go = () => document.dispatchEvent(new CustomEvent('open-video', { detail: id }));
+    node.addEventListener('click', go);
+    node.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        go();
+      }
+    });
+    return node;
+  };
+  // What the drawer changed (a post, texts, a file deleted) shows once it closes.
+  document.addEventListener('video-drawer-closed', () => {
+    void reload()
+      .then(draw)
+      .catch(() => undefined);
+  });
+
   // ── The control strip ──
-  const control = el('section', 'pub-control');
+  const control = el('div', 'pub-control');
   const toggleAuto = async () => {
     const on = !data.auto.on;
     if (
@@ -1461,7 +1484,11 @@ async function publishing(): Promise<void> {
       'li',
       lone ? 'pub-run quiet' : 'pub-run',
       el('span', 'pub-run-when', el('strong', '', slotClock.format(new Date(r.at))), el('small', '', r.byHand ? `${dayWord(r.at)}, by hand` : dayWord(r.at))),
-      el('span', 'pub-run-what', lone ? (lone.state === 'missed' ? 'Missed: the server was not awake' : 'No clip was ready') : r.title, ...why),
+      (() => {
+        const what = el('span', 'pub-run-what', lone ? (lone.state === 'missed' ? 'Missed: the server was not awake' : 'No clip was ready') : r.title, ...why);
+        const id = r.jobs.find((j) => j.videoId !== null)?.videoId;
+        return id != null && !lone ? openable(what, id, r.title) : what;
+      })(),
       el('span', 'pub-run-marks', ...marks),
     );
   };
@@ -1480,25 +1507,8 @@ async function publishing(): Promise<void> {
       el('div', 'pub-master-copy', el('strong', '', 'Automatic publishing'), el('span', on && !alarm ? 'pub-warn' : '', state)),
     );
     const next = plan().plan.find((t) => t.clipId !== null);
-    const clip = next ? data.clips.find((c) => c.id === next.clipId) : undefined;
     const nowButton = button([icon('play'), 'Publish the next one now'], 'pub-ghost', () => void publishNow());
-    nowButton.disabled = !clip;
-    const nextBox =
-      next && clip
-        ? el(
-            'div',
-            'pub-next',
-            clipThumb(clip, Date.now()),
-            el(
-              'div',
-              'pub-next-copy',
-              el('span', 'pub-next-label', on ? 'Goes out next' : 'Next, once it is on'),
-              el('strong', 'pub-next-time', slotClock.format(new Date(next.at))),
-              el('span', 'pub-next-when', `${dayWord(next.at)}, ${inTime(next.at, Date.now())}`),
-              el('span', 'pub-next-title', clip.title),
-            ),
-          )
-        : el('div', 'pub-next empty', el('p', '', 'Nothing waits to go out. Record a clip, or paste the texts of one that needs them.'));
+    nowButton.disabled = !next;
     const every = data.tiktokEvery;
     const tiktok = el(
       'p',
@@ -1506,19 +1516,22 @@ async function publishing(): Promise<void> {
       el('span', 'platform-chip tiktok', 'TikTok'),
       every
         ? el('span', '', `Every clip goes for ‘${TIKTOK_AUDIENCE[every.privacy] ?? every.privacy}’, each with its own caption.`)
-        : el('span', '', 'Only clips scheduled one by one. To send every clip, press Every clip like this in any clip’s TikTok window on the Videos page.'),
+        : el('span', '', 'Posted by hand from the Videos page, or for every clip once set in a clip’s TikTok window.'),
       every ? button('Stop', 'pub-ghost small-ghost', () => void stopEvery()) : null,
     );
+    control.replaceChildren(el('div', 'pub-control-top', master, el('div', 'pub-control-act', nowButton)), tiktok);
+    drawRuns();
+  };
+  /** What the publisher did, last on the page: four runs, the rest folded. */
+  const runsSection = el('section', 'pub-runs');
+  const drawRuns = () => {
     const runs = groupRuns(data.jobs);
     const older = runs.slice(4);
-    const runsBox = el(
-      'div',
-      'pub-runs',
-      el('h3', '', 'Last runs'),
+    runsSection.replaceChildren(
+      el('header', 'pub-section-head', el('h2', '', 'Last runs'), el('p', '', 'Each turn, and where its clip went: ✓ published (open the post), ✕ failed (why under it).')),
       runs.length ? el('ul', '', ...runs.slice(0, 4).map(runLine)) : el('p', 'pub-muted', 'Nothing has run yet. Each turn shows here, with where its clip went.'),
-      older.length ? el('details', 'pub-older', el('summary', '', `${count(older.length, 'earlier run')}`), el('ul', '', ...older.map(runLine))) : null,
+      older.length ? el('details', 'pub-older', el('summary', '', `${count(older.length, 'earlier run')}`), el('ul', '', ...older.map(runLine))) : '',
     );
-    control.replaceChildren(el('div', 'pub-control-top', master, nextBox, el('div', 'pub-control-act', nowButton)), tiktok, runsBox);
   };
 
   // ── The plan, with its schedule in its heads ──
@@ -1605,12 +1618,12 @@ async function publishing(): Promise<void> {
           const time = slotClock.format(new Date(turn.at));
           td.append(
             clip
-              ? el(
+              ? openable(el(
                   'div',
                   'turn-cell filled',
                   clipThumb(clip, now),
                   el('div', 'turn-copy', el('strong', 'turn-time', time), el('span', 'turn-title', clip.title), el('small', '', `On the server until ${momentFormat.format(new Date(clip.expiresAt))}`)),
-                )
+                ), clip.id, clip.title)
               : el('div', 'turn-cell empty', el('strong', 'turn-time', time), el('span', '', 'No clip ready')),
           );
         }
@@ -1630,6 +1643,7 @@ async function publishing(): Promise<void> {
     );
   };
   board.append(
+    control,
     el('header', 'pub-section-head', el('h2', '', 'Plan'), el('p', '', 'A column for each clip of the day. Change its times in its head: each day a minute is drawn inside them, on Belgrade’s clock.'), saveState),
     el('div', 'table-scroll pub-grid', el('table', 'data turns', thead, tbody)),
     notes,
@@ -1720,14 +1734,14 @@ async function publishing(): Promise<void> {
       return el(
         'li',
         c.auto ? 'pub-clip' : 'pub-clip off',
-        clipThumb(c, now),
-        el(
+        openable(clipThumb(c, now), c.id, c.title),
+        openable(el(
           'div',
           'pub-clip-name',
           el('strong', '', c.title),
           el('span', '', `${GAME_LABELS[c.game as Game] ?? c.game}. ${where}.`),
           failure ? el('small', 'pub-run-why', `${failure.platform ? PLATFORM_NAMES[failure.platform] : 'It'}: ${failure.message ?? 'it failed'}`) : null,
-        ),
+        ), c.id, c.title),
         el('div', 'pub-clip-status', pill, retry),
         el('div', 'pub-clip-ends', el('span', '', ends > now ? `Until ${momentFormat.format(new Date(ends))}` : 'Its days are over'), el('small', ends - now < 86_400_000 ? 'soon' : '', ends > now ? inTime(c.expiresAt, now) : 'Deleted by the next take, or Refresh')),
         el('span', 'pub-clip-size', sizeText(c.bytes)),
@@ -1775,7 +1789,7 @@ async function publishing(): Promise<void> {
   };
   drawHead();
   draw();
-  root.replaceChildren(viewHead('Publishing', 'What goes out when, and what waits on the server to go.'), control, board, server);
+  root.replaceChildren(viewHead('Publishing', 'What goes out when, and what waits on the server to go. Click a recording to open it.'), board, server, runsSection);
 }
 
 // ── Start ─────────────────────────────────────────────────────────────────

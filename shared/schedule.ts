@@ -28,20 +28,22 @@ export interface Schedule {
 }
 
 /**
- * The windows a count starts from when it is picked: morning, afternoon and evening for three
- * (the owner's 10–11 and 17–18, and 21–22 for the evening peak of Reels and Shorts), spread over
- * the waking day for more.
+ * The windows a count starts from when it is picked, on Belgrade's clock. Three, the owner's daily
+ * count, are eight hours apart to reach Europe and America alike (his choice, December 2026): 04–05
+ * is the evening across the United States (22–23 in New York, 19–20 in Los Angeles), 12–13 Europe's
+ * lunch break, and 20–21 Europe's evening, the strongest hour for short videos, which is also the
+ * early afternoon in New York. Other counts spread over the waking day.
  */
 export const SCHEDULE_PRESETS: Record<number, ScheduleWindow[]> = {
-  1: [{ from: '19:00', to: '20:00' }],
-  2: [{ from: '11:00', to: '12:00' }, { from: '19:00', to: '20:00' }],
-  3: [{ from: '10:00', to: '11:00' }, { from: '17:00', to: '18:00' }, { from: '21:00', to: '22:00' }],
-  4: [{ from: '09:00', to: '10:00' }, { from: '13:00', to: '14:00' }, { from: '17:00', to: '18:00' }, { from: '21:00', to: '22:00' }],
-  5: [{ from: '09:00', to: '10:00' }, { from: '12:00', to: '13:00' }, { from: '15:00', to: '16:00' }, { from: '18:00', to: '19:00' }, { from: '21:00', to: '22:00' }],
-  6: [{ from: '08:00', to: '09:00' }, { from: '11:00', to: '12:00' }, { from: '14:00', to: '15:00' }, { from: '17:00', to: '18:00' }, { from: '20:00', to: '21:00' }, { from: '22:00', to: '23:00' }],
+  1: [{ from: '20:00', to: '21:00' }],
+  2: [{ from: '12:00', to: '13:00' }, { from: '20:00', to: '21:00' }],
+  3: [{ from: '04:00', to: '05:00' }, { from: '12:00', to: '13:00' }, { from: '20:00', to: '21:00' }],
+  4: [{ from: '04:00', to: '05:00' }, { from: '12:00', to: '13:00' }, { from: '17:00', to: '18:00' }, { from: '20:30', to: '21:30' }],
+  5: [{ from: '04:00', to: '05:00' }, { from: '09:00', to: '10:00' }, { from: '12:00', to: '13:00' }, { from: '17:00', to: '18:00' }, { from: '20:30', to: '21:30' }],
+  6: [{ from: '01:00', to: '02:00' }, { from: '04:00', to: '05:00' }, { from: '09:00', to: '10:00' }, { from: '12:00', to: '13:00' }, { from: '17:00', to: '18:00' }, { from: '20:30', to: '21:30' }],
 };
 
-/** Until a superadmin saves one: three a day, the owner's times. */
+/** Until a superadmin saves one: three a day, eight hours apart. */
 export const DEFAULT_SCHEDULE: Schedule = { windows: SCHEDULE_PRESETS[3] };
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;

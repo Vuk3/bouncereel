@@ -67,6 +67,15 @@ const SHOWN_AS: Record<Platform, string> = { youtube: 'YouTube Shorts', tiktok: 
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector(selector) as T;
 
+/**
+ * Hosted: the admin area's Publishing page loads this script for its drawer alone (its body says
+ * data-video-drawer="hosted", and src/site/partials/video-dialogs.html gives it the dialogs). There
+ * is no list, no statistics and no header of the Videos page then: a recording on that page opens the
+ * very same drawer, through an `open-video` event, and the page hears `video-drawer-closed` to load
+ * what may have changed (a post, texts, a file deleted).
+ */
+const HOSTED = document.body.dataset.videoDrawer === 'hosted';
+
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const timeFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
 const dayFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
@@ -200,6 +209,7 @@ function meter(platform: Platform, used: number, total: number): HTMLElement {
 }
 
 function renderSummary(): void {
+  if (HOSTED) return;
   const total = videos.length;
   const waiting = videos.filter((v) => !v.posts.length).length;
   $('#kpi-videos').textContent = total.toLocaleString('en-US');
@@ -505,6 +515,7 @@ function shown(): VideoSummary[] {
 }
 
 function renderList(): void {
+  if (HOSTED) return;
   const list = shown();
   $('#rows').replaceChildren(...list.map(row));
   $('#count').textContent = list.length === videos.length ? '' : `${list.length} of ${videos.length}`;
@@ -1221,6 +1232,7 @@ function untexted(): VideoSummary[] {
 }
 
 function paintCopyUntexted(): void {
+  if (HOSTED) return;
   const button = $<HTMLButtonElement>('#copy-untexted');
   const waiting = admin ? untexted().length : 0;
   button.hidden = waiting === 0;
@@ -1464,22 +1476,49 @@ function tiktokReturn(): void {
   history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}`);
 }
 
-bindThemeToggle($('#theme'));
-bindFolds();
-tiktokReturn();
-$('#paste-texts').addEventListener('click', () => void openVideo(null));
-$('#copy-untexted').addEventListener('click', () => void copyUntexted());
+// The drawer's own bindings, on the Videos page and hosted alike.
 $('#video-close').addEventListener('click', () => drawer.close());
 $('#video-delete').addEventListener('click', () => current && void deleteVideo(current));
 // Its parts fill it edge to edge, so a click on the drawer itself is one on the backdrop.
 drawer.addEventListener('click', (event) => {
   if (event.target === drawer) drawer.close();
 });
-drawer.addEventListener('close', () => (current = null));
-$('#search').addEventListener('input', renderList);
-$('#show').addEventListener('change', renderList);
-$('#sort').addEventListener('change', renderList);
-void loadAccount().then((account) => {
-  bindAccountChrome(account);
-  return load(account);
+drawer.addEventListener('close', () => {
+  current = null;
+  if (HOSTED) document.dispatchEvent(new CustomEvent('video-drawer-closed'));
 });
+
+if (HOSTED) {
+  // The account says whether its texts and Publish show (a superadmin, not previewing a plan); the
+  // list is the account's videos, which a paste of texts and Publish read. A video the list does not
+  // have yet (recorded since it loaded) is looked for once more.
+  const ready = loadAccount().then(async (account) => {
+    admin = superadminView(account);
+    videos = (await api<VideosResponse>('GET', '/api/videos')).videos;
+  });
+  document.addEventListener('open-video', (event) => {
+    const id = (event as CustomEvent<number>).detail;
+    void ready.then(async () => {
+      let video = videos.find((v) => v.id === id);
+      if (!video) {
+        videos = (await api<VideosResponse>('GET', '/api/videos')).videos;
+        video = videos.find((v) => v.id === id);
+      }
+      if (video) await openVideo(video);
+      else flash('That video is no longer in the library.', 'error');
+    });
+  });
+} else {
+  bindThemeToggle($('#theme'));
+  bindFolds();
+  tiktokReturn();
+  $('#paste-texts').addEventListener('click', () => void openVideo(null));
+  $('#copy-untexted').addEventListener('click', () => void copyUntexted());
+  $('#search').addEventListener('input', renderList);
+  $('#show').addEventListener('change', renderList);
+  $('#sort').addEventListener('change', renderList);
+  void loadAccount().then((account) => {
+    bindAccountChrome(account);
+    return load(account);
+  });
+}

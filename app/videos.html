@@ -143,59 +143,7 @@
       </section>
     </main>
 
-    <!--
-      One video, opened from its row (dashboard.ts openVideo): where it went up with each link, its
-      facts, and for a superadmin the texts for posting it, the bouncereel-post skill's answer
-      pasted and kept with it (docs/video-library.md §6). Paste texts opens it on a paste alone.
-    -->
-    <dialog id="video" class="drawer video-drawer" aria-labelledby="video-title">
-      <header class="drawer-head">
-        <div class="drawer-video">
-          <span id="video-thumb" class="thumb" aria-hidden="true"><i></i><i></i></span>
-          <div>
-            <h2 id="video-title">Video</h2>
-            <p id="video-what"></p>
-          </div>
-        </div>
-        <button type="button" class="icon-button small" id="video-close" title="Close" aria-label="Close">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-        </button>
-      </header>
-      <div id="video-body" class="drawer-body"></div>
-      <footer id="video-foot" class="drawer-foot">
-        <p id="video-error" class="drawer-error" role="alert"></p>
-        <button type="button" id="video-delete" class="button ghost danger-text">Delete</button>
-        <span class="spacer"></span>
-        <a id="video-open" class="button" href="/app">Open in studio</a>
-      </footer>
-    </dialog>
-
-    <!--
-      Posting to TikTok, a superadmin's (src/tiktok.ts): the window TikTok's content sharing guidelines
-      require before a Direct Post. The connected account, a preview, the caption, who can see it (no
-      default), comments, Duet and Stitch (none on by default), a disclosure of branded content, and
-      TikTok's declaration over Post; or the video to the TikTok inbox as a draft. docs/video-library.md §7.
-    -->
-    <dialog id="tiktok" class="drawer tiktok-drawer" aria-labelledby="tiktok-title">
-      <header class="drawer-head">
-        <div>
-          <h2 id="tiktok-title">Post to TikTok</h2>
-          <p id="tiktok-what"></p>
-        </div>
-        <button type="button" class="icon-button small" id="tiktok-close" title="Close" aria-label="Close">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-        </button>
-      </header>
-      <div id="tiktok-body" class="drawer-body"></div>
-      <footer id="tiktok-foot" class="drawer-foot">
-        <p id="tiktok-error" class="drawer-error" role="alert"></p>
-        <p id="tiktok-legal" class="tiktok-legal"></p>
-        <button type="button" id="tiktok-draft" class="button ghost">Send to drafts</button>
-        <button type="button" id="tiktok-every" class="button ghost">Every clip like this</button>
-        <button type="button" id="tiktok-schedule" class="button ghost">Schedule for its turn</button>
-        <button type="button" id="tiktok-post" class="button">Post</button>
-      </footer>
-    </dialog>
+    <!-- app:video-dialogs -->
 
     <p id="toast" class="toast" role="status" hidden></p>
     <script type="module" src="/src/dashboard.ts"></script>
