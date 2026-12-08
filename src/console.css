@@ -1190,6 +1190,54 @@
   }
 }
 
+/*
+ * What the server holds, first on the page and large: every file of the recordings in the bucket
+ * against R2's free 10 GB, on the race's violet, in the warning's colour from 90 %.
+ */
+.storage-card {
+  background: color-mix(in srgb, #7c4dff 7%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #7c4dff 22%, transparent);
+}
+.storage-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.storage-total strong {
+  font-size: 40px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.storage-total span {
+  color: var(--muted);
+  font-size: 15px;
+}
+.storage-bar {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.storage-bar i {
+  display: block;
+  /* A sliver even for a few megabytes, so an empty bar never reads as broken. */
+  width: max(var(--fill, 0%), 6px);
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #7c4dff, #0ea5e9);
+}
+.storage-bar.full i {
+  background: var(--warn);
+}
+.data td.row-end {
+  width: 1%;
+  text-align: right;
+}
+
 /* Clips a day: one of six, side by side. */
 .count-picker {
   display: inline-flex;

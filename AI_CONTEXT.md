@@ -29,7 +29,7 @@ Every finished recording goes into the account's **video library**: a Cloudflare
 that keeps the video's config (enough to make it again, the simulation being deterministic),
 its facts and its links to YouTube, TikTok and Instagram. The **Videos page**
 (`/app/videos`) lists them, takes the links and loads a video back into the studio. A
-superadmin's take also goes to the server for the days the admin area's Publishing page sets (14 until set; the page also plans what goes out when, from a schedule of clips a day), and the Videos page publishes it to
+superadmin's take also goes to the server until it is posted on all three platforms (a take never posted everywhere goes after the days the admin area's Publishing page sets, 30 until set; the page also plans what goes out when, from a schedule of clips a day), and the Videos page publishes it to
 BounceReel's Instagram as a Reel, its YouTube channel as a Short and its TikTok ([video-library §7](docs/video-library.md#7-publishing-to-instagram-youtube-and-tiktok)).
 
 Vite + TypeScript pages, no framework: the public site (home, pricing, sign-in pages, legal

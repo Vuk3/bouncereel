@@ -1,6 +1,7 @@
 import {
   PLATFORM_LABELS,
   PLATFORMS,
+  postedEverywhere,
   type AccountResponse,
   type Day,
   type Platform,
@@ -613,7 +614,7 @@ async function setPosted(video: VideoSummary, platform: Platform, input: HTMLInp
   try {
     if (on) {
       const { post } = await api<PostResponse>('PUT', `/api/videos/${video.id}/posts/${platform}`, {});
-      video.posts = [...video.posts.filter((p) => p.platform !== platform), post];
+      setPost(video, post);
     } else {
       await api('DELETE', `/api/videos/${video.id}/posts/${platform}`);
       video.posts = video.posts.filter((p) => p.platform !== platform);
@@ -667,7 +668,7 @@ async function setAllPosted(video: VideoSummary, input: HTMLInputElement): Promi
     changing.map(async (platform) => {
       if (on) {
         const { post } = await api<PostResponse>('PUT', `/api/videos/${video.id}/posts/${platform}`, {});
-        video.posts = [...video.posts.filter((p) => p.platform !== platform), post];
+        setPost(video, post);
       } else {
         await api('DELETE', `/api/videos/${video.id}/posts/${platform}`);
         video.posts = video.posts.filter((p) => p.platform !== platform);
@@ -772,7 +773,7 @@ async function saveLink(video: VideoSummary, platform: Platform, input: HTMLInpu
   input.disabled = true;
   try {
     const { post } = await api<PostResponse>('PUT', `/api/videos/${video.id}/posts/${platform}`, { url: value || null });
-    video.posts = [...video.posts.filter((p) => p.platform !== platform), post];
+    setPost(video, post);
     $('#video-error').textContent = '';
     refresh(video, platform);
   } catch (err) {
@@ -1074,10 +1075,20 @@ async function publish(video: VideoSummary, platforms: Platform[]): Promise<void
   await Promise.all(auto.map((p) => publishOne(video, p)));
 }
 
+/**
+ * Records a video's post on the page. Posted on every platform, its file has left the server
+ * (shared/api.ts postedEverywhere, deleted by the Worker the same moment), so the page forgets it
+ * too and the row stops saying it is on the server.
+ */
+function setPost(video: VideoSummary, post: Post): void {
+  video.posts = [...video.posts.filter((p) => p.platform !== post.platform), post];
+  if (postedEverywhere(video.posts)) video.clip = null;
+}
+
 /** What the TikTok window reports: a post (its tick, then its link when TikTok gives it), a draft in the inbox, or why not. */
 function tiktokDone(video: VideoSummary, post: Post | null, note: string): void {
   if (post) {
-    video.posts = [...video.posts.filter((p) => p.platform !== 'tiktok'), post];
+    setPost(video, post);
     refresh(video, 'tiktok');
   }
   ended(video, 'tiktok', note, note.startsWith('Not posted'));
@@ -1100,7 +1111,7 @@ function ended(video: VideoSummary, platform: Platform, text: string, failed: bo
 async function publishOne(video: VideoSummary, platform: Platform): Promise<void> {
   try {
     const { post, note } = platform === 'youtube' ? await toYoutube(video) : await toInstagram(video);
-    video.posts = [...video.posts.filter((p) => p.platform !== platform), post];
+    setPost(video, post);
     refresh(video, platform);
     ended(video, platform, note, false);
   } catch (err) {

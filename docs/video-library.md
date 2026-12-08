@@ -23,7 +23,7 @@ Instagram, YouTube and TikTok from it, and how statistics or another game would 
 
 ## 1. A video is its config
 
-The MP4 is not kept: only a superadmin's goes to the server, for the days the admin area's Publishing page sets (14 until set), to be published to
+The MP4 is not kept: only a superadmin's goes to the server, until it is posted on all three (or, never posted everywhere, for the days the admin area's Publishing page sets, 30 until set), to be published to
 Instagram, YouTube and TikTok (section 7). A video's row holds its whole `Config`
 ([config.ts](../src/config.ts)), and the simulation is deterministic
 ([simulation](./simulation.md)): the same config replays the same race, the same
@@ -66,7 +66,7 @@ or with the browser's voice, opens as Music only (`savedConfig`,
 | `a_*`, `b_*` | name, sequence and special of the top (`a`) and bottom (`b`) ball, copied out of the config so sorting and grouping never parse JSON |
 | `winner`, `margin`, `lead_changes` | `'a'`/`'b'` (NULL only if nobody finished), seconds between the two at the line, how often the lead changed: from the prediction, which is the race |
 | `texts` | a superadmin's texts for posting it (`VideoTexts` as JSON: YouTube's title, description, tags and pinned comment, the TikTok and Instagram captions and pinned comments, when they were saved); NULL until pasted (section 6). Read and replaced whole, never queried by field |
-| `clip_at`, `clip_bytes` | when its file went up to the server (`clips/<account id>/<video id>.mp4` in the R2 bucket) and how big it is; NULL without one (section 7). Past the days the Publishing page sets (`site_settings`, 14 until set) the file counts as gone whatever these say; a sweep (the next upload, or the Publishing page's Refresh) deletes it from the bucket and sets these back to NULL |
+| `clip_at`, `clip_bytes` | when its file went up to the server (`clips/<account id>/<video id>.mp4` in the R2 bucket) and how big it is; NULL without one (section 7). Back to NULL the moment the video is posted on all three platforms (its file deleted then), or with the Publishing page's Delete. Past the days the Publishing page sets (`site_settings`, 30 until set) the file counts as gone whatever these say; a sweep (the next upload, or the Publishing page's Refresh) deletes it from the bucket and sets these back to NULL |
 
 **`posts`**, where a video went up: at most one per platform (`UNIQUE (video_id, platform)`).
 `platform` is `youtube`, `tiktok` or `instagram`; `url` is the link as given, made absolute,
@@ -97,6 +97,7 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 | PUT | `/api/admin/videos/:id/clip/parts/:part?upload=…` | one part, its bytes as the body (with their length, `partBytes` at most) → `{ etag }` |
 | POST | `/api/admin/videos/:id/clip/complete` | `{ uploadId, parts: [{ part, etag }] }`: the file put together, checked (an MP4, Instagram's 300 MB) and kept its days (the Publishing page's setting) → `{ clip }` |
 | PUT | `/api/admin/videos/:id/clip/cover` | the file's first frame, a JPEG of 2 MB at most, drawn by the page → 204 |
+| DELETE | `/api/admin/videos/:id/clip` | the file and its first frame off the server now (the Publishing page's Delete); the video stays → 204 |
 | POST | `/api/admin/videos/:id/instagram` | hands the file to Instagram as a Reel with its Instagram caption, through a link it fetches the file from → `{ container }` |
 | GET, HEAD | `/api/clip-links/<sealed>.mp4` | **public**: the file for Instagram's fetcher, whole or the range asked for, while its sealed link lasts (an hour); anything else 404 |
 | POST | `/api/admin/videos/:id/instagram/check` | `{ container }` → `{ state: 'processing' }`, `{ state: 'published', post, commented }` once ready (published, the post stored with its link, the pinned comment posted; `commented` null when there is none), or `{ state: 'failed', message }` |
@@ -336,7 +337,14 @@ it (section 4); [src/clip.ts](../src/clip.ts) sends it in parts the server sizes
 one after another, each tried again on a dropped connection or a server error. Each part streams
 into an R2 multipart upload ([worker/files.ts](../worker/files.ts)); the end of it checks the bytes
 (an MP4's `ftyp`) and Instagram's 300 MB, and keeps the file under `clips/<account id>/<video id>.mp4`
-for the days the admin area's Publishing page sets (`clip_days` in `site_settings`, `CLIP_DAYS_DEFAULT` = 14 until set, read per request by `selectClipDays`), `clip_at` and `clip_bytes` on its row. Then the page draws the file's
+until the video is posted everywhere, `clip_at` and `clip_bytes` on its row. **Posted on Instagram,
+YouTube and TikTok** (by Publish or ticked by hand, `postedEverywhere`), it has nowhere left to go
+and leaves at once ([routes/videos.ts](../worker/routes/videos.ts) `releaseIfPublished`, after the
+third post is stored: each platform's post is stored only once it no longer needs the file); its
+first frame stays fifteen minutes more when YouTube was the last, for the thumbnail, which deletes
+it once set. A take never posted everywhere goes after the days the admin area's Publishing page
+sets, a safety (`clip_days` in `site_settings`, `CLIP_DAYS_DEFAULT` = 30 until set, read per request
+by `selectClipDays`); that page also deletes one at once (Delete). Then the page draws the file's
 first frame (a video element never shown, at 1080×1920, a JPEG of about 0.2 MB: the title frame the
 bouncereel-post skill saves too) and sends it beside it, `clips/<account id>/<video id>.jpg`, for
 YouTube's thumbnail: the Worker cannot cut a frame from a file. One that does not go up leaves the
@@ -551,3 +559,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-08 - how long a recording stays on the server is a setting (`clip_days` in `site_settings`, migration 0020; 14 until set, 1 to 30) on the admin area's Publishing page, in place of the constant 7: the Videos page, Publish and the sweep read it per request.
 - 2026-12-08 - a sweep forgets the files it deleted on their rows, and the admin area's Publishing page sweeps every account's now with Refresh.
 - 2026-12-08 - the admin area's Publishing page plans which recording on the server goes out when (Instagram and YouTube; TikTok stays here, by hand).
+- 2026-12-08 - a recording leaves the server once it is posted on all three platforms (the page forgets it too); the days, 30 by default, only keep a take never posted everywhere; Delete on the Publishing page.

@@ -1,5 +1,6 @@
 import {
   PLATFORM_LABELS,
+  postedEverywhere,
   type ClipPartResponse,
   type ClipResponse,
   type ClipUploadResponse,
@@ -28,7 +29,7 @@ import { errorFields, log } from '../lib/log.ts';
 import { entitlements } from '../plans.ts';
 import { siteOrigin } from '../site.ts';
 import { clipPart, clipParts, containerValue, parseNewVideo, platformParam, publishIdValue, tiktokChoices, videoId } from '../validate.ts';
-import { clearClip, deletePost, deleteVideo, forgetMissingClips, insertVideo, postOwner, selectClipDays, selectForPublish, selectVideo, selectVideos, updateClip, updateTexts, upsertPost, videoExists } from '../videos.ts';
+import { clearClip, deletePost, deleteVideo, forgetMissingClips, insertVideo, postOwner, selectClipDays, selectForPublish, selectPosts, selectVideo, selectVideos, updateClip, updateTexts, upsertPost, videoExists } from '../videos.ts';
 import { postStatus, startPost } from '../tiktok.ts';
 import { publishShort, setThumbnail, shortState } from '../youtube.ts';
 import { signedIn, type RouteContext } from './context.ts';
@@ -136,6 +137,38 @@ export async function removeVideo(context: RouteContext): Promise<Response> {
   return noContent();
 }
 
+/**
+ * YouTube takes a thumbnail only once it has processed the Short, and the Videos page asks for it for
+ * up to ten minutes after the upload (setYoutubeThumbnail): the first frame stays that long, with a
+ * margin, when YouTube was the last platform a recording went to.
+ */
+const THUMBNAIL_WAIT_MS = 15 * 60_000;
+
+/**
+ * Frees a recording's file once the video is posted on every platform, by Publish or marked by hand:
+ * it has nowhere left to go, so it leaves the server at once rather than waiting out its days (the
+ * Publishing page's safety for takes never posted). Each post is stored only once its platform no
+ * longer needs the file (Instagram has fetched it, YouTube and TikTok have been sent it), so the
+ * third post is the moment. Its first frame stays while YouTube may still want it as the thumbnail;
+ * the thumbnail's route deletes it once set (`thumbnailSet`), and a sweep in any case. Cheap when it
+ * does nothing: one read of the video's posts.
+ */
+async function releaseIfPublished(env: Env, userId: number, id: number, now: Date, thumbnailSet = false): Promise<void> {
+  const posts = await selectPosts(env.DB, id, userId);
+  if (!postedEverywhere(posts)) return;
+  const youtube = posts.find((p) => p.platform === 'youtube');
+  const keepCover = !thumbnailSet && youtube !== undefined && now.getTime() - Date.parse(youtube.addedAt) < THUMBNAIL_WAIT_MS;
+  await Promise.all([deleteFile(env, clipKey(userId, id)), keepCover ? null : deleteFile(env, coverKey(userId, id)), clearClip(env.DB, id, userId)]);
+  log('info', 'Clip freed after publishing everywhere', { videoId: id, keptCover: keepCover });
+}
+
+/** releaseIfPublished after the answer, so a publish or a tick never waits on it; a failure is logged and the sweep has it later. */
+function release(context: RouteContext, userId: number, id: number, thumbnailSet = false): void {
+  context.ctx.waitUntil(
+    releaseIfPublished(context.env, userId, id, context.now, thumbnailSet).catch((err: unknown) => log('warn', 'Clip not freed after publishing', { videoId: id, ...errorFields(err) })),
+  );
+}
+
 export async function putPost(context: RouteContext): Promise<Response> {
   const user = signedIn(context);
   const { request, env, params, now } = context;
@@ -153,6 +186,7 @@ export async function putPost(context: RouteContext): Promise<Response> {
     throw new HttpError(409, 'post_taken', `That ${PLATFORM_LABELS[platform]} post is already linked to video ${owner}.`);
   }
   const body: PostResponse = { post: await upsertPost(env.DB, id, user.id, platform, link, now) };
+  release(context, user.id, id);
   return json(body);
 }
 
@@ -274,7 +308,20 @@ export async function putClipCover(context: RouteContext): Promise<Response> {
   return noContent();
 }
 
-/** GET /api/admin/videos/:id/clip/cover: the clip's first frame, the preview in TikTok's posting window. */
+/**
+ * DELETE /api/admin/videos/:id/clip: deletes a recording's file and its first frame from the server
+ * now (the Publishing page's Delete, for a take that will not be posted). The video stays in the
+ * library; Publish asks for the file again, from the disk, should it be wanted after all.
+ */
+export async function deleteClip(context: RouteContext): Promise<Response> {
+  const user = signedIn(context);
+  const id = videoId(context.params);
+  if (!(await videoExists(context.env.DB, id, user.id))) throw noVideo(id);
+  await Promise.all([deleteFile(context.env, clipKey(user.id, id)), deleteFile(context.env, coverKey(user.id, id)), clearClip(context.env.DB, id, user.id)]);
+  return noContent();
+}
+
+/** GET /api/admin/videos/:id/clip/cover: the clip's first frame, the preview in TikTok's posting window and the Publishing page's thumbnails. */
 export async function getClipCover(context: RouteContext): Promise<Response> {
   const user = signedIn(context);
   const { env, params, now } = context;
@@ -343,6 +390,7 @@ export async function checkInstagram(context: RouteContext): Promise<Response> {
   const link = media.permalink ? parsePostLink('instagram', media.permalink) : null;
   const post = await upsertPost(env.DB, id, user.id, 'instagram', link, now);
   log('info', 'Published to Instagram', { videoId: id, mediaId: media.id });
+  release(context, user.id, id);
   const pinned = video.texts?.instagram.pinnedComment;
   const commented = pinned ? await commentOn(env, media.id, pinned) : null;
   return json({ state: 'published', post, commented } satisfies ReelCheckResponse);
@@ -370,6 +418,7 @@ export async function publishYoutube(context: RouteContext): Promise<Response> {
   const short = await publishShort(env, { title: texts.title, description: texts.description, tags: texts.tags }, file.size, read, texts.pinnedComment);
   const post = await upsertPost(env.DB, id, user.id, 'youtube', parsePostLink('youtube', `https://www.youtube.com/shorts/${short.id}`), now);
   const thumbnail = (await env.FILES.head(coverKey(user.id, id))) !== null;
+  release(context, user.id, id);
   return json({ post, privacy: short.privacy, commented: short.commented, thumbnail } satisfies YoutubeResponse);
 }
 
@@ -392,6 +441,7 @@ export async function setYoutubeThumbnail(context: RouteContext): Promise<Respon
   const image = await env.FILES.get(coverKey(user.id, id));
   if (!image) return json({ state: 'failed', message: 'Its first frame is no longer on the server.' } satisfies ThumbnailResponse);
   await setThumbnail(env, short, image);
+  release(context, user.id, id, true);
   return json({ state: 'set' } satisfies ThumbnailResponse);
 }
 
@@ -430,5 +480,6 @@ export async function checkTikTok(context: RouteContext): Promise<Response> {
   if (status.state !== 'complete') return json(status satisfies TikTokCheckResponse);
   const link = status.postId && status.username ? parsePostLink('tiktok', `https://www.tiktok.com/@${status.username}/video/${status.postId}`) : null;
   const post = await upsertPost(env.DB, id, user.id, 'tiktok', link, now);
+  release(context, user.id, id);
   return json({ state: 'published', post, linked: Boolean(link) } satisfies TikTokCheckResponse);
 }

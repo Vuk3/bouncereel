@@ -602,7 +602,20 @@ recordings a superadmin's takes leave on the server ([video-library §7](./video
 Two settings in `site_settings` (migration 0020), each with who set it last: the schedule
 (`schedule`) and the days (`clip_days`). The rules of the schedule are in
 [shared/schedule.ts](../shared/schedule.ts), shared by the page and the Worker so a publisher on a
-timer can follow the very plan the page shows. Four cards:
+timer can follow the very plan the page shows. **A recording leaves the server as soon as it is
+posted on Instagram, YouTube and TikTok** (video-library §7); the days are only the safety for a
+take never posted everywhere. The cards:
+
+- **On the server**, first and large: every file of the recordings in the bucket, everyone's, first
+  frames and files past their days included (what R2 counts), read from the bucket itself on each
+  load (files.ts `countClips`, a list of `clips/`, one of R2's Class A operations): "2.4 GB of 10.0
+  GB free · 12 recordings", a bar on the race's violet (the warning's colour from 90 %), and how many
+  are past their days waiting to be deleted. It drops as files leave: posted everywhere, deleted,
+  swept. Past 10 GB R2 bills $0.015 a GB-month, on each day's peak, and does not stop.
+  **Refresh** (`POST /api/admin/publishing/sweep`) reads the time again, deletes every file past its
+  days and says what it freed ("Deleted 2 recordings past 30 days: 450 MB freed", or that there was
+  nothing to delete). Nothing runs on a schedule: besides Refresh, each take sweeps its own
+  account's files.
 
 - **Schedule**: clips a day, 1 to 6, and for each a window of the day ("10:00 to 11:00"), windows in
   order and apart. Each day a minute is drawn in each window, different from day to day but the same
@@ -613,9 +626,8 @@ timer can follow the very plan the page shows. Four cards:
   the plan. Until saved (`PUT /api/admin/publishing/schedule`, 400 `invalid_schedule` with the reason),
   the plan below follows the draft ("Draft"); a window that does not read says why in red, and the plan
   keeps the saved one. Default: three a day.
-- **How long a recording stays**: the days (1 to 30; `CLIP_DAYS_DEFAULT`, 14, until set), what the
-  longest takes come to at as many a day as the schedule posts (225 MB each) under the field, Save,
-  and who set the number last and when. `PUT /api/admin/publishing`
+- **An unposted take stays**: the days (1 to 30; `CLIP_DAYS_DEFAULT`, 30, until set) a recording
+  not posted everywhere keeps its file, Save, and who set the number last and when. `PUT /api/admin/publishing`
   sets it; it counts at once for what the Videos page shows and Publish accepts. **Save deletes
   nothing**: a file past the new days stays in the bucket until a sweep, so days raised again
   before one find it still there.
@@ -630,18 +642,13 @@ timer can follow the very plan the page shows. Four cards:
   without its texts is left out until they are pasted (a note names it). TikTok is never in the plan:
   its posting window wants the creator each time. A note says plainly that nothing is posted by
   itself yet: the plan is the order a publisher on a timer would follow, and none runs.
-- **On the server**: what the bucket holds of every superadmin's recordings, read from the bucket
-  itself on each load (files.ts `countClips`, a list of `clips/`, one of R2's Class A operations):
-  a bar of what is within its days, first frames included, against the 10 GB R2 stores free a month
-  (past it R2 bills $0.015 a GB-month, on each day's peak, and does not stop), and how many are past
-  their days waiting to be deleted. **Refresh** (`POST /api/admin/publishing/sweep`) reads the time
-  again, deletes every file past its days and says what it freed ("Deleted 2 recordings past 14
-  days: 450 MB freed", or that there was nothing to delete). Nothing runs on a schedule: besides
-  Refresh, each take sweeps its own account's files. Under it, **every recording of the asking
-  superadmin whose file is in the bucket**, the first to run out first: its first frame, title, game
-  and where it is posted, when it was recorded, when its days end (in how long, in the warning's
-  colour on its last day; past them, "Deleted by the next take, or Refresh"), its status (Goes today
-  17:57, Needs its texts, Runs out before its turn, Published, Past its days) and its size.
+- **Recordings on the server**: every recording of the asking superadmin whose file is in the
+  bucket, the first to run out first: its first frame, title, game and where it is posted, when it
+  was recorded, when its days end (in how long, in the warning's colour on its last day; past them,
+  "Deleted by the next take, or Refresh"), its status (Goes today 17:57, Needs its texts, Runs out
+  before its turn, Waits for TikTok, Past its days), its size, and **Delete** (the bin; after the
+  site's question, `DELETE /api/admin/videos/:id/clip`: its file and first frame go now, the video
+  stays in the library), for a take that will not be posted. The total above drops by its size.
 
 **A sweep brings the rows in line with the bucket** (videos.ts `forgetMissingClips`): a video whose
 MP4 is no longer there forgets it (`clip_at`, `clip_bytes` NULL), so days raised later never show a
@@ -738,6 +745,7 @@ The video routes (signed in, each account its own) are in
 | POST | `/api/admin/mails/:kind/test` | superadmin | that notice as it would arrive, to the asking superadmin alone → `{ mail: 'sent' \| 'failed' \| 'off' }` |
 | GET | `/api/admin/publishing` | superadmin | the settings, the asking superadmin's recordings on the server and what the bucket holds → `{ clipDays, clipDaysChange, schedule: { windows }, scheduleChange, clips, held: { clips, bytes }, expired: { clips, bytes } }` (§9, The Publishing page) |
 | PUT | `/api/admin/publishing` | superadmin | `{ clipDays }`, a whole number from 1 to 30 → the same; deletes nothing; 400 `invalid_clipDays` |
+| DELETE | `/api/admin/videos/:id/clip` | superadmin | the video's file and first frame off the server now (the Publishing page's Delete); the video stays → 204; 404 `video_not_found` |
 | PUT | `/api/admin/publishing/schedule` | superadmin | `{ windows: [{ from, to }] }`, 1 to 6 windows of "HH:MM" on Belgrade's clock, in order and apart → the same; 400 `invalid_schedule` with the reason |
 | POST | `/api/admin/publishing/sweep` | superadmin | Refresh: deletes every recording past its days from the bucket and forgets them on their rows → the same, `expired` empty, and `swept: { clips, bytes }` |
 
@@ -924,3 +932,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-08 - the Publishing page (`/admin/publishing`, migration 0020 `site_settings`): how many days a superadmin's recording stays on the server, in place of a constant of 7; its range, default and what the page shows of R2's free 10 GB.
 - 2026-12-08 - the Publishing page reads what is on the server from the bucket (within the days and past them, first frames included) and has Refresh, which sweeps every recording past its days now; every sweep forgets the files it no longer finds on their rows, so raising the days never shows a deleted file as on the server.
 - 2026-12-08 - the Publishing page plans what goes out when: a schedule (1 to 6 clips a day, each a window of Belgrade's clock in which a minute is drawn each day; `schedule` in `site_settings`, shared/schedule.ts), the plan it makes of the recordings on the server (oldest take first, those without texts or running out before their turn named), and every recording on the server with when its days end. Nothing is posted by itself yet.
+- 2026-12-08 - a recording leaves the server once it is posted on Instagram, YouTube and TikTok; the days (30 by default) only keep a take never posted everywhere. The Publishing page leads with what the server holds, every file counted, and lists each recording with Delete.

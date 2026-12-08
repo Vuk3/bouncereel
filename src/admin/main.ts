@@ -1270,9 +1270,6 @@ function sizeText(bytes: number): string {
   return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6).toLocaleString('en-US')} MB`;
 }
 
-/** The longest take (90 s), the worst case the days are weighed against R2's free 10 GB with (worker CLIP_MAX_BYTES's comment: some 225 MB). */
-const LONGEST_TAKE_BYTES = 225_000_000;
-
 /**
  * Each clip of the day in its own colour, the same in the schedule, the plan's columns and the
  * list: the morning's yellow, the afternoon's sky, the evening's violet (the mails' band colours,
@@ -1318,7 +1315,7 @@ function clipThumb(clip: ServerClip, now: number): HTMLElement {
 type Planned = Slot & { clipId: number | null };
 
 /** Where a recording on the server stands, for the list: its turn, or why it has none. */
-type ClipStatus = { kind: 'planned'; slot: Planned } | { kind: 'late' | 'texts' | 'posted' | 'expired' };
+type ClipStatus = { kind: 'planned'; slot: Planned } | { kind: 'late' | 'texts' | 'tiktok' | 'expired' };
 
 /**
  * The plan from the schedule (the draft while it is being edited) and the recordings: those with
@@ -1333,7 +1330,8 @@ function makePlan(windows: ScheduleWindow[], clips: ServerClip[], clipDays: numb
   const status = new Map<number, ClipStatus>();
   for (const c of clips) {
     if (Date.parse(c.expiresAt) <= now.getTime()) status.set(c.id, { kind: 'expired' });
-    else if (!due(c)) status.set(c.id, { kind: 'posted' });
+    // On Instagram and YouTube both: it waits on the server only for TikTok, posted by hand, after which it goes.
+    else if (!due(c)) status.set(c.id, { kind: 'tiktok' });
     else if (!c.hasTexts) status.set(c.id, { kind: 'texts' });
   }
   for (const id of late) status.set(id, { kind: 'late' });
@@ -1416,14 +1414,6 @@ async function publishing(): Promise<void> {
   const days = el('input');
   days.setAttribute('type', 'number');
   Object.assign(days, { name: 'clipDays', min: String(CLIP_DAYS_MIN), max: String(CLIP_DAYS_MAX), step: '1', inputMode: 'numeric' });
-  const worst = el('small', '');
-  const worstCase = () => {
-    const n = Number(days.value);
-    const perDay = data.schedule.windows.length;
-    worst.textContent =
-      Number.isInteger(n) && n > 0 ? `At ${count(perDay, 'take')} a day, as the schedule posts, of the longest (${sizeText(LONGEST_TAKE_BYTES)} each), ${count(n, 'day')} come to ${sizeText(perDay * LONGEST_TAKE_BYTES * n)}.` : '';
-  };
-  days.addEventListener('input', worstCase);
   const daysStatus = el('small', '');
   const saveDays = button('Save', '', async () => {
     const n = Number(days.value);
@@ -1439,8 +1429,10 @@ async function publishing(): Promise<void> {
   const planHead = el('div', 'publish-draft');
   const planTable = el('div', 'table-scroll');
   const planNotes = el('div', 'publish-notes');
-  const held = el('div', 'meters');
-  const expiredLine = el('p', 'card-text');
+  const total = el('div', 'storage-total');
+  const totalBar = el('div', 'storage-bar', el('i'));
+  totalBar.setAttribute('aria-hidden', 'true');
+  const totalNote = el('p', 'card-text');
   const clipList = el('div', '');
   const refresh = button([icon('restore'), 'Refresh'], 'ghost', async () => {
     refresh.disabled = true;
@@ -1558,8 +1550,8 @@ async function publishing(): Promise<void> {
       switch (s?.kind) {
         case 'planned':
           return el('span', 'pill active', `Goes ${planDay(s.slot.date, today).replace(/^(Today|Tomorrow)$/, (w) => w.toLowerCase())}, ${slotClock.format(new Date(s.slot.at))}`);
-        case 'posted':
-          return el('span', 'pill', 'Published');
+        case 'tiktok':
+          return el('span', 'pill', 'Waits for TikTok');
         case 'texts':
           return el('span', 'pill canceled', 'Needs its texts');
         case 'late':
@@ -1572,10 +1564,26 @@ async function publishing(): Promise<void> {
     };
     clipList.replaceChildren(
       table(
-        ['', 'Recording', 'Recorded', 'Its days end', 'Status', 'Size'],
+        ['', 'Recording', 'Recorded', 'Its days end', 'Status', 'Size', ''],
         listed.map((c) => {
           const ends = Date.parse(c.expiresAt);
           const lastDay = ends - now < 86_400_000;
+          const remove = iconButton('trash', `Delete “${c.title}” from the server`, async () => {
+            const sure = await ask({
+              title: `Delete “${c.title}” from the server?`,
+              text: `Its file goes now (${sizeText(c.bytes)}). The video stays in your library, and Publish asks for the file from your disk should you want it after all.`,
+              yes: 'Delete the file',
+              danger: true,
+            });
+            if (!sure) return;
+            remove.disabled = true;
+            const ok = await act(async () => {
+              await api('DELETE', `/api/admin/videos/${c.id}/clip`);
+              data = await api<PublishingResponse>('GET', '/api/admin/publishing');
+            }, `“${c.title}” is off the server: ${sizeText(c.bytes)} freed.`);
+            if (ok) draw();
+            else remove.disabled = false;
+          });
           return row(
             cell('thumb-cell', clipThumb(c, now)),
             el('div', 'clip-name', el('strong', '', c.title), el('small', '', `${GAME_LABELS[c.game as Game] ?? c.game} · ${c.posted.length ? `on ${c.posted.map((p) => PLATFORM_NAMES[p]).join(', ')}` : 'not posted yet'}`)),
@@ -1585,9 +1593,10 @@ async function publishing(): Promise<void> {
               : el('div', 'clip-ends', el('span', '', momentFormat.format(new Date(ends))), el('small', 'soon', 'Deleted by the next take, or Refresh')),
             statusPillFor(status.get(c.id)),
             cell('num', sizeText(c.bytes)),
+            cell('row-end', remove),
           );
         }),
-        'No recording of yours is on the server: each take goes up as soon as it is saved.',
+        'No recording of yours is on the server: each take goes up as soon as it is saved, and leaves once it is on Instagram, YouTube and TikTok.',
         'wide clips-table',
       ),
     );
@@ -1597,28 +1606,25 @@ async function publishing(): Promise<void> {
   const draw = () => {
     days.value = String(data.clipDays);
     saveDays.disabled = false;
-    worstCase();
     daysStatus.textContent = changeLine(data.clipDaysChange, `Not set yet: the default, ${count(data.clipDays, 'day')}.`);
-    const bar = meter(
-      ['Within their days, everyone’s'],
-      `${sizeText(data.held.bytes)} of ${sizeText(R2_FREE_BYTES)}`,
-      data.held.bytes,
-      R2_FREE_BYTES,
-      `${count(data.held.clips, 'recording')} with their first frames. R2 stores 10 GB free a month; past that it bills $0.015 a GB.`,
-    );
-    bar.classList.toggle('full', data.held.bytes + data.expired.bytes >= R2_FREE_BYTES * 0.9);
-    held.replaceChildren(bar);
+    // Everything in the bucket's clips, everyone's, first frames and files past their days included: what R2 counts.
+    const bytes = data.held.bytes + data.expired.bytes;
+    const clips = data.held.clips + data.expired.clips;
+    total.replaceChildren(el('strong', '', sizeText(bytes)), el('span', '', `of ${sizeText(R2_FREE_BYTES)} free · ${count(clips, 'recording')}`));
+    totalBar.style.setProperty('--fill', `${Math.min(100, (bytes / R2_FREE_BYTES) * 100)}%`);
+    totalBar.classList.toggle('full', bytes >= R2_FREE_BYTES * 0.9);
     const one = data.expired.clips === 1;
-    expiredLine.textContent = data.expired.clips
+    totalNote.textContent = data.expired.clips
       ? `${count(data.expired.clips, 'recording')} past ${count(data.clipDays, 'day')} (${sizeText(data.expired.bytes)}) ${one ? 'waits' : 'wait'} to be deleted: the next take deletes ${one ? 'it' : 'them'}, or Refresh now.`
-      : `Nothing past ${count(data.clipDays, 'day')}: the server holds only what can still be published.`;
+      : 'A recording leaves as soon as it is on Instagram, YouTube and TikTok, or with Delete below. Past 10 GB, R2 bills $0.015 a GB a month.';
     drawSchedule();
     drawLive();
   };
   draw();
 
   root.replaceChildren(
-    viewHead('Publishing', 'What goes out when, on your clock (Belgrade): the clips a day and their times, the plan they make of the recordings on the server, and how long those stay.'),
+    viewHead('Publishing', 'What goes out when, on your clock (Belgrade): the clips a day and their times, the plan they make of the recordings on the server, and what those take.'),
+    el('section', 'card storage-card', cardHead('On the server', refresh), total, totalBar, totalNote),
     el(
       'div',
       'publish-grid',
@@ -1635,14 +1641,14 @@ async function publishing(): Promise<void> {
       el(
         'section',
         'card',
-        cardHead('How long a recording stays'),
-        el('p', 'card-text', 'A recording is sent to the server after each take. Past its days it is no longer offered to publish, and its file is deleted by the next take, or by Refresh.'),
-        el('label', 'field', el('span', '', `Days (${CLIP_DAYS_MIN} to ${CLIP_DAYS_MAX})`), days, worst),
+        cardHead('An unposted take stays'),
+        el('p', 'card-text', 'Each take goes to the server and leaves as soon as it is on Instagram, YouTube and TikTok. One never posted everywhere is deleted after these days: a safety for takes you do not post.'),
+        el('label', 'field', el('span', '', `Days (${CLIP_DAYS_MIN} to ${CLIP_DAYS_MAX})`), days),
         el('div', 'row-actions', saveDays, daysStatus),
       ),
     ),
     el('section', 'card publish-plan', cardHead('Plan', planHead), planTable, planNotes),
-    el('section', 'card publish-clips', cardHead('On the server', refresh), held, expiredLine, clipList),
+    el('section', 'card publish-clips', cardHead('Recordings on the server'), clipList),
   );
 }
 

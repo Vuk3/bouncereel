@@ -382,6 +382,12 @@ export async function postOwner(db: D1Database, userId: number, platform: Platfo
 }
 
 /** Marks a video posted on a platform, with its link or none, replacing what it had; the caller has checked the video is the account's. */
+/** A video's posts, for deciding whether its file can go (routes/videos.ts releaseIfPublished). */
+export async function selectPosts(db: D1Database, videoId: number, userId: number): Promise<Post[]> {
+  const { results } = await db.prepare(`SELECT ${POST_COLUMNS} FROM posts WHERE video_id = ?1 AND user_id = ?2`).bind(videoId, userId).all<PostRow>();
+  return results.map(toPost);
+}
+
 export async function upsertPost(db: D1Database, videoId: number, userId: number, platform: Platform, link: PostLink | null, now: Date): Promise<Post> {
   const row = await db
     .prepare(

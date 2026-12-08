@@ -116,7 +116,7 @@ export interface VideoSummary {
   posts: Post[];
   /** Whether texts for posting it were pasted (a superadmin's, PUT /api/admin/videos/:id/texts). */
   hasTexts: boolean;
-  /** Its file on the server, a superadmin's for the days the Publishing page sets after it went up; null without one, or once they are over. */
+  /** Its file on the server, a superadmin's until it is posted everywhere (or its days end unposted); null without one. */
   clip: VideoClip | null;
 }
 
@@ -145,18 +145,28 @@ export interface VideoDetail extends VideoSummary {
 }
 
 /**
- * How many days a superadmin's recording stays on the server to be published, until the Publishing
- * page sets another: 14, because a take is up to ~225 MB (90 s) and three a day for 14 days is
- * ~9.5 GB, under the 10 GB R2 stores free (docs/build-and-deploy.md, Limits).
+ * How many days a superadmin's recording stays on the server when it is not posted everywhere, until
+ * the Publishing page sets another. A recording posted on all three platforms leaves at once
+ * (postedEverywhere), so this is only the safety for takes never posted: a month, long enough to
+ * post a queue of them, and the most a forgotten take may hold on to R2's free 10 GB.
  */
-export const CLIP_DAYS_DEFAULT = 14;
-/** The Publishing page's range: a day at least; at most a month, where even one longest take a day is some 7 GB. */
+export const CLIP_DAYS_DEFAULT = 30;
+/** The Publishing page's range: a day at least; at most a month. */
 export const CLIP_DAYS_MIN = 1;
 export const CLIP_DAYS_MAX = 30;
 /** What R2 stores free a month: the bar on the Publishing page is drawn against it. */
 export const R2_FREE_BYTES = 10_000_000_000;
 /** The largest file Instagram takes as a Reel; a BounceReel take is about 2.5 MB a second, some 225 MB at the longest (90 s). */
 export const CLIP_MAX_BYTES = 300_000_000;
+
+/**
+ * Whether a video is marked posted on every platform, by Publish or by hand: then its file on the
+ * server has nowhere left to go, and the Worker deletes it at once (routes/videos.ts
+ * releaseIfPublished); the Videos page forgets it the same moment.
+ */
+export function postedEverywhere(posts: { platform: Platform }[]): boolean {
+  return PLATFORMS.every((p) => posts.some((post) => post.platform === p));
+}
 
 /** A video's file on the server (worker/files.ts), there to be published to Instagram. */
 export interface VideoClip {
