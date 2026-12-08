@@ -1171,11 +1171,314 @@
 }
 
 /*
- * The admin area's Publishing page (admin/main.ts publishing): the days field is a number of a few
- * digits, so it stays narrow instead of the card's width.
+ * The admin area's Publishing page (admin/main.ts publishing): the schedule and the days side by
+ * side on a wide screen, then the plan and the recordings on the server. Each clip of the day keeps
+ * its colour (`--slot`, SLOT_COLOURS) from its window in the schedule to its column in the plan, so
+ * the eye follows "the evening one" down the days.
  */
 .console input[name='clipDays'] {
   max-width: 160px;
+}
+.publish-grid {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+@media (min-width: 1100px) {
+  .publish-grid {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  }
+}
+
+/* Clips a day: one of six, side by side. */
+.count-picker {
+  display: inline-flex;
+  width: fit-content;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.count-picker button {
+  min-width: 40px;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.count-picker button:hover {
+  color: var(--ink);
+}
+.count-picker button.on {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
+}
+.count-picker button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.slot-editors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+}
+.slot-editor {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  border-top: 4px solid var(--slot);
+  background: color-mix(in srgb, var(--slot) 9%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.slot-editor small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.slot-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+}
+.slot-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--slot);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--slot) 30%, transparent);
+}
+.slot-times {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.console .slot-times input {
+  width: 100%;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-problem {
+  color: var(--rec);
+  font-size: 13.5px;
+}
+
+/*
+ * The plan: a row a day, a column a clip of the day; it reaches the card's edges as a table does,
+ * and scrolls inside its card on a narrow screen (a grid item would otherwise widen the card to the
+ * table's width).
+ */
+.publish-plan > *,
+.publish-clips > * {
+  min-width: 0;
+}
+.publish-plan .table-scroll,
+.publish-clips .table-scroll {
+  margin-inline: -24px;
+}
+.publish-draft {
+  padding: 2px 10px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent);
+  color: var(--warn);
+  font-size: 12px;
+  font-weight: 600;
+}
+.data.turns th.turn-col {
+  min-width: 230px;
+  border-top: 3px solid var(--slot);
+}
+.data.turns th .slot-name {
+  color: var(--ink);
+}
+.data.turns th small {
+  margin-left: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.data.turns td {
+  padding-block: 8px;
+  vertical-align: top;
+}
+.data.turns td.turn-td {
+  padding-inline: 6px;
+}
+.data.turns td.turn-td:last-child {
+  padding-right: 24px;
+}
+.turn-day {
+  display: grid;
+  padding-top: 6px;
+  white-space: nowrap;
+}
+.turn-day small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.turn-cell {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 12px;
+  min-height: 100px;
+  padding: 10px;
+  border-radius: 12px;
+  border-left: 4px solid var(--slot);
+  background: color-mix(in srgb, var(--slot) 10%, var(--surface));
+}
+.turn-cell.empty,
+.turn-cell.past {
+  grid-template-columns: 1fr;
+  align-content: start;
+  gap: 2px;
+  border: 1px dashed var(--line-strong);
+  border-left: 4px solid color-mix(in srgb, var(--slot) 45%, transparent);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+}
+.turn-cell.past {
+  min-height: 0;
+  opacity: 0.6;
+}
+.turn-copy {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+}
+.turn-copy small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.turn-time {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.turn-cell.empty .turn-time {
+  color: var(--ink);
+  opacity: 0.55;
+}
+.turn-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 13.5px;
+  font-weight: 550;
+  line-height: 1.35;
+}
+.turn-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+/* Where a clip goes, in its platform's own colour. */
+.platform-chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.6;
+}
+.platform-chip.instagram {
+  background: linear-gradient(90deg, #f58529, #dd2a7b 55%, #8134af);
+}
+.platform-chip.youtube {
+  background: #e62117;
+}
+.publish-notes {
+  display: grid;
+  gap: 8px;
+}
+.publish-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--sunken);
+  font-size: 13.5px;
+}
+.publish-note svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.publish-note.info {
+  background: color-mix(in srgb, #7c4dff 10%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #7c4dff 30%, transparent);
+}
+.publish-note.warn {
+  background: color-mix(in srgb, var(--warn) 10%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 40%, transparent);
+  color: var(--warn);
+}
+
+/* A recording's first frame, 9:16; without one, its game's initial on the game's colour. */
+.clip-thumb {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #7c4dff;
+  color: #ffffff;
+  font-size: 18px;
+}
+.clip-thumb[data-game='arena-clash'] {
+  background: #0d0b26;
+}
+.clip-thumb[data-game='goal-rush'] {
+  background: #157a46;
+}
+.clip-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.data td.thumb-cell {
+  width: 1%;
+  padding-block: 8px;
+}
+.clips-table .clip-thumb {
+  width: 34px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.clip-name,
+.clip-ends {
+  display: grid;
+  gap: 1px;
+}
+.clip-name small,
+.clip-ends small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.clip-ends small.soon {
+  color: var(--warn);
+  font-weight: 600;
 }
 
 /*

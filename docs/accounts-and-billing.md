@@ -553,8 +553,9 @@ password, signing out and deleting.
   button, every game). A save the server refuses keeps the drawer open with its reason.
 - **Emails** (`/admin/emails`): the notices the Worker mails every superadmin by itself, a row
   each with a switch, for all superadmins at once (below).
-- **Publishing** (`/admin/publishing`): how many days a superadmin's recording stays on the server
-  to be published, and what the server holds against R2's free 10 GB (below).
+- **Publishing** (`/admin/publishing`): what goes out when. The clips a day and their times, the
+  plan they make of the recordings on the server, every recording with when its days end, and how
+  many days a recording stays (below).
 
 ### The Emails page
 
@@ -596,15 +597,39 @@ them alone, whether it is on or not; "Test:" in its subject and a note in it) an
 
 ### The Publishing page
 
-**How long a recording waits on the server** ([video-library §7](./video-library.md#7-publishing-to-instagram-youtube-and-tiktok)):
-one number, the days (`clip_days`, 1 to 30, in `site_settings`, migration 0020; `CLIP_DAYS_DEFAULT`, 14,
-until a superadmin sets one). Two cards:
+**What goes out when, on the owner's clock** (Europe/Belgrade, whatever the viewer's), for the
+recordings a superadmin's takes leave on the server ([video-library §7](./video-library.md#7-publishing-to-instagram-youtube-and-tiktok)).
+Two settings in `site_settings` (migration 0020), each with who set it last: the schedule
+(`schedule`) and the days (`clip_days`). The rules of the schedule are in
+[shared/schedule.ts](../shared/schedule.ts), shared by the page and the Worker so a publisher on a
+timer can follow the very plan the page shows. Four cards:
 
-- **How long a recording stays**: the days, what the longest takes come to at three a day (225 MB
-  each) under the field, Save, and who set the number last and when. `PUT /api/admin/publishing`
+- **Schedule**: clips a day, 1 to 6, and for each a window of the day ("10:00 to 11:00"), windows in
+  order and apart. Each day a minute is drawn in each window, different from day to day but the same
+  at every load (a hash of the day, the clip's place and its window), so posts never land at the
+  same time and the plan does not move. Picking a number starts from suggested windows
+  (`SCHEDULE_PRESETS`: for three, the owner's 10–11 and 17–18 and 21–22 for the evening peak). Each
+  clip of the day keeps its colour (yellow, sky, violet, coral, green, red) from here to its column in
+  the plan. Until saved (`PUT /api/admin/publishing/schedule`, 400 `invalid_schedule` with the reason),
+  the plan below follows the draft ("Draft"); a window that does not read says why in red, and the plan
+  keeps the saved one. Default: three a day.
+- **How long a recording stays**: the days (1 to 30; `CLIP_DAYS_DEFAULT`, 14, until set), what the
+  longest takes come to at as many a day as the schedule posts (225 MB each) under the field, Save,
+  and who set the number last and when. `PUT /api/admin/publishing`
   sets it; it counts at once for what the Videos page shows and Publish accepts. **Save deletes
   nothing**: a file past the new days stays in the bucket until a sweep, so days raised again
   before one find it still there.
+- **Plan**: a row a day, from today to the last day with a clip (three at least), a column a clip
+  of the day. Each turn shows its minute, and the clip that goes in it: its first frame, its title,
+  where it goes (Instagram, YouTube: the ones it is not marked posted on), and until when its file
+  is on the server. A turn already past today says so, and one with no clip says "No clip ready".
+  **Which clip goes when**: the asking superadmin's recordings on the server, within their days,
+  with their texts pasted and not yet posted on both Instagram and YouTube, the oldest take first
+  into the next turn (`assignClips`). One whose days end before the next free turn is set aside, and
+  the turn goes to the next (a note names it: keep recordings longer, or post more a day); one
+  without its texts is left out until they are pasted (a note names it). TikTok is never in the plan:
+  its posting window wants the creator each time. A note says plainly that nothing is posted by
+  itself yet: the plan is the order a publisher on a timer would follow, and none runs.
 - **On the server**: what the bucket holds of every superadmin's recordings, read from the bucket
   itself on each load (files.ts `countClips`, a list of `clips/`, one of R2's Class A operations):
   a bar of what is within its days, first frames included, against the 10 GB R2 stores free a month
@@ -612,7 +637,11 @@ until a superadmin sets one). Two cards:
   their days waiting to be deleted. **Refresh** (`POST /api/admin/publishing/sweep`) reads the time
   again, deletes every file past its days and says what it freed ("Deleted 2 recordings past 14
   days: 450 MB freed", or that there was nothing to delete). Nothing runs on a schedule: besides
-  Refresh, each take sweeps its own account's files.
+  Refresh, each take sweeps its own account's files. Under it, **every recording of the asking
+  superadmin whose file is in the bucket**, the first to run out first: its first frame, title, game
+  and where it is posted, when it was recorded, when its days end (in how long, in the warning's
+  colour on its last day; past them, "Deleted by the next take, or Refresh"), its status (Goes today
+  17:57, Needs its texts, Runs out before its turn, Published, Past its days) and its size.
 
 **A sweep brings the rows in line with the bucket** (videos.ts `forgetMissingClips`): a video whose
 MP4 is no longer there forgets it (`clip_at`, `clip_bytes` NULL), so days raised later never show a
@@ -707,8 +736,9 @@ The video routes (signed in, each account its own) are in
 | GET | `/api/admin/mails` | superadmin | every notice to the superadmins, on or off, and whether mail goes out → `{ mails, resend }` (§9, The Emails page) |
 | PUT | `/api/admin/mails/:kind` | superadmin | `{ enabled }`: that notice on or off for every superadmin → `{ mails, resend }`; 404 for a kind there is not |
 | POST | `/api/admin/mails/:kind/test` | superadmin | that notice as it would arrive, to the asking superadmin alone → `{ mail: 'sent' \| 'failed' \| 'off' }` |
-| GET | `/api/admin/publishing` | superadmin | the days a recording stays on the server and what the bucket holds within them and past them → `{ clipDays, updatedAt, updatedBy, held: { clips, bytes }, expired: { clips, bytes } }` (§9, The Publishing page) |
+| GET | `/api/admin/publishing` | superadmin | the settings, the asking superadmin's recordings on the server and what the bucket holds → `{ clipDays, clipDaysChange, schedule: { windows }, scheduleChange, clips, held: { clips, bytes }, expired: { clips, bytes } }` (§9, The Publishing page) |
 | PUT | `/api/admin/publishing` | superadmin | `{ clipDays }`, a whole number from 1 to 30 → the same; deletes nothing; 400 `invalid_clipDays` |
+| PUT | `/api/admin/publishing/schedule` | superadmin | `{ windows: [{ from, to }] }`, 1 to 6 windows of "HH:MM" on Belgrade's clock, in order and apart → the same; 400 `invalid_schedule` with the reason |
 | POST | `/api/admin/publishing/sweep` | superadmin | Refresh: deletes every recording past its days from the bucket and forgets them on their rows → the same, `expired` empty, and `swept: { clips, bytes }` |
 
 | Status | Codes |
@@ -893,3 +923,4 @@ with the owner, never without). The terms of use name Paddle as the seller befor
 - 2026-12-07 - the account page's and the admin area's questions (remove the photo, sign out everywhere, delete, suspend, cancel a subscription, archive or delete a plan) are the site's own dialog (src/ui/ask.ts), not the browser's.
 - 2026-12-08 - the Publishing page (`/admin/publishing`, migration 0020 `site_settings`): how many days a superadmin's recording stays on the server, in place of a constant of 7; its range, default and what the page shows of R2's free 10 GB.
 - 2026-12-08 - the Publishing page reads what is on the server from the bucket (within the days and past them, first frames included) and has Refresh, which sweeps every recording past its days now; every sweep forgets the files it no longer finds on their rows, so raising the days never shows a deleted file as on the server.
+- 2026-12-08 - the Publishing page plans what goes out when: a schedule (1 to 6 clips a day, each a window of Belgrade's clock in which a minute is drawn each day; `schedule` in `site_settings`, shared/schedule.ts), the plan it makes of the recordings on the server (oldest take first, those without texts or running out before their turn named), and every recording on the server with when its days end. Nothing is posted by itself yet.

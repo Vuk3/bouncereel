@@ -346,7 +346,9 @@ finished upload deletes the account's files older than the days from the bucket 
 `sweepClips`), as Refresh on the admin area's Publishing page does for every account at once. A
 sweep then forgets, on the rows, every file it no longer finds (`forgetMissingClips`), so days
 raised later never show a deleted file as on the server; days raised before a sweep find the file
-still there. Deleting a video
+still there. The same page plans which of these goes out when, from a schedule of clips a day
+([accounts-and-billing §9](./accounts-and-billing.md#the-publishing-page)); nothing posts by itself
+yet, so Publish here is still how a clip goes up. Deleting a video
 deletes its file; deleting the account, all of them. The bucket is private: a file leaves only to
 be published, sent by the Worker to YouTube and TikTok, fetched by Instagram through a sealed link
 that lasts an hour (below).
@@ -548,3 +550,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-07 - every question on the Videos page (delete, untick, publish, a file of another name, disconnect TikTok) is the site's own dialog (src/ui/ask.ts), not the browser's.
 - 2026-12-08 - how long a recording stays on the server is a setting (`clip_days` in `site_settings`, migration 0020; 14 until set, 1 to 30) on the admin area's Publishing page, in place of the constant 7: the Videos page, Publish and the sweep read it per request.
 - 2026-12-08 - a sweep forgets the files it deleted on their rows, and the admin area's Publishing page sweeps every account's now with Refresh.
+- 2026-12-08 - the admin area's Publishing page plans which recording on the server goes out when (Instagram and YouTube; TikTok stays here, by hand).

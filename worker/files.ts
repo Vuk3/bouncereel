@@ -207,10 +207,14 @@ async function clipFiles(env: Env, now: Date, days: number, userId: number | nul
   return { held: all.filter((o) => o.uploaded.getTime() >= before), expired: all.filter((o) => o.uploaded.getTime() < before) };
 }
 
-/** What the bucket holds of every superadmin's recordings now, within their days and past them (the Publishing page). */
-export async function countClips(env: Env, now: Date, days: number): Promise<{ held: ClipTally; expired: ClipTally }> {
+/**
+ * What the bucket holds of every superadmin's recordings now, within their days and past them, and
+ * the keys of the MP4s there (the Publishing page lists a superadmin's that are).
+ */
+export async function countClips(env: Env, now: Date, days: number): Promise<{ held: ClipTally; expired: ClipTally; present: Set<string> }> {
   const { held, expired } = await clipFiles(env, now, days, null);
-  return { held: tally(held), expired: tally(expired) };
+  const present = new Set([...held, ...expired].map((o) => o.key).filter((key) => clipIds(key)));
+  return { held: tally(held), expired: tally(expired), present };
 }
 
 /**

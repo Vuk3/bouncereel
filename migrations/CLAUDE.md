@@ -28,7 +28,7 @@ throttling, plans, subscriptions and the change log in
 | [0017_mail_settings.sql](./0017_mail_settings.sql) | `mail_settings`: which notices to the superadmins go out (a new member, a new subscription, a plan changed, a cancellation, a refund), one row per kind once turned on the admin area's Emails page |
 | [0018_video_clips.sql](./0018_video_clips.sql) | `clip_at` and `clip_bytes` on `videos`: a superadmin's MP4 kept in R2, to publish to Instagram from the Videos page |
 | [0019_channel_tokens.sql](./0019_channel_tokens.sql) | `channel_tokens`: a platform's grant the Worker must write back as it changes (TikTok's rotating refresh token), sealed with a key from its client secret, one row per platform |
-| [0020_site_settings.sql](./0020_site_settings.sql) | `site_settings`: a setting a superadmin changes on the admin area's Publishing page, one row per key (`clip_days`: how many days a recording stays in R2); no row is the default |
+| [0020_site_settings.sql](./0020_site_settings.sql) | `site_settings`: a setting a superadmin changes on the admin area's Publishing page, one row per key (`clip_days`: how many days a recording stays in R2; `schedule`: the clips a day and their windows, as JSON); no row is the default |
 
 ## Rules
 

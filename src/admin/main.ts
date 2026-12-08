@@ -23,12 +23,31 @@ import {
   type PlanTone,
   type Price,
   type PriceInterval,
+  type Platform,
   type PublishingResponse,
+  type ServerClip,
+  type SettingChange,
   type SweepResponse,
   type UserSort,
   type UserStatus,
 } from '../../shared/api.ts';
-import { GAME_LABELS, GAMES, LOOK_LABELS, LOOKS, MAX_VIDEO_SECONDS, MIN_VIDEO_SECONDS, SOUND_LABELS, SOUNDS, describeFeatures, type Features } from '../../shared/features.ts';
+import { GAME_LABELS, GAMES, LOOK_LABELS, LOOKS, MAX_VIDEO_SECONDS, MIN_VIDEO_SECONDS, SOUND_LABELS, SOUNDS, describeFeatures, type Features, type Game } from '../../shared/features.ts';
+import {
+  addDays,
+  assignClips,
+  AUTO_PLATFORMS,
+  SCHEDULE_PRESETS,
+  SCHEDULE_TIME_ZONE,
+  scheduleProblem,
+  SLOTS_MAX,
+  SLOTS_MIN,
+  slotsFrom,
+  toMinutes,
+  zonedDate,
+  zonedInstant,
+  type ScheduleWindow,
+  type Slot,
+} from '../../shared/schedule.ts';
 import { api } from '../api.ts';
 import { loadAccount } from '../session.ts';
 import { formatPrice, planEmblem, priceLines } from '../site/pricing.ts';
@@ -1251,60 +1270,178 @@ function sizeText(bytes: number): string {
   return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6).toLocaleString('en-US')} MB`;
 }
 
-/**
- * The longest take (90 s) and how many a day are made: the worst case the page weighs the days
- * against R2's free 10 GB with (worker CLIP_MAX_BYTES's comment: some 225 MB at the longest).
- */
+/** The longest take (90 s), the worst case the days are weighed against R2's free 10 GB with (worker CLIP_MAX_BYTES's comment: some 225 MB). */
 const LONGEST_TAKE_BYTES = 225_000_000;
-const TAKES_A_DAY = 3;
 
 /**
- * How long a recording stays on the server to be published, and what the bucket holds now against
- * the 10 GB R2 stores free. The days count at once for the Videos page and Publish; a file past them
- * is deleted by the next take, or now by Refresh, which reads the time again and sweeps.
+ * Each clip of the day in its own colour, the same in the schedule, the plan's columns and the
+ * list: the morning's yellow, the afternoon's sky, the evening's violet (the mails' band colours,
+ * worker/mail/templates.ts), then coral, green and red for a fourth to sixth.
+ */
+const SLOT_COLOURS = ['#ffd23f', '#0ea5e9', '#7c4dff', '#ff7a59', '#16a34a', '#d91f1a'];
+const PLATFORM_NAMES: Record<Platform, string> = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' };
+
+// The plan is on the owner's clock (shared/schedule.ts), whatever the viewer's.
+const zoned = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { ...options, timeZone: SCHEDULE_TIME_ZONE });
+const slotClock = zoned({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const planDayFormat = zoned({ weekday: 'short', day: 'numeric', month: 'short' });
+const momentFormat = zoned({ day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+/** "in 3 days", "in 5 hours", "in 20 minutes". */
+function inTime(iso: string, now: number): string {
+  const minutes = Math.max(1, Math.round((Date.parse(iso) - now) / 60_000));
+  if (minutes < 60) return `in ${count(minutes, 'minute')}`;
+  const hours = Math.round(minutes / 60);
+  return hours < 48 ? `in ${count(hours, 'hour')}` : `in ${count(Math.round(hours / 24), 'day')}`;
+}
+
+/** A day of the plan: Today, Tomorrow, then "Thu 10 Dec". */
+function planDay(date: string, today: string): string {
+  if (date === today) return 'Today';
+  if (date === addDays(today, 1)) return 'Tomorrow';
+  return planDayFormat.format(zonedInstant(date, 12 * 60));
+}
+
+/** A recording's first frame, 9:16, while its file is on the server; its game's initial on a tint otherwise. */
+function clipThumb(clip: ServerClip, now: number): HTMLElement {
+  const frame = el('span', 'clip-thumb');
+  frame.dataset.game = clip.game;
+  const initial = () => frame.replaceChildren(el('b', '', (GAME_LABELS[clip.game as Game] ?? clip.game).slice(0, 1)));
+  if (Date.parse(clip.expiresAt) > now) {
+    const img = Object.assign(el('img'), { src: `/api/admin/videos/${clip.id}/clip/cover`, alt: '', loading: 'lazy', decoding: 'async' });
+    img.addEventListener('error', initial, { once: true });
+    frame.append(img);
+  } else initial();
+  return frame;
+}
+
+type Planned = Slot & { clipId: number | null };
+
+/** Where a recording on the server stands, for the list: its turn, or why it has none. */
+type ClipStatus = { kind: 'planned'; slot: Planned } | { kind: 'late' | 'texts' | 'posted' | 'expired' };
+
+/**
+ * The plan from the schedule (the draft while it is being edited) and the recordings: those with
+ * their texts and not yet on Instagram or YouTube, oldest take first, into the turns from now on.
+ */
+function makePlan(windows: ScheduleWindow[], clips: ServerClip[], clipDays: number, now: Date) {
+  const live = clips.filter((c) => Date.parse(c.expiresAt) > now.getTime());
+  const due = (c: ServerClip) => AUTO_PLATFORMS.some((p) => !c.posted.includes(p));
+  const waiting = live.filter((c) => c.hasTexts && due(c));
+  // Today and the days a recording can still last: past them every clip has run out.
+  const { plan, late } = assignClips(slotsFrom({ windows }, now, clipDays + 1), waiting.map((c) => ({ id: c.id, expiresAt: c.expiresAt })));
+  const status = new Map<number, ClipStatus>();
+  for (const c of clips) {
+    if (Date.parse(c.expiresAt) <= now.getTime()) status.set(c.id, { kind: 'expired' });
+    else if (!due(c)) status.set(c.id, { kind: 'posted' });
+    else if (!c.hasTexts) status.set(c.id, { kind: 'texts' });
+  }
+  for (const id of late) status.set(id, { kind: 'late' });
+  for (const slot of plan) if (slot.clipId !== null) status.set(slot.clipId, { kind: 'planned', slot });
+  return { plan, late, needsTexts: live.filter((c) => !c.hasTexts && due(c)), waiting, status };
+}
+
+/**
+ * What goes out when, and what the server holds: the schedule (clips a day, each a window of the
+ * owner's clock in which its minute is drawn each day), the plan it makes of the recordings on the
+ * server, every recording with when its days end, and how long they stay. The plan follows the
+ * schedule as it is being edited, before it is saved.
  */
 async function publishing(): Promise<void> {
   let data = await api<PublishingResponse>('GET', '/api/admin/publishing');
+  let draft: ScheduleWindow[] = data.schedule.windows.map((w) => ({ ...w }));
+  const same = (a: ScheduleWindow[], b: ScheduleWindow[]) => a.length === b.length && a.every((w, i) => w.from === b[i].from && w.to === b[i].to);
+
+  // ── The schedule ──
+  const countPicker = el('div', 'count-picker');
+  countPicker.setAttribute('role', 'radiogroup');
+  countPicker.setAttribute('aria-label', 'Clips a day');
+  const editors = el('div', 'slot-editors');
+  const scheduleProblemLine = el('p', 'schedule-problem');
+  const scheduleStatus = el('small', '');
+  const saveSchedule = button('Save the schedule', '', async () => {
+    const problem = scheduleProblem({ windows: draft });
+    if (problem) return flash(problem, 'error');
+    saveSchedule.disabled = true;
+    await act(async () => {
+      data = await api<PublishingResponse>('PUT', '/api/admin/publishing/schedule', { windows: draft });
+      draft = data.schedule.windows.map((w) => ({ ...w }));
+    }, `The schedule is saved: ${count(draft.length, 'clip')} a day.`);
+    draw();
+  });
+  const drawSchedule = () => {
+    countPicker.replaceChildren(
+      ...Array.from({ length: SLOTS_MAX - SLOTS_MIN + 1 }, (_, i) => {
+        const n = SLOTS_MIN + i;
+        const b = el('button', n === draft.length ? 'on' : '', String(n));
+        b.type = 'button';
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', String(n === draft.length));
+        b.addEventListener('click', () => {
+          if (n === draft.length) return;
+          draft = SCHEDULE_PRESETS[n].map((w) => ({ ...w }));
+          draw();
+        });
+        return b;
+      }),
+    );
+    editors.replaceChildren(
+      ...draft.map((w, i) => {
+        const time = (which: 'from' | 'to') => {
+          const input = el('input');
+          input.setAttribute('type', 'time');
+          Object.assign(input, { step: '60', value: w[which], required: true });
+          input.setAttribute('aria-label', `Clip ${i + 1}, ${which === 'from' ? 'from' : 'until'}`);
+          input.addEventListener('change', () => {
+            draft[i] = { ...draft[i], [which]: input.value };
+            drawLive();
+          });
+          return input;
+        };
+        const width = toMinutes(w.to) - toMinutes(w.from);
+        const editor = el(
+          'div',
+          'slot-editor',
+          el('span', 'slot-name', el('i', 'slot-dot'), `Clip ${i + 1}`),
+          el('div', 'slot-times', time('from'), el('span', '', 'to'), time('to')),
+          el('small', '', width > 0 ? `A minute drawn in these ${count(width, 'minute')}, new each day` : 'Set an end after the start'),
+        );
+        editor.style.setProperty('--slot', SLOT_COLOURS[i]);
+        return editor;
+      }),
+    );
+  };
+
+  // ── How long a recording stays ──
   const days = el('input');
   days.setAttribute('type', 'number');
   Object.assign(days, { name: 'clipDays', min: String(CLIP_DAYS_MIN), max: String(CLIP_DAYS_MAX), step: '1', inputMode: 'numeric' });
   const worst = el('small', '');
   const worstCase = () => {
     const n = Number(days.value);
-    worst.textContent = Number.isInteger(n) && n > 0 ? `At ${TAKES_A_DAY} of the longest takes a day (${sizeText(LONGEST_TAKE_BYTES)} each), ${count(n, 'day')} come to ${sizeText(TAKES_A_DAY * LONGEST_TAKE_BYTES * n)}.` : '';
+    const perDay = data.schedule.windows.length;
+    worst.textContent =
+      Number.isInteger(n) && n > 0 ? `At ${count(perDay, 'take')} a day, as the schedule posts, of the longest (${sizeText(LONGEST_TAKE_BYTES)} each), ${count(n, 'day')} come to ${sizeText(perDay * LONGEST_TAKE_BYTES * n)}.` : '';
   };
   days.addEventListener('input', worstCase);
-  const status = el('small', '');
-  const held = el('div', 'meters');
-  const expired = el('p', 'card-text');
-  const draw = () => {
-    days.value = String(data.clipDays);
-    worstCase();
-    status.textContent = data.updatedAt ? `Set by ${data.updatedBy ?? 'a deleted account'}, ${when(data.updatedAt)}.` : `Not set yet: the default, ${count(data.clipDays, 'day')}.`;
-    const bar = meter(
-      ['Within their days'],
-      `${sizeText(data.held.bytes)} of ${sizeText(R2_FREE_BYTES)}`,
-      data.held.bytes,
-      R2_FREE_BYTES,
-      `${count(data.held.clips, 'recording')} within ${count(data.clipDays, 'day')}, with their first frames. R2 stores 10 GB free a month; past that it bills $0.015 a GB.`,
-    );
-    bar.classList.toggle('full', data.held.bytes + data.expired.bytes >= R2_FREE_BYTES * 0.9);
-    held.replaceChildren(bar);
-    const one = data.expired.clips === 1;
-    expired.textContent = data.expired.clips
-      ? `${count(data.expired.clips, 'recording')} past ${count(data.clipDays, 'day')} (${sizeText(data.expired.bytes)}) ${one ? 'waits' : 'wait'} to be deleted: the next take deletes ${one ? 'it' : 'them'}, or Refresh now.`
-      : `Nothing past ${count(data.clipDays, 'day')}: the server holds only what can still be published.`;
-  };
-  const save = button('Save', '', async () => {
+  const daysStatus = el('small', '');
+  const saveDays = button('Save', '', async () => {
     const n = Number(days.value);
     if (!Number.isInteger(n) || n < CLIP_DAYS_MIN || n > CLIP_DAYS_MAX) return flash(`Days must be a whole number from ${CLIP_DAYS_MIN} to ${CLIP_DAYS_MAX}.`, 'error');
-    save.disabled = true;
+    saveDays.disabled = true;
     await act(async () => {
       data = await api<PublishingResponse>('PUT', '/api/admin/publishing', { clipDays: n });
     }, `A recording now stays ${count(n, 'day')} on the server.`);
-    save.disabled = false;
     draw();
   });
+
+  // ── The plan and the server ──
+  const planHead = el('div', 'publish-draft');
+  const planTable = el('div', 'table-scroll');
+  const planNotes = el('div', 'publish-notes');
+  const held = el('div', 'meters');
+  const expiredLine = el('p', 'card-text');
+  const clipList = el('div', '');
   const refresh = button([icon('restore'), 'Refresh'], 'ghost', async () => {
     refresh.disabled = true;
     try {
@@ -1324,18 +1461,188 @@ async function publishing(): Promise<void> {
     }
   });
   refresh.title = 'Reads the time again and deletes the recordings past their days from the server';
+
+  const changeLine = (c: SettingChange, fallback: string) => (c.updatedAt ? `Set by ${c.updatedBy ?? 'a deleted account'}, ${when(c.updatedAt)}.` : fallback);
+
+  /** What follows the schedule as it is typed: the window lines, the plan and the list. */
+  const drawLive = () => {
+    const nowDate = new Date();
+    const now = nowDate.getTime();
+    const problem = scheduleProblem({ windows: draft });
+    const edited = !same(draft, data.schedule.windows);
+    scheduleProblemLine.textContent = problem ?? '';
+    scheduleProblemLine.hidden = !problem;
+    saveSchedule.disabled = Boolean(problem) || !edited;
+    scheduleStatus.textContent = edited ? 'Not saved yet: the plan below shows it as it would be.' : changeLine(data.scheduleChange, `Not set yet: the suggested ${count(draft.length, 'clip')} a day.`);
+    for (const [i, editor] of [...editors.children].entries()) {
+      const w = draft[i];
+      const width = toMinutes(w.to) - toMinutes(w.from);
+      editor.querySelector('small')!.textContent = width > 0 ? `A minute drawn in these ${count(width, 'minute')}, new each day` : 'Set an end after the start';
+    }
+
+    const windows = problem ? data.schedule.windows : draft;
+    const { plan, late, needsTexts, waiting, status } = makePlan(windows, data.clips, data.clipDays, nowDate);
+    const byId = new Map(data.clips.map((c) => [c.id, c]));
+    const today = zonedDate(nowDate);
+
+    // The plan: a row a day, a column a clip of the day, from today to the last day with a clip (three days at least).
+    const lastPlanned = plan.filter((s) => s.clipId !== null).at(-1)?.date ?? today;
+    const lastDay = [addDays(today, 2), lastPlanned].sort().at(-1)!;
+    const turns = new Map(plan.map((s) => [`${s.date}|${s.index}`, s]));
+    const head = el(
+      'tr',
+      '',
+      el('th', '', 'Day'),
+      ...windows.map((w, i) => {
+        const th = el('th', 'turn-col', el('span', 'slot-name', el('i', 'slot-dot'), `Clip ${i + 1}`), el('small', '', `${w.from}–${w.to}`));
+        th.style.setProperty('--slot', SLOT_COLOURS[i]);
+        return th;
+      }),
+    );
+    const rows: HTMLTableRowElement[] = [];
+    for (let date = today; date <= lastDay; date = addDays(date, 1)) {
+      const cells = windows.map((_, i) => {
+        const turn = turns.get(`${date}|${i}`);
+        const td = el('td', 'turn-td');
+        td.style.setProperty('--slot', SLOT_COLOURS[i]);
+        if (!turn) {
+          td.append(el('div', 'turn-cell past', el('span', '', 'Past')));
+          return td;
+        }
+        const at = slotClock.format(new Date(turn.at));
+        const clip = turn.clipId === null ? undefined : byId.get(turn.clipId);
+        if (!clip) {
+          td.append(el('div', 'turn-cell empty', el('strong', 'turn-time', at), el('span', '', 'No clip ready')));
+          return td;
+        }
+        const goesTo = AUTO_PLATFORMS.filter((p) => !clip.posted.includes(p));
+        td.append(
+          el(
+            'div',
+            'turn-cell filled',
+            clipThumb(clip, now),
+            el(
+              'div',
+              'turn-copy',
+              el('strong', 'turn-time', at),
+              el('span', 'turn-title', clip.title),
+              el('span', 'turn-platforms', ...goesTo.map((p) => el('span', `platform-chip ${p}`, PLATFORM_NAMES[p]))),
+              el('small', '', `File until ${momentFormat.format(new Date(clip.expiresAt))}`),
+            ),
+          ),
+        );
+        return td;
+      });
+      rows.push(row(el('div', 'turn-day', el('strong', '', planDay(date, today)), el('small', '', date === today || date === addDays(today, 1) ? planDayFormat.format(zonedInstant(date, 720)) : '')), ...cells));
+    }
+    planTable.replaceChildren(el('table', 'data turns', el('thead', '', head), el('tbody', '', ...rows)));
+    planHead.textContent = edited && !problem ? 'Draft' : '';
+    planHead.hidden = !(edited && !problem);
+
+    const titles = (ids: number[]) => ids.map((id) => `“${byId.get(id)?.title ?? id}”`).join(', ');
+    const notes = [
+      el('p', 'publish-note info', icon('alert'), el('span', '', 'Nothing is posted by itself yet: this is the order automatic publishing will follow. Until it runs, publish each one from the Videos page, TikTok always from there.')),
+      late.length
+        ? el('p', 'publish-note warn', icon('alert'), el('span', '', `${count(late.length, 'recording')} ${late.length === 1 ? 'runs' : 'run'} out before ${late.length === 1 ? 'its' : 'their'} turn: ${titles(late)}. Keep recordings longer below, or post more a day.`))
+        : null,
+      needsTexts.length
+        ? el('p', 'publish-note', icon('edit'), el('span', '', `${count(needsTexts.length, 'recording')} ${needsTexts.length === 1 ? 'waits' : 'wait'} for ${needsTexts.length === 1 ? 'its' : 'their'} texts and ${needsTexts.length === 1 ? 'is' : 'are'} left out until they are pasted on the Videos page: ${titles(needsTexts.map((c) => c.id))}.`))
+        : null,
+      waiting.length ? null : el('p', 'publish-note', icon('layers'), el('span', '', 'Nothing waits to go out: record more, or paste the texts of those that need them.')),
+    ];
+    planNotes.replaceChildren(...notes.filter((n): n is HTMLParagraphElement => n !== null));
+
+    // Every recording on the server, the first to run out first.
+    const listed = [...data.clips].sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt));
+    const statusPillFor = (s: ClipStatus | undefined): HTMLElement => {
+      switch (s?.kind) {
+        case 'planned':
+          return el('span', 'pill active', `Goes ${planDay(s.slot.date, today).replace(/^(Today|Tomorrow)$/, (w) => w.toLowerCase())}, ${slotClock.format(new Date(s.slot.at))}`);
+        case 'posted':
+          return el('span', 'pill', 'Published');
+        case 'texts':
+          return el('span', 'pill canceled', 'Needs its texts');
+        case 'late':
+          return el('span', 'pill canceled', 'Runs out before its turn');
+        case 'expired':
+          return el('span', 'pill suspended', 'Past its days');
+        default:
+          return el('span', 'pill', 'Waiting');
+      }
+    };
+    clipList.replaceChildren(
+      table(
+        ['', 'Recording', 'Recorded', 'Its days end', 'Status', 'Size'],
+        listed.map((c) => {
+          const ends = Date.parse(c.expiresAt);
+          const lastDay = ends - now < 86_400_000;
+          return row(
+            cell('thumb-cell', clipThumb(c, now)),
+            el('div', 'clip-name', el('strong', '', c.title), el('small', '', `${GAME_LABELS[c.game as Game] ?? c.game} · ${c.posted.length ? `on ${c.posted.map((p) => PLATFORM_NAMES[p]).join(', ')}` : 'not posted yet'}`)),
+            date(c.recordedAt),
+            ends > now
+              ? el('div', 'clip-ends', el('span', '', momentFormat.format(new Date(ends))), el('small', lastDay ? 'soon' : '', inTime(c.expiresAt, now)))
+              : el('div', 'clip-ends', el('span', '', momentFormat.format(new Date(ends))), el('small', 'soon', 'Deleted by the next take, or Refresh')),
+            statusPillFor(status.get(c.id)),
+            cell('num', sizeText(c.bytes)),
+          );
+        }),
+        'No recording of yours is on the server: each take goes up as soon as it is saved.',
+        'wide clips-table',
+      ),
+    );
+  };
+
+  /** Everything, from `data` as the server last answered. */
+  const draw = () => {
+    days.value = String(data.clipDays);
+    saveDays.disabled = false;
+    worstCase();
+    daysStatus.textContent = changeLine(data.clipDaysChange, `Not set yet: the default, ${count(data.clipDays, 'day')}.`);
+    const bar = meter(
+      ['Within their days, everyone’s'],
+      `${sizeText(data.held.bytes)} of ${sizeText(R2_FREE_BYTES)}`,
+      data.held.bytes,
+      R2_FREE_BYTES,
+      `${count(data.held.clips, 'recording')} with their first frames. R2 stores 10 GB free a month; past that it bills $0.015 a GB.`,
+    );
+    bar.classList.toggle('full', data.held.bytes + data.expired.bytes >= R2_FREE_BYTES * 0.9);
+    held.replaceChildren(bar);
+    const one = data.expired.clips === 1;
+    expiredLine.textContent = data.expired.clips
+      ? `${count(data.expired.clips, 'recording')} past ${count(data.clipDays, 'day')} (${sizeText(data.expired.bytes)}) ${one ? 'waits' : 'wait'} to be deleted: the next take deletes ${one ? 'it' : 'them'}, or Refresh now.`
+      : `Nothing past ${count(data.clipDays, 'day')}: the server holds only what can still be published.`;
+    drawSchedule();
+    drawLive();
+  };
   draw();
+
   root.replaceChildren(
-    viewHead('Publishing', 'How long a recording waits on the server to be published to Instagram, YouTube and TikTok.'),
+    viewHead('Publishing', 'What goes out when, on your clock (Belgrade): the clips a day and their times, the plan they make of the recordings on the server, and how long those stay.'),
     el(
-      'section',
-      'card',
-      cardHead('How long a recording stays'),
-      el('p', 'card-text', 'A recording is sent to the server after each take. Past its days it is no longer offered to publish, and its file is deleted by the next take, or by Refresh below.'),
-      el('label', 'field', el('span', '', `Days (${CLIP_DAYS_MIN} to ${CLIP_DAYS_MAX})`), days, worst),
-      el('div', 'row-actions', save, status),
+      'div',
+      'publish-grid',
+      el(
+        'section',
+        'card schedule-card',
+        cardHead('Schedule'),
+        el('p', 'card-text', 'How many clips go out a day, and for each a window: its minute is drawn in it, new every day, so posts never land at the same time. Picking a number starts from suggested times.'),
+        el('div', 'field', el('span', '', 'Clips a day'), countPicker),
+        editors,
+        scheduleProblemLine,
+        el('div', 'row-actions', saveSchedule, scheduleStatus),
+      ),
+      el(
+        'section',
+        'card',
+        cardHead('How long a recording stays'),
+        el('p', 'card-text', 'A recording is sent to the server after each take. Past its days it is no longer offered to publish, and its file is deleted by the next take, or by Refresh.'),
+        el('label', 'field', el('span', '', `Days (${CLIP_DAYS_MIN} to ${CLIP_DAYS_MAX})`), days, worst),
+        el('div', 'row-actions', saveDays, daysStatus),
+      ),
     ),
-    el('section', 'card', cardHead('On the server', refresh), held, expired),
+    el('section', 'card publish-plan', cardHead('Plan', planHead), planTable, planNotes),
+    el('section', 'card publish-clips', cardHead('On the server', refresh), held, expiredLine, clipList),
   );
 }
 

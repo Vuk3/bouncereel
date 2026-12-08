@@ -1,4 +1,5 @@
 import type { Features } from './features.ts';
+import type { Schedule } from './schedule.ts';
 
 // The /api contract, imported by the Worker (worker/) and by the pages (src/). Field names
 // are the JSON's; worker/videos.ts maps D1 rows to them. Nothing in shared/ may use the DOM
@@ -685,17 +686,45 @@ export interface ClipTally {
   bytes: number;
 }
 
+/** A setting's last change on the Publishing page: when, and by whom (the superadmin's name, else address); both null while it is the default. */
+export interface SettingChange {
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
 /**
- * GET /api/admin/publishing, PUT /api/admin/publishing `{ clipDays }`: the Publishing page's
- * settings and what the bucket holds of every superadmin's recordings, read from the bucket itself:
- * within their days, and past them until a sweep deletes them.
+ * One of the signed-in superadmin's recordings whose file is in the bucket, within its days or past
+ * them until a sweep deletes it: what the Publishing page plans and lists.
+ */
+export interface ServerClip {
+  id: number;
+  title: string;
+  game: string;
+  recordedAt: string;
+  /** When its file went up, and when its days end (after which it is no longer offered, and the next sweep deletes it). ISO 8601, UTC. */
+  uploadedAt: string;
+  expiresAt: string;
+  bytes: number;
+  hasTexts: boolean;
+  /** The platforms it is marked posted on, by hand or by Publish. */
+  posted: Platform[];
+}
+
+/**
+ * GET /api/admin/publishing, PUT /api/admin/publishing `{ clipDays }`, PUT
+ * /api/admin/publishing/schedule `{ windows }`: the Publishing page's settings, the signed-in
+ * superadmin's recordings on the server, and what the bucket holds of every superadmin's, read from
+ * the bucket itself: within their days, and past them until a sweep deletes them.
  */
 export interface PublishingResponse {
   /** How many days a recording stays on the server (CLIP_DAYS_MIN to CLIP_DAYS_MAX); CLIP_DAYS_DEFAULT until set. */
   clipDays: number;
-  /** When it was last set and by whom (the superadmin's name, else address); null while it is the default. */
-  updatedAt: string | null;
-  updatedBy: string | null;
+  clipDaysChange: SettingChange;
+  /** Clips a day and their windows (shared/schedule.ts); DEFAULT_SCHEDULE until set. */
+  schedule: Schedule;
+  scheduleChange: SettingChange;
+  /** Oldest take first, the order the plan takes them in. */
+  clips: ServerClip[];
   held: ClipTally;
   expired: ClipTally;
 }

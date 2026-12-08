@@ -1,3 +1,4 @@
+import { scheduleProblem, type Schedule } from '../shared/schedule.ts';
 import { CLIP_DAYS_MAX, CLIP_DAYS_MIN, FLAG_CODE, MAIL_KINDS, PLATFORMS, SIDE_ID, type MailKind, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type RaceSide, type RaceSummary } from '../shared/api.ts';
 import { HttpError } from './lib/http.ts';
 
@@ -258,6 +259,13 @@ export function mailKindParam(params: Record<string, string | undefined>): MailK
 /** The days a recording stays on the server (the Publishing page): a whole number from CLIP_DAYS_MIN to CLIP_DAYS_MAX. */
 export function clipDaysValue(value: unknown): number {
   return integer(value, 'clipDays', CLIP_DAYS_MIN, CLIP_DAYS_MAX);
+}
+
+/** The Publishing page's clips a day and their windows, by the page's own check (shared/schedule.ts). */
+export function scheduleValue(value: unknown): Schedule {
+  const problem = scheduleProblem(value);
+  if (problem) throw new HttpError(400, 'invalid_schedule', problem);
+  return value as Schedule;
 }
 
 /** A name for a profile (sign-up, the account page): trimmed, its spaces single, 60 characters at most; empty is none. */

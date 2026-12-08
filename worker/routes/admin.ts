@@ -13,6 +13,7 @@ import {
   type PreviewResponse,
   type Price,
   type PublishingResponse,
+  type ServerClip,
   type SweepResponse,
   type Subscription,
   type SubscriptionStatus,
@@ -22,7 +23,7 @@ import { featuresProblem, readFeatures } from '../../shared/features.ts';
 import { previewCookie } from '../auth/session.ts';
 import { countActiveSuperadmins, deleteUser, deleteUserSessions, findUserById, setSuspended } from '../auth/store.ts';
 import { listMailSettings, selectAdminUser, selectOverview, selectUsers, setMailEnabled } from '../admin.ts';
-import { countClips, deleteFile, sweepClips } from '../files.ts';
+import { clipKey, countClips, deleteFile, sweepClips } from '../files.ts';
 import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
 import { log } from '../lib/log.ts';
 import {
@@ -43,8 +44,8 @@ import {
   updateSubscription,
 } from '../plans.ts';
 import { sendTestNotice } from '../mail/notices.ts';
-import { clipDaysValue, idParam, mailKindParam } from '../validate.ts';
-import { forgetMissingClips, selectClipAccounts, selectClipDaysSetting, selectVideos, setClipDays } from '../videos.ts';
+import { clipDaysValue, idParam, mailKindParam, scheduleValue } from '../validate.ts';
+import { forgetMissingClips, selectClipAccounts, selectClipRows, selectPublishingSettings, selectVideos, setClipDays, setSchedule } from '../videos.ts';
 import { sendReset } from './auth.ts';
 import { signedIn, type RouteContext } from './context.ts';
 
@@ -454,18 +455,21 @@ export async function testMail(context: RouteContext): Promise<Response> {
   return json({ mail });
 }
 
-// ── The Publishing page: how long a recording stays on the server ─────────
+// ── The Publishing page: the schedule, and how long a recording stays ─────
 
-/** The setting, and what the bucket holds of the recordings under it. */
-async function publishing(env: Env, now: Date): Promise<PublishingResponse> {
-  const setting = await selectClipDaysSetting(env.DB);
-  const { held, expired } = await countClips(env, now, setting.days);
-  return { clipDays: setting.days, updatedAt: setting.updatedAt, updatedBy: setting.updatedBy, held, expired };
+/** The settings, the asking superadmin's recordings on the server, and what the bucket holds of everyone's. */
+async function publishing(env: Env, now: Date, userId: number): Promise<PublishingResponse> {
+  const settings = await selectPublishingSettings(env.DB);
+  const [{ held, expired, present }, rows] = await Promise.all([countClips(env, now, settings.clipDays), selectClipRows(env.DB, userId)]);
+  const clips: ServerClip[] = rows
+    .filter((row) => present.has(clipKey(userId, row.id)))
+    .map((row) => ({ ...row, expiresAt: new Date(Date.parse(row.uploadedAt) + settings.clipDays * 86_400_000).toISOString() }));
+  return { ...settings, clips, held, expired };
 }
 
-/** GET /api/admin/publishing: the days a recording stays on the server, and what the bucket holds within them and past them. */
-export async function getPublishing({ env, now }: RouteContext): Promise<Response> {
-  return json(await publishing(env, now));
+/** GET /api/admin/publishing: the schedule, the days a recording stays, the recordings on the server, and what the bucket holds. */
+export async function getPublishing(context: RouteContext): Promise<Response> {
+  return json(await publishing(context.env, context.now, signedIn(context).id));
 }
 
 /**
@@ -475,30 +479,32 @@ export async function getPublishing({ env, now }: RouteContext): Promise<Respons
  */
 export async function putPublishing(context: RouteContext): Promise<Response> {
   const { clipDays } = await readJsonObject(context.request);
-  await setClipDays(context.env.DB, clipDaysValue(clipDays), signedIn(context).id, context.now.toISOString()).run();
-  return json(await publishing(context.env, context.now));
+  const me = signedIn(context).id;
+  await setClipDays(context.env.DB, clipDaysValue(clipDays), me, context.now.toISOString()).run();
+  return json(await publishing(context.env, context.now, me));
+}
+
+/** PUT /api/admin/publishing/schedule { windows }: the clips a day and their windows on Belgrade's clock; 400 invalid_schedule says what is wrong. */
+export async function putSchedule(context: RouteContext): Promise<Response> {
+  const me = signedIn(context).id;
+  await setSchedule(context.env.DB, scheduleValue(await readJsonObject(context.request)), me, context.now.toISOString()).run();
+  return json(await publishing(context.env, context.now, me));
 }
 
 /**
  * POST /api/admin/publishing/sweep: Refresh on the Publishing page. Reads the time again, deletes
  * every superadmin's recordings past their days from the bucket, and brings each account's rows in
  * line with what is left (videos.ts forgetMissingClips), the accounts with a file in the bucket and
- * those with one on a row.
+ * those with one on a row. Answers with the page as it now stands, and what went.
  */
 export async function sweepPublishing(context: RouteContext): Promise<Response> {
   const { env, now } = context;
-  const setting = await selectClipDaysSetting(env.DB);
-  const { held, swept, kept } = await sweepClips(env, now, setting.days, null);
+  const me = signedIn(context).id;
+  const { clipDays } = await selectPublishingSettings(env.DB);
+  const { swept, kept } = await sweepClips(env, now, clipDays, null);
   const accounts = new Set([...kept.keys(), ...(await selectClipAccounts(env.DB))]);
   await Promise.all([...accounts].map((id) => forgetMissingClips(env.DB, id, kept.get(id) ?? [], now)));
-  log('info', 'Clips swept', { by: signedIn(context).id, days: setting.days, clips: swept.clips, bytes: swept.bytes });
-  const body: SweepResponse = {
-    clipDays: setting.days,
-    updatedAt: setting.updatedAt,
-    updatedBy: setting.updatedBy,
-    held,
-    expired: { clips: 0, bytes: 0 },
-    swept,
-  };
+  log('info', 'Clips swept', { by: me, days: clipDays, clips: swept.clips, bytes: swept.bytes });
+  const body: SweepResponse = { ...(await publishing(env, now, me)), swept };
   return json(body);
 }

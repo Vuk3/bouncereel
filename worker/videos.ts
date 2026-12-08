@@ -1,4 +1,5 @@
-import { CLIP_DAYS_DEFAULT, CLIP_DAYS_MAX, CLIP_DAYS_MIN, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type Post, type VideoClip, type VideoDetail, type VideoSummary, type VideoTexts } from '../shared/api.ts';
+import { CLIP_DAYS_DEFAULT, CLIP_DAYS_MAX, CLIP_DAYS_MIN, type SettingChange, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type Post, type VideoClip, type VideoDetail, type VideoSummary, type VideoTexts } from '../shared/api.ts';
+import { cleanSchedule, DEFAULT_SCHEDULE, scheduleProblem, type Schedule } from '../shared/schedule.ts';
 import type { PostLink } from '../shared/links.ts';
 
 // Every D1 query of the video library, and the mappers from rows (migrations/0001_initial.sql,
@@ -149,7 +150,7 @@ export async function clearClip(db: D1Database, id: number, userId: number): Pro
   await db.prepare('UPDATE videos SET clip_at = NULL, clip_bytes = NULL WHERE id = ?1 AND user_id = ?2').bind(id, userId).run();
 }
 
-// ── How long a recording stays (migrations/0020_site_settings.sql) ─────────
+// ── The Publishing page's settings (migrations/0020_site_settings.sql) ─────
 
 /** A stored value as a number of days: a whole number within the Publishing page's range, else none (the default stands). */
 function storedClipDays(value: string | null | undefined): number | null {
@@ -163,28 +164,92 @@ export async function selectClipDays(db: D1Database): Promise<number> {
   return storedClipDays(value) ?? CLIP_DAYS_DEFAULT;
 }
 
-/** The setting with who set it last, for the Publishing page; both null while it is the default. */
-export async function selectClipDaysSetting(db: D1Database): Promise<{ days: number; updatedAt: string | null; updatedBy: string | null }> {
-  const row = await db
+/** The Publishing page's settings with who set each last; a setting without a row, or one that does not read, is its default. */
+export async function selectPublishingSettings(db: D1Database): Promise<{ clipDays: number; clipDaysChange: SettingChange; schedule: Schedule; scheduleChange: SettingChange }> {
+  const { results } = await db
     .prepare(
-      `SELECT s.value, s.updated_at,
+      `SELECT s.key, s.value, s.updated_at,
               COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS updated_by
          FROM site_settings s LEFT JOIN users u ON u.id = s.user_id
-        WHERE s.key = 'clip_days'`,
+        WHERE s.key IN ('clip_days', 'schedule')`,
     )
-    .first<{ value: string; updated_at: string; updated_by: string | null }>();
-  const days = storedClipDays(row?.value);
-  return days === null || !row ? { days: CLIP_DAYS_DEFAULT, updatedAt: null, updatedBy: null } : { days, updatedAt: row.updated_at, updatedBy: row.updated_by };
+    .all<{ key: string; value: string; updated_at: string; updated_by: string | null }>();
+  const rows = new Map(results.map((r) => [r.key, r]));
+  const none: SettingChange = { updatedAt: null, updatedBy: null };
+  const change = (key: string): SettingChange => {
+    const row = rows.get(key);
+    return row ? { updatedAt: row.updated_at, updatedBy: row.updated_by } : none;
+  };
+  const clipDays = storedClipDays(rows.get('clip_days')?.value);
+  const schedule = storedSchedule(rows.get('schedule')?.value);
+  return {
+    clipDays: clipDays ?? CLIP_DAYS_DEFAULT,
+    clipDaysChange: clipDays === null ? none : change('clip_days'),
+    schedule: schedule ?? DEFAULT_SCHEDULE,
+    scheduleChange: schedule === null ? none : change('schedule'),
+  };
+}
+
+/** A stored schedule: JSON that passes the page's own check (shared/schedule.ts), else none (the default stands). */
+function storedSchedule(value: string | undefined): Schedule | null {
+  if (!value) return null;
+  try {
+    const schedule = JSON.parse(value) as Schedule;
+    return scheduleProblem(schedule) === null ? cleanSchedule(schedule) : null;
+  } catch {
+    return null;
+  }
+}
+
+function setSetting(db: D1Database, key: string, value: string, userId: number, now: string): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO site_settings (key, value, updated_at, user_id) VALUES (?1, ?2, ?3, ?4)
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, user_id = excluded.user_id`,
+    )
+    .bind(key, value, now, userId);
 }
 
 /** Sets how many days a recording stays, and says who did. */
 export function setClipDays(db: D1Database, days: number, userId: number, now: string): D1PreparedStatement {
-  return db
-    .prepare(
-      `INSERT INTO site_settings (key, value, updated_at, user_id) VALUES ('clip_days', ?1, ?2, ?3)
-       ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, user_id = excluded.user_id`,
-    )
-    .bind(String(days), now, userId);
+  return setSetting(db, 'clip_days', String(days), userId, now);
+}
+
+/** Sets the clips a day and their windows, and says who did. */
+export function setSchedule(db: D1Database, schedule: Schedule, userId: number, now: string): D1PreparedStatement {
+  return setSetting(db, 'schedule', JSON.stringify(cleanSchedule(schedule)), userId, now);
+}
+
+/**
+ * An account's videos with a file on their row, oldest take first, with the platforms each is
+ * marked posted on: the Publishing page keeps those whose file the bucket still has. Two queries.
+ */
+export async function selectClipRows(db: D1Database, userId: number): Promise<{ id: number; title: string; game: string; recordedAt: string; uploadedAt: string; bytes: number; hasTexts: boolean; posted: Platform[] }[]> {
+  const [videos, posts] = await Promise.all([
+    db
+      .prepare(
+        `SELECT id, title, game, recorded_at, clip_at, clip_bytes, texts IS NOT NULL AS has_texts
+           FROM videos WHERE user_id = ?1 AND clip_at IS NOT NULL ORDER BY recorded_at, id`,
+      )
+      .bind(userId)
+      .all<{ id: number; title: string; game: string; recorded_at: string; clip_at: string; clip_bytes: number | null; has_texts: number }>(),
+    db
+      .prepare('SELECT video_id, platform FROM posts WHERE user_id = ?1 AND video_id IN (SELECT id FROM videos WHERE user_id = ?1 AND clip_at IS NOT NULL)')
+      .bind(userId)
+      .all<{ video_id: number; platform: Platform }>(),
+  ]);
+  const posted = new Map<number, Platform[]>();
+  for (const p of posts.results) posted.set(p.video_id, [...(posted.get(p.video_id) ?? []), p.platform]);
+  return videos.results.map((v) => ({
+    id: v.id,
+    title: v.title,
+    game: v.game,
+    recordedAt: v.recorded_at,
+    uploadedAt: v.clip_at,
+    bytes: v.clip_bytes ?? 0,
+    hasTexts: v.has_texts === 1,
+    posted: posted.get(v.id) ?? [],
+  }));
 }
 
 /**
