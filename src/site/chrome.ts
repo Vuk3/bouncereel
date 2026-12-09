@@ -6,13 +6,40 @@ import { paintPreview } from '../ui/preview.ts';
 import { startPaymentDock } from '../ui/dock.ts';
 import { bindThemeToggle } from '../ui/theme.ts';
 
-// What every public page runs: the theme toggle in the header (the same one as the studio's), the
-// signed-in account's menu at the header's right, and the tab of a superadmin's plan preview under
+// What every public page runs: the theme toggle in the header (the same one as the studio's), a
+// phone's menu, the signed-in account's menu at the header's right, and the tab of a superadmin's plan preview under
 // way (the way into one is on the pages behind the sign-in). The signed-in hint, the saved theme
 // and the preview's frame are applied before first paint, in the head (src/site/partials/head.html).
 
 const toggle = document.querySelector<HTMLElement>('#theme');
 if (toggle) bindThemeToggle(toggle);
+
+// A phone's menu (under 761 px, site.css): the button opens the links under the header. A link
+// followed (the home page's #how stays on the page), Escape, a tap outside it or a window grown
+// past a phone's closes it.
+const header = document.querySelector<HTMLElement>('.site-header');
+const menuButton = document.querySelector<HTMLButtonElement>('#nav-toggle');
+if (header && menuButton) {
+  const setOpen = (open: boolean) => {
+    header.toggleAttribute('data-open', open);
+    menuButton.setAttribute('aria-expanded', String(open));
+  };
+  menuButton.addEventListener('click', () => setOpen(!header.hasAttribute('data-open')));
+  header.querySelector('#site-nav')?.addEventListener('click', (event) => {
+    if ((event.target as Element).closest('a')) setOpen(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !header.hasAttribute('data-open')) return;
+    setOpen(false);
+    menuButton.focus();
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (header.hasAttribute('data-open') && !header.contains(event.target as Node)) setOpen(false);
+  });
+  matchMedia('(min-width: 761px)').addEventListener('change', (event) => {
+    if (event.matches) setOpen(false);
+  });
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);

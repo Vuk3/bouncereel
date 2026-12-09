@@ -2,14 +2,14 @@
     <header class="site-header rd">
       <div class="header-inner">
         <a class="wordmark" href="/" aria-label="BounceReel, home"><span class="mark" aria-hidden="true"></span><span>BounceReel</span></a>
-        <nav class="site-nav" aria-label="Site">
+        <nav class="site-nav" id="site-nav" aria-label="Site">
           <a class="nav-link nav-wide" href="/games">Games</a>
           <a class="nav-link nav-wide" href="/#how">How it works</a>
           <a class="nav-link nav-wide" href="/pricing">Pricing</a>
           <a class="nav-link" href="/login" data-guest>Sign in</a>
           <a class="button button-primary button-small nav-start" href="/signup" data-guest data-signups="open">Start free</a>
           <span class="status-tag nav-start" data-guest data-signups="closed">Coming soon</span>
-          <a class="button button-primary button-small nav-studio" href="/app" data-member aria-label="Open studio"><span class="label-long">Open studio</span><span class="label-short">Studio</span></a>
+          <a class="button button-primary button-small nav-studio" href="/app" data-member>Open studio</a>
         </nav>
         <button id="theme" type="button" class="theme-toggle" aria-label="Switch to the dark theme" title="Switch to the dark theme">
           <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" /></svg>
@@ -20,5 +20,7 @@
         </button>
         <!-- Signed in: the account's round picture, opening its menu (src/site/chrome.ts accountMenu); a link to the account page until the script takes it over. -->
         <a class="account-button" id="account-button" href="/account" aria-label="Your account" data-member><span class="avatar account-placeholder" aria-hidden="true"></span></a>
+        <!-- A phone: the links behind a menu button, opening under the header (src/site/chrome.ts). -->
+        <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><span aria-hidden="true"></span></button>
       </div>
     </header>

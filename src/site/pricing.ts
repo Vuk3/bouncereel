@@ -500,7 +500,7 @@ async function choosePlan(button: HTMLButtonElement, plan: PublicPlan, period: P
 const ARROW = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>';
 
 /**
- * On a phone the cards are a row to swipe, a card at a time (site.css). Under it, a button a plan
+ * On a phone the cards are a row to swipe, a card at a time (site.css). Over it, a button a plan
  * that brings its card into view, the one in view marked, between a back and a next arrow; wider,
  * where the cards stand side by side, site.css hides it. Built once: the cards it moves to are the
  * list's children, whichever period drew them.
@@ -547,13 +547,24 @@ function planNav(list: HTMLElement, plans: PublicPlan[]): { nav: HTMLElement; ma
     buttons.forEach((button, i) => (i === at ? button.setAttribute('aria-current', 'true') : button.removeAttribute('aria-current')));
     back.disabled = at === 0;
     next.disabled = at === all.length - 1;
+    // The row as tall as the card in view, so a short card leaves no field under it; wider, where
+    // the cards stand side by side (and this nav is hidden), its own.
+    list.style.height = getComputedStyle(nav).display === 'none' ? '' : `${all[at].offsetHeight}px`;
   };
   let frame = 0;
   list.addEventListener('scroll', () => {
     if (!frame) frame = requestAnimationFrame(() => ((frame = 0), mark()));
   }, { passive: true });
   addEventListener('resize', mark, { passive: true });
-  return { nav, mark };
+  // A card that grows or shrinks (its font arriving, the window turning) resizes the row with it;
+  // watched again each time the cards are drawn, which is when the page calls this back.
+  const sizes = new ResizeObserver(() => mark());
+  const refresh = () => {
+    sizes.disconnect();
+    for (const card of cards()) sizes.observe(card);
+    mark();
+  };
+  return { nav, mark: refresh };
 }
 
 /**
@@ -639,13 +650,14 @@ export async function renderPlans(): Promise<PlansResponse | null> {
     };
     draw('year');
     // The payment dock read the account again (a payment landed, a checkout closed): the cards follow.
+    // The row to swipe on a phone gets its buttons over it (planNav), once.
+    const { nav, mark } = planNav(list, data.plans);
     document.addEventListener('billing-changed', (event) => {
       account = (event as CustomEvent<AccountResponse>).detail;
       draw(period);
+      mark();
     });
-    // The row to swipe on a phone gets its buttons under it (planNav), once.
-    const { nav, mark } = planNav(list, data.plans);
-    list.after(nav);
+    list.before(nav);
     mark();
     // The switch over the cards, once a plan is sold by the year: Yearly first, with what it saves at most.
     const switcher = document.querySelector<HTMLElement>('#plans-period');
@@ -690,6 +702,8 @@ export async function renderPlans(): Promise<PlansResponse | null> {
  */
 function compareTable(plans: PublicPlan[], period: Period): HTMLTableElement {
   const table = el('table', 'compare');
+  // How many plans: a phone lays each row out in that many columns (site.css).
+  table.style.setProperty('--plans', String(plans.length));
   const yes = () => {
     const tick = el('span', 'compare-yes');
     tick.setAttribute('aria-label', 'Yes');

@@ -230,7 +230,8 @@
         How it works: a small working studio, one game at a time (picked over it). Step 1 rolls the
         dice, step 2 sets the video, the screen plays what they set, and step 3 shows the video as it
         will be posted (src/site/home.ts reads every id here). Laid out as the studio is: the
-        controls, the preview, then what Record makes.
+        controls, the preview, then what Record makes. A phone: the screen first, then one step at a
+        time, picked under it (.how-pick, site.css).
       -->
       <section class="band band-night deep rd" id="how" aria-labelledby="how-title">
         <div class="band-inner">
@@ -245,8 +246,14 @@
             <label><input type="radio" name="how-game" value="goal-rush" /><!-- game:icon goal-rush -->Goal Rush</label>
           </fieldset>
           <div class="how-studio">
+            <fieldset class="segmented how-pick">
+              <legend class="visually-hidden">The step shown</legend>
+              <label><input type="radio" name="how-step" value="1" checked /><span class="how-num">1</span>Roll</label>
+              <label><input type="radio" name="how-step" value="2" /><span class="how-num">2</span>Set</label>
+              <label><input type="radio" name="how-step" value="3" /><span class="how-num">3</span>Record</label>
+            </fieldset>
             <ol class="how-steps">
-              <li class="how-step">
+              <li class="how-step" data-step="1">
                 <div class="how-step-text" data-how="ball-race">
                   <h3><span class="how-num">1</span>Roll a matchup</h3>
                   <p>The dice picks two of fifteen number sequences and balances the race at once: it ends close, and on time.</p>
@@ -310,7 +317,7 @@
                   <p class="piece-verdict" id="how-match-verdict" aria-live="polite"><strong>El Clásico</strong>: Real Madrid wins 3–2</p>
                 </div>
               </li>
-              <li class="how-step">
+              <li class="how-step" data-step="2">
                 <div class="how-step-text" data-how="ball-race">
                   <h3><span class="how-num">2</span>Set the video</h3>
                   <p>From 20 to 90 seconds in the studio, a photo finish or a gap you pick, three looks, and a narrator, the music alone or silence.</p>
@@ -414,7 +421,7 @@
             </div>
 
             <ol class="how-steps how-record" start="3">
-              <li class="how-step">
+              <li class="how-step" data-step="3">
                 <div class="how-step-text">
                   <h3><span class="how-num">3</span>Record and post</h3>
                   <p>Record writes the MP4 as the game plays, at the length you set, ending on its first frame so the replay has no cut. Post it as it is.</p>

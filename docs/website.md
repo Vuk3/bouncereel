@@ -100,8 +100,14 @@ the race's tint (the picture, the name, the address, and the plan on the race's 
 "Superadmin" on the yellow, or the plan a superadmin previews), then Studio, Your videos, Account,
 Admin for a superadmin, and Sign out (`logout` in src/session.ts: this browser's settings for the
 account go, and the home page). Outside it or Escape closes it (the browser's popover). Without a
-popover (an old browser) the picture stays a link to the account page. On a phone the Studio button
-gives way to the picture: Studio is first in the menu.
+popover (an old browser) the picture stays a link to the account page.
+
+**A phone's menu** (to 760 px): the header keeps the name, the theme, the account's picture when
+signed in, and a menu button at its right (two bars that cross into a close mark). It opens the
+links under the header on the race's deep violet: Games, How it works, Pricing and Sign in, a line
+each in big white words, then Start free (or Open studio) yellow and full width (`#site-nav` in
+[partials/header.html](../src/site/partials/header.html), opened by [chrome.ts](../src/site/chrome.ts)).
+A link followed, Escape, a tap outside it or a window grown past a phone's closes it.
 
 **Two home-screen apps.** Every public page's head names
 [public/site.webmanifest](../public/site.webmanifest) ("BounceReel", opening on the home page),
@@ -202,8 +208,11 @@ it). Both sides of each switch are drawn: /signup closed is a "Sign-ups closed" 
 and See how it works; Google's button ("Continue with Google", its own mark on a neutral button)
 and the "or with your email" line come only with `GOOGLE_LOGIN`.
 
-Mobile first: one column, the header keeps the name, Sign in (or Studio) and the theme on a phone
-(Games, How it works and Pricing are in the footer there). Nothing scrolls sideways at 360 px.
+Mobile first: one column, the header's links behind its menu on a phone (§2). Nothing scrolls the
+page sideways at 360 px: a row to swipe (the game cards, the gallery, the plans) scrolls inside
+itself, out to the screen's edges, the next card's edge showing; no table scrolls sideways. A plain
+band just before a coloured one keeps the section's space at its foot, so its last thing does not
+sit on the colour's edge.
 Focus is a visible 2 px ring in `--focus` (white or ink on the ink cards). Under
 `prefers-reduced-motion`, nothing moves.
 
@@ -221,7 +230,7 @@ still frames until a press asks for one, the gallery's videos start only on thei
 
 ## 4. The home page
 
-In order, each thing said once, eight bands (13 phone screens at 390 px):
+In order, each thing said once, eight bands (about ten phone screens at 390 px):
 
 1. **The hero**: the headline **"Game videos for Shorts, TikTok and Reels."**, a line (ball races,
    flag battles and football derbies, balanced to end on time; the MP4 ready when the game ends),
@@ -290,7 +299,9 @@ line in `GAMES`.
 **The gallery** (`gallery` in [gallery.ts](../src/site/gallery.ts)) shows a recording of each
 game, made smaller and silent (section 5): El Clásico (Goal Rush), the four biggest countries
 (Arena Clash) and Tribonacci against Tripling (Ball Race, night), each a screen with its title and
-its game (a link to the game's page) and length under it; a row to swipe on a phone. A video plays,
+its game (a link to the game's page) and length under it; a row to swipe on a phone, out to the
+screen's edges. Where BounceReel posts its own: a card a platform, three tiles abreast on a phone
+(the mark over the name and handle, the tile the link). A video plays,
 muted and looping, only while it is half on screen, and pauses when it leaves; its button pauses
 it, and the screen then leaves it paused until the button plays it again. Under reduced motion
 nothing starts by itself: the button plays it. Without JS each keeps the browser's own controls and
@@ -443,10 +454,13 @@ a still (public/games/arena-clash/start.webp, goal-rush/kickoff.webp). For a Bal
   change, draws that first frame and stops; every control still works.
 - **Laid out as the studio is**, on a panel: the steps' controls, the screen in the middle, step 3
   where the studio has its Record rail. From 820 px the screen stands beside the steps, sticky
-  under the header, step 3 under them; from 1200 px step 3 is a third column. On a phone the screen
-  comes after step 2, under the controls that change it, which is why the steps are two lists, and
-  the game picker is a tab bar (icon over name). The steps are numbered (a sequence); every choice
-  is the system's segmented control, wrapping when its names do not fit.
+  under the header, step 3 under them; from 1200 px step 3 is a third column. **Under 820 px the
+  screen comes first**, then the steps one at a time, picked by a tab bar under it (1 Roll, 2 Set,
+  3 Record: `.how-pick`, radios, the step shown following the checked one with no script), so what
+  a step changes plays just over it; the game picker is a tab bar too (icon over name). Step 3 is
+  its own list so it can be its own area. The steps are numbered (a sequence); every choice is the
+  system's segmented control, on a phone in equal parts across the panel (a long name on two
+  lines) and wrapping when there are more than four (the arena's flags).
 
 **The facts are the code's**: 1080×1920 at 60 fps, MP4 with H.264 and AAC; balanced to the
 length to a tenth of a second; a photo finish (0.15–1.1 s between the two) or a 1–10 s gap; the
@@ -478,11 +492,14 @@ places on every card, so the cards compare at a glance. **Compare the plans** (o
 side by side in equal columns, a row a thing a plan decides: each column's head on its card's
 ground, the recommended one marked and its column on a tint of the race's violet all the way
 down, the games as their icons (a row that grows across the plans, every new game first on the
-yellow), a yes as a green tick on its own round and a no as a faint dash; its first column fixed
-(narrower, its words on two lines) while a phone scrolls; the home page links to it under its cards.
+yellow), a yes as a green tick on its own round and a no as a faint dash; the home page links to
+it under its cards. **Under 700 px it is stacked, not scrolled**: the plans' heads a bar across the
+top on their cards' grounds, staying under the header while the table is in view, and each row its
+name on a line of its own over a value a plan, under that plan's head (`--plans`, the count, set by
+`compareTable`), the recommended plan's on a rounded tint.
 
 **A card** (`planCard`) is built the same way for every plan, its parts sharing rows with its
-neighbours' (subgrid), so the prices, the buttons and the figures line up across a row: the name
+neighbours' (subgrid, from 700 px), so the prices, the buttons and the figures line up across a row: the name
 and its badges ("Recommended" on the `bold` tone, and the data's own badge, "Everything"), the
 plan's description (written in the admin area, [accounts and billing](./accounts-and-billing.md#6-plans-and-features)),
 the price (the number large with its sign small, "/ month" after it), the deal and what is billed,
@@ -507,9 +524,12 @@ shows the other period, or Keep my plan when it is set to end; on the other paid
 [accounts and billing §11](./accounts-and-billing.md#11-payments-paddle)). A checkout left open
 leads back from its card (Continue to payment); a payment going through holds every card until
 the plan is on, and the payment dock at the corner of every signed-in page says what is happening. A plan without a price says
-"Price to come". **On a phone the cards are a row to swipe**, a card at a time, the plans' names
-under it marking the one in view, between a back and a next arrow (`planNav`; no arrows under
-480 px); two by two from 700 px; the four abreast from 1180 px. Until the plans
+"Price to come". **On a phone the cards are a row to swipe** out to the screen's edges, a card at a
+time, each as tall as it needs (the row takes the height of the card in view, so a short card leaves
+no field under it, and hides the rest, so a finger moving up the page moves the page); the plans'
+names over it mark the one in view, between a back and a next arrow (`planNav`; no arrows under
+480 px), and stay under the header while the cards are in view; two by two from 700 px; the four
+abreast from 1180 px. Until the plans
 arrive the list keeps 80 % of a screen, so what follows starts below the fold and does not jump
 (layout shift). Without JavaScript they never arrive: under `@media (scripting: none)` that space
 goes, and a `<noscript>` line under the list says the plans need it (here and on /pricing).
@@ -760,3 +780,4 @@ used for.
 - 2026-12-09 - the pricing page for an account Paddle charges: Switch to yearly (or monthly) on its own card, Keep my plan when it is set to end, the switch dialog's "Not now" and its words for a move between the month and the year; the plans' questions say a move between the month and the year starts a new period, that Keep my plan takes back a cancellation, and that Paddle collects the tax (it is in the price); the privacy page lists the price, period and next charge the site keeps.
 - 2026-12-09 - the payment dock on every page where an account is signed in (src/ui/dock.ts), a deep field in the state's colour with the yellow way forward, as the deep bands; the checkout page as three steps on a field in the state's colour, with the way on for a checkout replaced, closed or paid; the pricing cards' Continue to payment and their wait while a payment goes through.
 - 2026-12-09 - the home page's games as three cards in their deep colours, side by side (a row to swipe on a phone), in place of a row each: a phone plays each game's three moments as a story, its rule lit beside it, one card at a time; the rows shared across the three; the drawn-sides note left to How it works, /games and Goal Rush's page.
+- 2026-12-09 - phones: the header's links behind a menu button (a deep violet sheet, Start free yellow at its foot); the compare table stacked with the plans' heads staying under the header instead of scrolling sideways; the plan cards each as tall as it is, their names over them and staying in view; How it works with the screen first and the steps as tabs (1 Roll, 2 Set, 3 Record), its choices in equal parts; the gallery and the plans out to the screen's edges, the follow links as three tiles, the narrator's opening smaller; a plain band before a coloured one keeps its space at the foot.

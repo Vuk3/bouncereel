@@ -115,37 +115,126 @@ main {
 .site-header .theme-toggle {
   margin-left: 4px;
 }
-.label-short {
+/*
+ * A phone (to 760 px): the name, the theme, signed in the account's picture, and a menu button at
+ * the right. The links, Sign in and the one way in open under the header (src/site/chrome.ts) on
+ * the race's deep violet, as the hero is: a link a line in big white words, the way in yellow and
+ * full width at the foot.
+ */
+.nav-toggle {
   display: none;
 }
-/*
- * A phone's header keeps what fits in 360 px: the name, Sign in and the theme, or signed in the
- * name, the theme and the account's picture. The links are in the footer, and the page's one
- * primary action is the hero's.
- */
 @media (max-width: 760px) {
-  .nav-wide {
-    display: none;
-  }
-}
-@media (max-width: 560px) {
-  .site-nav .nav-start {
-    display: none;
-  }
-}
-/* Signed in, Studio is first in the account's menu: the button gives the picture its room. */
-@media (max-width: 480px) {
   .header-inner {
     gap: 4px;
   }
-  .site-nav .nav-studio {
-    display: none;
+  .nav-toggle {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-right: -10px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-control);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
   }
-  .site-nav .label-long {
-    display: none;
+  /* Two bars, crossing into a close mark while the menu is open. */
+  .nav-toggle span {
+    position: relative;
+    width: 20px;
+    height: 12px;
   }
-  .site-nav .label-short {
-    display: inline;
+  .nav-toggle span::before,
+  .nav-toggle span::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+    transition:
+      translate 0.25s var(--ease-out),
+      rotate 0.25s var(--ease-out);
+  }
+  .nav-toggle span::before {
+    top: 0;
+  }
+  .nav-toggle span::after {
+    bottom: 0;
+  }
+  .nav-toggle[aria-expanded='true'] span::before {
+    translate: 0 5px;
+    rotate: 45deg;
+  }
+  .nav-toggle[aria-expanded='true'] span::after {
+    translate: 0 -5px;
+    rotate: -45deg;
+  }
+  .site-nav {
+    position: absolute;
+    inset: 100% 0 auto;
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    max-height: calc(100dvh - 64px);
+    overflow-y: auto;
+    padding: 4px clamp(16px, 4vw, 64px) 24px;
+    background: var(--race-deep);
+    box-shadow: 0 28px 40px -28px rgb(0 0 0 / 0.7);
+  }
+  .site-header[data-open] .site-nav {
+    display: flex;
+    animation: nav-open 0.26s var(--ease-out);
+  }
+  .site-nav .nav-link {
+    min-height: 58px;
+    padding: 0;
+    border-bottom: 1px solid rgb(255 255 255 / 0.14);
+    border-radius: 0;
+    color: #ffffff;
+    font-size: 1.375rem;
+    font-weight: 760;
+    font-stretch: var(--wide);
+    letter-spacing: -0.01em;
+  }
+  .site-nav .nav-link:hover {
+    background: none;
+    color: var(--sun);
+  }
+  .site-nav .button,
+  .site-nav .status-tag {
+    margin: 22px 0 0;
+  }
+  .site-nav .button {
+    justify-content: center;
+    min-height: 54px;
+    border-color: var(--sun);
+    background: var(--sun);
+    color: #15120a;
+    font-size: 1.0625rem;
+  }
+  .site-nav .status-tag {
+    align-self: flex-start;
+  }
+  .site-nav :focus-visible {
+    outline-color: var(--sun);
+  }
+}
+@keyframes nav-open {
+  from {
+    opacity: 0;
+    translate: 0 -10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-header[data-open] .site-nav {
+    animation: none;
   }
 }
 
@@ -1145,7 +1234,7 @@ main {
     align-items: start;
     column-gap: clamp(32px, 4vw, 56px);
   }
-  .how-studio > .how-steps:first-child {
+  .how-steps:not(.how-record) {
     grid-area: steps;
   }
   .how-record {
@@ -1161,6 +1250,85 @@ main {
   .how-studio {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 0.8fr);
     grid-template-areas: 'steps demo record';
+  }
+}
+/*
+ * A phone (under 820 px): the screen first, then the steps one at a time, picked under it (Roll,
+ * Set, Record), so what a step changes plays just over it instead of a screen's height below. The
+ * pick is radios: the step shown follows the checked one, with no script.
+ */
+.how-pick {
+  display: none;
+}
+@media (max-width: 819px) {
+  .how-studio {
+    grid-template-areas:
+      'demo'
+      'pick'
+      'steps'
+      'record';
+    /* No row gap: the steps not shown leave their rows empty, and a gap either side would still show. */
+    row-gap: 0;
+  }
+  .how-demo {
+    grid-area: demo;
+  }
+  .how-steps:not(.how-record) {
+    grid-area: steps;
+  }
+  .how-record {
+    grid-area: record;
+  }
+  .how-pick {
+    display: grid;
+    grid-area: pick;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    margin-block: 20px 24px;
+  }
+  .how-pick label {
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 6px;
+  }
+  .how-pick .how-num {
+    width: 22px;
+    height: 22px;
+    font-size: 0.75rem;
+  }
+  .how-studio:has(input[name='how-step'][value='1']:checked) :is(.how-step[data-step='2'], .how-record),
+  .how-studio:has(input[name='how-step'][value='2']:checked) :is(.how-step[data-step='1'], .how-record),
+  .how-studio:has(input[name='how-step'][value='3']:checked) .how-steps:not(.how-record) {
+    display: none;
+  }
+  .how-studio .how-step + .how-step {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  /* The tab over it says the step's number. */
+  .how-step-text .how-num {
+    display: none;
+  }
+  .how-demo .how-screen {
+    width: min(52vw, 240px);
+  }
+  /* A choice of a few in equal parts across the panel, a long name on two lines; the arena's six flags still wrap. */
+  .how-choice .segmented:not(:has(> label:nth-child(5))) {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    justify-self: stretch;
+    width: 100%;
+  }
+  .how-choice .segmented:not(:has(> label:nth-child(5))) label {
+    justify-content: center;
+    min-height: 44px;
+    padding: 4px 8px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
   }
 }
 /* On the panel's grey, what would be grey on the page steps a shade further. */
@@ -1548,8 +1716,8 @@ main {
 }
 
 /*
- * The gallery: the three recordings as screens in a row (on a phone a row to swipe, scrolling
- * inside the list, never the page), and where BounceReel posts its own beside them on a wide
+ * The gallery: the three recordings as screens in a row (on a phone a row to swipe out to the
+ * screen's edges, scrolling inside the list, never the page), and where BounceReel posts its own beside them on a wide
  * screen, under them otherwise. The game pages' galleries share these rules.
  */
 .gallery-row {
@@ -1568,11 +1736,13 @@ main {
   grid-auto-flow: column;
   grid-auto-columns: min(68%, 260px);
   gap: 16px;
-  margin: 0;
-  padding: 0 0 12px;
+  margin: 0 calc(var(--page-pad) * -1);
+  padding: 0 var(--page-pad) 12px;
   list-style: none;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--page-pad);
+  scrollbar-width: none;
 }
 .gallery li {
   scroll-snap-align: start;
@@ -1581,6 +1751,7 @@ main {
   .gallery {
     grid-auto-flow: row;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
     padding: 0;
     overflow: visible;
   }
@@ -1725,6 +1896,25 @@ main {
   text-decoration-thickness: 1.5px;
   text-underline-offset: 4px;
 }
+/* A phone: the three side by side, the mark over the name, each tile the link (its Follow goes). */
+@media (max-width: 639px) {
+  .follow-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .follow-card {
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 6px;
+    text-align: center;
+  }
+  .follow-name span {
+    font-size: 0.6875rem;
+    overflow-wrap: normal;
+  }
+  .follow-go {
+    display: none;
+  }
+}
 
 /*
  * Made for the first second: the narrator's real opening on the video's own black, with its
@@ -1761,7 +1951,7 @@ main {
 }
 .voice-quote p {
   color: #ffffff;
-  font-size: clamp(1.375rem, 1.1rem + 1.1vw, 2rem);
+  font-size: clamp(1.1875rem, 0.9rem + 1.4vw, 2rem);
   font-weight: 680;
   line-height: 1.25;
   letter-spacing: -0.012em;
@@ -1892,10 +2082,11 @@ main {
 
 /*
  * The plans (src/site/pricing.ts renderPlans): four cards from GET /api/plans, on the home page
- * and on /pricing. A phone: a row to swipe, a card at a time, the plans' names under it (planNav);
- * from 700 px two by two, from 1180 px the four abreast. Each card's parts share rows with its
- * neighbours' (subgrid), so the prices, the buttons and the figures line up across a row. The
- * recommended plan (the `bold` tone) is drawn in ink.
+ * and on /pricing. A phone: a row to swipe out to the screen's edges, a card at a time, each as
+ * tall as it needs, the plans' names over it (planNav) staying under the header while the cards
+ * are in view; from 700 px two by two, from 1180 px the four abreast, where each card's parts
+ * share rows with its neighbours' (subgrid), so the prices, the buttons and the figures line up
+ * across a row. The recommended plan (the `bold` tone) is drawn in ink.
  */
 .plans-period {
   margin-bottom: 24px;
@@ -1914,14 +2105,25 @@ main {
 .plans {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: min(86%, 340px);
+  grid-auto-columns: min(calc(100% - 44px), 360px);
+  align-items: start;
   gap: 16px 12px;
-  margin: 0;
-  padding: 0;
+  margin: 0 calc(var(--page-pad) * -1);
+  padding: 0 var(--page-pad);
   list-style: none;
-  overflow-x: auto;
+  /* Hidden, not scrolled: planNav sets the row's height to the card in view, and a finger moving
+   * up the page over a taller card must move the page, not the row. */
+  overflow: auto hidden;
   scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--page-pad);
   scrollbar-width: none;
+  transition: height 0.3s var(--ease-out);
+}
+/* A phone's card alone in view: a line with nothing on it (no saving to show) goes. */
+@media (max-width: 699px) {
+  .plan-deal:empty {
+    display: none;
+  }
 }
 .plans > li {
   scroll-snap-align: start;
@@ -1930,7 +2132,10 @@ main {
   .plans {
     grid-auto-flow: row;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
     column-gap: 16px;
+    margin: 0;
+    padding: 0;
     overflow: visible;
   }
 }
@@ -1939,11 +2144,15 @@ main {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-/* Six parts: the name, who it is for, the price, the way in, the figures, what it adds. */
+@media (min-width: 700px) {
+  .plan {
+    grid-row: span 6;
+    grid-template-rows: subgrid;
+  }
+}
+/* Six parts: the name, who it is for, the price, the way in, the figures, what it adds (a phone's card alone in view: its own rows). */
 .plan {
   display: grid;
-  grid-row: span 6;
-  grid-template-rows: subgrid;
   row-gap: 18px;
   padding: clamp(20px, 2vw, 28px);
   border-radius: var(--r-panel);
@@ -2267,18 +2476,28 @@ main {
   background: var(--sun);
   color: #15120a;
 }
-/* On a phone, under the row to swipe: a button a plan, the one in view marked, between two arrows. */
+/*
+ * On a phone, over the row to swipe: a button a plan, the one in view marked, between two arrows.
+ * It stays under the header while the cards are in view, on the band's ground, so a long card can
+ * be read and another picked without scrolling back.
+ */
 .plans-nav {
+  position: sticky;
+  top: 64px;
+  z-index: 3;
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 16px;
+  margin: -8px calc(var(--page-pad) * -1) 8px;
+  padding: 8px var(--page-pad);
+  background: var(--race-tint);
 }
 @media (min-width: 700px) {
   .plans-nav {
     display: none;
   }
 }
+/* As the Yearly / Monthly switch over them: a white track with a violet edge, the one in view deep violet. */
 .plans-names {
   display: flex;
   flex: 1;
@@ -2286,7 +2505,8 @@ main {
   min-width: 0;
   padding: 3px;
   border-radius: var(--r-control);
-  background: var(--surface);
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--race) 22%, transparent);
 }
 .plans-name {
   flex: 1;
@@ -2302,9 +2522,8 @@ main {
   cursor: pointer;
 }
 .plans-name[aria-current='true'] {
-  background: var(--bg);
-  color: var(--ink);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+  background: var(--race-deep);
+  color: #ffffff;
 }
 .plans-arrow {
   display: grid;
@@ -2367,7 +2586,7 @@ main {
 
 /*
  * The compare table (/pricing, compareTable in pricing.ts): a row a thing a plan decides, a tick
- * or a dash, the first column fixed while the table scrolls sideways on a phone. Each plan's column
+ * or a dash; a phone stacks it (below). Each plan's column
  * head is on its card's ground, the recommended one marked and its column on a tint of the race's
  * violet all the way down; a yes is a green tick on its own round, so the yeses read at a glance,
  * and the games are their icons, a row that grows across the plans.
@@ -2387,34 +2606,6 @@ main {
 }
 .compare thead th:first-child {
   width: 180px;
-}
-/* A phone: the fixed column narrower, its words on two lines where they need them. */
-@media (max-width: 699px) {
-  .compare {
-    min-width: 640px;
-  }
-  .compare thead b {
-    font-size: 1rem;
-    white-space: nowrap;
-  }
-  .compare th.tone-bold .compare-pick {
-    padding: 2px 8px;
-    font-size: 0.75rem;
-  }
-  .compare thead th:first-child {
-    width: 112px;
-  }
-  .compare th,
-  .compare td {
-    padding-inline: 10px;
-  }
-  .compare tbody th {
-    white-space: normal;
-  }
-  .compare .new-chip {
-    white-space: normal;
-    text-align: center;
-  }
 }
 .compare th,
 .compare td {
@@ -2533,6 +2724,107 @@ main {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.5 10h7' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center / 20px no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.5 10h7' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center / 20px no-repeat;
   background: var(--faint);
+}
+/*
+ * A phone: no table to scroll sideways. The plans' heads are a bar across the top, on their cards'
+ * grounds, that stays under the header while the table is in view; each row is its name on a line
+ * of its own, then a value a plan under that plan's head, the recommended plan's on the violet's
+ * tint. --plans, how many there are, is set by compareTable.
+ */
+@media (max-width: 699px) {
+  .compare-wrap {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+  }
+  .compare,
+  .compare tbody {
+    display: block;
+    min-width: 0;
+  }
+  .compare thead {
+    display: block;
+    position: sticky;
+    top: 64px;
+    z-index: 2;
+  }
+  .compare tr {
+    display: grid;
+    grid-template-columns: repeat(var(--plans, 4), minmax(0, 1fr));
+  }
+  .compare thead tr {
+    overflow: hidden;
+    border-radius: var(--r-control);
+    box-shadow: 0 10px 20px -14px rgb(0 0 0 / 0.5);
+  }
+  .compare thead th:first-child {
+    display: none;
+  }
+  .compare thead th {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    padding: 12px 4px;
+  }
+  .compare thead b {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 0.9375rem;
+    font-stretch: 100%;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .compare thead span {
+    font-size: 0.75rem;
+  }
+  .compare th.tone-bold .compare-pick {
+    margin-top: 6px;
+    padding: 1px 5px;
+    font-size: 0.625rem;
+  }
+  .compare th,
+  .compare td {
+    border-bottom: 0;
+  }
+  .compare tbody tr {
+    padding: 12px 0 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .compare tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .compare tbody th {
+    grid-column: 1 / -1;
+    position: static;
+    padding: 0 0 6px;
+    background: none;
+    font-size: var(--small);
+  }
+  .compare td {
+    display: grid;
+    place-items: center;
+    min-height: 38px;
+    padding: 5px 4px;
+    border-radius: 10px;
+    font-size: var(--small);
+    line-height: 1.3;
+  }
+  .compare-games {
+    gap: 4px;
+  }
+  .compare-games img {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+  }
+  .compare .new-chip {
+    min-height: 0;
+    padding: 2px 6px;
+    font-size: 0.6875rem;
+    line-height: 1.2;
+    white-space: normal;
+    text-align: center;
+  }
 }
 
 /*
@@ -3864,6 +4156,11 @@ main {
 .band-deep,
 .band-night,
 .band-sun {
+  padding-bottom: var(--section-space);
+}
+/* So does a plain band just before one: the next band's own top is inside its colour, and the
+ * plain band's last thing (the home page's game cards, the follow links) would sit on its edge. */
+.band:not(.band-tint, .band-deep, .band-night, .band-sun, .plans-band):has(+ :is(.band-tint, .band-deep, .band-night, .band-sun, .plans-band)) {
   padding-bottom: var(--section-space);
 }
 .band-tint {
