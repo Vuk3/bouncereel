@@ -12,15 +12,17 @@
       <!-- The plans from GET /api/plans (src/site/pricing.ts renderPlans): by the year first, the recommended one marked; a plan's name is an h2 here (data-heading). -->
       <section class="band band-first plans-band" aria-labelledby="pricing-title">
         <div class="band-inner">
-          <header class="band-head">
-            <h1 id="pricing-title">Pick your plan.</h1>
-            <p>Free to start. Upgrade when you post every day. What a plan includes is what the studio lets you record.</p>
-          </header>
-          <fieldset class="segmented plans-period" id="plans-period" hidden>
-            <legend class="visually-hidden">Pay</legend>
-            <label><input type="radio" name="plans-period" value="year" checked />Yearly <span class="plans-save">2 months free</span></label>
-            <label><input type="radio" name="plans-period" value="month" />Monthly</label>
-          </fieldset>
+          <div class="plans-top">
+            <header class="band-head">
+              <h1 id="pricing-title">Pick your plan.</h1>
+              <p>Free to start. Upgrade when you post every day. What a plan includes is what the studio lets you record.</p>
+            </header>
+            <fieldset class="segmented plans-period" id="plans-period" hidden>
+              <legend class="visually-hidden">Pay</legend>
+              <label><input type="radio" name="plans-period" value="year" checked /><span>Yearly</span> <span class="plans-save">2 months free</span></label>
+              <label><input type="radio" name="plans-period" value="month" /><span>Monthly</span></label>
+            </fieldset>
+          </div>
           <ul class="plans plans-loading" id="plans" data-heading="h2" aria-busy="true"></ul>
           <p class="notice plans-note" id="plans-note" hidden></p>
           <p class="plans-terms">Paid plans renew by the month or the year until you cancel. By choosing one you accept the <a class="text-link" href="/terms">terms</a> and the <a class="text-link" href="/refunds">refund policy</a>.</p>

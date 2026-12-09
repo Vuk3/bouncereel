@@ -2309,31 +2309,201 @@ main {
 }
 
 /*
- * The plans (src/site/pricing.ts renderPlans): four cards from GET /api/plans, on the home page
- * and on /pricing. A phone: a row to swipe out to the screen's edges, a card at a time, each as
- * tall as it needs, the plans' names over it (planNav) staying under the header while the cards
- * are in view; from 700 px two by two, from 1180 px the four abreast, where each card's parts
- * share rows with its neighbours' (subgrid), so the prices, the buttons and the figures line up
- * across a row. The recommended plan (the `bold` tone) is drawn in ink.
+ * The plans (src/site/pricing.ts renderPlans): the cards from GET /api/plans, on the home page and
+ * on /pricing, and the comparison under them on /pricing.
+ *
+ * A plan's colours, by its tone (the owner picks it in the admin area; the account page's plan card
+ * reads the same tones), named once for its card and for its column in the comparison. A card is a
+ * ground with a tile set in it: the tile (`--tile`) is the offer, in the plan's colour; the ground
+ * (`--ground`) holds what the plan is. The colours climb with the plans: plain is paper with the
+ * race's lilac, soft paper with the arena's blue (the plan that brings Arena Clash), bold the race's
+ * violet on its deep violet, dark the night edged in the videos' yellow. Words on the blue, the
+ * violet and the night are white (6:1 and up; 4.6:1 at their quietest).
  */
-.plans-period {
-  margin-bottom: 24px;
+:is(.plan-plain, .compare .tone-plain) {
+  --ground: var(--bg);
+  --tile: #e5dcff;
+  --tile-ink: var(--ink);
+  --tile-muted: #45405a;
+  --accent: var(--race-text);
+  --cta: var(--ink);
+  --cta-ink: var(--on-ink);
+  --cta-hover: var(--text);
+  --art-ball: var(--race);
+  --art-layer: var(--arena);
+}
+:root[data-theme='dark'] :is(.plan-plain, .compare .tone-plain) {
+  --ground: #0a0912;
+  --tile: #292052;
+  --tile-muted: rgb(255 255 255 / 0.76);
+}
+:is(.plan-soft, .compare .tone-soft) {
+  --ground: var(--bg);
+  --tile: #0869b4;
+  --tile-ink: #ffffff;
+  --tile-muted: rgb(255 255 255 / 0.9);
+  --accent: var(--arena-text);
+  --cta: #ffffff;
+  --cta-ink: #06304f;
+  --cta-hover: #dcefff;
+  --art-ball: #ffffff;
+  --art-layer: #7dd3fc;
+}
+:root[data-theme='dark'] :is(.plan-soft, .compare .tone-soft) {
+  --ground: #04121f;
+}
+:is(.plan-bold, .compare .tone-bold) {
+  --ground: var(--race-deep);
+  --tile: #5b32e6;
+  --tile-ink: #ffffff;
+  --tile-muted: rgb(255 255 255 / 0.84);
+  --accent: #c9b8ff;
+  --cta: var(--sun);
+  --cta-ink: #15120a;
+  --cta-hover: #ffe17a;
+  --art-ball: #ffffff;
+  --art-layer: #b79dff;
+}
+:is(.plan-dark, .compare .tone-dark) {
+  --ground: var(--night);
+  --tile: #1e1a47;
+  --tile-ink: #ffffff;
+  --tile-muted: rgb(255 255 255 / 0.76);
+  --accent: var(--sun);
+  --cta: #ffffff;
+  --cta-ink: #0d0b26;
+  --cta-hover: #e5e1ff;
+  --art-ball: var(--sun);
+  --art-layer: var(--sun);
+}
+/* On the two deep grounds the whole card is on the night side of the tokens. */
+:is(.plan-bold, .plan-dark) {
+  color-scheme: dark;
+  --ink: #ffffff;
+  --text: #f2f0fa;
+  --muted: rgb(255 255 255 / 0.76);
+  --line: rgb(255 255 255 / 0.16);
+  --field-line: rgb(255 255 255 / 0.52);
+  --on-ink: #000000;
+}
+
+.plans-band {
+  background: var(--race-tint);
+  padding-bottom: var(--section-space);
+}
+/* The heading, and the Yearly / Monthly switch across from it, on the line its words end on. */
+.plans-top {
+  display: grid;
+  gap: 28px;
+  margin-bottom: 28px;
+}
+.plans-top .band-head {
+  margin-bottom: 0;
+}
+@media (min-width: 900px) {
+  .plans-top {
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    align-items: end;
+  }
+}
+@media (min-width: 1180px) {
+  .plans-top {
+    /* The flag over the raised card stands in this space. */
+    margin-bottom: 76px;
+  }
+}
+/*
+ * Yearly / Monthly: two equal halves on a track, and a thumb that slides to the one chosen, so the
+ * press and the prices' drums (roll.ts) read as one move.
+ */
+.plans-band .plans-period {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  width: 100%;
+  max-width: 24rem;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--race) 24%, transparent);
+}
+.plans-period::before {
+  content: '';
+  position: absolute;
+  inset: 4px 50% 4px 4px;
+  border-radius: 10px;
+  background: var(--race-deep);
+  transition: translate 0.32s var(--ease-out);
+}
+:root[data-theme='dark'] .plans-period::before {
+  background: #5b32e6;
+}
+.plans-period:has(input[value='month']:checked)::before {
+  translate: 100%;
+}
+.plans-period label {
+  position: relative;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 660;
+}
+.plans-band .plans-period label:has(input:checked) {
+  background: none;
+  box-shadow: none;
+  color: #ffffff;
 }
 .plans-save {
-  display: inline-flex;
-  align-items: center;
-  min-height: 22px;
-  padding: 0 8px;
+  padding: 4px 8px;
   border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  background: color-mix(in srgb, var(--ok) 13%, transparent);
   color: var(--ok);
   font-size: var(--micro);
-  font-weight: 680;
+  font-weight: 700;
+  line-height: 1;
+  transition:
+    background-color var(--dur-ui) var(--ease-out),
+    color var(--dur-ui) var(--ease-out);
 }
+.plans-period label:has(input:checked) .plans-save {
+  background: #c8f7d8;
+  color: var(--rush-deep);
+}
+
+/* The narrowest phones: both halves, and the longest name beside its badge, still on one line. */
+@media (max-width: 389px) {
+  .plans-period label {
+    gap: 6px;
+    padding: 0 6px;
+    font-size: var(--ui);
+  }
+  .plans-save {
+    padding: 4px 6px;
+    font-size: 0.75rem;
+  }
+  .plan .plan-badge {
+    padding: 0 8px;
+    font-size: 0.75rem;
+  }
+  .compare .compare-name b {
+    font-size: 0.8125rem;
+  }
+}
+
+/*
+ * The cards. A phone: a row to swipe out to the screen's edges, a card at a time, each as tall as it
+ * needs, the plans' names over it (planNav) staying under the header while the cards are in view;
+ * from 700 px two by two, from 1180 px the four abreast. Side by side, each card's six parts (the
+ * name, who it is for, the price, the way in, the spec sheet, what it adds) share rows with its
+ * neighbours' (subgrid), so every one of them lines up across the row.
+ */
 .plans {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: min(calc(100% - 44px), 360px);
+  grid-auto-columns: min(calc(100% - 44px), 380px);
   align-items: start;
   gap: 16px 12px;
   margin: 0 calc(var(--page-pad) * -1);
@@ -2347,24 +2517,45 @@ main {
   scrollbar-width: none;
   transition: height 0.3s var(--ease-out);
 }
-/* A phone's card alone in view: a line with nothing on it (no saving to show) goes. */
-@media (max-width: 699px) {
-  .plan-deal:empty {
-    display: none;
-  }
-}
 .plans > li {
   scroll-snap-align: start;
+}
+.plan {
+  position: relative;
+  display: grid;
+  padding: 10px;
+  border-radius: var(--r-screen);
+  background: var(--ground);
+  color: var(--text);
+}
+/* The tile's corners run inside the card's: 28 less the 10 between them. */
+.plan-face {
+  display: grid;
+  align-content: start;
+  padding: 18px;
+  border-radius: var(--r-panel);
+  background: var(--tile);
+  color: var(--tile-ink);
 }
 @media (min-width: 700px) {
   .plans {
     grid-auto-flow: row;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch;
-    column-gap: 16px;
+    gap: 16px;
     margin: 0;
     padding: 0;
     overflow: visible;
+  }
+  .plan {
+    grid-row: span 6;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+  .plan-face {
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    row-gap: 0;
   }
 }
 @media (min-width: 1180px) {
@@ -2372,201 +2563,280 @@ main {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-@media (min-width: 700px) {
-  .plan {
-    grid-row: span 6;
-    grid-template-rows: subgrid;
-  }
+/* The top plan's card: the yellow of its trophy drawn round it, once, as a line. */
+.plan-dark {
+  box-shadow: inset 0 0 0 1.5px rgb(255 210 63 / 0.8);
 }
-/* Six parts: the name, who it is for, the price, the way in, the figures, what it adds (a phone's card alone in view: its own rows). */
-.plan {
-  display: grid;
-  row-gap: 18px;
-  padding: clamp(20px, 2vw, 28px);
-  border-radius: var(--r-panel);
-  background: var(--surface);
-  color: var(--text);
+:root[data-theme='dark'] .plan-plain {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
 }
+:root[data-theme='dark'] .plan-soft {
+  box-shadow: inset 0 0 0 1px rgb(56 189 248 / 0.2);
+}
+/* The plan the account is on: a ring in its own colour, inside the card's edge (a phone's row cuts what is outside). */
+.plan-current {
+  box-shadow: inset 0 0 0 2.5px var(--accent);
+}
+:is(.plan-bold, .plan-dark) :focus-visible,
+.plan-soft .plan-face :focus-visible {
+  outline-color: var(--sun);
+}
+
+/* ── The tile: the offer ── */
+
 .plan-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
+  gap: 8px;
+  min-height: 30px;
 }
 .plan-name {
-  color: var(--ink);
-  font-size: 1.5rem;
+  margin-right: auto;
+  color: inherit;
+  font-size: 1.625rem;
   font-weight: 820;
   font-stretch: var(--wide);
   line-height: 1;
   letter-spacing: -0.02em;
 }
-.plan-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.plan-badge {
+/* The owner's word on a plan ("Everything"): a quiet outline in the plan's accent, level with the name. */
+.plan-badge,
+.plan-flag {
   display: inline-flex;
   align-items: center;
-  min-height: 26px;
-  padding: 0 10px;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 11px;
   border-radius: var(--r-pill);
-  background: var(--bg);
-  color: var(--ink);
-  font: 650 var(--micro) / 1 var(--font);
+  font: 680 var(--micro) / 1 var(--font);
   white-space: nowrap;
 }
-.plan-desc {
-  color: var(--muted);
-  font-size: var(--ui);
-  line-height: 1.5;
+.plan-badge {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--accent);
 }
+:is(.plan-plain, .plan-soft) .plan-badge {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  color: var(--tile-ink);
+}
+:is(.plan-flag, .compare-pick) {
+  --flag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m10 2.2 2.4 5 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L2.2 8l5.4-.8Z'/%3E%3C/svg%3E");
+}
+:is(.plan-flag-mine, .compare-pick.mine) {
+  --flag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m4.5 10.5 3.6 3.5L15.5 6' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+/*
+ * "Recommended" and "Your plan": a tag on the yellow (the plan you are on: the plan's own button
+ * colours) where a card stands alone. The four abreast, it is the card's own top edge: the card rises
+ * over its neighbours by the flag's height, the words across it.
+ */
+.plan-flag {
+  background: var(--sun);
+  color: #15120a;
+}
+.plan-flag-mine {
+  background: var(--cta);
+  color: var(--cta-ink);
+}
+.plan-flag::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  -webkit-mask: var(--flag-icon) center / contain no-repeat;
+  mask: var(--flag-icon) center / contain no-repeat;
+}
+@media (min-width: 1180px) {
+  .plan-flagged {
+    --rise: 40px;
+    /* Up by the flag, and its padding down by as much, so its parts stay level with its neighbours'. */
+    margin-top: calc(var(--rise) * -1);
+    padding-top: calc(var(--rise) + 10px);
+  }
+  .plan-flag {
+    position: absolute;
+    inset: 0 0 auto;
+    justify-content: center;
+    min-height: calc(var(--rise) + 10px);
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--accent);
+    font-size: var(--ui);
+  }
+  .plan-bold .plan-flag {
+    color: var(--sun);
+  }
+  /* Only here: a phone's row of cards cuts what is outside them. */
+  .plan-bold {
+    box-shadow: 0 34px 40px -34px rgb(43 22 128 / 0.75);
+  }
+}
+.plan-bold.plan-current {
+  box-shadow: inset 0 0 0 2.5px var(--sun);
+}
+.plan-desc {
+  padding-top: 10px;
+  color: var(--tile-muted);
+  font-size: var(--ui);
+  line-height: 1.45;
+}
+/*
+ * The price on the left over the deal, the plan's drawing beside them, what is billed under both. What
+ * the year saves is one mint on every tile, so the eye finds it across the row (7:1).
+ */
 .plan-cost {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto 1fr;
   align-content: start;
-  gap: 6px;
+  padding-top: 22px;
 }
-/* The number large and tight, its sign small at its shoulder, what it is per after it. */
+/* The number large and tight, its sign small at its shoulder; beside it, on two lines, what it was and what it is per. */
 .plan-price {
+  grid-area: 1 / 1;
   display: flex;
-  align-items: baseline;
-  gap: 6px;
-  color: var(--ink);
+  align-items: flex-end;
+  align-items: last baseline;
+  gap: 8px;
+  min-height: 3.25rem;
 }
 .plan-amount {
-  font-size: clamp(2.5rem, 2rem + 1.4vw, 3.25rem);
+  font-size: clamp(3rem, 1.6rem + 1.9vw, 3.5rem);
   font-weight: 860;
   font-stretch: var(--wide);
-  line-height: 0.95;
-  letter-spacing: -0.03em;
+  line-height: 0.92;
+  letter-spacing: -0.035em;
 }
 .plan-sign {
-  margin-right: 2px;
-  font-size: 0.5em;
+  margin-right: 3px;
+  font-size: 0.46em;
   font-weight: 760;
-  vertical-align: 0.62em;
+  vertical-align: 0.74em;
 }
-.plan-per {
-  color: var(--muted);
+.plan-unit {
+  display: grid;
+  gap: 2px;
+  color: var(--tile-muted);
   font-size: var(--ui);
   font-weight: 560;
+  line-height: 1.15;
+  white-space: nowrap;
 }
 .plan-price.soon {
+  align-items: center;
   font-size: 1.25rem;
   font-weight: 720;
 }
-/* By the year: the month's price struck through and what the year saves; the line keeps its height when empty. */
 .plan-deal {
+  grid-area: 2 / 1;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 1.45em;
+  min-height: 28px;
+  margin-top: 12px;
+  color: var(--tile-muted);
+  letter-spacing: -0.005em;
   font-size: var(--small);
-}
-.plan-was {
-  color: var(--muted);
+  line-height: 1.35;
 }
 .plan-save {
   display: inline-flex;
   align-items: center;
-  min-height: 24px;
-  padding: 0 10px;
+  min-height: 28px;
+  padding: 0 11px;
   border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--ok) 14%, transparent);
-  color: var(--ok);
-  font-weight: 750;
+  background: #c8f7d8;
+  color: var(--rush-deep);
+  font-weight: 720;
+  white-space: nowrap;
 }
 .plan-billed {
-  min-height: 1.45em;
-  color: var(--muted);
+  grid-area: 3 / 1 / auto / -1;
+  min-height: 1.4em;
+  margin-top: 8px;
+  color: var(--tile-muted);
   font-size: var(--small);
+  line-height: 1.4;
 }
-/* The plan the account is on: a ring in the race's colour (the way forward's yellow on the deep card) and its corner says so. */
-.plan-current {
-  box-shadow: 0 0 0 3px var(--race);
+.plan-art {
+  grid-area: 1 / 2 / span 2;
+  align-self: end;
+  width: 74px;
 }
-.plan-bold.plan-current {
-  box-shadow: 0 0 0 3px var(--sun);
+.plan-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
 }
-.plan-badge.plan-badge-mine {
-  gap: 6px;
-  background: var(--race);
-  color: #ffffff;
+.art-ball {
+  fill: var(--art-ball);
 }
-.plan-badge-mine::before {
-  content: '';
-  width: 12px;
-  height: 12px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5 10.5 3.2 3L15 6.5' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat;
+.art-layer {
+  fill: var(--art-layer);
 }
-.plan-bold .plan-badge.plan-badge-mine {
-  background: var(--sun);
-  color: #15120a;
+.art-layer.faint {
+  opacity: 0.45;
 }
-.plan-bold .plan-badge-mine::before {
-  filter: invert(1);
+.art-trail {
+  fill: var(--art-ball);
+  opacity: 0.18;
 }
-/* Switching plans (src/site/pricing.ts openSwitch): Paddle's price for the move, then Switch. */
-.switch-dialog {
-  width: min(460px, calc(100% - 32px));
-  margin: auto;
-  padding: 28px;
-  border: 0;
-  border-radius: var(--r-panel);
-  background: var(--surface);
-  box-shadow: var(--shadow-pop);
-  color: var(--text);
+.art-line {
+  fill: none;
+  stroke: var(--art-ball);
+  stroke-width: 6;
+  stroke-linecap: round;
 }
-.switch-dialog::backdrop {
-  background: rgb(13 11 38 / 0.55);
+.art-shine {
+  fill: #ffffff;
+  opacity: 0.55;
 }
-.switch-dialog[open] {
-  animation: switch-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+:is(.plan-soft, .plan-bold) .art-shine {
+  fill: var(--tile);
+  opacity: 0.3;
 }
-@keyframes switch-in {
-  from {
-    opacity: 0;
-    translate: 0 12px;
+/* Four narrow cards: the price needs the width, and the longest name shares its line with a badge. */
+@media (min-width: 1180px) and (max-width: 1379px) {
+  .plan-art {
+    display: none;
+  }
+  .plan-name {
+    font-size: 1.375rem;
+  }
+  .plan-badge {
+    padding: 0 8px;
+    font-size: 0.75rem;
   }
 }
-.switch-title {
-  margin: 0 0 16px;
-  color: var(--ink);
-  font-size: 1.75rem;
-  font-weight: 820;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
+.plan-way {
+  align-self: end;
+  padding-top: 18px;
 }
-.switch-dialog p {
-  margin: 0 0 8px;
-  line-height: 1.5;
+/* The way in: filled in the plan's own colour where it gets a plan; an outline where it looks after the one you have. */
+:is(.plan, .compare) .button {
+  padding-inline: 12px;
+  border-color: color-mix(in srgb, var(--tile-ink) 55%, transparent);
+  color: var(--tile-ink);
 }
-.switch-now strong {
-  color: var(--ink);
-  font-size: 1.25rem;
-  font-weight: 800;
+:is(.plan, .compare) .button:hover {
+  border-color: var(--tile-ink);
+  background: color-mix(in srgb, var(--tile-ink) 10%, transparent);
 }
-.switch-note {
-  color: var(--muted);
-  font-size: var(--small);
+:is(.plan, .compare) .button-primary {
+  border-color: var(--cta);
+  background: var(--cta);
+  color: var(--cta-ink);
 }
-.switch-error {
-  color: var(--danger);
-  font-weight: 600;
+:is(.plan, .compare) .button-primary:hover {
+  border-color: var(--cta-hover);
+  background: var(--cta-hover);
 }
-.switch-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 20px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .switch-dialog[open] {
-    animation: none;
-  }
+:is(.plan, .compare) .button:disabled {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--tile-ink) 14%, transparent);
+  color: var(--tile-muted);
 }
 /* What cannot be pressed yet (sign-ups closed, no payments yet, the plan you have): a state, not a dead button. */
 .plan-status {
@@ -2576,9 +2846,9 @@ main {
   gap: 8px;
   min-height: 48px;
   padding: 0 12px;
-  border: 1.5px dashed var(--field-line);
   border-radius: var(--r-control);
-  color: var(--text);
+  background: color-mix(in srgb, var(--tile-ink) 10%, transparent);
+  color: var(--tile-ink);
   font: 620 var(--ui) / 1.2 var(--font);
   text-align: center;
 }
@@ -2587,123 +2857,105 @@ main {
   flex: none;
   width: 8px;
   height: 8px;
-  box-sizing: border-box;
   border: 2px solid currentColor;
   border-radius: 50%;
 }
-.plan-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+
+/* ── The card's ground: what the plan is ── */
+
+.plan-specs {
   margin: 0;
-  padding: 16px 0 0;
-  border-top: 1px solid var(--line);
-  list-style: none;
+  padding: 14px 18px 0;
 }
-.plan-stat {
-  display: grid;
-  align-content: start;
-  gap: 4px;
+.plan-specs > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
 }
-.plan-stat b {
+.plan-specs dt {
+  color: var(--muted);
+  font-size: var(--ui);
+}
+.plan-specs dd {
+  margin: 0;
   color: var(--ink);
-  font-size: 1.5rem;
-  font-weight: 820;
-  font-stretch: var(--wide);
-  line-height: 1;
-  letter-spacing: -0.02em;
+  font-size: 1.0625rem;
+  font-weight: 780;
+  letter-spacing: -0.01em;
   white-space: nowrap;
 }
-/* A word ("No limit") is set smaller, to fit beside the numbers. */
-.plan-stat.wide b {
-  font-size: 1.0625rem;
-  line-height: 1.41;
+.plan-games {
+  display: flex;
+  gap: 5px;
 }
-.plan-stat span {
-  color: var(--muted);
-  font-size: var(--micro);
-  line-height: 1.3;
+.game-tile,
+.new-tile {
+  flex: none;
+  border-radius: 26%;
+}
+/* The games to come: a plus on the videos' yellow, the size of the icons beside it. */
+.new-tile {
+  width: 24px;
+  height: 24px;
+  background: var(--sun) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 6.5v11M6.5 12h11' fill='none' stroke='%2315120a' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% no-repeat;
 }
 .plan-body {
   display: grid;
   align-content: start;
-  gap: 10px;
+  gap: 14px;
+  padding: 24px 18px 20px;
 }
 .plan-plus {
   color: var(--ink);
-  font-size: var(--small);
-  font-weight: 700;
+  font-size: var(--ui);
+  font-weight: 720;
 }
 .plan-adds {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .plan-adds li {
   display: flex;
-  gap: 10px;
-  font-size: var(--ui);
-  line-height: 1.4;
-}
-.plan-adds li::before {
-  content: '';
-  flex: none;
-  width: 9px;
-  height: 5px;
-  margin: 0.36em 1px 0;
-  border-left: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  rotate: -45deg;
-}
-/* A limit, not a gain (the free plan's watermark): a dash, and quieter. */
-.plan-adds li.limit {
-  color: var(--muted);
-}
-.plan-adds li.limit::before {
-  height: 0;
-  margin-top: 0.62em;
-  border-left: 0;
-  rotate: none;
-}
-/* A game the plan brings, or every new game first: the chip says it, no tick. */
-.plan-adds li.plan-chip-line::before {
-  content: none;
-}
-
-/*
- * A game as a chip (pricing.ts gameChip), on the cards: its icon, a tile
- * in its colour, and its name, on a tint of that colour, so a card's colours say which games it
- * makes and climb as the plans add them. Every new game first, what only the top plan has, is on
- * the videos' question yellow.
- */
-.game-chip,
-.new-chip {
-  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 30px;
-  border-radius: var(--r-pill);
-  font: 700 var(--ui) / 1.2 var(--font);
-  white-space: nowrap;
+  gap: 11px;
+  min-height: 22px;
+  font-size: var(--ui);
+  line-height: 1.3;
 }
-.game-chip {
-  padding: 3px 12px 3px 4px;
-  background: color-mix(in srgb, var(--game) 20%, transparent);
+.plan-adds :is(.game, .new) {
   color: var(--ink);
+  font-weight: 660;
 }
-.game-chip img {
+.plan-adds .new-tile {
+  width: 22px;
+  height: 22px;
+}
+/* A tick or a dash the icons' width, so the words stand on one edge. */
+.plan-adds :is(.gain, .limit)::before {
+  content: '';
   flex: none;
   width: 22px;
   height: 22px;
-  border-radius: 6px;
+  background: var(--accent);
+  -webkit-mask: var(--mark) center / 20px no-repeat;
+  mask: var(--mark) center / 20px no-repeat;
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m4.5 10.6 3.4 3.3 7.6-8' fill='none' stroke='black' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
-.new-chip {
-  padding: 3px 12px;
-  background: var(--sun);
-  color: #15120a;
+/* A limit, not a gain (the free plan's watermark): a dash, and quieter. */
+.plan-adds .limit {
+  color: var(--muted);
 }
+.plan-adds .limit::before {
+  background: var(--faint);
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10h9' fill='none' stroke='black' stroke-width='2.3' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
 /*
  * On a phone, over the row to swipe: a button a plan, the one in view marked, between two arrows.
  * It stays under the header while the cards are in view, on the band's ground, so a long card can
@@ -2811,211 +3063,411 @@ main {
     min-height: 0;
   }
 }
+/* The same for what comes over the list with them: the switch keeps its place unseen, and on a phone the plans' names theirs. */
+@media not (scripting: none) {
+  .plans-top:has(+ .plans-loading) .plans-period[hidden] {
+    display: grid !important;
+    visibility: hidden;
+  }
+  @media (max-width: 699px) {
+    /* planNav's 58, and the heading's 28 over it, which this margin takes in. */
+    .plans-loading {
+      margin-top: 86px;
+    }
+  }
+}
 
-/*
- * The compare table (/pricing, compareTable in pricing.ts): a row a thing a plan decides, a tick
- * or a dash; a phone stacks it (below). Each plan's column
- * head is on its card's ground, the recommended one marked and its column on a tint of the race's
- * violet all the way down; a yes is a green tick on its own round, so the yeses read at a glance,
- * and the games are their icons, a row that grows across the plans.
- */
-.compare-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--r-control);
-}
-/* The plans' columns equal, whatever their contents, so the eye compares like with like. */
-.compare {
-  width: 100%;
-  min-width: 720px;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: var(--ui);
-}
-.compare thead th:first-child {
-  width: 180px;
-}
-.compare th,
-.compare td {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
-  text-align: center;
-}
-.compare tbody tr:last-child th,
-.compare tbody tr:last-child td {
-  border-bottom: 0;
-}
-.compare thead th {
-  padding-block: 18px;
-  vertical-align: bottom;
+/* Switching plans (src/site/pricing.ts openSwitch): Paddle's price for the move, then Switch. */
+.switch-dialog {
+  width: min(460px, calc(100% - 32px));
+  margin: auto;
+  padding: 28px;
+  border: 0;
+  border-radius: var(--r-panel);
   background: var(--surface);
-}
-.compare thead b {
-  display: block;
-  color: var(--ink);
-  font-size: 1.125rem;
-  font-weight: 800;
-  font-stretch: var(--wide);
-}
-.compare thead span {
-  color: var(--muted);
-  font-size: var(--micro);
-  font-weight: 560;
-}
-.compare thead th.tone-soft {
-  background: var(--arena-tint);
-}
-.compare thead th:is(.tone-bold, .tone-dark) {
-  border-bottom-color: transparent;
-  color-scheme: dark;
-}
-.compare thead th.tone-bold {
-  background: var(--race-deep);
-}
-.compare thead th.tone-dark {
-  background: var(--night);
-}
-.compare thead th:is(.tone-bold, .tone-dark) b {
-  color: #ffffff;
-}
-.compare thead th:is(.tone-bold, .tone-dark) span {
-  color: rgb(255 255 255 / 0.76);
-}
-.compare th.tone-bold .compare-pick {
-  display: block;
-  width: fit-content;
-  margin: 8px auto 0;
-  padding: 3px 10px;
-  border-radius: var(--r-pill);
-  background: var(--sun);
-  color: #000000;
-  font-weight: 700;
-}
-.compare tbody th {
-  position: sticky;
-  left: 0;
-  /* Over the ticks, which are positioned too, as the plans scroll under it. */
-  z-index: 1;
-  background: var(--bg);
-  color: var(--ink);
-  font-weight: 620;
-  text-align: left;
-  white-space: nowrap;
-}
-.compare td {
+  box-shadow: var(--shadow-pop);
   color: var(--text);
 }
-.compare td.tone-bold {
-  background: color-mix(in srgb, var(--race) 8%, var(--bg));
+.switch-dialog::backdrop {
+  background: rgb(13 11 38 / 0.55);
+}
+.switch-dialog[open] {
+  animation: switch-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes switch-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+.switch-title {
+  margin: 0 0 16px;
   color: var(--ink);
-  font-weight: 620;
+  font-size: 1.75rem;
+  font-weight: 820;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
 }
-/* On the night theme's black the same 8 % hardly shows. */
-:root[data-theme='dark'] .compare td.tone-bold {
-  background: color-mix(in srgb, var(--race) 16%, var(--bg));
+.switch-dialog p {
+  margin: 0 0 8px;
+  line-height: 1.5;
 }
-.compare-games {
+.switch-now strong {
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.switch-note {
+  color: var(--muted);
+  font-size: var(--small);
+}
+.switch-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+.switch-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
 }
-.compare-games img {
-  border-radius: 8px;
+@media (prefers-reduced-motion: reduce) {
+  .switch-dialog[open] {
+    animation: none;
+  }
 }
-.compare .new-chip {
-  min-height: 28px;
+
+/*
+ * The comparison (/pricing, compareTable in pricing.ts): the cards' second half. Each column's head
+ * is its card's tile again, small, with the same price and way in, and stays under the header while
+ * the table is in view; the recommended plan's column is a violet lane from its head to the foot. The
+ * rows stand in four groups, on the left edge like everything else, ruled by hairlines and nothing
+ * more. A yes is a tick, the recommended plan's filled violet, the yellow where one plan alone has it
+ * (the key under the table); a no is a faint dash.
+ */
+.compare-wrap {
+  --gutter: 5px;
+}
+.compare {
+  --lane: color-mix(in srgb, var(--race) 8%, var(--bg));
+  --lane-edge: color-mix(in srgb, var(--race) 34%, var(--bg));
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--ui);
+  text-align: left;
+}
+:root[data-theme='dark'] .compare {
+  --lane: color-mix(in srgb, var(--race) 15%, var(--bg));
+  --lane-edge: color-mix(in srgb, var(--race) 46%, var(--bg));
+}
+.compare :is(th, td) {
+  padding: 0;
+  font-weight: inherit;
+}
+.compare thead th {
+  position: sticky;
+  top: 64px;
+  z-index: 2;
+  padding: 12px var(--gutter) 10px;
+  background: var(--bg);
+  vertical-align: bottom;
+}
+.compare thead th:first-child {
+  width: 25%;
+}
+.compare thead th:last-child {
+  padding-right: 0;
+}
+/* The rows go under the heads through a short fade, not a cut. */
+.compare thead th:not(.tone-bold)::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 14px;
+  background: linear-gradient(var(--bg), transparent);
+  pointer-events: none;
+}
+.compare thead .compare-corner {
+  padding: 0 0 26px;
+  color: var(--muted);
   font-size: var(--small);
+}
+.compare-face {
+  display: grid;
+  gap: 2px;
+  padding: 14px 14px 14px 16px;
+  border-radius: var(--r-panel);
+  background: var(--tile);
+  color: var(--tile-ink);
+}
+/* The lane starts under its head: square at the foot, down to the first row. */
+.compare thead .tone-bold {
+  padding-bottom: 0;
+}
+.compare .tone-bold .compare-face {
+  padding-bottom: 24px;
+  border-radius: var(--r-panel) var(--r-panel) 0 0;
+}
+.compare .tone-dark .compare-face {
+  box-shadow: inset 0 0 0 1.5px rgb(255 210 63 / 0.8);
+}
+.compare-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.compare-name b {
+  align-self: baseline;
+  color: inherit;
+  font-size: 1.1875rem;
+  font-weight: 820;
+  font-stretch: var(--wide);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+/* The flag's star (or the tick of the plan you are on), its words for a screen reader. */
+.compare-pick {
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: var(--sun);
+  -webkit-mask: var(--flag-icon) center / contain no-repeat;
+  mask: var(--flag-icon) center / contain no-repeat;
+}
+.compare-pick.mine {
+  background: currentColor;
+}
+/* Wide enough, the price stands across from the name, so the heads are two lines, not three. */
+@media (min-width: 1340px) {
+  .compare-face {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+  }
+  .compare-face > :is(.button, .plan-status) {
+    grid-column: 1 / -1;
+  }
+}
+.compare-price {
+  color: var(--tile-muted);
+  font-size: var(--small);
+}
+.compare-price strong {
+  color: var(--tile-ink);
+  font-size: 1.0625rem;
+  font-weight: 780;
+}
+.compare-face > :is(.button, .plan-status) {
+  min-height: 40px;
+  margin-top: 8px;
+  font-size: var(--ui);
+}
+.compare tbody :is(th, td) {
+  height: 60px;
+  padding: 10px calc(var(--gutter) + 16px);
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.compare tbody th {
+  padding-left: 0;
+}
+.compare-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.compare-row .new-tile {
+  width: 28px;
+  height: 28px;
+}
+.compare-label {
+  color: var(--ink);
+  font-weight: 620;
+  line-height: 1.3;
+}
+.compare-label small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--micro);
+  font-weight: 420;
+}
+.compare tbody td {
+  color: var(--text);
+  font-weight: 560;
+}
+/* A group's name, with its own air over it and the first row's line under it. */
+.compare .compare-group :is(th, td) {
+  height: 84px;
+  padding-bottom: 14px;
+  vertical-align: bottom;
+}
+.compare tbody:first-of-type .compare-group :is(th, td) {
+  height: 64px;
+}
+.compare .compare-group th {
+  color: var(--ink);
+  font-size: 1.1875rem;
+  font-weight: 800;
+  font-stretch: var(--wide);
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+/* The line under a row: the lane keeps its own, in its own colour. The last row has none. */
+.compare tbody:last-of-type tr:last-child :is(th, td) {
+  border-bottom-color: transparent;
+}
+/* The lane: as wide as its head, edged on both sides. */
+.compare tbody .tone-bold {
+  border-inline: var(--gutter) solid transparent;
+  background: var(--lane) padding-box;
+  box-shadow:
+    inset 1.5px 0 0 var(--lane-edge),
+    inset -1.5px 0 0 var(--lane-edge);
+  padding-inline: 16px;
+  border-bottom-color: color-mix(in srgb, var(--race) 16%, var(--line));
+  color: var(--ink);
+  font-weight: 720;
+}
+.compare tbody:last-of-type tr:last-child .tone-bold {
+  border-radius: 0 0 calc(var(--r-panel) + var(--gutter)) calc(var(--r-panel) + var(--gutter)) / 0 0 var(--r-panel) var(--r-panel);
+  box-shadow:
+    inset 1.5px 0 0 var(--lane-edge),
+    inset -1.5px 0 0 var(--lane-edge),
+    inset 0 -1.5px 0 var(--lane-edge);
+}
+@media (hover: hover) {
+  .compare tbody tr:not(.compare-group):hover :is(th, td:not(.tone-bold)) {
+    background: var(--surface);
+  }
+  .compare tbody tr:not(.compare-group):hover .tone-bold {
+    --lane: color-mix(in srgb, var(--race) 15%, var(--bg));
+  }
 }
 .compare-yes,
 .compare-no {
-  display: inline-block;
   position: relative;
-  width: 26px;
-  height: 26px;
-  vertical-align: middle;
+  display: block;
+  width: 24px;
+  height: 24px;
 }
 .compare-yes {
   border-radius: 50%;
-  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  background: var(--surface-2);
+  color: var(--ink);
 }
-.compare-yes::after {
+.compare-yes::after,
+.compare-no::after {
   content: '';
   position: absolute;
   inset: 0;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5.5 10.4 3 3 6-6.6' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 20px no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5.5 10.4 3 3 6-6.6' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 20px no-repeat;
-  background: var(--ok);
+  background: currentColor;
+  -webkit-mask: var(--mark) center / 16px no-repeat;
+  mask: var(--mark) center / 16px no-repeat;
+}
+.compare-yes::after {
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 8.5 2.7 2.6L12 5.4' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 .compare-no {
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.5 10h7' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center / 20px no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.5 10h7' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center / 20px no-repeat;
-  background: var(--faint);
+  color: var(--faint);
+}
+.compare-no::after {
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8h7' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.compare .tone-bold .compare-yes {
+  background: #5b32e6;
+  color: #ffffff;
+}
+.compare-yes.only {
+  background: var(--sun);
+  color: #15120a;
+}
+.compare-key {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 28px;
+  color: var(--muted);
+  font-size: var(--small);
+}
+/* A tablet: the columns are too narrow for buttons, which the cards above have. */
+@media (min-width: 800px) and (max-width: 1023px) {
+  .compare-face {
+    padding-inline: 12px;
+  }
+  .compare-name b {
+    font-size: 1rem;
+  }
+  .compare-face > :is(.button, .plan-status) {
+    display: none;
+  }
+  .compare tbody td {
+    padding-inline: calc(var(--gutter) + 12px);
+  }
+  .compare tbody .tone-bold {
+    padding-inline: 12px;
+  }
 }
 /*
- * A phone: no table to scroll sideways. The plans' heads are a bar across the top, on their cards'
- * grounds, that stays under the header while the table is in view; each row is its name on a line
- * of its own, then a value a plan under that plan's head, the recommended plan's on the violet's
- * tint. --plans, how many there are, is set by compareTable.
+ * A phone, or a small tablet: no table to scroll sideways. The heads are one bar across the top in
+ * the plans' colours, under the header while the table is in view; each row is its name on a line of
+ * its own, then a value a plan under that plan's head, the recommended plan's on the lane's tint.
+ * --plans, how many there are, is set by compareTable.
  */
-@media (max-width: 699px) {
-  .compare-wrap {
-    overflow: visible;
-    border: 0;
-    border-radius: 0;
-  }
+@media (max-width: 799px) {
   .compare,
   .compare tbody {
     display: block;
-    min-width: 0;
   }
   .compare thead {
     display: block;
     position: sticky;
     top: 64px;
     z-index: 2;
+    margin-inline: calc(var(--page-pad) * -1);
+    padding: 8px var(--page-pad);
+    background: var(--bg);
   }
   .compare tr {
     display: grid;
     grid-template-columns: repeat(var(--plans, 4), minmax(0, 1fr));
-  }
-  .compare thead tr {
-    overflow: hidden;
-    border-radius: var(--r-control);
-    box-shadow: 0 10px 20px -14px rgb(0 0 0 / 0.5);
-  }
-  .compare thead th:first-child {
-    display: none;
+    column-gap: 4px;
   }
   .compare thead th {
-    display: grid;
-    align-content: center;
+    position: static;
+    padding: 0;
+  }
+  .compare thead .compare-corner,
+  .compare tbody .compare-group td,
+  .compare-pick,
+  .compare-face > :is(.button, .plan-status) {
+    display: none;
+  }
+  .compare-face,
+  .compare .tone-bold .compare-face {
+    gap: 2px;
     justify-items: center;
-    padding: 12px 4px;
+    padding: 10px 2px;
+    border-radius: var(--r-control);
+    text-align: center;
   }
-  .compare thead b {
-    max-width: 100%;
-    overflow: hidden;
-    font-size: 0.9375rem;
+  .compare-name b {
+    font-size: 0.875rem;
     font-stretch: 100%;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
-  .compare thead span {
+  .compare-price,
+  .compare-price strong {
     font-size: 0.75rem;
   }
-  .compare th.tone-bold .compare-pick {
-    margin-top: 6px;
-    padding: 1px 5px;
-    font-size: 0.625rem;
-  }
-  .compare th,
-  .compare td {
+  .compare tbody :is(th, td) {
+    height: auto;
     border-bottom: 0;
   }
   .compare tbody tr {
-    padding: 12px 0 10px;
+    padding: 14px 0 12px;
     border-bottom: 1px solid var(--line);
   }
   .compare tbody tr:last-child {
@@ -3023,35 +3475,43 @@ main {
   }
   .compare tbody th {
     grid-column: 1 / -1;
-    position: static;
-    padding: 0 0 6px;
-    background: none;
-    font-size: var(--small);
+    padding: 0 0 8px;
   }
-  .compare td {
+  .compare tbody td,
+  .compare tbody .tone-bold {
     display: grid;
     place-items: center;
-    min-height: 38px;
-    padding: 5px 4px;
+    min-height: 40px;
+    padding: 4px;
+    border-inline: 0;
     border-radius: 10px;
+    box-shadow: none;
     font-size: var(--small);
-    line-height: 1.3;
-  }
-  .compare-games {
-    gap: 4px;
-  }
-  .compare-games img {
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-  }
-  .compare .new-chip {
-    min-height: 0;
-    padding: 2px 6px;
-    font-size: 0.6875rem;
-    line-height: 1.2;
-    white-space: normal;
+    line-height: 1.25;
     text-align: center;
+  }
+  .compare tbody:last-of-type tr:last-child .tone-bold {
+    border-radius: 10px;
+    box-shadow: none;
+  }
+  .compare .compare-group,
+  .compare tbody:first-of-type .compare-group {
+    padding: 36px 0 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .compare tbody:first-of-type .compare-group {
+    padding-top: 20px;
+  }
+  .compare .compare-group th,
+  .compare tbody:first-of-type .compare-group th {
+    height: auto;
+    padding: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plans-period::before,
+  .plans-save {
+    transition: none;
   }
 }
 
@@ -4522,112 +4982,6 @@ main {
 }
 :root[data-theme='dark'] .band-sun .feed-list .tag {
   background: var(--surface-2);
-}
-
-/*
- * The plans on the race's tint, each card on its tone's ground (the tone the owner picks for a plan
- * in the admin area; the account page's plan card reads the same tones): plain on the page's
- * paper, soft on the arena's light tint, bold (the recommended plan) on the race's deep violet,
- * dark on the night. On the two deep grounds words are white and badges the yellow.
- */
-.plans-band {
-  background: var(--race-tint);
-  padding-bottom: var(--section-space);
-}
-.plan {
-  background: var(--bg);
-}
-.plan-soft {
-  background: var(--arena-tint);
-}
-.plan-soft .plan-badge {
-  background: var(--bg);
-}
-:is(.plan-bold, .plan-dark) {
-  color-scheme: dark;
-  --ink: #ffffff;
-  --text: #f2f0fa;
-  --muted: rgb(255 255 255 / 0.76);
-  --line: rgb(255 255 255 / 0.18);
-  --field-line: rgb(255 255 255 / 0.52);
-  --surface: rgb(255 255 255 / 0.1);
-  --on-ink: #000000;
-  --focus: #ffd23f;
-  color: var(--text);
-}
-.plan-bold {
-  background: var(--race-deep);
-}
-.plan-dark {
-  background: var(--night);
-}
-/* The night is all but the page's black in the night theme: a hairline keeps the card's edge. */
-:root[data-theme='dark'] .plan-dark {
-  outline: 1px solid rgb(255 255 255 / 0.14);
-  outline-offset: -1px;
-}
-:is(.plan-bold, .plan-dark) :is(.plan-name, .plan-price, .plan-stat b, .plan-plus, .plan-status) {
-  color: var(--ink);
-}
-:is(.plan-bold, .plan-dark) :is(.plan-desc, .plan-per, .plan-was, .plan-billed, .plan-stat span) {
-  color: var(--muted);
-}
-:is(.plan-bold, .plan-dark) .plan-save {
-  background: rgb(134 239 172 / 0.16);
-  color: #86efac;
-}
-:is(.plan-bold, .plan-dark) .plan-badge {
-  background: var(--sun);
-  color: #000000;
-}
-.plan-dark .plan-badge-mine::before {
-  filter: invert(1);
-}
-/* A game's tint would turn muddy over the violet or the night: there the icon carries its colour. */
-:is(.plan-bold, .plan-dark) .game-chip {
-  background: rgb(255 255 255 / 0.12);
-}
-:is(.plan-bold, .plan-dark) .plan-stats {
-  border-color: var(--line);
-}
-:is(.plan-bold, .plan-dark) .plan-status {
-  border-color: var(--field-line);
-}
-:is(.plan-bold, .plan-dark) .button {
-  border-color: #ffffff;
-  color: #ffffff;
-}
-:is(.plan-bold, .plan-dark) .button:hover {
-  background: rgb(255 255 255 / 0.12);
-}
-.plan-bold .button-primary {
-  border-color: var(--sun);
-  background: var(--sun);
-  color: #15120a;
-}
-.plan-bold .button-primary:hover {
-  border-color: #ffe17a;
-  background: #ffe17a;
-}
-:is(.plan-bold, .plan-dark) :focus-visible {
-  outline-color: var(--sun);
-}
-/*
- * The Yearly / Monthly switch on the plans' tint: a white track with a violet edge, the chosen side
- * in the recommended card's deep violet, so which prices the cards show reads from across the page.
- */
-.plans-band .plans-period {
-  background: var(--bg);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--race) 22%, transparent);
-}
-.plans-band .plans-period label:has(input:checked) {
-  background: var(--race-deep);
-  color: #ffffff;
-  box-shadow: none;
-}
-.plans-band .plans-period label:has(input:checked) .plans-save {
-  background: rgb(134 239 172 / 0.18);
-  color: #86efac;
 }
 
 /* The end card: the race's deep violet in both themes, the three channels' colours along its top. */

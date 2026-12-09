@@ -156,9 +156,9 @@ grids by default and no fade-ups on scroll. Motion is the videos' own: one momen
   game's deep field; the
   mini studio and the recordings sit on the night (`--night` #0d0b26, `.band-night`); "Made for the
   first second" on the videos' question yellow (`--sun` #ffd23f, `.band-sun`, a dark amber at
-  night); the plans on the race's tint, each card on its tone's ground (paper, the arena's tint, the
-  race's deep violet for the recommended one, the night), the games they add as chips in the games'
-  colours; the end card
+  night); the plans on the race's tint, each card a tile in its plan's colour on its own ground (lilac
+  and the arena's blue on paper, the race's violet on its deep violet for the recommended one, the
+  night edged in yellow; §4); the end card
   deep violet with the three channels' colours along its top; the footer on the night. On a deep
   field (`.deep` in base.css) words are white and the way forward is the yellow; on the yellow
   they are ink. White stays where reading is the point (the questions, the legal pages).
@@ -185,8 +185,9 @@ grids by default and no fade-ups on scroll. Motion is the videos' own: one momen
   control 12, a tag round. Flat: a screen in the light theme has one long shadow, in the night one
   a 1 px edge; nothing else has a resting shadow.
 - **Actions**: one primary (ink) button a screen, an outline for the rest, words underlined
-  (`.text-link`). What cannot be had yet is a state, never a disabled button: the "Coming soon"
-  tag (`.status-tag`) while sign-ups are closed, a dashed status on a plan card.
+  (`.text-link`); the plans are the exception, each way in filled in its own plan's colours. What
+  cannot be had yet is a state, never a disabled button: the "Coming soon" tag (`.status-tag`)
+  while sign-ups are closed, a quiet status on a plan card.
 - **Bands**: a public page is a column of `.band` sections, each opening on `.band-head` (a wide
   heavy heading on the left and a line under it) inside `.band-inner` (the page's measure, 90rem
   at most, 16–64 px gutters); `.band-first` starts closer under the header, `.band-close` holds the
@@ -237,7 +238,7 @@ tab. The home page's is [home-motion.ts](../src/site/home-motion.ts), [roll.ts](
 | reading along | the narrator's opening | its voice playing | the words still to come dim and each lights as it is said (opacity; `OPENING_AT` in home.ts, measured on the file, §5); paused or ended, the quote is whole |
 | the price | the plan cards (here and on /pricing) | Yearly / Monthly pressed | each price that changes rolls on drums to the new one, down to the year's and up to the month's ([pricing.ts](../src/site/pricing.ts) `draw`) |
 | the end | the end card's three bars | scrolling it into view | the three channels' bars fill one after another, as a story's do: a view timeline, scrubbed by the scroll both ways |
-| answers | everywhere | a press | a button presses (scale 0.98); a segment's mark moves; a question opens to its height (`::details-content`, where the browser can); the narrator's wave moves while the opening plays |
+| answers | everywhere | a press | a button presses (scale 0.98); a segment's mark moves (Yearly / Monthly's thumb slides); a question opens to its height (`::details-content`, where the browser can); the narrator's wave moves while the opening plays |
 
 **The drums** ([roll.ts](../src/site/roll.ts) `drums`): each digit that changes turns on a column
 of digits, clipped to its line, with the same easeOutBack; the real digits stay in place,
@@ -523,48 +524,64 @@ kits drawn in colours, never crests or photos. Check a claim against [recording 
 [matchups and balancing](./matchups-and-balancing.md) before changing it.
 
 **The plans** come from `GET /api/plans` ([src/site/pricing.ts](../src/site/pricing.ts)), so the
-page always says what the studio and the server enforce. **By the year first**: over the cards, on
-/pricing and on the home page, a switch (`#plans-period`, the studio's segments, on the plans'
-tint a white track with the chosen side in the race's deep violet) of Yearly, with
+page always says what the studio and the server enforce. **By the year first**: across from the
+heading (`.plans-top`), on /pricing and on the home page, a switch (`#plans-period`: two equal
+halves on a white track, a violet thumb that slides to the one chosen) of Yearly, with
 what it gives in whole months when every yearly plan gives at least one ("2 months free"; else "Save
 up to 22%"), and Monthly, shown once a plan is sold by the year; pressing it rolls each price that
 changes to the new one on drums (§3). By the year a card gives the year's
-price as a month, the month's struck through under it with what the year gives in months, as a
-green pill, and what is billed once a year with the dollars saved ("$7 / month", "~~$9~~ 2 months
-free", "$84 billed once a year, $24 less"; `priceLines`, `freeMonths`, `yearSaving`). The months
+price as a month, the month's struck through beside it, what the year gives in months as a mint
+pill (the same mint on every card and in the switch), and what is billed once a year with the
+dollars saved ("$7 / month", "~~$9~~", "2 months free", "$84 billed once a year, $24 less";
+`priceLines`, `freeMonths`, `yearSaving`). The months
 are the saving over the monthly price **rounded down**, so the claim is never more than true
 (Rookie saves 2.4 months, Pro 2.7, Champion 2.5: "2 months free" on all three); a plan saving
 less than a month says "Save $x" instead; by the month, the month's price and what the
 year would make it ("$9 / month", "or $7 a month, billed yearly"); the free plan "$0" and "Free,
-no card needed". **A card shows everything its plan has and has not**, the same parts in the same
-places on every card, so the cards compare at a glance. **Compare the plans** (on /pricing, `#compare`, `compareTable`) is every plan
-side by side in equal columns, a row a thing a plan decides: each column's head on its card's
-ground, the recommended one marked and its column on a tint of the race's violet all the way
-down, the games as their icons (a row that grows across the plans, every new game first on the
-yellow), a yes as a green tick on its own round and a no as a faint dash; the home page links to
-it under its cards. **Under 700 px it is stacked, not scrolled**: the plans' heads a bar across the
-top on their cards' grounds, staying under the header while the table is in view, and each row its
-name on a line of its own over a value a plan, under that plan's head (`--plans`, the count, set by
-`compareTable`), the recommended plan's on a rounded tint.
+no card needed".
 
-**A card** (`planCard`) is built the same way for every plan, its parts sharing rows with its
-neighbours' (subgrid, from 700 px), so the prices, the buttons and the figures line up across a row: the name
-and its badges ("Recommended" on the `bold` tone, and the data's own badge, "Everything"), the
-plan's description (written in the admin area, [accounts and billing](./accounts-and-billing.md#6-plans-and-features)),
-the price (the number large with its sign small, "/ month" after it), the deal and what is billed,
-the way in, three figures (videos a day, the longest video, games; "No limit", "All"), then
-"Everything in <the plan before>, plus" and **what it adds** (`planAdds`: its new games, looks,
-sounds and extras, and the videos it keeps; the first plan lists what it has, its watermark marked
-as a limit with a dash). **A game it adds is a chip** (`gameChip`: the game's icon and name on a
-tint of its colour), so the cards' colours climb as the plans add games, and every new game first
-is a chip on the yellow. **Each card is on its tone's ground** (the tone the owner picks in the
-admin area): `plain` on the page's paper, `soft` on the arena's light tint, `bold` (the recommended
-plan) on the race's deep violet with the yellow badge and button, `dark` on the night with its badge
-on the yellow; on the two deep grounds the words are white (`planEmblem` stays for the admin area's
-tiles). **The way in**: the free plan's button is Start free (or Open studio); another
-plan's is "Choose <plan>" once billing is on, the recommended one's the primary; while sign-ups are
+**A plan's colours** are named once, by its tone (the owner picks it in the admin area), at the top
+of the plans' part of [site.css](../src/site/site.css) (`--ground`, `--tile`, `--accent`, `--cta`,
+`--art-*`), for its card and for its column in the comparison, which is what makes the two read as
+one thing. They climb with the plans: `plain` is paper with the race's lilac; `soft` paper with the
+arena's blue (Rookie, the plan that brings Arena Clash); `bold`, the recommended plan, the race's
+violet on its deep violet with the yellow button; `dark` the night edged in the yellow. Yellow says
+the way forward on `bold` and what only the top plan has on `dark`.
+
+**A card** (`planCard`) is a ground with a tile set in it (28 px corners, 10 px in, 18 px corners).
+**The tile is the offer**: the name and the data's own badge ("Everything", an outline), the plan's
+description (written in the admin area, [accounts and billing](./accounts-and-billing.md#6-plans-and-features)),
+the price with the plan's drawing across from it (`planArt`, by tone: the ball on its layer,
+cracking it, breaking through, the trophy; none on four narrow cards), and the way in. **The ground
+is what the plan is**: a spec sheet of four lines, the same on every card (`planSpecs`: videos a
+day, longest video, videos kept, the games as their icons, with a yellow plus for the games to
+come), then "Everything in <the plan before>, plus" and **what it adds** (`planAdds`: its new games
+with their icons, looks, sounds and extras; the first plan lists what it has, under "Included", its
+watermark marked as a limit with a dash). The parts share rows with the neighbours' (subgrid in
+subgrid, from 700 px), so prices, buttons, lines and lists stand level across the row. **The
+recommended card carries a flag** ("★ Recommended"; on the account's own plan "✓ Your plan", and
+the card ringed): the four abreast, the flag is the card's own top edge and raises it 40 px over its
+neighbours, its padding grown by as much so its parts stay level; narrower, a tag beside the name.
+
+**The comparison** (on /pricing, `#compare`, `compareTable`) is the cards' second half; the home
+page links to it under its cards. Each column's head is its card's tile again, small, with the
+price by the switch and the same way in (`planAction` makes both; none of it under 1024 px), and
+stays under the header while the table is in view; a message a head's button brings is said under
+the cards, which are scrolled to. The rows are in four groups (`COMPARE`: Games, a row a game with
+its icon; Limits; Look and sound; Make it yours), each with a word on what it means where the name
+alone does not say. The recommended plan's column is a violet lane from its head to the foot. A yes
+is a tick on a round, the lane's filled violet, and **yellow where one plan alone has it**, with the
+key under the table ("Only on Champion", from the data); a no is a faint dash. **Under 800 px it is
+stacked, not scrolled**: the heads one bar across the top in the plans' colours, under the header
+while the table is in view, and each row its name on a line of its own over a value a plan, under
+that plan's head (`--plans`, the count, set by `compareTable`), the recommended plan's on the lane's
+tint.
+
+**The way in**: the free plan's button is Start free (or Open studio); another
+plan's is "Choose <plan>" once billing is on, each filled in its plan's colours and an outline only
+where it looks after the plan the account has (Manage billing, Open studio); while sign-ups are
 closed every card says "Coming soon", and while billing is off a paid plan says "Upgrades open
-soon", each a dashed status rather than a dead button; a signed-in visitor sees "Your plan" on
+soon", each a quiet status rather than a dead button; a signed-in visitor sees "Your plan" on
 theirs, a superadmin on none but the plan it previews
 ([accounts and billing](./accounts-and-billing.md#7-subscriptions)). An account Paddle charges
 sees, on its own card, Manage billing, Switch to yearly (or monthly) when the switch over the cards
@@ -842,3 +859,4 @@ used for.
 - 2026-12-09 - the home page's games as three cards in their deep colours, side by side (a row to swipe on a phone), in place of a row each: a phone plays each game's three moments as a story, its rule lit beside it, one card at a time; the rows shared across the three; the drawn-sides note left to How it works, /games and Goal Rush's page.
 - 2026-12-09 - phones: the header's links behind a menu button (a deep violet sheet, Start free yellow at its foot); the compare table stacked with the plans' heads staying under the header instead of scrolling sideways; the plan cards each as tall as it is, their names over them and staying in view; How it works with the screen first and the steps as tabs (1 Roll, 2 Set, 3 Record), its choices in equal parts; the gallery and the plans out to the screen's edges, the follow links as three tiles, the narrator's opening smaller; a plain band before a coloured one keeps its space at the foot.
 - 2026-12-09 - motion on the home page, at the owner's asking, one moment a band from the videos (§3, "Motion: one moment a band at most"): the headline's words landing on load, a crawl of real matchups along the hero's foot (`.crawl`, with a Pause), the game cards' numbers rolling up on drums the first time they come into view, a light following a mouse over the game cards and the end card, the narrator's opening read along with its voice (`OPENING_AT`), the plan prices rolling on Yearly / Monthly (here and on /pricing), the end card's three bars filling with the scroll; src/site/roll.ts and home-motion.ts; nothing under reduced motion; Lighthouse performance unchanged (mobile median 80 before and after, desktop 97–98 then 99), CLS 0.
+- 2026-12-09 - the plans redesigned at the owner's asking (here and on the home page): each card a tile in its plan's colour on its own ground (Rookie in the arena's blue), the recommended one raised under its flag, the limits and games as a spec sheet, what it adds as a list, every way in filled, the Yearly / Monthly switch with a sliding thumb across from the heading; the comparison in four groups under heads that are the cards' tiles again, with the same buttons, the recommended plan's lane and a yellow tick for what one plan alone has; a tablet gets a table, a phone the stack.

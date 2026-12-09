@@ -129,42 +129,71 @@ function moneyParts(price: Price, amount: number): { sign: string; number: strin
   return { sign: parts[0].value, number: parts.slice(1).map((p) => p.value).join('').trim() };
 }
 
-/** A limit as a figure: the number large, what it counts under it. A word ("No limit") is set smaller, so it fits. */
-function planStat(value: string, label: string): HTMLLIElement {
-  const stat = el('li', value.length > 4 ? 'plan-stat wide' : 'plan-stat');
-  stat.append(el('b', '', value), el('span', '', label));
-  return stat;
+/**
+ * What a card's price row shows on its right, by the plan's tone: the race's story a step further on
+ * each plan, as the plans climb. The ball landing on its first layer, the ball cracking it, the ball
+ * breaking through (the mark), the winner's trophy. Drawn in the tile's own colours (site.css `--art-*`).
+ */
+const ART: Record<PlanTone, string> = {
+  plain: `<circle class="art-ball" cx="48" cy="36" r="20" /><ellipse class="art-shine" cx="41" cy="29" rx="6.4" ry="4" transform="rotate(-38 41 29)" />
+    <rect class="art-layer" x="8" y="60" width="80" height="12" rx="6" /><rect class="art-layer faint" x="8" y="77" width="80" height="12" rx="6" />`,
+  soft: `<circle class="art-ball" cx="48" cy="36" r="20" /><ellipse class="art-shine" cx="41" cy="29" rx="6.4" ry="4" transform="rotate(-38 41 29)" />
+    <path class="art-layer" d="M14 60h27.5l4.5 6-4.5 6H14a6 6 0 0 1 0-12Z" /><path class="art-layer" d="M82 60H56l-4 6 4 6h26a6 6 0 0 0 0-12Z" /><rect class="art-layer faint" x="8" y="77" width="80" height="12" rx="6" />`,
+  bold: `<path class="art-trail" d="M12 2 34 48 62 26Z" /><circle class="art-ball" cx="51" cy="42" r="20" /><ellipse class="art-shine" cx="44" cy="35" rx="6.4" ry="4" transform="rotate(-38 44 35)" />
+    <path class="art-layer" d="M13.6 55.6 34 60.4l1.6 7.6-5.6 3.8-19.2-4.5a6 6 0 0 1 2.8-11.7Z" /><path class="art-layer" d="M83.4 55.6 68 59.2l-2.6 6.6 5 5 15.8-3.5a6 6 0 0 0-2.8-11.7Z" /><rect class="art-layer faint" x="8" y="79" width="80" height="12" rx="6" />`,
+  dark: `<path class="art-line" d="M28 20H18a4 4 0 0 0-4 4v3a16 16 0 0 0 16 16M68 20h10a4 4 0 0 1 4 4v3a16 16 0 0 1-16 16" />
+    <path class="art-ball" d="M27 10h42v24a21 21 0 0 1-42 0Z" /><path class="art-ball" d="M44 54h8l2 14H42Z" /><rect class="art-ball" x="28" y="68" width="40" height="18" rx="5" /><ellipse class="art-shine" cx="37" cy="24" rx="3.6" ry="7" />`,
+};
+
+function planArt(tone: PlanTone): HTMLSpanElement {
+  const art = el('span', 'plan-art');
+  art.innerHTML = `<svg viewBox="0 0 96 96" aria-hidden="true">${ART[tone] ?? ART.plain}</svg>`;
+  return art;
+}
+
+/** A game's icon (public/games, a tile in its colour), named for a screen reader when `alt` says so. */
+function gameIcon(game: Game, size: number, alt = ''): HTMLImageElement {
+  return Object.assign(el('img', 'game-tile'), { src: `/games/${game}.svg`, alt, title: alt, width: size, height: size, decoding: 'async' });
+}
+
+/** The games to come, as one more tile beside the games' own: a plus on the videos' yellow. */
+function newGamesTile(): HTMLSpanElement {
+  return el('span', 'new-tile');
 }
 
 /**
- * A game as a chip, on the cards: its icon (public/games, a tile in its
- * colour) and its name, on a tint of its colour (`[data-game]` in base.css). Colour that says which
- * game, so the cards' colours climb as the plans add games.
+ * A plan's limits and its games as a spec sheet, a line each: what it counts on the left, how much on
+ * the right, the same lines in the same order on every card.
  */
-function gameChip(game: Game): HTMLSpanElement {
-  const chip = el('span', 'game-chip');
-  chip.dataset.game = game;
-  const icon = Object.assign(el('img'), { src: `/games/${game}.svg`, alt: '', width: 22, height: 22, decoding: 'async' });
-  chip.append(icon, GAME_LABELS[game]);
-  return chip;
+function planSpecs(f: Features): HTMLDListElement {
+  const games = el('span', 'plan-games');
+  games.append(...GAMES.filter((g) => gameAllowed(f, g)).map((g) => gameIcon(g, 24, GAME_LABELS[g])));
+  if (f.allGames) games.append(newGamesTile(), el('span', 'visually-hidden', 'and every new game'));
+  const rows: [string, string | HTMLElement][] = [
+    ['Videos a day', f.perDay === null ? 'No limit' : String(f.perDay)],
+    ['Longest video', `${f.maxSeconds} s`],
+    ['Videos kept', f.library === null ? 'All' : String(f.library)],
+    ['Games', games],
+  ];
+  const specs = el('dl', 'plan-specs');
+  for (const [label, value] of rows) {
+    const row = el('div');
+    const dd = el('dd');
+    dd.append(value);
+    row.append(el('dt', '', label), dd);
+    specs.append(row);
+  }
+  return specs;
 }
 
-/** How many games a plan makes, as its figure: "1", "3", or "All" where every new game comes too. */
-function gamesFigure(f: Features): string {
-  return f.allGames ? 'All' : String(GAMES.filter((g) => gameAllowed(f, g)).length);
-}
-
-/**
- * A line on a card: a gain (a tick), a limit (a dash), a game it brings (the game's chip, in its
- * colour), or every new game first (a chip on the yellow).
- */
+/** A line on a card: a gain (a tick), a limit (a dash), a game it brings (its icon), or every new game first (the plus tile). */
 type PlanLine = { text: string; kind: 'gain' | 'limit' | 'new' } | { text: string; kind: 'game'; game: Game };
 
 /**
  * What a plan has that the plan before it has not, a line each, so the cards climb as the plans
- * do: its new games (one chip each, so the games' colours climb with the plans), looks, sounds and
- * extras, and the videos it keeps. The first plan lists what it has, its watermark too, marked as
- * a limit rather than a gain. The limits (a day, the longest, the games) are its figures, not lines.
+ * do: its new games, looks, sounds and extras. The first plan lists what it has, its watermark too,
+ * marked as a limit rather than a gain. The limits (a day, the longest, kept) are its spec sheet's
+ * (planSpecs), not lines here.
  */
 function planAdds(f: Features, prev: Features | null): PlanLine[] {
   const lines: PlanLine[] = [];
@@ -181,43 +210,87 @@ function planAdds(f: Features, prev: Features | null): PlanLine[] {
   if (f.follow && !prev?.follow) add('The follow button');
   if (f.chooseWinner && !prev?.chooseWinner) add('Pick who wins');
   if (f.customText && !prev?.customText) add('Your own words');
-  if (!prev || f.library !== prev.library) add(f.library === null ? 'Keeps every video' : `Keeps ${f.library} video${f.library === 1 ? '' : 's'}`);
   return lines;
+}
+
+/** Who is looking, and what they may press: the same for every card and every column head (renderPlans). */
+interface Visitor {
+  data: PlansResponse;
+  /** The plan the account is on; null for a visitor, and for a superadmin, who is on none. */
+  current: number | null;
+  member: boolean;
+  /** Its Paddle subscription in force (charging, retrying, or set to end): its own card manages or keeps it, the others switch it. */
+  paddle: PaddleStanding | null;
+  /** A checkout left open (its card leads back to it) or a payment going through (every card waits). */
+  open: OpenCheckout | null;
+  paying: OpenCheckout | null;
+}
+
+/**
+ * The way into a plan, on its card and at the head of its column in the comparison: the same words
+ * and the same action. Filled (`button-primary`, in the plan's own colour) where it gets the visitor
+ * a plan, outlined where it only looks after the one they have; what cannot be had yet is a status,
+ * not a dead button.
+ */
+function planAction(plan: PublicPlan, period: Period, { data, current, member, paddle, open, paying }: Visitor): HTMLElement {
+  const mine = current === plan.id;
+  const sold = periodOf(plan, period);
+  const button = (label: string, press: (button: HTMLButtonElement) => void, primary = true) => {
+    const node = el('button', primary ? 'button button-primary button-wide' : 'button button-wide', label);
+    node.type = 'button';
+    node.addEventListener('click', () => press(node));
+    return node;
+  };
+  const link = (label: string, href: string, primary = true) => Object.assign(el('a', primary ? 'button button-primary button-wide' : 'button button-wide', label), { href });
+
+  // Set to end (or pause) at the end of the period: taking that back is the way to any other change.
+  if (mine && paddle && data.billing && paddle.change) return button('Keep my plan', (node) => void keepPlan(node));
+  // The same plan by the other period (the switch over the cards says which): the same subscription moves.
+  if (mine && paddle && data.billing && paddle.interval && sold !== paddle.interval) {
+    return button(`Switch to ${sold === 'year' ? 'yearly' : 'monthly'}`, (node) => void openSwitch(node, plan, period));
+  }
+  // Paid through Paddle: its page for the subscription (the card, the bills, cancelling).
+  if (mine && paddle && data.billing) return button('Manage billing', (node) => void openPortal(node), false);
+  if (mine && plan.isDefault) return link('Open studio', '/app', false);
+  if (mine) return el('p', 'plan-status', 'Your plan');
+  // Sign-ups closed (shared/site.ts): no plan can be had yet, the free one neither, so every
+  // card says so alike. A signed-in visitor (the owner) still sees the cards as they work.
+  if (!member && !SIGNUPS_OPEN) return el('p', 'plan-status', 'Coming soon');
+  if (plan.isDefault) return member ? link('Open studio', '/app', false) : link('Start free', '/signup');
+  // Already paying through Paddle: the same subscription moves to this plan (openSwitch), never a second one.
+  if (data.billing && paddle) return button(`Switch to ${plan.name}`, (node) => void openSwitch(node, plan, period));
+  // A payment going through (the payment dock says so): every way to pay again waits for it.
+  if (data.billing && paying) return el('p', 'plan-status', paying.planId === plan.id ? 'Payment going through' : 'Opens once it is on');
+  // The checkout this account left open for this plan and period: back to it, the same payment.
+  if (data.billing && open && open.planId === plan.id && open.period === sold) return link('Continue to payment', `/checkout?_ptxn=${encodeURIComponent(open.txn)}`);
+  if (data.billing) return button(`Choose ${plan.name}`, (node) => void choosePlan(node, plan, period, member));
+  // No payment provider yet: every upgrade waits (worker/routes/billing.ts).
+  return el('p', 'plan-status', 'Upgrades open soon');
 }
 
 /**
  * A plan as a card, built the same way for every plan so the same thing sits at the same place on
- * each: its name and badges, who it is for (its description, which the owner writes in the admin
- * area), its price and its way in, its three limits as figures, then what it adds over the plan
- * before it. The recommended plan (the `bold` tone) is drawn in ink and marked so; the badge the
- * data gives ("Everything") stays. What cannot be had yet is a status, not a dead button.
+ * each. Its face, a tile in the plan's colour, is the offer: the name and badges, who it is for (its
+ * description, which the owner writes in the admin area), the price and the way in. Under it, on the
+ * card's own ground, what it is: the spec sheet (planSpecs), then what it adds over the plan before
+ * it (planAdds). The recommended plan (the `bold` tone), and the one the account is on, carry a flag
+ * that raises the card over its neighbours where the four stand abreast (site.css `.plan-flag`).
  */
-function planCard(
-  plan: PublicPlan,
-  prev: PublicPlan | null,
-  data: PlansResponse,
-  current: number | null,
-  member: boolean,
-  heading: 'h2' | 'h3',
-  period: Period,
-  paddle: PaddleStanding | null = null,
-  waiting: { open: OpenCheckout | null; paying: OpenCheckout | null } = { open: null, paying: null },
-): HTMLLIElement {
+function planCard(plan: PublicPlan, prev: PublicPlan | null, heading: 'h2' | 'h3', period: Period, visitor: Visitor): HTMLLIElement {
   const f = plan.features;
-  const mine = current === plan.id;
-  const li = el('li', `plan plan-${plan.tone}${mine ? ' plan-current' : ''}`);
+  const mine = visitor.current === plan.id;
+  // The plan the account is on says so, before anything else it is.
+  const flag = mine ? 'Your plan' : plan.tone === 'bold' ? 'Recommended' : null;
+  const li = el('li', `plan plan-${plan.tone}${mine ? ' plan-current' : ''}${flag ? ' plan-flagged' : ''}`);
 
   const head = el('div', 'plan-head');
   head.append(el(heading, 'plan-name', plan.name));
-  const badges = el('div', 'plan-badges');
-  // The plan the account is on says so on its corner, before anything else it is.
-  if (mine) badges.append(el('span', 'plan-badge plan-badge-mine', 'Your plan'));
-  else if (plan.tone === 'bold') badges.append(el('span', 'plan-badge', 'Recommended'));
-  if (plan.badge) badges.append(el('span', 'plan-badge', plan.badge));
-  if (badges.childElementCount) head.append(badges);
+  if (flag) head.append(el('span', mine ? 'plan-flag plan-flag-mine' : 'plan-flag', flag));
+  if (plan.badge) head.append(el('span', 'plan-badge', plan.badge));
 
-  // The price: the number large with its sign small and what it is per; by the year, the month's
-  // price struck through and what the year saves; then what is billed, or that it is free.
+  // The price: the number large with its sign small; beside it the month's price struck through (by
+  // the year) over what it is per; then the deal, and what is billed. The deal's line is there either
+  // way, the year's saving or the month's words, so the switch moves nothing under it.
   const cost = el('div', 'plan-cost');
   const price = el('p', 'plan-price');
   const deal = el('p', 'plan-deal');
@@ -231,112 +304,47 @@ function planCard(
     if (sign) amount.append(el('span', 'plan-sign', sign));
     // Its own element, so the switch between the year and the month can roll its digits (renderPlans).
     amount.append(el('span', 'plan-num', number));
-    price.append(amount);
-    if (lines.per) price.append(el('span', 'plan-per', lines.per));
+    const unit = el('span', 'plan-unit');
     if (lines.was) {
-      const was = el('s', 'plan-was', lines.was);
-      was.setAttribute('aria-label', `${lines.was} billed monthly`);
-      deal.append(was);
+      const was = el('s', 'plan-was');
+      was.append(lines.was, el('span', 'visually-hidden', ' billed monthly'));
+      unit.append(was);
     }
-    if (lines.save) deal.append(el('span', 'plan-save', lines.save));
-    billed.textContent = lines.note ?? (p.amount === 0 ? 'Free, no card needed' : '');
+    if (lines.per) unit.append(el('span', 'plan-per', lines.per));
+    price.append(amount, unit);
+    if (lines.save) {
+      deal.append(el('span', 'plan-save', lines.save));
+      billed.textContent = lines.note ?? '';
+    } else {
+      deal.textContent = lines.note ?? (p.amount === 0 ? 'Free, no card needed' : '');
+    }
   } else {
     price.classList.add('soon');
     price.textContent = 'Price to come';
   }
-  cost.append(price, deal, billed);
+  cost.append(price, deal, planArt(plan.tone), billed);
 
-  let action: HTMLElement;
-  const sold = periodOf(plan, period);
-  if (mine && paddle && data.billing && paddle.change) {
-    // Set to end (or pause) at the end of the period: taking that back is the way to any other change.
-    const keep = el('button', 'button button-primary button-wide', 'Keep my plan');
-    keep.type = 'button';
-    keep.addEventListener('click', () => void keepPlan(keep));
-    action = keep;
-  } else if (mine && paddle && data.billing && paddle.interval && sold !== paddle.interval) {
-    // The same plan by the other period (the switch over the cards says which): the same subscription moves.
-    const move = el('button', 'button button-primary button-wide', `Switch to ${sold === 'year' ? 'yearly' : 'monthly'}`);
-    move.type = 'button';
-    move.addEventListener('click', () => void openSwitch(move, plan, period));
-    action = move;
-  } else if (mine && paddle && data.billing) {
-    // Paid through Paddle: its page for the subscription (the card, the bills, cancelling).
-    const manage = el('button', 'button button-wide', 'Manage billing');
-    manage.type = 'button';
-    manage.addEventListener('click', () => void openPortal(manage));
-    action = manage;
-  } else if (mine && plan.isDefault) {
-    const open = el('a', 'button button-wide', 'Open studio');
-    open.href = '/app';
-    action = open;
-  } else if (mine) {
-    action = el('p', 'plan-status', 'Your plan');
-  } else if (!member && !SIGNUPS_OPEN) {
-    // Sign-ups closed (shared/site.ts): no plan can be had yet, the free one neither, so every
-    // card says so alike. A signed-in visitor (the owner) still sees the cards as they work.
-    action = el('p', 'plan-status', 'Coming soon');
-  } else if (plan.isDefault) {
-    const start = el('a', plan.tone === 'bold' ? 'button button-primary button-wide' : 'button button-wide', member ? 'Open studio' : 'Start free');
-    start.href = member ? '/app' : '/signup';
-    action = start;
-  } else if (data.billing && paddle) {
-    // Already paying through Paddle: the same subscription moves to this plan (openSwitch), never a second one.
-    const move = el('button', plan.tone === 'bold' ? 'button button-primary button-wide' : 'button button-wide', `Switch to ${plan.name}`);
-    move.type = 'button';
-    move.addEventListener('click', () => void openSwitch(move, plan, period));
-    action = move;
-  } else if (data.billing && waiting.paying) {
-    // A payment going through (the payment dock says so): every way to pay again waits for it.
-    action = el('p', 'plan-status', waiting.paying.planId === plan.id ? 'Payment going through' : 'Opens once it is on');
-  } else if (data.billing && waiting.open && waiting.open.planId === plan.id && waiting.open.period === sold) {
-    // The checkout this account left open for this plan and period: back to it, the same payment.
-    const back = el('a', 'button button-primary button-wide', 'Continue to payment');
-    back.href = `/checkout?_ptxn=${encodeURIComponent(waiting.open.txn)}`;
-    action = back;
-  } else if (data.billing) {
-    // The recommended plan's button is the one way forward on the cards; the others are outlined.
-    const upgrade = el('button', plan.tone === 'bold' ? 'button button-primary button-wide' : 'button button-wide', `Choose ${plan.name}`);
-    upgrade.type = 'button';
-    upgrade.addEventListener('click', () => void choosePlan(upgrade, plan, period, member));
-    action = upgrade;
-  } else {
-    // No payment provider yet: every upgrade waits (worker/routes/billing.ts).
-    action = el('p', 'plan-status', 'Upgrades open soon');
-  }
-
-  const stats = el('ul', 'plan-stats');
-  const games = gamesFigure(f);
-  stats.append(
-    planStat(f.perDay === null ? 'No limit' : String(f.perDay), f.perDay === 1 ? 'video a day' : 'videos a day'),
-    planStat(`${f.maxSeconds} s`, 'longest video'),
-    planStat(games, games === '1' ? 'game' : 'games'),
-  );
+  const way = el('div', 'plan-way');
+  way.append(planAction(plan, period, visitor));
+  const face = el('div', 'plan-face');
+  face.append(head, el('p', 'plan-desc', plan.description), cost, way);
 
   const adds = el('ul', 'plan-adds');
   adds.append(
     ...planAdds(f, prev?.features ?? null).map((line) => {
-      if (line.kind === 'game' || line.kind === 'new') {
-        const li = el('li', 'plan-chip-line');
-        li.append(line.kind === 'game' ? gameChip(line.game) : el('span', 'new-chip', line.text));
-        return li;
-      }
-      return el('li', line.kind === 'limit' ? 'limit' : '', line.text);
+      const item = el('li', line.kind);
+      if (line.kind === 'game') item.append(gameIcon(line.game, 22));
+      if (line.kind === 'new') item.append(newGamesTile());
+      item.append(line.text);
+      return item;
     }),
   );
   const body = el('div', 'plan-body');
-  if (prev) body.append(el('p', 'plan-plus', `Everything in ${prev.name}, plus`));
-  body.append(adds);
-
-  li.append(head, el('p', 'plan-desc', plan.description), cost, action, stats, body);
+  body.append(el('p', 'plan-plus', prev ? `Everything in ${prev.name}, plus` : 'Included'), adds);
+  li.append(face, planSpecs(f), body);
   return li;
 }
 
-/**
- * A plan chosen: Paddle's checkout page for it (POST /api/billing/checkout), by the year when the
- * cards show the year and the plan is sold so. A visitor not signed in signs in first and comes
- * back to the plans. The button says it is working, since Paddle takes a moment to answer.
- */
 /** The period a card sells a plan by: the year when the cards show the year and the plan is sold so. */
 function periodOf(plan: PublicPlan, period: Period): 'month' | 'year' {
   return plan.price?.interval === 'year' || (period === 'year' && plan.price?.yearly != null) ? 'year' : 'month';
@@ -361,6 +369,8 @@ function sayUnderCards(message: string): void {
   if (note) {
     note.textContent = message;
     note.hidden = false;
+    // Pressed at the head of a column of the comparison, the cards are off the screen above it.
+    note.scrollIntoView({ block: 'nearest' });
   }
 }
 
@@ -479,6 +489,11 @@ async function openPortal(button: HTMLButtonElement): Promise<void> {
   }
 }
 
+/**
+ * A plan chosen: Paddle's checkout page for it (POST /api/billing/checkout), by the year when the
+ * cards show the year and the plan is sold so. A visitor not signed in signs in first and comes
+ * back to the plans. The button says it is working, since Paddle takes a moment to answer.
+ */
 async function choosePlan(button: HTMLButtonElement, plan: PublicPlan, period: Period, member: boolean): Promise<void> {
   if (!member) {
     location.assign(`/login?next=${encodeURIComponent('/pricing')}`);
@@ -643,14 +658,18 @@ export async function renderPlans(): Promise<PlansResponse | null> {
       const before = roll ? data.plans.map((_, i) => list.children[i]?.querySelector('.plan-num')?.textContent ?? null) : [];
       // A superadmin has every feature whatever its plan, so no card is its own; previewing a plan, that plan's is.
       const current = account && !superadminView(account) ? account.plan.id : null;
-      // A Paddle subscription in force (charging, retrying, or set to end): its own card manages or keeps it, the others switch it.
       const standing = account?.subscription?.paddle ?? null;
-      const paddle = current !== null && paddleInForce(standing) ? standing : null;
-      // A checkout left open (its card leads back to it) or a payment going through (the cards wait).
-      const waiting = { open: openCheckout(account), paying: payingCheckout(account) };
-      list.replaceChildren(...data.plans.map((plan, i) => planCard(plan, data.plans[i - 1] ?? null, data, current, account !== null, heading, next, paddle, waiting)));
-      if (compare) compare.replaceChildren(compareTable(data.plans, next));
-      paintWaiting(waiting.paying);
+      const visitor: Visitor = {
+        data,
+        current,
+        member: account !== null,
+        paddle: current !== null && paddleInForce(standing) ? standing : null,
+        open: openCheckout(account),
+        paying: payingCheckout(account),
+      };
+      list.replaceChildren(...data.plans.map((plan, i) => planCard(plan, data.plans[i - 1] ?? null, heading, next, visitor)));
+      if (compare) compare.replaceChildren(...compareTable(next, visitor));
+      paintWaiting(visitor.paying);
       // Yearly / Monthly pressed: each price that changes rolls to the new one, down to the year's
       // and up to the month's, so the eye sees what the switch did (roll.ts).
       if (!roll) return;
@@ -709,79 +728,135 @@ export async function renderPlans(): Promise<PlansResponse | null> {
   }
 }
 
+/** A row of the comparison: its name, a word on what it means, and a plan's value: yes or no, or the words. */
+interface CompareRow {
+  label: string;
+  hint?: string;
+  game?: Game | 'new';
+  value: (f: Features) => string | boolean;
+}
+
+/** The comparison's rows, by what a creator is asking: which games, how much, how it looks and sounds, whose it is. */
+const COMPARE: { title: string; rows: CompareRow[] }[] = [
+  {
+    title: 'Games',
+    rows: [
+      ...GAMES.map((game): CompareRow => ({ label: GAME_LABELS[game], game, value: (f) => gameAllowed(f, game) })),
+      { label: 'Every new game, first', hint: 'The day it is out', game: 'new', value: (f) => f.allGames },
+    ],
+  },
+  {
+    title: 'Limits',
+    rows: [
+      { label: 'Videos a day', value: (f) => (f.perDay === null ? 'No limit' : String(f.perDay)) },
+      { label: 'Longest video', value: (f) => `${f.maxSeconds} s` },
+      { label: 'Videos kept', hint: 'In your library', value: (f) => (f.library === null ? 'All' : String(f.library)) },
+    ],
+  },
+  {
+    title: 'Look and sound',
+    rows: [
+      { label: 'No watermark', value: (f) => !f.watermark },
+      { label: 'Looks', value: (f) => (f.looks.length === LOOKS.length ? 'All three' : joinWords(f.looks.map((l) => LOOK_LABELS[l]))) },
+      { label: 'Music or silent', value: (f) => soundAllowed(f, 'music') || soundAllowed(f, 'silent') },
+      { label: 'Powers', hint: 'Balls that speed up, grow or split', value: (f) => f.powers },
+      { label: 'Narrator', hint: 'Reads the opening and the winner', value: (f) => soundAllowed(f, 'narrator') },
+    ],
+  },
+  {
+    title: 'Make it yours',
+    rows: [
+      { label: 'Pick who wins', value: (f) => f.chooseWinner },
+      { label: 'Your own words', hint: 'The question, the narrator, the last line', value: (f) => f.customText },
+      { label: 'Follow button', hint: 'Asks viewers to follow you', value: (f) => f.follow },
+    ],
+  },
+];
+
 /**
- * Every plan side by side, a row a thing a plan decides (on /pricing, under the cards): the
- * price by the period the switch says, then the games, the limits and each feature, a tick or a
- * dash where it is one or the other. The cards say what each adds; this says all of it.
+ * Every plan side by side (on /pricing, under the cards): the cards say what each adds, this says all
+ * of it, in groups (COMPARE). Each column's head is its card's face again, small: the name, the price
+ * by the period the switch says, and the same way in; it stays under the header while the table is in
+ * view. The recommended plan's column is a lane all the way down. What a single plan has is ticked on
+ * the yellow, and the key under the table says which plan that is.
  */
-function compareTable(plans: PublicPlan[], period: Period): HTMLTableElement {
+function compareTable(period: Period, visitor: Visitor): HTMLElement[] {
+  const plans = visitor.data.plans;
   const table = el('table', 'compare');
   // How many plans: a phone lays each row out in that many columns (site.css).
   table.style.setProperty('--plans', String(plans.length));
-  const yes = () => {
-    const tick = el('span', 'compare-yes');
-    tick.setAttribute('aria-label', 'Yes');
-    return tick;
+  const said = (className: string, words: string) => {
+    const mark = el('span', className);
+    mark.append(el('span', 'visually-hidden', words));
+    return mark;
   };
-  const no = () => {
-    const dash = el('span', 'compare-no');
-    dash.setAttribute('aria-label', 'No');
-    return dash;
-  };
+  const cell = (plan: PublicPlan) => el('td', `tone-${plan.tone}`);
+
   const head = el('thead');
   const top = el('tr');
-  top.append(el('th', '', ''));
-  // Each plan's column head on its card's ground (its tone), the recommended one marked; that
-  // column keeps a tint of the race's violet all the way down.
+  const yearly = plans.some((p) => p.price?.yearly != null);
+  top.append(el('th', 'compare-corner', yearly ? `Prices billed ${period === 'year' ? 'yearly' : 'monthly'}` : ''));
   for (const plan of plans) {
     const th = el('th', `tone-${plan.tone}`);
     th.scope = 'col';
+    const face = el('div', 'compare-face');
+    const name = el('span', 'compare-name');
+    const mine = visitor.current === plan.id;
+    if (mine || plan.tone === 'bold') name.append(said(mine ? 'compare-pick mine' : 'compare-pick', mine ? 'Your plan: ' : 'Recommended: '));
+    name.append(el('b', '', plan.name));
     const lines = plan.price ? priceLines(plan.price, period) : null;
-    th.append(el('b', '', plan.name), el('span', '', lines ? `${lines.amount}${lines.per ? ` ${lines.per}` : ''}` : 'Coming soon'));
-    if (plan.tone === 'bold') th.append(el('span', 'compare-pick', 'Recommended'));
+    const price = el('span', 'compare-price');
+    if (lines) price.append(el('strong', '', lines.amount), lines.per ? ` ${lines.per}` : '');
+    else price.append('Price to come');
+    const action = planAction(plan, period, visitor);
+    if (action.classList.contains('button')) action.classList.add('button-small');
+    face.append(name, price, action);
+    th.append(face);
     top.append(th);
   }
   head.append(top);
-  // The games as their icons in a row, which grows across the plans (the cards above name them,
-  // the icons' text says it to a screen reader); every new game first on the yellow.
-  const games = (f: Features): HTMLElement => {
-    const cell = el('div', 'compare-games');
-    cell.append(
-      ...GAMES.filter((g) => gameAllowed(f, g)).map((g) => Object.assign(el('img'), { src: `/games/${g}.svg`, alt: GAME_LABELS[g], title: GAME_LABELS[g], width: 28, height: 28, decoding: 'async' })),
-    );
-    if (f.allGames) cell.append(el('span', 'new-chip', 'New ones first'));
-    return cell;
-  };
-  const rows: [string, (f: Features) => string | boolean | HTMLElement][] = [
-    ['Games', games],
-    ['Videos a day', (f) => (f.perDay === null ? 'Unlimited' : String(f.perDay))],
-    ['Longest video', (f) => `${f.maxSeconds} s`],
-    ['Looks', (f) => (f.looks.length === LOOKS.length ? 'All three' : joinWords(f.looks.map((l) => LOOK_LABELS[l])))],
-    ['Powers', (f) => f.powers],
-    ['Music or silent', (f) => soundAllowed(f, 'music') || soundAllowed(f, 'silent')],
-    ['Narrator', (f) => soundAllowed(f, 'narrator')],
-    ['Follow button', (f) => f.follow],
-    ['Pick who wins', (f) => f.chooseWinner],
-    ['Your own words', (f) => f.customText],
-    ['No watermark', (f) => !f.watermark],
-    ['Videos kept', (f) => (f.library === null ? 'All' : String(f.library))],
-  ];
-  const body = el('tbody');
-  for (const [label, value] of rows) {
-    const tr = el('tr');
-    const th = el('th', '', label);
-    th.scope = 'row';
-    tr.append(th);
-    for (const plan of plans) {
-      const v = value(plan.features);
-      const td = el('td', `tone-${plan.tone}`);
-      if (typeof v === 'boolean') td.append(v ? yes() : no());
-      else if (typeof v === 'string') td.textContent = v;
-      else td.append(v);
-      tr.append(td);
+  table.append(head);
+
+  // The plans that alone have something, for the key.
+  const alone = new Set<string>();
+  for (const group of COMPARE) {
+    const body = el('tbody');
+    const title = el('tr', 'compare-group');
+    const th = el('th', '', group.title);
+    th.scope = 'rowgroup';
+    // A cell a plan here too, empty, so the recommended plan's lane runs on through it.
+    title.append(th, ...plans.map(cell));
+    body.append(title);
+    for (const row of group.rows) {
+      const tr = el('tr');
+      const name = el('th');
+      name.scope = 'row';
+      const words = el('span', 'compare-label', row.label);
+      if (row.hint) words.append(el('small', '', row.hint));
+      const label = el('div', 'compare-row');
+      if (row.game) label.append(row.game === 'new' ? newGamesTile() : gameIcon(row.game, 28));
+      label.append(words);
+      name.append(label);
+      tr.append(name);
+      const values = plans.map((plan) => row.value(plan.features));
+      const only = plans.length > 1 && values.filter((v) => v === true).length === 1 && !values.some((v) => typeof v === 'string');
+      plans.forEach((plan, i) => {
+        const v = values[i];
+        const td = cell(plan);
+        if (v === true) td.append(said(only ? 'compare-yes only' : 'compare-yes', 'Yes'));
+        else if (v === false) td.append(said('compare-no', 'No'));
+        else td.textContent = v;
+        if (v === true && only) alone.add(plan.name);
+        tr.append(td);
+      });
+      body.append(tr);
     }
-    body.append(tr);
+    table.append(body);
   }
-  table.append(head, body);
-  return table;
+  if (!alone.size) return [table];
+  const key = el('p', 'compare-key');
+  const mark = el('span', 'compare-yes only');
+  mark.setAttribute('aria-hidden', 'true');
+  key.append(mark, alone.size === 1 ? `Only on ${[...alone][0]}` : 'On one plan only');
+  return [table, key];
 }

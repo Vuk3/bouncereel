@@ -9,7 +9,7 @@ subscriptions, the change log, the admin area, and payments through Paddle.
 | --- | --- |
 | what a plan can unlock (a new feature) | `Features`, `EVERYTHING`, `readFeatures`, `featuresProblem`, `describeFeatures` in [shared/features.ts](../shared/features.ts); then where it is enforced: [src/app.ts](../src/app.ts) `applyPlan`, `planProblem`, `fitPlan`, and [worker/routes/videos.ts](../worker/routes/videos.ts) `checkPlan` if the server can check it; the admin's plan form in [src/admin/main.ts](../src/admin/main.ts) `planForm` |
 | a plan's values (name, price, limits, its card on the pricing page) | the admin area, `/admin/plans`; no code |
-| the cards a plan can have on the pricing page (`tone`) | `PLAN_TONES` in [shared/api.ts](../shared/api.ts); `.tone-bold`, `.tone-dark` in [src/site/site.css](../src/site/site.css) (the pricing page) and [src/console.css](../src/console.css) (the admin's tiles) |
+| the cards a plan can have on the pricing page (`tone`) | `PLAN_TONES` in [shared/api.ts](../shared/api.ts); `.plan-<tone>` and `.compare .tone-<tone>` in [src/site/site.css](../src/site/site.css) (the pricing page) and [src/console.css](../src/console.css) (the admin's tiles) |
 | who may call a route | `PUBLIC` and `isAdmin` in [worker/router.ts](../worker/router.ts) |
 | which pages need a session | `GUARDED`, `ADMIN`, `GUEST_ONLY` in [worker/pages.ts](../worker/pages.ts) and `run_worker_first` in [wrangler.jsonc](../wrangler.jsonc) |
 | cookies, the session length, the origin check | [worker/auth/session.ts](../worker/auth/session.ts) |
@@ -401,9 +401,10 @@ The admin's form is checked strictly (`featuresProblem`).
 `month`/`year`/one-off; all optional: no price shows "Coming soon"; and, with a monthly price,
 `yearly`, the price for a year paid at once, `price_year_amount`), sort order, visible on the
 pricing page, archived, the features, and how its card looks on the pricing page: **`tone`**
-(`bold`, the plan the page points at, drawn in ink and marked "Recommended" on the pricing page
-and in the admin's plan tiles; `plain`, `soft` and `dark` are the same grey card there; the plan
-preview frame still tells all four apart by colour) and an optional **`badge`** on the card's corner (up to 24
+(`bold`, the plan the page points at, raised and marked "Recommended" on the pricing page, where
+each tone has its own colours ([website](./website.md#4-the-home-page)), and drawn in ink in the
+admin's plan tiles, where `plain`, `soft` and `dark` are the same grey card; the plan
+preview frame tells all four apart by colour) and an optional **`badge`** on the card's corner (up to 24
 characters, such as "Recommended"). A tone the code no longer knows reads as plain. **The default plan** (`is_default`, one at most) is
 the one every new account gets and every ended subscription falls back to; it cannot be
 hidden, archived or deleted. **A plan with subscribers can only be archived**: off the pricing
