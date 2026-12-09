@@ -950,8 +950,12 @@ next event fills it. `Subscription.paddle` in the API (`PaddleStanding`) carries
   a line under the cards), and the cards follow the dock as the plan lands (`billing-changed`).
 - **The payment dock** ([src/ui/dock.ts](../src/ui/dock.ts), [src/ui/dock.css](../src/ui/dock.css)):
   a card at the bottom right of every page where an account is signed in (across the bottom on a
-  phone), while something about its payment is under way or needs it, in the state's colour as a
-  plane (its mark's square, the card on a tint of it), each with the one action that moves it on:
+  phone), while something about its payment is under way or needs it: a deep field as the site's
+  deep bands are, in the state's colour (the race's deep violet for a checkout or a payment under
+  way, the pitch's deep green once a plan is on, a deep red for a failed payment, the night for a
+  plan set to end), white words, the yellow of the way forward on its main action, the state's
+  bright colour on its mark and along its top edge, a faint texture of the race's layers; the same
+  in both themes. Each state has the one action that moves it on:
 
   | State | Says | Action |
   | --- | --- | --- |

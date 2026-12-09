@@ -176,7 +176,7 @@ function viewOf(a: AccountResponse): View | null {
     return {
       kind: 'open',
       key: `open:${open.txn}`,
-      tone: 'sun',
+      tone: 'race',
       title: `Checkout open: ${name}, ${per(open.period)}`,
       line: `${price}. Finish it when you are ready; choosing another plan closes this one.`,
       short: 'Checkout open',
