@@ -33,6 +33,7 @@ throttling, plans, subscriptions and the change log in
 | [0022_inbox.sql](./0022_inbox.sql) | `extra_library` and `extra_per_day` on `users` (what Support gives beyond the plan); `threads` and `thread_messages` (conversations Support starts, the account answers while open); `notifications` (what Support gives and tells an account, read or not) |
 | [0023_notice_keys.sql](./0023_notice_keys.sql) | `key` on `notifications`, unique per account where set: a notice written once whoever writes it first (a plan's end) |
 | [0024_paddle_standing.sql](./0024_paddle_standing.sql) | the provider side of `subscriptions` (`provider_status`, `provider_change`, `provider_change_at`, `provider_price_id`, `provider_interval`, `provider_amount`, `provider_currency`, `provider_next_billed_at`, `provider_event_at`): Paddle's own word, written by its webhook alone, apart from the plan a superadmin edits; existing Paddle rows filled from what they say; an index on `provider_customer_id` |
+| [0025_checkout_lock.sql](./0025_checkout_lock.sql) | `checkout_txn`, `checkout_price_id`, `checkout_at` on `subscriptions`: the account's one open checkout (or `opening`), so it cannot pay twice |
 
 ## Rules
 

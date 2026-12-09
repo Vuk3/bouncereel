@@ -1,4 +1,4 @@
-import type { PaddleClient } from '../../shared/api.ts';
+import type { CheckoutState, PaddleClient } from '../../shared/api.ts';
 import { api } from '../api.ts';
 import './chrome.ts';
 
@@ -54,6 +54,21 @@ async function open(): Promise<void> {
   const transactionId = new URLSearchParams(location.search).get('_ptxn') ?? '';
   if (!TRANSACTION.test(transactionId)) {
     say('No payment to open.', 'This page opens a payment started on the plans page. Pick a plan there to begin.');
+    return;
+  }
+  // Signed in, the account's own checkout is asked after first (GET /api/billing/checkout/:txn): one a
+  // newer checkout replaced, or paid in another tab, is said here, not in Paddle's bare error. Not
+  // signed in (a link in Paddle's mail), or the answer missing, Paddle's window opens as before.
+  const state = await api<CheckoutState>('GET', `/api/billing/checkout/${transactionId}`).then(
+    (r) => r.state,
+    () => 'open' as const,
+  );
+  if (state === 'closed') {
+    say('This payment is closed.', 'A newer checkout took its place, or it was canceled. Pick a plan again on the plans page.');
+    return;
+  }
+  if (state === 'paid') {
+    say('This payment is made.', 'Nothing more to pay: your plan is on your account page.');
     return;
   }
   let settings: PaddleClient;

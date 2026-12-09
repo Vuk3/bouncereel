@@ -249,6 +249,10 @@ export interface BillingRow {
   provider_price_id: string | null;
   provider_interval: string | null;
   provider_event_at: string | null;
+  /** The account's one open checkout (migration 0025): its transaction, or OPENING while one is made; its price; when. */
+  checkout_txn: string | null;
+  checkout_price_id: string | null;
+  checkout_at: string | null;
   updated_at: string;
 }
 
@@ -256,7 +260,7 @@ export async function selectBilling(db: D1Database, userId: number): Promise<Bil
   return db
     .prepare(
       `SELECT plan_id, status, source, ends_at, provider_customer_id, provider_subscription_id, provider_status, provider_change, provider_change_at,
-              provider_price_id, provider_interval, provider_event_at, updated_at
+              provider_price_id, provider_interval, provider_event_at, checkout_txn, checkout_price_id, checkout_at, updated_at
          FROM subscriptions WHERE user_id = ?1`,
     )
     .bind(userId)
@@ -290,10 +294,38 @@ export function recordBillingEvent(db: D1Database, eventId: string, type: string
   return db.prepare('INSERT INTO billing_events (id, type, received_at) VALUES (?1, ?2, ?3)').bind(eventId, type, now);
 }
 
+/** What checkout_txn holds while a checkout is being made, before Paddle has given its transaction an id. */
+export const OPENING = 'opening';
+
+/**
+ * Takes the account's checkout lock (routes/billing.ts checkout): only if the row still holds what
+ * the caller read (`seen`, so two clicks at once cannot both take it) and no other checkout is being
+ * made, unless that one began before `staleBefore` (a request that died halfway). One statement,
+ * so D1 settles a race; answers whether it took it.
+ */
+export async function claimCheckout(db: D1Database, userId: number, seen: string | null, priceId: string, now: string, staleBefore: string): Promise<boolean> {
+  const result = await db
+    .prepare(
+      `UPDATE subscriptions SET checkout_txn = ?5, checkout_price_id = ?3, checkout_at = ?4
+        WHERE user_id = ?1 AND checkout_txn IS ?2 AND (checkout_txn IS NOT ?5 OR checkout_at < ?6)`,
+    )
+    .bind(userId, seen, priceId, now, OPENING, staleBefore)
+    .run();
+  return result.meta.changes === 1;
+}
+
+/** The account's open checkout written (a transaction made or kept), or cleared (all NULL), while this request holds the lock. */
+export function setCheckout(db: D1Database, userId: number, checkout: { txn: string; priceId: string; at: string } | null): D1PreparedStatement {
+  return db
+    .prepare(`UPDATE subscriptions SET checkout_txn = ?2, checkout_price_id = ?3, checkout_at = ?4 WHERE user_id = ?1 AND checkout_txn = ?5`)
+    .bind(userId, checkout?.txn ?? null, checkout?.priceId ?? null, checkout?.at ?? null, OPENING);
+}
+
 /**
  * The subscription as Paddle says it is: the plan side (`source` 'paddle' from now; an admin's
  * change sets it back to 'manual', updateSubscription) and the provider side, Paddle's status, the
- * change it has scheduled, the price and when it charges next (paddle.ts providerState). `eventAt`
+ * change it has scheduled, the price and when it charges next (paddle.ts providerState). A
+ * subscription in force lands: the account's open checkout is done with (its lock cleared). `eventAt`
  * is the event's own time (paddle.ts eventTime), which later events compare against: Paddle may
  * deliver them out of order.
  */
@@ -318,7 +350,10 @@ export function setProviderSubscription(
     .prepare(
       `UPDATE subscriptions SET plan_id = ?2, status = ?3, ends_at = ?4, source = 'paddle', provider_customer_id = ?5, provider_subscription_id = ?6,
               updated_at = ?7, updated_by = NULL, provider_status = ?8, provider_change = ?9, provider_change_at = ?10, provider_price_id = ?11,
-              provider_interval = ?12, provider_amount = ?13, provider_currency = ?14, provider_next_billed_at = ?15, provider_event_at = ?16
+              provider_interval = ?12, provider_amount = ?13, provider_currency = ?14, provider_next_billed_at = ?15, provider_event_at = ?16,
+              checkout_txn = CASE WHEN ?8 IN ('active', 'trialing', 'past_due') THEN NULL ELSE checkout_txn END,
+              checkout_price_id = CASE WHEN ?8 IN ('active', 'trialing', 'past_due') THEN NULL ELSE checkout_price_id END,
+              checkout_at = CASE WHEN ?8 IN ('active', 'trialing', 'past_due') THEN NULL ELSE checkout_at END
         WHERE user_id = ?1`,
     )
     .bind(

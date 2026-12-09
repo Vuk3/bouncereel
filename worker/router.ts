@@ -33,7 +33,7 @@ import {
   unsuspendUser,
 } from './routes/admin.ts';
 import { forgot, googleCallback, googleStart, login, logout, reset, resetInfo, signup, verify } from './routes/auth.ts';
-import { checkout, client, keepPlan, portal, switchPlan, switchPreview, webhook } from './routes/billing.ts';
+import { checkout, checkoutState, client, keepPlan, portal, switchPlan, switchPreview, webhook } from './routes/billing.ts';
 import type { RouteHandler } from './routes/context.ts';
 import { connectTikTok, deleteTikTok, deleteTikTokEvery, getTikTok, putTikTokEvery, tiktokCallback } from './routes/tiktok.ts';
 import { getAdminThread, getInbox, getLive, getThread, getThreads, postClose, postRead, postReopen, postReply, postSupportMessage, postThread, putExtras } from './routes/inbox.ts';
@@ -110,6 +110,7 @@ const ROUTES: Route[] = [
   { method: 'DELETE', pattern: /^\/api\/account\/avatar$/, handler: removeAvatar },
   { method: 'GET', pattern: /^\/api\/avatars\/(?<id>\d+)\/(?<name>[A-Za-z0-9_-]{8,64}\.(?:webp|jpg|png))$/, handler: getAvatar },
   { method: 'POST', pattern: /^\/api\/billing\/checkout$/, handler: checkout },
+  { method: 'GET', pattern: /^\/api\/billing\/checkout\/(?<txn>txn_[a-z0-9]{26})$/, handler: checkoutState },
   { method: 'POST', pattern: /^\/api\/billing\/portal$/, handler: portal },
   { method: 'POST', pattern: /^\/api\/billing\/switch\/preview$/, handler: switchPreview },
   { method: 'POST', pattern: /^\/api\/billing\/switch$/, handler: switchPlan },

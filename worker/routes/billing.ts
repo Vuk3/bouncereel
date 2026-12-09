@@ -1,4 +1,4 @@
-import { PRICE_INTERVALS, type BillingRedirect, type PaddleClient, type PriceInterval, type SwitchPreview } from '../../shared/api.ts';
+import { PRICE_INTERVALS, type BillingRedirect, type CheckoutState, type PaddleClient, type PriceInterval, type SwitchPreview } from '../../shared/api.ts';
 import { throttleCount, throttleHit } from '../auth/store.ts';
 import { countUnread, deliver, insertNotice } from '../inbox.ts';
 import { HttpError, json, readJsonObject, readText } from '../lib/http.ts';
@@ -9,6 +9,8 @@ import {
   applySwitch,
   cancelNow,
   cancelTransaction,
+  checkoutPage,
+  closeTransaction,
   createCheckout,
   creditBalance,
   customerFor,
@@ -29,19 +31,24 @@ import {
   signedAccount,
   sitePrice,
   standing,
+  transactionPaid,
   type PaddleAdjustment,
   type PaddleEvent,
   type PaddleSubscription,
+  type PaddleTransaction,
 } from '../paddle.ts';
 import {
   billingEventSeen,
+  claimCheckout,
   logChange,
+  OPENING,
   recordBillingEvent,
   selectBilling,
   selectPlan,
   selectPlanByPaddlePrice,
   selectUserByProviderCustomer,
   selectUserByProviderSubscription,
+  setCheckout,
   setCredit,
   setProviderSubscription,
   type BillingRow,
@@ -70,7 +77,7 @@ function notConfigured(): HttpError {
  * switch is two (its price, then the move). Every attempt counts, a refused one too.
  */
 const BILLING_WINDOW = 60 * 60_000;
-const BILLING_PER_HOUR = { checkout: 10, switch: 30, portal: 20 } as const;
+const BILLING_PER_HOUR = { checkout: 10, switch: 30, portal: 20, look: 60 } as const;
 
 async function throttle(context: RouteContext, kind: keyof typeof BILLING_PER_HOUR): Promise<void> {
   const { env, now } = context;
@@ -154,12 +161,39 @@ async function priceFor(context: RouteContext): Promise<{ plan: NonNullable<Awai
 }
 
 /**
+ * One account has one payable checkout at a time (checkout_txn, migration 0025), so it cannot pay
+ * twice: two tabs, a double click, an old checkout link. A second click on the same plan and period
+ * within CHECKOUT_REUSE gets the same transaction, which Paddle takes payment for once; anything
+ * else closes the open one at Paddle first; one already paid, its subscription in force but not yet
+ * confirmed by the webhook, refuses a new one. The lock is taken in one statement before Paddle is
+ * called (claimCheckout), so two requests at once cannot both make a transaction. It stays until a
+ * subscription lands (setProviderSubscription clears it) or the account goes; past CHECKOUT_REUSE a
+ * click makes a fresh transaction and closes the old. It never keeps anyone from paying: only from
+ * paying twice.
+ */
+const CHECKOUT_REUSE = 30 * 60_000;
+/** A checkout being made holds the lock this long at most: past it, the request that took it is taken to have died. */
+const CHECKOUT_OPENING = 20_000;
+
+function paymentPending(): HttpError {
+  return new HttpError(409, 'payment_pending', 'Your payment went through: your plan switches on in a moment, on your account page. If it has not within a few minutes, write to hello@bouncereel.com.');
+}
+
+/** A paid checkout whose subscription Paddle has in force (or is still making): what refuses a second payment until the webhook confirms it. */
+async function paidAndInForce(env: Env, transaction: PaddleTransaction): Promise<boolean> {
+  if (!transaction.subscription_id) return true;
+  return inForce((await getSubscription(env, transaction.subscription_id)).status);
+}
+
+/**
  * POST /api/billing/checkout { planId, period }: the site's checkout page for that plan, by the
  * month or by the year, for the signed-in account. An account with a Paddle subscription in force
- * switches plans or keeps its plan instead (409), so two subscriptions do not charge one account;
- * two checkouts opened at once can still both be paid, and the webhook cancels the second
- * (duplicate below). The transaction's price is checked against the plan's before the address is
- * handed out: a price changed at Paddle and not on the site is refused, not charged.
+ * switches plans or keeps its plan instead (409 `subscription_exists`, `subscription_ending`); the
+ * account's open checkout is reused, closed or waited for (above: 409 `payment_pending`,
+ * `checkout_opening`). A new transaction's price is checked against the plan's before the address
+ * is handed out: a price changed at Paddle and not on the site is refused, not charged. Should two
+ * subscriptions still come (one made in Paddle's dashboard), the webhook cancels the second
+ * (duplicate below).
  */
 export async function checkout(context: RouteContext): Promise<Response> {
   const { env, url, now } = context;
@@ -171,18 +205,89 @@ export async function checkout(context: RouteContext): Promise<Response> {
   const held = await paddleHold(env, current);
   if (held.inForce && held.change) throw ending(held);
   if (held.inForce) throw new HttpError(409, 'subscription_exists', 'You already have a subscription: switch plans on the pricing page, or cancel it in Manage billing.');
-  const customerId = current?.provider_customer_id ?? (await customerFor(env, user.email));
-  const made = await createCheckout(env, siteOrigin(env, url), priceId, customerId, user.id);
-  const problem = priceProblem(made.price, period, sitePrice(plan.price, period));
-  if (problem) {
-    await cancelTransaction(env, made.transactionId);
-    log('error', 'paddle price does not match the plan', { planId: plan.id, period, priceId, problem });
-    const facts: NoticeFacts = { kind: 'billing_problem', problem: 'price_mismatch', plan: plan.name, billing: byPeriod(period), detail: `${priceId}: ${problem}` };
-    notify(context, facts, null, `price-${plan.id}-${period}-${now.toISOString().slice(0, 10)}`);
-    throw new HttpError(409, 'price_mismatch', `${plan.name} cannot be bought ${byPeriod(period)} right now. Try again later, or write to hello@bouncereel.com.`);
+  const nowIso = now.toISOString();
+  const seen = { txn: current?.checkout_txn ?? null, priceId: current?.checkout_price_id ?? null, at: current?.checkout_at ?? null };
+  if (!(await claimCheckout(env.DB, user.id, seen.txn, priceId, nowIso, new Date(now.getTime() - CHECKOUT_OPENING).toISOString()))) {
+    throw new HttpError(409, 'checkout_opening', 'Your checkout is already opening, here or in another tab. Wait a moment, then try again.');
   }
-  const redirect: BillingRedirect = { url: made.url };
-  return json(redirect);
+  // Put back what was there: the open checkout kept, or none. A no-op once this request has written its own.
+  const putBack = () => setCheckout(env.DB, user.id, seen.txn && seen.txn !== OPENING && seen.priceId && seen.at ? { txn: seen.txn, priceId: seen.priceId, at: seen.at } : null).run();
+  try {
+    if (seen.txn && seen.txn !== OPENING) {
+      const open = await getTransaction(env, seen.txn);
+      if (transactionPaid(open.status)) {
+        // Paid in another tab, the webhook not here yet: no second payment.
+        if (await paidAndInForce(env, open)) throw paymentPending();
+      } else if (open.status === 'draft' || open.status === 'ready') {
+        // The same plan again, soon: the same transaction, payable once.
+        if (seen.priceId === priceId && seen.at && now.getTime() - Date.parse(seen.at) < CHECKOUT_REUSE) {
+          await putBack();
+          const redirect: BillingRedirect = { url: checkoutPage(siteOrigin(env, url), seen.txn) };
+          return json(redirect);
+        }
+        if ((await closeTransaction(env, seen.txn)) === 'paid') throw paymentPending();
+      }
+    }
+    const customerId = current?.provider_customer_id ?? (await customerFor(env, user.email));
+    const made = await createCheckout(env, siteOrigin(env, url), priceId, customerId, user.id);
+    const problem = priceProblem(made.price, period, sitePrice(plan.price, period));
+    if (problem) {
+      await cancelTransaction(env, made.transactionId);
+      await setCheckout(env.DB, user.id, null).run();
+      log('error', 'paddle price does not match the plan', { planId: plan.id, period, priceId, problem });
+      const facts: NoticeFacts = { kind: 'billing_problem', problem: 'price_mismatch', plan: plan.name, billing: byPeriod(period), detail: `${priceId}: ${problem}` };
+      notify(context, facts, null, `price-${plan.id}-${period}-${nowIso.slice(0, 10)}`);
+      throw new HttpError(409, 'price_mismatch', `${plan.name} cannot be bought ${byPeriod(period)} right now. Try again later, or write to hello@bouncereel.com.`);
+    }
+    await setCheckout(env.DB, user.id, { txn: made.transactionId, priceId, at: nowIso }).run();
+    const redirect: BillingRedirect = { url: made.url };
+    return json(redirect);
+  } catch (err) {
+    await putBack();
+    throw err;
+  }
+}
+
+/**
+ * GET /api/billing/checkout/:txn: whether the checkout page should open a transaction, for a reader
+ * signed in. One replaced by a newer checkout (or canceled) would show Paddle's bare "Page Not
+ * Found", one paid in another tab Paddle's own error: the page says what happened instead. Only the
+ * account's own transactions are read, by the signature the checkout gave them (Paddle copies it to
+ * the subscription and every later transaction, its mails' card updates included); any other reads
+ * `open`, and Paddle decides. Not signed in (a link in Paddle's mail), the page opens it as before.
+ */
+export async function checkoutState(context: RouteContext): Promise<Response> {
+  const { env, params } = context;
+  if (!paddleReady(env)) throw notConfigured();
+  await throttle(context, 'look');
+  const transaction = await getTransaction(env, params.txn!);
+  const own = transaction.customer_id !== null && (await signedAccount(env.PADDLE_WEBHOOK_SECRET!, transaction.custom_data, transaction.customer_id)) === signedIn(context).id;
+  const body: CheckoutState = { state: !own ? 'open' : transactionPaid(transaction.status) ? 'paid' : transaction.status === 'canceled' ? 'closed' : 'open' };
+  return json(body);
+}
+
+/**
+ * Before an account is deleted (routes/account.ts, routes/admin.ts): its open checkout closed at
+ * Paddle, so nobody pays for an account that is gone. A payment that went through and whose
+ * subscription Paddle has in force, not yet confirmed here, refuses the deletion, as a subscription
+ * Paddle charges does (chargedAgain); so does a checkout being made that moment.
+ */
+export async function settleCheckout(env: Env, userId: number, now: Date): Promise<void> {
+  if (!paddleReady(env)) return;
+  const row = await selectBilling(env.DB, userId);
+  const txn = row?.checkout_txn;
+  if (!txn) return;
+  const going = () => new HttpError(409, 'payment_pending', 'A payment for this account is going through: once its plan is on, cancel the subscription, then delete the account.');
+  if (txn === OPENING) {
+    if (row.checkout_at && now.getTime() - Date.parse(row.checkout_at) < CHECKOUT_OPENING) throw going();
+    return;
+  }
+  const open = await getTransaction(env, txn);
+  if (transactionPaid(open.status)) {
+    if (await paidAndInForce(env, open)) throw going();
+  } else if (open.status === 'draft' || open.status === 'ready') {
+    if ((await closeTransaction(env, txn)) === 'paid') throw going();
+  }
 }
 
 /**
@@ -450,8 +555,9 @@ async function subscriptionEvent(context: RouteContext, event: PaddleEvent): Pro
 }
 
 /**
- * A second subscription on an account whose first Paddle still has in force: two checkouts paid at
- * once, or an old checkout link paid later. The account keeps the first; the second is canceled at
+ * A second subscription on an account whose first Paddle still has in force. The checkout lock keeps
+ * the site from selling one (checkout above); this catches any that comes anyway (made in Paddle's
+ * dashboard, a race the lock cannot see). The account keeps the first; the second is canceled at
  * Paddle now, so it charges no more (a refusal other than "already canceled" is a 502 and the event
  * comes again), the superadmins are asked to refund its payment, and the account is told.
  */
@@ -487,7 +593,7 @@ async function duplicate(context: RouteContext, event: PaddleEvent, sub: PaddleS
       kind: 'plan',
       figure: plan?.name ?? null,
       title: 'You paid for a second subscription',
-      body: `Two checkouts went through at once. You keep the plan you had; the second subscription${second} is canceled, so it will not charge again, and its payment is refunded to you.`,
+      body: `You keep the plan you had; the second subscription${second} is canceled, so it will not charge again, and its payment is refunded to you.`,
       key: `duplicate:${sub.id}`,
     },
     nowIso,

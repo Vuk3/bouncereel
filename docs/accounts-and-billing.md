@@ -442,7 +442,8 @@ account may do, which a superadmin edits by hand. **The provider side** (`provid
 `provider_change`, `provider_change_at`, `provider_price_id`, `provider_interval`,
 `provider_amount`, `provider_currency`, `provider_next_billed_at`, `provider_event_at`; migration
 0024) is Paddle's own word on its subscription, written by Paddle's webhook alone, and is what
-every check that guards money reads (§11): a hand edit never hides what Paddle charges.
+every check that guards money reads (§11): a hand edit never hides what Paddle charges. Beside them,
+`checkout_txn`, `checkout_price_id` and `checkout_at` (migration 0025) hold the account's one open checkout (§11).
 
 **What an account may do is worked out on every request** from that row and the clock
 (`entitlements` in [worker/plans.ts](../worker/plans.ts), two reads in one round trip). There
@@ -750,7 +751,7 @@ The video routes (signed in, each account its own) are in
 | POST | `/api/billing/webhook` | public, any origin | Paddle's events, signed (section 11); 501 while billing is off |
 | GET | `/api/account` | signed in | the account, its plan in force, subscription, features, library count and limit, the day (`day`: used, limit, `endsAt`), `billing`, and `preview` (the plan a superadmin previews, or null; then `plan`, `features`, `library` and `day` are that plan's) |
 | POST | `/api/account/day` | signed in | takes one of today's videos as a recording starts → `{ day }`; 403 `day_used` |
-| DELETE | `/api/account` | signed in | `{ password }`, or `{ confirm: address }` for an account with no password: the account, everything it made and its picture; 409 `last_superadmin` |
+| DELETE | `/api/account` | signed in | `{ password }`, or `{ confirm: address }` for an account with no password: the account, everything it made and its picture, its open checkout closed at Paddle; 409 `last_superadmin`, `subscription_renews`, `payment_pending` |
 | POST | `/api/account/password` | signed in | `{ current, password }`; 403 `wrong_password` |
 | POST | `/api/account/verify` | signed in | the confirmation mail again |
 | POST | `/api/account/logout-everywhere` | signed in | ends every session of the account |
@@ -758,7 +759,8 @@ The video routes (signed in, each account its own) are in
 | PUT | `/api/account/avatar` | signed in | the picture's bytes (WebP, JPEG or PNG, 200 KB at most) → `{ avatarUrl }`; 413 `avatar_too_large`, 415 `invalid_avatar` |
 | DELETE | `/api/account/avatar` | signed in | removes the picture → `{ avatarUrl: null }` |
 | GET | `/api/avatars/:account/:name` | signed in | a picture, to its account or a superadmin; else 404 |
-| POST | `/api/billing/checkout` `{ planId, period }`, `/api/billing/portal` | signed in | `{ url }` of Paddle's checkout or portal (section 11); 409 `subscription_exists`, `subscription_ending`, `price_mismatch` (the price at Paddle is not the plan's); 501 `billing_not_configured` while billing is off |
+| POST | `/api/billing/checkout` `{ planId, period }`, `/api/billing/portal` | signed in | `{ url }` of Paddle's checkout or portal (section 11); the account's open checkout again for the same plan; 409 `subscription_exists`, `subscription_ending`, `payment_pending` (paid, not yet confirmed), `checkout_opening` (another request is making one), `price_mismatch` (the price at Paddle is not the plan's); 501 `billing_not_configured` while billing is off |
+| GET | `/api/billing/checkout/:txn` | signed in | whether the account's own checkout is still open → `{ state: 'open' \| 'paid' \| 'closed' }` (`CheckoutState`); another's reads `open` |
 | POST | `/api/billing/switch/preview`, `/api/billing/switch` `{ planId, period }` | signed in | another plan, or the same by the other period, for a subscription Paddle charges: its price (`SwitchPreview`, with `restarts` when the period changes), then the move (`{ planId }`); 409 `no_subscription`, `subscription_ending`, `same_plan` (the price it already bills), or `billing_refused` with Paddle's reason (section 11) |
 | POST | `/api/billing/keep` | signed in | a cancellation or pause set for the period's end taken back (Keep my plan) → `{ ok }`; 409 `nothing_to_keep`, `billing_refused` |
 | GET | `/api/admin/overview` | superadmin | the overview's numbers |
@@ -805,7 +807,7 @@ The video routes (signed in, each account its own) are in
 | 403 | `forbidden`, `cross_origin`, `account_suspended`, `wrong_password`, `not_in_plan`, `day_used`, `library_full` |
 | 404 | `not_found`, `link_invalid`, `user_not_found`, `plan_not_found`, `video_not_found`, `post_not_found` |
 | 405 | `method_not_allowed` |
-| 409 | `email_taken`, `last_superadmin`, `cannot_change_self`, `plan_archived`, `plan_has_subscribers`, `default_plan`, `post_taken`, `subscription_renews`, `subscription_exists`, `subscription_ending`, `price_mismatch`, `no_subscription`, `same_plan`, `nothing_to_keep`, `billing_refused` |
+| 409 | `email_taken`, `last_superadmin`, `cannot_change_self`, `plan_archived`, `plan_has_subscribers`, `default_plan`, `post_taken`, `subscription_renews`, `subscription_exists`, `subscription_ending`, `payment_pending`, `checkout_opening`, `price_mismatch`, `no_subscription`, `same_plan`, `nothing_to_keep`, `billing_refused` |
 | 413 | `body_too_large`, `avatar_too_large` |
 | 415 | `unsupported_media_type` |
 | 429 | `too_many_attempts` |
@@ -836,8 +838,24 @@ environment (`pdl_sdbx_` live, `pdl_live_` in the sandbox) keeps billing off too
 
 **Each plan's prices at Paddle** (`pri_…`, by the month and by the year: `plans.paddle_price_month`,
 `paddle_price_year`, migration 0015) are entered in the admin area's plan editor (Paddle → Price
-id); a plan without the one asked for cannot be bought. **The prices live at Paddle and are checked
-against the site's twice**:
+id); a plan without the one asked for cannot be bought.
+
+**The catalog at Paddle is the same live and in the sandbox** (the owner, 2026-12-09): one product
+per paid plan, each with a monthly price billed every month and a yearly price billed every year,
+in US dollars, **the tax included** (tax mode internal: a buyer anywhere pays the price the site
+shows, and Paddle takes the VAT or sales tax out of it), no trial, no prices per country:
+
+| Plan | By the month | By the year | Sandbox price ids (month, year) |
+| --- | --- | --- | --- |
+| Rookie | $5 | $48 | `pri_01m95mmkt5c2j2ea7e0wjzm9ea`, `pri_01m95mrmds28bybves7cg03jwb` |
+| Pro | $9 | $84 | `pri_01m95mvb6gcb0r1e97rsnfn874`, `pri_01m95mw5k9tpn0nfw18cjhtj6e` |
+| Champion | $19 | $180 | `pri_01m95my8cdnmphkpyjc0hwkw72`, `pri_01m95mz14ac65nfq9sj3hqbrdp` |
+
+The live ids are in the production admin's plan editor only; the local database starts without
+any, and the sandbox ones go in through the same editor to try payments locally. A price changed
+at Paddle is changed on the plan too (§6), or the checks below refuse it.
+
+**The prices live at Paddle and are checked against the site's twice**:
 
 - **On saving a plan** whose ids or price changed (payments on): Paddle's preview of a transaction
   for a buyer in Germany (`pricesProblem` in paddle.ts; the Transactions permission, reading prices
@@ -869,7 +887,18 @@ next event fills it. `Subscription.paddle` in the API (`PaddleStanding`) carries
   visible, not archived, not the default, and have the price id for that period. An account with a
   Paddle subscription in force gets 409 `subscription_exists` (switch plans instead) or, if it is
   set to end, 409 `subscription_ending` (Keep my plan first); one that is paused or over may buy
-  anew. The account's Paddle customer is reused, else found by its address, else made; a
+  anew. **One account has one payable checkout at a time** (`checkout_txn`, `checkout_price_id`,
+  `checkout_at`; migration 0025), so it cannot pay twice (two tabs, a double click, an old checkout
+  link): the lock is taken in one statement before Paddle is called (`claimCheckout` in plans.ts;
+  a second request that moment gets 409 `checkout_opening`), then the account's open checkout is
+  asked of Paddle. Not paid, the same plan and period within 30 minutes: **the same transaction
+  again**, which Paddle takes payment for once. Not paid, another plan or period, or older: it is
+  **canceled at Paddle** first (`closeTransaction`; paid in that very moment, it counts as paid),
+  and a new one is made. **Paid**, its subscription in force but not yet confirmed by the webhook:
+  409 `payment_pending` ("Your payment went through: your plan switches on in a moment"). The lock
+  is cleared when a subscription in force lands (`setProviderSubscription`); it never keeps anyone
+  from paying, only from paying twice. A request that dies halfway frees it after 20 seconds.
+  The account's Paddle customer is reused, else found by its address, else made; a
   transaction is made for the price with `custom_data.account_id` and `custom_data.account_sig`
   (`accountData` in paddle.ts: an HMAC-SHA256 of the account and that customer under the webhook
   secret), its price is checked (above), and the answer is the site's own `/checkout?_ptxn=txn_…`.
@@ -879,10 +908,14 @@ next event fills it. `Subscription.paddle` in the API (`PaddleStanding`) carries
   (a Billing problem notice: "a subscription the site cannot place", given by hand in the admin
   area); subscriptions already applied find their account by their id and are not touched.
   The pricing page's "Choose <plan>" posts it (a visitor not signed in signs in first and comes
-  back to the plans) and goes there. **Two checkouts opened before either is paid** (two tabs, or
-  an old checkout link) can both be paid: the webhook cancels the second (below).
+  back to the plans) and goes there.
 - **The checkout page** ([checkout.html](../checkout.html), [src/site/checkout.ts](../src/site/checkout.ts)):
-  it reads `GET /api/billing/client` (public: the environment and the client-side token), loads
+  signed in, it first asks `GET /api/billing/checkout/:txn` whether the account's own checkout is
+  still open (read at Paddle; its own by the signature in its custom data, which Paddle copies to
+  every later transaction of the subscription): one replaced by a newer checkout or canceled says
+  "This payment is closed", one paid in another tab "This payment is made", instead of Paddle's bare
+  "Page Not Found"; any other, or a reader not signed in (a link in Paddle's mail), opens as before.
+  It reads `GET /api/billing/client` (public: the environment and the client-side token), loads
   Paddle.js from Paddle (`cdn.paddle.com/paddle/v2/paddle.js`, not on npm) and opens the
   transaction in Paddle's overlay: Paddle's card form, no card number on the site. Paid, Paddle
   goes to `/account?paid=1`: the plan section's banner says the payment is in and asks
@@ -958,8 +991,9 @@ next event fills it. `Subscription.paddle` in the API (`PaddleStanding`) carries
     compare as `eventTime` writes them (UTC, six decimals): Paddle's carry two, three or six
     ("…14.99Z", "…14.606208Z"), and as they come "…05.9Z" sorts after "…05.95Z";
   - **one subscription per account**: one that is not the account's own never replaces one Paddle
-    still has in force. In force itself, it is **a second subscription** (two checkouts paid at
-    once): it is canceled at Paddle at once (`duplicate`), the account keeps the first and is told
+    still has in force. In force itself, it is **a second subscription** (the checkout lock keeps
+    the site from selling one; this is for one made in Paddle's dashboard): it is canceled at
+    Paddle at once (`duplicate`), the account keeps the first and is told
     in its inbox ("You paid for a second subscription… its payment is refunded to you"), the
     superadmins get a Billing problem notice to refund it, and a change_log line ("paddle duplicate
     canceled"). Over, it is let be (its late events change nothing). One that arrives when the
@@ -983,7 +1017,9 @@ next event fills it. `Subscription.paddle` in the API (`PaddleStanding`) carries
   account page and in the admin area; `chargedAgain` in routes/billing.ts, from the provider side):
   its subscription is cancelled first (Manage billing, or Paddle's dashboard), so nobody is billed
   for an account that is gone, whatever a superadmin set on its plan. One set to end may be deleted;
-  its later events find no account and are logged.
+  its later events find no account and are logged. **The account's open checkout is closed at
+  Paddle first** (`settleCheckout` in routes/billing.ts), so it cannot be paid for an account that
+  is gone; one paid and not yet confirmed refuses the deletion (409 `payment_pending`).
 - **A refund ends the plan it pays back, by itself**: Paddle does not cancel a subscription on a
   refund, so the webhook does. On `adjustment.created` / `adjustment.updated` (a refund waits for
   Paddle's approval, then comes as updated; auto-approved refunds and chargebacks come as created
@@ -1149,4 +1185,6 @@ the same later; a message's own words are its body, kept with their line breaks.
 - 2026-12-08 - the Publishing page says Development (or Test) environment outside production (`APP_ENVIRONMENT`), where automatic publishing sends nothing.
 - 2026-12-08 - the inbox (section 12): BounceReel Support gives more than the plan (library, videos a day), changes a plan and starts conversations the account answers while open; each reaches the account's open pages at once through an `Inbox` Durable Object per account, in the middle of the screen, and stays under a bell; the admin area's Messages page (migration 0022).
 - 2026-12-08 - a plan's end is told once, on the account's first visit after its end date, or when a superadmin ends it (notice keys, migration 0023).
+- 2026-12-09 - one payable checkout per account (`checkout_txn`, migration 0025), so no account pays twice: the same plan again gets the same transaction, another plan cancels the first at Paddle, one paid and not yet confirmed refuses a new one (`payment_pending`), two requests at once get `checkout_opening`, deleting the account closes its open checkout; the checkout page says when a checkout is closed or paid (`GET /api/billing/checkout/:txn`) instead of Paddle's "Page Not Found".
+- 2026-12-09 - the catalog at Paddle written down: live and sandbox alike, $5/$48, $9/$84, $19/$180, tax included, with the sandbox price ids.
 - 2026-12-09 - payments audited end to end in Paddle's sandbox, and put right: the subscription row's provider side (migration 0024), Paddle's own word written by the webhook alone, guards deleting an account, a second checkout and the account page's Manage billing whatever a superadmin edits by hand; a second subscription on one account (two checkouts paid at once) is canceled at Paddle, the account told and the superadmins asked to refund it; a price no plan has keeps the plan of the account's own subscription, so its cancellation still applies; Paddle's event times compared in one form (two, three or six decimals); a refund or chargeback whose cancellation Paddle refuses (a renewal minutes away) is retried, not recorded as done; a full refund ends the plan only when it pays back the period in force from its start, never a prorated charge or a month gone by; the same plan moves between the month and the year (Switch to yearly), with the dialog saying the new period starts that day; Keep my plan takes back a cancellation (Paddle's portal cannot); the account page says the price, the period, the next payment, a failed payment, and Billing history once a subscription is over, and waits with its buttons off while Paddle's word is on its way; a plan's Paddle prices are checked on saving (period, amount, tax included) and at every checkout; a Billing problem notice, on until turned off; credit refreshed after the webhook's answer; an API key from the other environment keeps billing off.

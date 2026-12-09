@@ -266,7 +266,7 @@ const PROBLEMS: Record<BillingProblem, { subject: string; preview: string; headi
     subject: 'A second subscription was canceled: refund it',
     preview: 'One account paid twice; the second subscription was canceled.',
     heading: 'Refund a second subscription',
-    lead: 'An account paid for a second subscription while its first was still charging (two checkouts at once). The site kept the first and canceled the second, so it charges no more, but its payment was taken: refund it in Paddle (Transactions). The account was told.',
+    lead: 'An account got a second subscription while its first was still charging (one made in Paddle’s dashboard, say: the site sells one checkout at a time). The site kept the first and canceled the second, so it charges no more, but its payment was taken: refund it in Paddle (Transactions). The account was told.',
   },
   no_account: {
     subject: 'A subscription for a deleted account was canceled: refund it',

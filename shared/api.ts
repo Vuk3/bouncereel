@@ -805,6 +805,15 @@ export interface SwitchPreview {
   restarts: boolean;
 }
 
+/**
+ * GET /api/billing/checkout/:txn: where a checkout of the signed-in account stands before the page
+ * opens it: `open` to pay, `paid` already, `closed` (replaced by a newer one, or canceled). One that
+ * is not the account's own reads `open`: Paddle decides.
+ */
+export interface CheckoutState {
+  state: 'open' | 'paid' | 'closed';
+}
+
 /** GET /api/billing/client: what the checkout page starts Paddle.js with (a client-side token is public by design). */
 export interface PaddleClient {
   environment: 'sandbox' | 'live';

@@ -47,7 +47,7 @@ import {
 } from '../plans.ts';
 import { sendTestNotice } from '../mail/notices.ts';
 import { paddleReady, pricesProblem } from '../paddle.ts';
-import { chargedAgain } from './billing.ts';
+import { chargedAgain, settleCheckout } from './billing.ts';
 import { clipDaysValue, idParam, mailKindParam, scheduleValue } from '../validate.ts';
 import { forgetMissingClips, selectClipAccounts, selectClipRows, selectPublishingSettings, selectRecentJobs, selectVideos, setAutoPublishing, setClipDays, setLastTurn, setSchedule } from '../videos.ts';
 import { publisher, publishNextNow } from '../publisher.ts';
@@ -253,6 +253,7 @@ export async function removeUser(context: RouteContext): Promise<Response> {
   if (await chargedAgain(context.env, user.id)) {
     throw new HttpError(409, 'subscription_renews', 'Paddle still charges this account: cancel its subscription in Paddle’s dashboard (Subscriptions) first, then delete it.');
   }
+  await settleCheckout(context.env, user.id, context.now);
   const nowIso = context.now.toISOString();
   await context.env.DB.batch([
     logChange(context.env.DB, { at: nowIso, actorId: signedIn(context).id, subject: 'account', userId: user.id, action: 'deleted by a superadmin' }),

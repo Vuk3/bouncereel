@@ -3,7 +3,7 @@ import { hashPassword, verifyPassword } from '../auth/crypto.ts';
 import { clearSessionCookies, sessionTokenHash } from '../auth/session.ts';
 import { countActiveSuperadmins, deleteUser, deleteUserSessions, setAvatarKey, setPassword, setProfile, throttleCount, throttleHit } from '../auth/store.ts';
 import { AVATAR_MAX_BYTES, avatarUrl, deleteClips, deleteFile, serveFile, storeAvatar } from '../files.ts';
-import { billingOn, chargedAgain } from './billing.ts';
+import { billingOn, chargedAgain, settleCheckout } from './billing.ts';
 import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
 import { claimDay, entitlements, logChange, selectDay } from '../plans.ts';
 import { countVideos } from '../videos.ts';
@@ -185,6 +185,8 @@ export async function deleteAccount(context: RouteContext): Promise<Response> {
   if (await chargedAgain(env, user.id)) {
     throw new HttpError(409, 'subscription_renews', 'Your subscription still renews: cancel it in Manage billing first, so you are not charged again, then delete the account.');
   }
+  // A checkout left open is closed at Paddle, so it cannot be paid for an account that is gone.
+  await settleCheckout(env, user.id, now);
   await env.DB.batch([
     logChange(env.DB, { at: now.toISOString(), actorId: user.id, subject: 'account', userId: user.id, action: 'deleted by its owner' }),
     deleteUser(env.DB, user.id),

@@ -123,7 +123,12 @@ export async function createCheckout(
     customer_id: customerId,
     custom_data: await accountData(env.PADDLE_WEBHOOK_SECRET!, accountId, customerId),
   });
-  return { url: `${origin}/checkout?_ptxn=${encodeURIComponent(transaction.id)}`, transactionId: transaction.id, price: transaction.items[0]?.price };
+  return { url: checkoutPage(origin, transaction.id), transactionId: transaction.id, price: transaction.items[0]?.price };
+}
+
+/** The site's checkout page for a transaction (src/site/checkout.ts), in the form Paddle's own links use. */
+export function checkoutPage(origin: string, transactionId: string): string {
+  return `${origin}/checkout?_ptxn=${encodeURIComponent(transactionId)}`;
 }
 
 /** A checkout's transaction that must not be paid (its price did not match the plan's): canceled, or logged if Paddle will not. */
@@ -132,6 +137,27 @@ export async function cancelTransaction(env: Env, transactionId: string): Promis
     await call<unknown>(env, 'PATCH', `/transactions/${encodeURIComponent(transactionId)}`, { status: 'canceled' });
   } catch {
     log('warn', 'paddle transaction not canceled', { transactionId });
+  }
+}
+
+/** A transaction's statuses once it is paid (`billed` is an invoice's, issued): it cannot be canceled, and its subscription exists. */
+export function transactionPaid(status: string): boolean {
+  return status === 'paid' || status === 'completed' || status === 'billed';
+}
+
+/**
+ * The account's open checkout closed, so it can never be paid (routes/billing.ts: another plan
+ * chosen, an old one replaced, the account deleted). Paddle refusing means it moved meanwhile: asked
+ * again, `paid` if the payment went through in that moment (then the caller must not open another),
+ * `closed` if it is canceled or was never payable. Anything else is a 502.
+ */
+export async function closeTransaction(env: Env, transactionId: string): Promise<'closed' | 'paid'> {
+  try {
+    await call<unknown>(env, 'PATCH', `/transactions/${encodeURIComponent(transactionId)}`, { status: 'canceled' }, true);
+    return 'closed';
+  } catch (err) {
+    if (!(err instanceof PaddleRefusal)) throw err;
+    return transactionPaid((await getTransaction(env, transactionId)).status) ? 'paid' : 'closed';
   }
 }
 
@@ -407,9 +433,13 @@ export interface PaddleSubscription {
   canceled_at?: string | null;
 }
 
-/** The parts of a transaction a refund is weighed by: what started it, and the period it paid. */
+/** The parts of a transaction the Worker reads: whether it is paid and for which subscription (the checkout lock), what started it and the period it paid (a refund). */
 export interface PaddleTransaction {
   id: string;
+  status: string;
+  customer_id: string | null;
+  custom_data: Record<string, unknown> | null;
+  subscription_id: string | null;
   origin: string;
   billing_period: { starts_at: string; ends_at: string } | null;
   details?: { line_items?: { totals?: { total: string }; proration?: { billing_period: { starts_at: string } } | null }[] } | null;
