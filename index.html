@@ -125,9 +125,11 @@
       </section>
 
       <!--
-        The games, a row each: a frame from the middle of one, what it is, its three rules, its
-        numbers (the code's: docs/website.md, "The facts are the code's"), which plans make it
-        (written from GET /api/plans by fillGamePlans in src/site/pricing.ts) and the way to its page.
+        The games, a card each in its own colour, side by side (a row to swipe on a phone): its phone
+        plays the game in three moments, as a story does (bars across the top), and the rule each
+        moment shows lights up under it; the three take turns, so one moves at a time
+        (src/site/game-cards.ts). Then its numbers (the code's: docs/website.md, "The facts are the
+        code's"), which plans make it (fillGamePlans in src/site/pricing.ts) and the way to its page.
       -->
       <section class="band rd" id="games" aria-labelledby="games-title">
         <div class="band-inner">
@@ -135,87 +137,86 @@
             <h2 id="games-title">Three games, a new matchup every roll.</h2>
             <p>Pick one at the top of the studio. The length, the sound, the narrator and your library work the same in all three.</p>
           </header>
-          <ul class="game-rows">
-            <li class="game-row" data-game="ball-race">
-              <img
-                class="game-shot"
-                src="/games/ball-race/last.webp"
-                width="540"
-                height="960"
-                loading="lazy"
-                alt="A Ball Race near its end in the night look: Fibonacci Ball and Slow Factorial Ball, each hit dealing a number in the trillions to its last layer."
-              />
-              <div class="game-text">
-                <h3 class="game-title"><!-- game:icon ball-race -->Ball Race</h3>
-                <p class="game-line">Two balls smash through layers of ever bigger numbers: Fibonacci against factorial, primes against squares.</p>
-                <ul class="game-rules">
-                  <li><b>Every floor hit deals a number.</b> The next of the ball's sequence: 1, 1, 2, 3, 5… against 1, 2, 6, 24…</li>
-                  <li><b>Break every layer.</b> The first ball through its last one wins.</li>
-                  <li><b>Close to the end.</b> A photo finish, or a gap of 1 to 10 s that you pick.</li>
-                </ul>
-                <ul class="game-figures" aria-label="Ball Race in numbers">
+          <ul class="gcards">
+            <li class="gcard deep" data-game="ball-race">
+              <div class="gcard-stage">
+                <div class="gcard-phone">
+                  <img data-beat="0" data-on src="/games/ball-race/mid.webp" width="540" height="960" loading="lazy" alt="A Ball Race in the night look: Fibonacci Ball against Slow Factorial Ball, each hit taking a number off its layer." />
+                  <img data-beat="1" src="/games/ball-race/last.webp" width="540" height="960" loading="lazy" alt="" />
+                  <img data-beat="2" src="/games/ball-race/winner.webp" width="540" height="960" loading="lazy" alt="" />
+                  <span class="gcard-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+                </div>
+              </div>
+              <div class="gcard-body">
+                <h3 class="gcard-title"><!-- game:icon ball-race -->Ball Race</h3>
+                <p class="gcard-line">Two balls smash through layers of ever bigger numbers: Fibonacci against factorial, primes against squares.</p>
+                <ol class="gcard-beats">
+                  <li><button type="button" data-beat="0" aria-pressed="true"><b>Every floor hit deals a number.</b> <span>The next of the ball's sequence: 1, 1, 2, 3, 5… against 1, 2, 6, 24…</span></button></li>
+                  <li><button type="button" data-beat="1" aria-pressed="false"><b>Break every layer.</b> <span>The first ball through its last one wins.</span></button></li>
+                  <li><button type="button" data-beat="2" aria-pressed="false"><b>Close to the end.</b> <span>A photo finish, or a gap of 1 to 10 s that you pick.</span></button></li>
+                </ol>
+                <ul class="gcard-figures" aria-label="Ball Race in numbers">
                   <li><b>15</b> sequences</li>
                   <li><b>79</b> pairings</li>
                   <li><b>3</b> looks</li>
                 </ul>
-                <div class="game-foot">
+                <div class="gcard-foot">
                   <span class="game-plans" data-game-plans="ball-race">Every plan</span>
                   <a class="text-link" href="/games/ball-race">More about Ball Race</a>
                 </div>
               </div>
             </li>
-            <li class="game-row" data-game="arena-clash">
-              <img
-                class="game-shot"
-                src="/games/arena-clash/out.webp"
-                width="540"
-                height="960"
-                loading="lazy"
-                alt="An Arena Clash as India goes out: China, the United States and Russia left in the ring, their strings fanning out to it."
-              />
-              <div class="game-text">
-                <h3 class="game-title"><!-- game:icon arena-clash -->Arena Clash</h3>
-                <p class="game-line">Flags in one round arena, each tied to the ring by a fan of strings. The last flag standing wins.</p>
-                <ul class="game-rules">
-                  <li><b>Every bounce ties ten strings.</b> Off the ring, where the ball hit it.</li>
-                  <li><b>A touch cuts.</b> A ball cuts every rival string it touches, at once.</li>
-                  <li><b>No strings, out.</b> The balls speed up, and the last outs play in slow motion.</li>
-                </ul>
-                <ul class="game-figures" aria-label="Arena Clash in numbers">
+            <li class="gcard deep" data-game="arena-clash">
+              <div class="gcard-stage">
+                <div class="gcard-phone">
+                  <img data-beat="0" data-on src="/games/arena-clash/start.webp" width="540" height="960" loading="lazy" alt="An Arena Clash on its black stage: China, India, the United States and Russia in a round arena, each tied to the ring by a fan of strings." />
+                  <img data-beat="1" src="/games/arena-clash/mid.webp" width="540" height="960" loading="lazy" alt="" />
+                  <img data-beat="2" src="/games/arena-clash/out.webp" width="540" height="960" loading="lazy" alt="" />
+                  <span class="gcard-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+                </div>
+              </div>
+              <div class="gcard-body">
+                <h3 class="gcard-title"><!-- game:icon arena-clash -->Arena Clash</h3>
+                <p class="gcard-line">Flags in one round arena, each tied to the ring by a fan of strings. The last flag standing wins.</p>
+                <ol class="gcard-beats">
+                  <li><button type="button" data-beat="0" aria-pressed="true"><b>Every bounce ties ten strings.</b> <span>Off the ring, where the ball hit it.</span></button></li>
+                  <li><button type="button" data-beat="1" aria-pressed="false"><b>A touch cuts.</b> <span>A ball cuts every rival string it touches, at once.</span></button></li>
+                  <li><button type="button" data-beat="2" aria-pressed="false"><b>No strings, out.</b> <span>The balls speed up, and the last outs play in slow motion.</span></button></li>
+                </ol>
+                <ul class="gcard-figures" aria-label="Arena Clash in numbers">
                   <li><b>199</b> flags</li>
                   <li><b>2–12</b> in a battle</li>
                   <li><b>4 in 5</b> end on a comeback</li>
                 </ul>
-                <div class="game-foot">
+                <div class="gcard-foot">
                   <span class="game-plans" data-game-plans="arena-clash">Paid plans</span>
                   <a class="text-link" href="/games/arena-clash">More about Arena Clash</a>
                 </div>
               </div>
             </li>
-            <li class="game-row" data-game="goal-rush">
-              <img
-                class="game-shot"
-                src="/games/goal-rush/goal.webp"
-                width="540"
-                height="960"
-                loading="lazy"
-                alt="A Goal Rush at the moment of a goal: GOAL! across the pitch, Real Madrid 17 minutes, the net bulging on the turning goal."
-              />
-              <div class="game-text">
-                <h3 class="game-title"><!-- game:icon goal-rush -->Goal Rush</h3>
-                <p class="game-line">A football match of ninety minutes in one round pitch: two clubs or two players, and a goal that never stands still.</p>
-                <ul class="game-rules">
-                  <li><b>The goal spins.</b> Round the ring, and the other way after half time.</li>
-                  <li><b>Through it is a goal.</b> GOAL!, the scorer in the net, then both kick off again.</li>
-                  <li><b>Ninety minutes.</b> The clock runs over your video; more goals at full time wins.</li>
-                </ul>
-                <ul class="game-figures" aria-label="Goal Rush in numbers">
+            <li class="gcard deep" data-game="goal-rush">
+              <div class="gcard-stage">
+                <div class="gcard-phone">
+                  <img data-beat="0" data-on src="/games/goal-rush/kickoff.webp" width="540" height="960" loading="lazy" alt="A Goal Rush at kick-off: Real Madrid against Barcelona in a round pitch, the goal and its net on the ring, 0 to 0." />
+                  <img data-beat="1" src="/games/goal-rush/goal.webp" width="540" height="960" loading="lazy" alt="" />
+                  <img data-beat="2" src="/games/goal-rush/whistle.webp" width="540" height="960" loading="lazy" alt="" />
+                  <span class="gcard-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+                </div>
+              </div>
+              <div class="gcard-body">
+                <h3 class="gcard-title"><!-- game:icon goal-rush -->Goal Rush</h3>
+                <p class="gcard-line">A football match of ninety minutes in one round pitch: two clubs or two players, and a goal that never stands still.</p>
+                <ol class="gcard-beats">
+                  <li><button type="button" data-beat="0" aria-pressed="true"><b>The goal spins.</b> <span>Round the ring, and the other way after half time.</span></button></li>
+                  <li><button type="button" data-beat="1" aria-pressed="false"><b>Through it is a goal.</b> <span>GOAL!, the scorer in the net, then both kick off again.</span></button></li>
+                  <li><button type="button" data-beat="2" aria-pressed="false"><b>Ninety minutes.</b> <span>The clock runs over your video; more goals at full time wins.</span></button></li>
+                </ol>
+                <ul class="gcard-figures" aria-label="Goal Rush in numbers">
                   <li><b>157</b> clubs</li>
                   <li><b>453</b> players</li>
                   <li><b>201</b> classics</li>
                 </ul>
-                <p class="game-note">Clubs and players are drawn in their colours, with their letters or numbers: no crests or photos.</p>
-                <div class="game-foot">
+                <div class="gcard-foot">
                   <span class="game-plans" data-game-plans="goal-rush">Paid plans</span>
                   <a class="text-link" href="/games/goal-rush">More about Goal Rush</a>
                 </div>

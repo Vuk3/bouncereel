@@ -22,7 +22,7 @@ the legal pages. Accounts, plans and the admin area are in
 | BounceReel's own accounts (TikTok, Instagram, YouTube) | `SOCIAL` in [shared/site.ts](../shared/site.ts): the footer's marks, the follow cards under the gallery and `sameAs` in the home page's structured data all come from it (§2, §4, §7) |
 | an old address that moved | [public/_redirects](../public/_redirects) |
 | the contact address, the canonical origin, who runs the site (the legal pages) | [shared/site.ts](../shared/site.ts) `CONTACT_EMAIL`, `SITE_URL`, `OPERATOR_NAME`, `OPERATOR_PLACE` |
-| a game's icon, its row on the home page and its band on /games | [public/games/](../public/games/) `<id>.svg` (written into a page by `<!-- game:icon <id> -->`), `.game-row` and `.game-band` in [site.css](../src/site/site.css), which plans make it `fillGamePlans` in [src/site/pricing.ts](../src/site/pricing.ts) (§4) |
+| a game's icon, its card on the home page and its band on /games | [public/games/](../public/games/) `<id>.svg` (written into a page by `<!-- game:icon <id> -->`), `.gcard` (played by [src/site/game-cards.ts](../src/site/game-cards.ts)) and `.game-band` in [site.css](../src/site/site.css), which plans make it `fillGamePlans` in [src/site/pricing.ts](../src/site/pricing.ts) (§4) |
 | the home-screen apps (the site's, the admin's) | [public/site.webmanifest](../public/site.webmanifest), [public/admin.webmanifest](../public/admin.webmanifest), linked by [src/site/partials/head.html](../src/site/partials/head.html) and [admin.html](../admin.html) (§2) |
 | the logo | [public/mark.svg](../public/mark.svg) (`.mark` in site.css, `.logo` in src/style.css), [public/favicon.svg](../public/favicon.svg) and the PNG icons drawn from it (§5); on a canvas `drawMark` in [src/render/draw.ts](../src/render/draw.ts) |
 
@@ -144,7 +144,8 @@ grids by default and no fade-ups on scroll.
   home.ts at the cut, eases the colour with the screen's slide), each with a faint texture from its
   video (the race's layers, the arena's fans of strings, the pitch's mown stripes) and a finish line
   along its foot. Quiet bands take a game's light tint (`--race-tint`, `--arena-tint`,
-  `--rush-tint`; `.band-tint`, or each game row on the home page, out to the screen's edges); the
+  `--rush-tint`; `.band-tint`, out to the screen's edges), and the home page's game cards are each
+  game's deep field; the
   mini studio and the recordings sit on the night (`--night` #0d0b26, `.band-night`); "Made for the
   first second" on the videos' question yellow (`--sun` #ffd23f, `.band-sun`, a dark amber at
   night); the plans on the race's tint, each card on its tone's ground (paper, the arena's tint, the
@@ -229,7 +230,7 @@ In order, each thing said once, eight bands (13 phone screens at 390 px):
    its Why, and **one large screen playing the games live**, no bezel, as tall as the window leaves
    on a laptop, with **the three games as channels** beside it (icon, name, what it plays, the one
    on air marked in its colour) and a dice for the one on air.
-2. **The games** (`#games`, "Three games, a new matchup every roll."): a row a game (below).
+2. **The games** (`#games`, "Three games, a new matchup every roll."): a card a game (below).
 3. **How it works** (`#how`, "Roll it. Set it. Record it."): a small working studio (below).
 4. **The gallery** (`#gallery`, "Straight from the studio."): three recordings, and where
    BounceReel posts its own (below).
@@ -246,14 +247,23 @@ In order, each thing said once, eight bands (13 phone screens at 390 px):
 8. **The end card**: "Your first video is one roll away." in ink (white on the night page), the one
    way in again on each side of the switch.
 
-**A game row** (`.game-row` in [site.css](../src/site/site.css)) is a frame from the middle of a
-video (`public/games/<id>/last|out|goal.webp`) beside the game's icon and name, one line, its three
-rules (the point in bold, a bar in the game's colour), three numbers from the code in the game's
-colour (§4, the facts), which plans make it (a tick and `data-game-plans`) and a text link to its
-page. All three rows have the frame on the left, so the eye goes down one edge, as in a channel
-guide. On a phone the frame stands small beside the name and the line and the rest runs under
-both. Goal Rush's row says that clubs and players are drawn in their colours, with no crests or
-photos (`.game-note`): the real ones are the owner's alone
+**A game card** (`.gcard` in [site.css](../src/site/site.css), played by
+[src/site/game-cards.ts](../src/site/game-cards.ts)) is the game's deep field (`--game-deep`) with
+a texture from its video (the race's layers, the arena's fan of strings, the pitch's mown stripes).
+On it a phone plays the game in three moments as a story does (`public/games/<id>/`: the race's
+`mid`, `last`, `winner`; the arena's `start`, `mid`, `out`; the pitch's `kickoff`, `goal`,
+`whistle`), white bars across its top filling as each plays and the moment on show drawing in a
+little. Under it the icon and name, one line, its three rules as those moments (the one on the
+phone lit, with a yellow bar and its detail open; a click on a rule shows its moment), three
+numbers from the code in the scoreboard's yellow (§4, the facts), which plans make it (a tick and
+`data-game-plans`) and a text link to its page. One card plays at a time, in turn, and only one at
+least half in view; a pointer or the keyboard in a card makes it the one playing; under reduced
+motion nothing moves by itself. The three share their rows (a subgrid), so names, rules, numbers
+and feet line up whatever the length of each line, and a card keeps its height from moment to
+moment (its rules hold the height they have with the longest detail open). Three abreast from
+1024 px; under that a row to swipe, the next card's edge showing. That clubs and players are drawn
+in their colours, with no crests or photos, is said under How it works (`.how-plan`), on /games
+and on Goal Rush's page: the real ones are the owner's alone
 ([goal-rush](./goal-rush.md#3-the-sides-and-their-pictures)), and nothing on the site asks for
 them.
 
@@ -376,7 +386,7 @@ photos. Balanced a seed at a time, 8 ms a frame (`balanceSoon`), it plays while 
 under its channel, the derby's name and the two sides (`describeMatch`).
 
 **The game pages** ([games/](../games/), [src/site/game-page.ts](../src/site/game-page.ts)), one
-a game, everything about it, linked from the game rows, /games, the gallery, the footer's Games
+a game, everything about it, linked from the home page's game cards, /games, the gallery, the footer's Games
 column and the sitemap. Each is built the same way, in its own words, the page's body carrying the
 game (`data-game`), so its colour is everywhere the page means the game:
 
@@ -749,3 +759,4 @@ used for.
 - 2026-12-06 - /signup asks for the first name and offers the last, side by side (one above the other under 380 px), the last marked "optional" (`.form-pair`, `.label-optional`); the privacy page says the first name is asked at sign-up.
 - 2026-12-09 - the pricing page for an account Paddle charges: Switch to yearly (or monthly) on its own card, Keep my plan when it is set to end, the switch dialog's "Not now" and its words for a move between the month and the year; the plans' questions say a move between the month and the year starts a new period, that Keep my plan takes back a cancellation, and that Paddle collects the tax (it is in the price); the privacy page lists the price, period and next charge the site keeps.
 - 2026-12-09 - the payment dock on every page where an account is signed in (src/ui/dock.ts), a deep field in the state's colour with the yellow way forward, as the deep bands; the checkout page as three steps on a field in the state's colour, with the way on for a checkout replaced, closed or paid; the pricing cards' Continue to payment and their wait while a payment goes through.
+- 2026-12-09 - the home page's games as three cards in their deep colours, side by side (a row to swipe on a phone), in place of a row each: a phone plays each game's three moments as a story, its rule lit beside it, one card at a time; the rows shared across the three; the drawn-sides note left to How it works, /games and Goal Rush's page.

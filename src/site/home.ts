@@ -2,6 +2,7 @@ import type { PublicPlan } from '../../shared/api.ts';
 import { LOOK_LABELS, LOOKS, MAX_VIDEO_SECONDS, soundAllowed, type Sound } from '../../shared/features.ts';
 import type { Config, Skin } from '../config.ts';
 import './chrome.ts';
+import { startGameCards } from './game-cards.ts';
 import { gallery, wholeFile } from './gallery.ts';
 import type { Settings } from './hero.ts';
 import { fillFeaturePlans, fillGamePlans, renderPlans } from './pricing.ts';
@@ -34,6 +35,9 @@ const arenaCanvas = layers.arena.querySelector('canvas')!;
 const pitchCanvas = layers.match.querySelector('canvas')!;
 const roll = document.querySelector<HTMLButtonElement>('#roll')!;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// The games' cards take turns playing their three moments (src/site/game-cards.ts).
+startGameCards();
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const how = {
