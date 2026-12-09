@@ -42,8 +42,13 @@
         <p id="plan-name" class="plan-hero-name">&nbsp;</p>
         <p id="plan-line" class="plan-hero-line"></p>
         <p id="plan-credit" class="plan-credit" hidden></p>
+        <!-- Keep my plan: a cancellation set for the end of the period taken back (Paddle's portal
+             cannot). Billing history: Paddle's portal for an account whose subscription is over,
+             for its receipts. -->
         <div class="plan-hero-actions">
+          <button id="keep" type="button" class="button" hidden>Keep my plan</button>
           <button id="billing" type="button" class="button" disabled>Upgrades open soon</button>
+          <button id="history" type="button" class="button ghost" hidden>Billing history</button>
           <a href="/pricing" class="button ghost">Compare the plans</a>
         </div>
         <div id="plan" class="plan-hero-body"></div>

@@ -9,9 +9,10 @@ import { noticeMail, type NoticeFacts } from './templates.ts';
 
 // The notices the Worker mails every superadmin by itself (docs/accounts-and-billing.md §9, "The
 // Emails page"): a new member (routes/auth.ts), and from Paddle's webhook a new subscription, a plan
-// changed, a cancellation and a refund or a chargeback (routes/billing.ts). Each kind is on or off
-// for every superadmin at once (worker/admin.ts mailEnabled), and none carries a name or an
-// address: what happened, the plan, and a link to the account in the admin area.
+// changed, a cancellation, a refund or a chargeback, and a billing problem to put right in Paddle
+// (routes/billing.ts). Each kind is on or off for every superadmin at once (worker/admin.ts
+// mailEnabled), and none carries a name or an address: what happened, the plan, and a link to the
+// account in the admin area.
 
 /**
  * What a notice needs of what brings it: the database, where the site is, and the way to work after
@@ -87,7 +88,8 @@ export async function sendTestNotice(where: Where, kind: MailKind, me: { id: num
     new_subscription: { kind: 'new_subscription', plan: name(second), billing: planBilling(second?.price ?? null) },
     plan_switch: { kind: 'plan_switch', from: name(first), to: name(second), billing: planBilling(second?.price ?? null) },
     cancellation: { kind: 'cancellation', plan: name(second), endsAt: new Date(now.getTime() + 20 * 86_400_000).toISOString() },
-    refund: { kind: 'refund', what: 'Full refund', amount: second?.price ? money(second.price.yearly ?? second.price.amount, second.price.currency) : null, plan: name(second) },
+    refund: { kind: 'refund', what: 'Full refund', amount: second?.price ? money(second.price.yearly ?? second.price.amount, second.price.currency) : null, plan: name(second), ended: true },
+    billing_problem: { kind: 'billing_problem', problem: 'duplicate', plan: name(second), billing: planBilling(second?.price ?? null), detail: null },
     publish_failed: { kind: 'publish_failed', title: 'Fibonacci Ball vs Doubling Ball', platform: 'Instagram', reason: 'Instagram did not take it: the file could not be fetched.' },
   };
   const linked = links(env, url, me.id);

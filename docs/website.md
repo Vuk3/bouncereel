@@ -490,7 +490,11 @@ plan's is "Choose <plan>" once billing is on, the recommended one's the primary;
 closed every card says "Coming soon", and while billing is off a paid plan says "Upgrades open
 soon", each a dashed status rather than a dead button; a signed-in visitor sees "Your plan" on
 theirs, a superadmin on none but the plan it previews
-([accounts and billing](./accounts-and-billing.md#7-subscriptions)). A plan without a price says
+([accounts and billing](./accounts-and-billing.md#7-subscriptions)). An account Paddle charges
+sees, on its own card, Manage billing, Switch to yearly (or monthly) when the switch over the cards
+shows the other period, or Keep my plan when it is set to end; on the other paid cards, Switch to
+<plan>, with Paddle's price for the move in a dialog first ("Not now" or the switch;
+[accounts and billing §11](./accounts-and-billing.md#11-payments-paddle)). A plan without a price says
 "Price to come". **On a phone the cards are a row to swipe**, a card at a time, the plans' names
 under it marking the one in view, between a back and a next arrow (`planNav`; no arrows under
 480 px); two by two from 700 px; the four abreast from 1180 px. Until the plans
@@ -657,7 +661,8 @@ and a lawyer's reading before taking payments.
   (Hugging Face, for the voice model); **Paddle**, which sells the plans under its own privacy
   policy and receives the email and the account's number at checkout, and whose script on
   /checkout is the one third-party script; the subscription the site keeps (Paddle's ids, the
-  plan, its status and end date, the credit, never card details); data outside Serbia and the EU
+  plan, its status and end date, the price and period it bills and its next charge, the credit,
+  never card details); data outside Serbia and the EU
   (Paddle in the UK, under the EU's adequacy decision); how long each is kept; the rights, and the
   Commissioner (Poverenik) and EU authorities to complain to. No tracking cookies, no analytics,
   no ads, nothing sold.
@@ -740,3 +745,4 @@ used for.
 - 2026-12-06 - the browser question adds that the studio asks before recording in any other browser.
 - 2026-12-06 - the privacy page names the welcome mail among the mails an account gets and among what Resend sends.
 - 2026-12-06 - /signup asks for the first name and offers the last, side by side (one above the other under 380 px), the last marked "optional" (`.form-pair`, `.label-optional`); the privacy page says the first name is asked at sign-up.
+- 2026-12-09 - the pricing page for an account Paddle charges: Switch to yearly (or monthly) on its own card, Keep my plan when it is set to end, the switch dialog's "Not now" and its words for a move between the month and the year; the plans' questions say a move between the month and the year starts a new period, that Keep my plan takes back a cancellation, and that Paddle collects the tax (it is in the price); the privacy page lists the price, period and next charge the site keeps.

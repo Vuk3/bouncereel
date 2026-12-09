@@ -1,4 +1,4 @@
-import { PLAN_TONES, type AdminPlan, type Day, type Extras, type LogEntry, type PaddlePrices, type PlanBody, type PlanPreview, type PlanTone, type Price, type PublicPlan, type Subscription, type SubscriptionStatus } from '../shared/api.ts';
+import { PADDLE_STATUSES, PLAN_TONES, type AdminPlan, type Day, type Extras, type LogEntry, type PaddlePrices, type PaddleStanding, type PlanBody, type PlanPreview, type PlanTone, type Price, type PublicPlan, type Subscription, type SubscriptionStatus } from '../shared/api.ts';
 import { EVERYTHING, readFeatures, type Features } from '../shared/features.ts';
 import type { AuthUser } from './auth/session.ts';
 import { avatarUrl } from './files.ts';
@@ -37,6 +37,14 @@ interface SubscriptionRow {
   updated_at: string;
   credit_amount: number;
   credit_currency: string | null;
+  provider_subscription_id: string | null;
+  provider_status: string | null;
+  provider_change: string | null;
+  provider_change_at: string | null;
+  provider_interval: string | null;
+  provider_amount: number | null;
+  provider_currency: string | null;
+  provider_next_billed_at: string | null;
 }
 
 const PLAN_COLUMNS = 'id, name, description, price_amount, price_currency, price_interval, price_year_amount, sort_order, visible, is_default, archived_at, features, tone, badge, updated_at, paddle_price_month, paddle_price_year';
@@ -82,7 +90,22 @@ function toAdminPlan(row: PlanRow & { subscribers: number }): AdminPlan {
 
 function toSubscription(row: SubscriptionRow): Subscription {
   const credit = row.credit_amount > 0 && row.credit_currency ? { amount: row.credit_amount, currency: row.credit_currency } : null;
-  return { planId: row.plan_id, planName: row.plan_name, status: row.status, source: row.source, endsAt: row.ends_at, updatedAt: row.updated_at, credit };
+  return { planId: row.plan_id, planName: row.plan_name, status: row.status, source: row.source, endsAt: row.ends_at, updatedAt: row.updated_at, credit, paddle: toPaddleStanding(row) };
+}
+
+/** The row's Paddle side as the pages read it; null without a Paddle subscription. */
+function toPaddleStanding(row: SubscriptionRow): PaddleStanding | null {
+  const status = PADDLE_STATUSES.find((s) => s === row.provider_status);
+  if (!row.provider_subscription_id || !status) return null;
+  const action: 'cancel' | 'pause' | null = row.provider_change === 'cancel' ? 'cancel' : row.provider_change === 'pause' ? 'pause' : null;
+  const change = action && row.provider_change_at ? { action, at: row.provider_change_at } : null;
+  return {
+    status,
+    change,
+    interval: row.provider_interval === 'month' || row.provider_interval === 'year' ? row.provider_interval : null,
+    price: row.provider_amount !== null && row.provider_currency ? { amount: row.provider_amount, currency: row.provider_currency } : null,
+    nextBilledAt: row.provider_next_billed_at,
+  };
 }
 
 // ── Plans ─────────────────────────────────────────────────────────────────
@@ -165,7 +188,9 @@ export function planSnapshot(plan: PublicPlan & { visible?: boolean; archivedAt?
 
 // ── Subscriptions ─────────────────────────────────────────────────────────
 
-const SUBSCRIPTION_SELECT = `SELECT s.user_id, s.plan_id, p.name AS plan_name, s.status, s.source, s.ends_at, s.updated_at, s.credit_amount, s.credit_currency
+const SUBSCRIPTION_SELECT = `SELECT s.user_id, s.plan_id, p.name AS plan_name, s.status, s.source, s.ends_at, s.updated_at, s.credit_amount, s.credit_currency,
+    s.provider_subscription_id, s.provider_status, s.provider_change, s.provider_change_at, s.provider_interval, s.provider_amount, s.provider_currency,
+    s.provider_next_billed_at
   FROM subscriptions s JOIN plans p ON p.id = s.plan_id`;
 
 export async function selectSubscription(db: D1Database, userId: number): Promise<Subscription | null> {
@@ -205,7 +230,12 @@ export function updateSubscription(
 
 // ── Paddle (docs/accounts-and-billing.md §11) ─────────────────────────────
 
-/** Where an account stands with Paddle: its subscription row's provider side. */
+/**
+ * Where an account stands with Paddle: its subscription row, the plan side (which a superadmin may
+ * edit by hand) and the provider side (migration 0024: Paddle's own word, written by its webhook
+ * alone). `provider_event_at` is NULL while the provider side is only the migration's reading of
+ * a row a superadmin had edited: then Paddle is asked where it matters (routes/billing.ts paddleHold).
+ */
 export interface BillingRow {
   plan_id: number;
   status: SubscriptionStatus;
@@ -213,12 +243,22 @@ export interface BillingRow {
   ends_at: string | null;
   provider_customer_id: string | null;
   provider_subscription_id: string | null;
+  provider_status: string | null;
+  provider_change: string | null;
+  provider_change_at: string | null;
+  provider_price_id: string | null;
+  provider_interval: string | null;
+  provider_event_at: string | null;
   updated_at: string;
 }
 
 export async function selectBilling(db: D1Database, userId: number): Promise<BillingRow | null> {
   return db
-    .prepare('SELECT plan_id, status, source, ends_at, provider_customer_id, provider_subscription_id, updated_at FROM subscriptions WHERE user_id = ?1')
+    .prepare(
+      `SELECT plan_id, status, source, ends_at, provider_customer_id, provider_subscription_id, provider_status, provider_change, provider_change_at,
+              provider_price_id, provider_interval, provider_event_at, updated_at
+         FROM subscriptions WHERE user_id = ?1`,
+    )
     .bind(userId)
     .first<BillingRow>();
 }
@@ -226,6 +266,11 @@ export async function selectBilling(db: D1Database, userId: number): Promise<Bil
 /** The account a Paddle subscription belongs to, by the subscription's id: how every event after the first finds it (routes/billing.ts webhook). */
 export async function selectUserByProviderSubscription(db: D1Database, subscriptionId: string): Promise<number | null> {
   return db.prepare('SELECT user_id FROM subscriptions WHERE provider_subscription_id = ?1').bind(subscriptionId).first<number>('user_id');
+}
+
+/** The account a Paddle customer is, for an event about a subscription no longer on it (a refund of a second one). */
+export async function selectUserByProviderCustomer(db: D1Database, customerId: string): Promise<number | null> {
+  return db.prepare('SELECT user_id FROM subscriptions WHERE provider_customer_id = ?1').bind(customerId).first<number>('user_id');
 }
 
 /** The plan a Paddle price belongs to, by the month or by the year. */
@@ -246,32 +291,54 @@ export function recordBillingEvent(db: D1Database, eventId: string, type: string
 }
 
 /**
- * The subscription as Paddle says it is, at the moment its event happened (`at`, which later
- * events compare against: Paddle may deliver them out of order). The provider owns it now
- * (`source` 'paddle'); an admin's change sets it back to 'manual' (updateSubscription).
+ * The subscription as Paddle says it is: the plan side (`source` 'paddle' from now; an admin's
+ * change sets it back to 'manual', updateSubscription) and the provider side, Paddle's status, the
+ * change it has scheduled, the price and when it charges next (paddle.ts providerState). `eventAt`
+ * is the event's own time (paddle.ts eventTime), which later events compare against: Paddle may
+ * deliver them out of order.
  */
 export function setProviderSubscription(
   db: D1Database,
   userId: number,
   next: { planId: number; status: SubscriptionStatus; endsAt: string | null; customerId: string; subscriptionId: string },
-  at: string,
+  paddle: {
+    status: string;
+    change: string | null;
+    changeAt: string | null;
+    priceId: string | null;
+    interval: string | null;
+    amount: number | null;
+    currency: string | null;
+    nextBilledAt: string | null;
+  },
+  eventAt: string,
+  now: string,
 ): D1PreparedStatement {
   return db
     .prepare(
       `UPDATE subscriptions SET plan_id = ?2, status = ?3, ends_at = ?4, source = 'paddle', provider_customer_id = ?5, provider_subscription_id = ?6,
-              updated_at = ?7, updated_by = NULL
+              updated_at = ?7, updated_by = NULL, provider_status = ?8, provider_change = ?9, provider_change_at = ?10, provider_price_id = ?11,
+              provider_interval = ?12, provider_amount = ?13, provider_currency = ?14, provider_next_billed_at = ?15, provider_event_at = ?16
         WHERE user_id = ?1`,
     )
-    .bind(userId, next.planId, next.status, next.endsAt, next.customerId, next.subscriptionId, at);
-}
-
-/**
- * Whether Paddle will charge the account again: a Paddle subscription in force and not set to end.
- * Such an account is not deleted until it is cancelled, so no one is billed for an account that is gone.
- */
-export async function renewsAtPaddle(db: D1Database, userId: number): Promise<boolean> {
-  const row = await selectBilling(db, userId);
-  return Boolean(row && row.source === 'paddle' && row.provider_subscription_id && row.status === 'active' && row.ends_at === null);
+    .bind(
+      userId,
+      next.planId,
+      next.status,
+      next.endsAt,
+      next.customerId,
+      next.subscriptionId,
+      now,
+      paddle.status,
+      paddle.change,
+      paddle.changeAt,
+      paddle.priceId,
+      paddle.interval,
+      paddle.amount,
+      paddle.currency,
+      paddle.nextBilledAt,
+      eventAt,
+    );
 }
 
 /** Paddle's credit on the account's customer, as Paddle last said (paddle.ts creditBalance); 0 and NULL for none. */

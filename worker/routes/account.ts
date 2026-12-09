@@ -3,9 +3,9 @@ import { hashPassword, verifyPassword } from '../auth/crypto.ts';
 import { clearSessionCookies, sessionTokenHash } from '../auth/session.ts';
 import { countActiveSuperadmins, deleteUser, deleteUserSessions, setAvatarKey, setPassword, setProfile, throttleCount, throttleHit } from '../auth/store.ts';
 import { AVATAR_MAX_BYTES, avatarUrl, deleteClips, deleteFile, serveFile, storeAvatar } from '../files.ts';
-import { billingOn } from './billing.ts';
+import { billingOn, chargedAgain } from './billing.ts';
 import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
-import { claimDay, entitlements, logChange, renewsAtPaddle, selectDay } from '../plans.ts';
+import { claimDay, entitlements, logChange, selectDay } from '../plans.ts';
 import { countVideos } from '../videos.ts';
 import { nameValue, passwordValue } from '../validate.ts';
 import { accountRow, sendVerification } from './auth.ts';
@@ -182,7 +182,7 @@ export async function deleteAccount(context: RouteContext): Promise<Response> {
   if (user.role === 'superadmin' && (await countActiveSuperadmins(env.DB)) <= 1) {
     throw new HttpError(409, 'last_superadmin', 'The last superadmin cannot delete their account.');
   }
-  if (await renewsAtPaddle(env.DB, user.id)) {
+  if (await chargedAgain(env, user.id)) {
     throw new HttpError(409, 'subscription_renews', 'Your subscription still renews: cancel it in Manage billing first, so you are not charged again, then delete the account.');
   }
   await env.DB.batch([

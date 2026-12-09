@@ -32,6 +32,7 @@ throttling, plans, subscriptions and the change log in
 | [0021_auto_publishing.sql](./0021_auto_publishing.sql) | `auto_off`, `auto_failed_at` and `tiktok_choices` on `videos` (a clip skipped by automatic publishing, a failure that set it aside, a TikTok post confirmed ahead); `publish_jobs`, what the publisher did and where a publish under way stands |
 | [0022_inbox.sql](./0022_inbox.sql) | `extra_library` and `extra_per_day` on `users` (what Support gives beyond the plan); `threads` and `thread_messages` (conversations Support starts, the account answers while open); `notifications` (what Support gives and tells an account, read or not) |
 | [0023_notice_keys.sql](./0023_notice_keys.sql) | `key` on `notifications`, unique per account where set: a notice written once whoever writes it first (a plan's end) |
+| [0024_paddle_standing.sql](./0024_paddle_standing.sql) | the provider side of `subscriptions` (`provider_status`, `provider_change`, `provider_change_at`, `provider_price_id`, `provider_interval`, `provider_amount`, `provider_currency`, `provider_next_billed_at`, `provider_event_at`): Paddle's own word, written by its webhook alone, apart from the plan a superadmin edits; existing Paddle rows filled from what they say; an index on `provider_customer_id` |
 
 ## Rules
 

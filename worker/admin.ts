@@ -1,4 +1,4 @@
-import { MAIL_KINDS, type AdminOverview, type AdminUser, type MailKind, type MailSetting, type Role, type UserSort, type UserStatus } from '../shared/api.ts';
+import { MAIL_KINDS, MAIL_ON_BY_DEFAULT, type AdminOverview, type AdminUser, type MailKind, type MailSetting, type Role, type UserSort, type UserStatus } from '../shared/api.ts';
 import { avatarUrl } from './files.ts';
 import { IN_FORCE } from './plans.ts';
 
@@ -157,7 +157,10 @@ interface MailSettingRow {
   updated_by: string | null;
 }
 
-/** Every notice with its switch, in MAIL_KINDS' order; one nobody has turned on yet is off (the owner turns on what he wants). */
+/**
+ * Every notice with its switch, in MAIL_KINDS' order; one nobody has turned yet is off (the owner
+ * turns on what he wants), except the few that are on until turned off (MAIL_ON_BY_DEFAULT).
+ */
 export async function listMailSettings(db: D1Database): Promise<MailSetting[]> {
   const { results } = await db
     .prepare(
@@ -169,13 +172,14 @@ export async function listMailSettings(db: D1Database): Promise<MailSetting[]> {
   const rows = new Map(results.map((r) => [r.kind, r]));
   return MAIL_KINDS.map((kind) => {
     const row = rows.get(kind);
-    return { kind, enabled: row?.enabled === 1, updatedAt: row?.updated_at ?? null, updatedBy: row?.updated_by ?? null };
+    return { kind, enabled: row ? row.enabled === 1 : MAIL_ON_BY_DEFAULT.includes(kind), updatedAt: row?.updated_at ?? null, updatedBy: row?.updated_by ?? null };
   });
 }
 
 /** Whether a notice goes out now: read just before it would, so a switch turned a moment ago counts. */
 export async function mailEnabled(db: D1Database, kind: MailKind): Promise<boolean> {
-  return (await db.prepare('SELECT enabled FROM mail_settings WHERE kind = ?1').bind(kind).first<number>('enabled')) === 1;
+  const enabled = await db.prepare('SELECT enabled FROM mail_settings WHERE kind = ?1').bind(kind).first<number>('enabled');
+  return enabled === null ? MAIL_ON_BY_DEFAULT.includes(kind) : enabled === 1;
 }
 
 /** Turns one notice on or off, for every superadmin, and says who did. */

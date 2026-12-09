@@ -416,7 +416,7 @@ export interface VerifiedResponse {
 export const SUBSCRIPTION_STATUSES = ['active', 'canceled'] as const;
 /**
  * `active` until `endsAt`, if it has one; `canceled` keeps the plan until `endsAt` and drops
- * to the default plan at once without one. A payment provider will add its own (past_due…).
+ * to the default plan at once without one. Paddle's own statuses are kept apart (PaddleStanding).
  */
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 
@@ -477,6 +477,33 @@ export interface Subscription {
   updatedAt: string;
   /** Paddle's credit on the customer (left by switching to a smaller plan), taken off the next payments; null for none. */
   credit: { amount: number; currency: string } | null;
+  /** The account's Paddle subscription as Paddle last said, whatever the admin area set by hand; null for none ever. */
+  paddle: PaddleStanding | null;
+}
+
+/** Paddle's statuses: the first three are in force (past_due: a payment failed and Paddle is retrying), the last two are not. */
+export const PADDLE_STATUSES = ['active', 'trialing', 'past_due', 'paused', 'canceled'] as const;
+export type PaddleStatus = (typeof PADDLE_STATUSES)[number];
+
+/**
+ * A Paddle subscription as Paddle's webhook last told it (docs/accounts-and-billing.md §11). It says
+ * what Paddle charges, apart from the plan the account has: a superadmin's hand edit changes the
+ * plan, never this.
+ */
+export interface PaddleStanding {
+  status: PaddleStatus;
+  /** What Paddle does at the end of the period, and when: it ends (`cancel`) or pauses; null for none. */
+  change: { action: 'cancel' | 'pause'; at: string } | null;
+  /** How it is billed, and how much each period; null until Paddle's next event says (a row from before they were kept). */
+  interval: PriceInterval | null;
+  price: { amount: number; currency: string } | null;
+  /** Paddle's next charge; null when there is none (set to end, paused, over). */
+  nextBilledAt: string | null;
+}
+
+/** Whether a Paddle subscription is in force: charging, retrying a failed payment, or set to end and not yet ended. */
+export function paddleInForce(p: PaddleStanding | null): p is PaddleStanding {
+  return p !== null && (p.status === 'active' || p.status === 'trialing' || p.status === 'past_due');
 }
 
 /** GET /api/account: the account, its plan and what it may do now. */
@@ -771,6 +798,11 @@ export interface SwitchPreview {
   now: { action: 'charge' | 'credit'; amount: number; currency: string } | null;
   recurring: { amount: number; currency: string } | null;
   nextBilledAt: string | null;
+  /**
+   * The move changes the period (the month to the year, or back): Paddle starts a new period that
+   * day, so `now` is the new period's price less what is left of the old one, not the rest of it.
+   */
+  restarts: boolean;
 }
 
 /** GET /api/billing/client: what the checkout page starts Paddle.js with (a client-side token is public by design). */
@@ -787,8 +819,14 @@ export type MailResult = 'sent' | 'failed' | 'off';
  * the admin area's Emails page lists them. None carries a name or an address: what happened, the
  * plan, and a link to the account in the admin area.
  */
-export const MAIL_KINDS = ['new_member', 'new_subscription', 'plan_switch', 'cancellation', 'refund', 'publish_failed'] as const;
+export const MAIL_KINDS = ['new_member', 'new_subscription', 'plan_switch', 'cancellation', 'refund', 'billing_problem', 'publish_failed'] as const;
 export type MailKind = (typeof MAIL_KINDS)[number];
+
+/**
+ * The notices that are on until a superadmin turns them off (the others start off): a billing
+ * problem asks a person to act in Paddle (a payment to refund), and must not wait to be found.
+ */
+export const MAIL_ON_BY_DEFAULT: readonly MailKind[] = ['billing_problem'];
 
 /** One notice on the Emails page: on or off for every superadmin, and who turned it last. */
 export interface MailSetting {

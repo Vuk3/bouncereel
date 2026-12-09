@@ -3,6 +3,7 @@ import {
   PRICE_INTERVALS,
   SUBSCRIPTION_STATUSES,
   USER_SORTS,
+  type AdminPlan,
   type AdminPlansResponse,
   type AdminUserResponse,
   type AdminUsersResponse,
@@ -33,7 +34,6 @@ import {
   logChange,
   planFeaturesOf,
   planSnapshot,
-  renewsAtPaddle,
   selectLog,
   selectPlan,
   selectExtras,
@@ -46,6 +46,8 @@ import {
   updateSubscription,
 } from '../plans.ts';
 import { sendTestNotice } from '../mail/notices.ts';
+import { paddleReady, pricesProblem } from '../paddle.ts';
+import { chargedAgain } from './billing.ts';
 import { clipDaysValue, idParam, mailKindParam, scheduleValue } from '../validate.ts';
 import { forgetMissingClips, selectClipAccounts, selectClipRows, selectPublishingSettings, selectRecentJobs, selectVideos, setAutoPublishing, setClipDays, setLastTurn, setSchedule } from '../videos.ts';
 import { publisher, publishNextNow } from '../publisher.ts';
@@ -248,7 +250,7 @@ export async function removeUser(context: RouteContext): Promise<Response> {
   if (typeof confirm !== 'string' || confirm.trim().toLowerCase() !== user.email.toLowerCase()) {
     throw invalid('confirm', 'Type the account’s email address to delete it.');
   }
-  if (await renewsAtPaddle(context.env.DB, user.id)) {
+  if (await chargedAgain(context.env, user.id)) {
     throw new HttpError(409, 'subscription_renews', 'Paddle still charges this account: cancel its subscription in Paddle’s dashboard (Subscriptions) first, then delete it.');
   }
   const nowIso = context.now.toISOString();
@@ -316,10 +318,24 @@ function paddleValue(value: unknown): PlanBody['paddle'] {
   return { month: one('month'), year: one('year') };
 }
 
+/**
+ * A plan's Paddle prices checked against its own before it is saved (paddle.ts pricesProblem), when
+ * either changed and payments are on: a yearly id in the monthly field, a price that is not the
+ * site's, or the tax added on top of it is refused here, not charged to a buyer. Paddle not
+ * answering refuses the save too (502): an unchecked price is what this is for.
+ */
+async function checkPaddlePrices(env: Env, plan: PlanBody, before: AdminPlan | null): Promise<void> {
+  if (!paddleReady(env) || (!plan.paddle.month && !plan.paddle.year)) return;
+  if (before && JSON.stringify(before.paddle) === JSON.stringify(plan.paddle) && JSON.stringify(before.price) === JSON.stringify(plan.price)) return;
+  const problem = await pricesProblem(env, plan);
+  if (problem) throw invalid('paddle', problem);
+}
+
 /** POST /api/admin/plans: a new plan, last in the order. */
 export async function createPlan(context: RouteContext): Promise<Response> {
   const { env, request, now } = context;
   const plan = planBody(await readJsonObject(request));
+  await checkPaddlePrices(env, plan, null);
   const nowIso = now.toISOString();
   const id = await insertPlan(env.DB, plan, nowIso);
   await logChange(env.DB, { at: nowIso, actorId: signedIn(context).id, subject: 'plan', planId: id, action: 'created', after: planSnapshot({ ...plan, id, isDefault: false }) }).run();
@@ -334,6 +350,7 @@ export async function editPlan(context: RouteContext): Promise<Response> {
   if (!before) throw noPlan(id);
   const plan = planBody(await readJsonObject(request));
   if (before.isDefault && !plan.visible) throw new HttpError(409, 'default_plan', 'The plan every new account gets stays on the pricing page.');
+  await checkPaddlePrices(env, plan, before);
   const nowIso = now.toISOString();
   await env.DB.batch([
     updatePlan(env.DB, id, plan, nowIso),

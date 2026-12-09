@@ -1,4 +1,4 @@
-import type { AccountResponse, AvatarResponse, PlansResponse, ProfileBody, PublicPlan } from '../shared/api.ts';
+import { paddleInForce, type AccountResponse, type AvatarResponse, type PaddleStanding, type PlansResponse, type PriceInterval, type ProfileBody, type PublicPlan } from '../shared/api.ts';
 import { describeFeatures } from '../shared/features.ts';
 import { api, ApiError } from './api.ts';
 import { forgetAccount, loadAccount, logout } from './session.ts';
@@ -62,10 +62,30 @@ let shown: AccountResponse | null = null;
 const money = (amount: number, currency: string) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: amount % 100 ? 2 : 0 }).format(amount / 100);
 
-/** Whether the plan in force is a subscription Paddle charges: what "Manage billing" opens. */
-function paying(a: AccountResponse): boolean {
-  return a.subscription?.source === 'paddle' && a.subscription.planId === a.plan.id;
+/**
+ * The account's Paddle subscription while it is in force (charging, retrying a failed payment, or
+ * set to end): what Manage billing opens. Paddle's own word (Subscription.paddle), so a plan a
+ * superadmin changed by hand still shows the subscription Paddle charges. null otherwise.
+ */
+function paddleOf(a: AccountResponse): PaddleStanding | null {
+  const p = a.subscription?.paddle ?? null;
+  return paddleInForce(p) ? p : null;
 }
+
+function paying(a: AccountResponse): boolean {
+  return paddleOf(a) !== null;
+}
+
+const onDay = (iso: string) => dateFormat.format(new Date(iso));
+
+/** "Paid through Paddle: $5 a month, next payment on 9 January 2027." and where the rest is. */
+function paidLine(p: PaddleStanding): string {
+  const facts = [p.price && p.interval ? `${money(p.price.amount, p.price.currency)} a ${p.interval}` : null, p.nextBilledAt ? `next payment on ${onDay(p.nextBilledAt)}` : null].filter(Boolean);
+  return `Paid through Paddle${facts.length ? `: ${facts.join(', ')}` : ''}. The card, the bills and cancelling are in Manage billing.`;
+}
+
+/** While the page waits for Paddle's word (followPayment): no second purchase, switch or keep meanwhile. */
+let waiting = false;
 
 /** The plan's price in a line: "$5 a month or $48 a year", "$9 a month"; null for a free plan or none. */
 function priceLine(plan: PublicPlan | undefined): string | null {
@@ -94,39 +114,48 @@ function renderPlan(a: AccountResponse): void {
   $('#plan-name').textContent = superadmin ? 'Everything' : a.plan.name;
   const state = $('#plan-state');
   const ended = sub && sub.planId !== a.plan.id;
+  // Paddle's word first (set to end or pause, a failed payment), then what the plan side says.
+  const paddle = superadmin || a.preview ? null : paddleOf(a);
   const word = superadmin
     ? 'Superadmin'
     : a.preview
       ? 'Preview'
-      : sub?.endsAt && !ended
-        ? `Ends ${dateFormat.format(new Date(sub.endsAt))}`
-        : paying(a)
-          ? 'Active'
-          : plan?.isDefault
-            ? 'Free'
-            : sub && !ended
+      : paddle?.change
+        ? `${paddle.change.action === 'pause' ? 'Pauses' : 'Ends'} ${onDay(paddle.change.at)}`
+        : paddle?.status === 'past_due'
+          ? 'Payment due'
+          : sub?.endsAt && !ended
+            ? `Ends ${onDay(sub.endsAt)}`
+            : paddle
               ? 'Active'
-              : '';
+              : plan?.isDefault
+                ? 'Free'
+                : sub && !ended
+                  ? 'Active'
+                  : '';
   state.textContent = word;
   state.hidden = !word;
 
   let line: string;
   if (superadmin) line = 'A superadmin account has every feature, whatever its plan.';
   else if (a.preview) line = `A preview of ${a.plan.name}: what an account on it gets, with your own videos and today’s. Your account keeps every feature.`;
+  else if (paddle?.status === 'past_due') line = `Your last payment did not go through. Paddle tries again over the next days: update your card in Manage billing to keep ${a.plan.name}.`;
+  else if (paddle?.change?.action === 'pause') line = `It pauses on ${onDay(paddle.change.at)}, and ${a.plan.name} stops until it is resumed. Keep my plan, and it renews as before.`;
+  else if (paddle?.change) line = `Canceled: it runs until ${onDay(paddle.change.at)}, then your account moves to the free plan. Keep my plan, and it renews as before.`;
   else if (ended) line = `Your ${sub.planName} plan has ended; you are on ${a.plan.name}.`;
-  else if (sub?.endsAt) line = `${sub.status === 'canceled' ? 'Canceled: it runs' : 'It runs'} until ${dateFormat.format(new Date(sub.endsAt))}, then your account moves to the free plan.`;
-  else if (paying(a)) line = 'Paid through Paddle. The card, the bills and cancelling are in Manage billing.';
+  else if (paddle && !sub?.endsAt) line = paidLine(paddle);
+  else if (sub?.endsAt) line = `${sub.status === 'canceled' ? 'Canceled: it runs' : 'It runs'} until ${onDay(sub.endsAt)}, then your account moves to the free plan.`;
   else line = plan?.description ?? '';
   $('#plan-line').textContent = line;
 
   // Credit at Paddle (left by a smaller plan), as the webhook last wrote it: what comes off the next payment.
   const credit = $('#plan-credit');
-  const left = !superadmin && !a.preview && sub?.source === 'paddle' ? sub.credit : null;
+  const left = !superadmin && !a.preview && sub?.paddle ? sub.credit : null;
   credit.hidden = !left;
   if (left) {
     const next = el('strong', '', money(left.amount, left.currency));
-    // A subscription set to end has no next payment: the credit waits at Paddle for a new one.
-    credit.replaceChildren(next, sub?.endsAt ? ' of credit with Paddle: it comes off your first payment if you subscribe again.' : ' of credit with Paddle: it comes off your next payment.');
+    // A subscription set to end, or over, has no next payment: the credit waits at Paddle for a new one.
+    credit.replaceChildren(next, !paddle || paddle.change ? ' of credit with Paddle: it comes off your first payment if you subscribe again.' : ' of credit with Paddle: it comes off your next payment.');
   }
 
   // The limits the plan has, as bars; one without a limit is a line under them.
@@ -168,54 +197,99 @@ function renderPlan(a: AccountResponse): void {
   box.replaceChildren(...parts);
   card.removeAttribute('aria-busy');
 
-  // Billing: until Paddle is connected (billing false), the button waits. Paying through Paddle, it
-  // opens Paddle's page for the subscription (cancel, the card, the bills); otherwise the plans.
+  // Billing: until Paddle is connected (billing false), the button waits. With a Paddle subscription
+  // in force it opens Paddle's page for it (cancel, the card, the bills); otherwise the plans. Keep
+  // my plan takes back a cancellation set for the period's end; Billing history is Paddle's page for
+  // an account whose subscription is over, for its receipts.
   const billing = $<HTMLButtonElement>('#billing');
+  const own = !superadmin && !a.preview && a.billing;
   billing.hidden = superadmin;
-  billing.disabled = !a.billing || Boolean(a.preview);
-  billing.textContent = !a.billing ? 'Upgrades open soon' : paying(a) ? 'Manage billing' : next ? `Upgrade to ${next.name}` : 'See the plans';
+  billing.disabled = !a.billing || Boolean(a.preview) || waiting;
+  billing.textContent = !a.billing ? 'Upgrades open soon' : paddle ? 'Manage billing' : next ? `Upgrade to ${next.name}` : 'See the plans';
+  $('#keep').hidden = !own || !paddle?.change || waiting;
+  $('#history').hidden = !own || Boolean(paddle) || !sub?.paddle || waiting;
 }
 
-/** Billing's button, bound once: what it does follows the account last drawn. */
+/** Paddle's portal for the account's customer (POST /api/billing/portal), from either button that opens it. */
+async function openPortal(button: HTMLButtonElement): Promise<void> {
+  button.disabled = true;
+  try {
+    const { url } = await api<{ url: string }>('POST', '/api/billing/portal', {});
+    location.assign(url);
+  } catch (err) {
+    button.disabled = false;
+    flash(errorText(err), 'error');
+  }
+}
+
+/** The plan's buttons, bound once: what they do follows the account last drawn. */
 function bindBilling(): void {
   const billing = $<HTMLButtonElement>('#billing');
-  billing.addEventListener('click', async () => {
+  billing.addEventListener('click', () => {
     if (!shown) return;
     if (!paying(shown)) return location.assign('/pricing');
-    billing.disabled = true;
+    void openPortal(billing);
+  });
+  const history = $<HTMLButtonElement>('#history');
+  history.addEventListener('click', () => void openPortal(history));
+  const keep = $<HTMLButtonElement>('#keep');
+  keep.addEventListener('click', async () => {
+    if (!shown) return;
+    keep.disabled = true;
     try {
-      const { url } = await api<{ url: string }>('POST', '/api/billing/portal', {});
-      location.assign(url);
+      await api('POST', '/api/billing/keep', {});
+      keep.disabled = false;
+      void followPayment(shown, { kind: 'kept' });
     } catch (err) {
-      billing.disabled = false;
+      keep.disabled = false;
       flash(errorText(err), 'error');
     }
   });
 }
 
+/** What the page waits for Paddle to say: a payment's plan, a switch to a plan (and period), a cancellation taken back. */
+type Awaiting = { kind: 'paid' } | { kind: 'switched'; planId: number; period: PriceInterval | null } | { kind: 'kept' };
+
 /**
- * Back from Paddle's checkout (`?paid=1`, successUrl in src/site/checkout.ts) or from switching
- * plans (`?switched=<plan id>`, src/site/pricing.ts openSwitch): the plan moves when Paddle's event
- * reaches the Worker, often before this page loads, sometimes seconds after. The banner says so
- * and asks the server every two seconds, for up to ninety, then welcomes the plan; if Paddle is
- * slower than that, it says so.
+ * Back from Paddle's checkout (`?paid=1`, successUrl in src/site/checkout.ts), from switching
+ * plans (`?switched=<plan id>&period=<month|year>`, src/site/pricing.ts openSwitch), or from Keep my
+ * plan (`?kept=1`, or its button here): the plan moves when Paddle's event reaches the Worker, often
+ * before this page loads, sometimes seconds after. The banner says so and asks the server every two
+ * seconds, for up to ninety, then welcomes the plan; if Paddle is slower than that, it says so.
+ * Meanwhile the plan's buttons wait, so a second purchase cannot start before the first has landed.
  */
-async function followPayment(first: AccountResponse, target: number | null): Promise<void> {
+async function followPayment(first: AccountResponse, target: Awaiting): Promise<void> {
   const banner = $('#plan-banner');
   const say = (state: 'waiting' | 'done' | 'slow', text: string) => {
     banner.dataset.state = state;
     banner.textContent = text;
     banner.hidden = false;
   };
-  const arrived = (a: AccountResponse) => paying(a) && (target === null || a.plan.id === target);
+  const arrived = (a: AccountResponse) => {
+    const p = paddleOf(a);
+    if (!p) return false;
+    if (target.kind === 'switched') return a.plan.id === target.planId && (target.period === null || p.interval === target.period);
+    if (target.kind === 'kept') return p.change === null;
+    return true;
+  };
   const welcome = (a: AccountResponse) => {
+    waiting = false;
     renderPlan(a);
-    say('done', `You’re on ${a.plan.name}. Thank you for backing BounceReel.`);
+    const p = paddleOf(a);
+    if (target.kind === 'kept') {
+      say('done', `${a.plan.name} carries on${p?.nextBilledAt ? `: next payment on ${onDay(p.nextBilledAt)}` : ''}. Thank you for staying.`);
+      flash('Nothing else changes: it renews as before.', 'ok', `${a.plan.name} carries on`);
+      return;
+    }
+    const by = target.kind === 'switched' && target.period ? `, ${target.period === 'year' ? 'by the year' : 'by the month'}` : '';
+    say('done', `You’re on ${a.plan.name}${by}. Thank you for backing BounceReel.`);
     $('#plan-card').classList.add('arrived');
     flash('Everything it includes is open in the studio now.', 'ok', `${a.plan.name} is on`);
   };
   if (arrived(first)) return welcome(first);
-  say('waiting', target === null ? 'Payment received. Switching your new plan on…' : 'Switching your plan…');
+  waiting = true;
+  renderPlan(first);
+  say('waiting', target.kind === 'paid' ? 'Payment received. Switching your new plan on…' : target.kind === 'kept' ? 'Keeping your plan…' : 'Switching your plan…');
   for (let tries = 0; tries < 45; tries++) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
     try {
@@ -225,6 +299,8 @@ async function followPayment(first: AccountResponse, target: number | null): Pro
       // A dropped request: the next try asks again.
     }
   }
+  waiting = false;
+  renderPlan(shown ?? first);
   say('slow', 'Paddle has the change but has not told us yet. It can take a few minutes: reload this page in a while.');
 }
 
@@ -449,7 +525,7 @@ function bind(a: AccountResponse): void {
   bindProfile(a);
   renderPlan(a);
   bindBilling();
-  if (cameFromCheckout || switchedTo) void followPayment(a, switchedTo);
+  if (awaiting) void followPayment(a, awaiting);
 
   // An account made with Google has no password: the mail that sets one, instead of the form.
   if (!a.account.hasPassword) {
@@ -517,11 +593,18 @@ function bind(a: AccountResponse): void {
 
 bindThemeToggle($('#theme'));
 
-// Back from Paddle's checkout, or from switching plans: read once, and taken out of the address so a reload does not ask again.
+// Back from Paddle's checkout, from switching plans or from Keep my plan: read once, and taken out of the address so a reload does not ask again.
 const returning = new URLSearchParams(location.search);
-const cameFromCheckout = returning.has('paid');
 const switchedTo = Number(returning.get('switched')) || null;
-if (cameFromCheckout || switchedTo) history.replaceState(null, '', location.pathname);
+const switchedPeriod = returning.get('period');
+const awaiting: Awaiting | null = switchedTo
+  ? { kind: 'switched', planId: switchedTo, period: switchedPeriod === 'month' || switchedPeriod === 'year' ? switchedPeriod : null }
+  : returning.has('kept')
+    ? { kind: 'kept' }
+    : returning.has('paid')
+      ? { kind: 'paid' }
+      : null;
+if (awaiting) history.replaceState(null, '', location.pathname);
 
 // The plans load beside the account (public, small): without them the section still draws, plainer.
 const plansLoaded = api<PlansResponse>('GET', '/api/plans').then(

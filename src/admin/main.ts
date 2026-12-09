@@ -3,6 +3,7 @@ import {
   CLIP_DAYS_MAX,
   CLIP_DAYS_MIN,
   EXTRA_MAX,
+  MAIL_ON_BY_DEFAULT,
   PRICE_INTERVALS,
   R2_FREE_BYTES,
   SUBSCRIPTION_STATUSES,
@@ -22,6 +23,7 @@ import {
   type MailResult,
   type MailSetting,
   type MailsResponse,
+  type PaddleStanding,
   type PlanBody,
   type PlanTone,
   type Price,
@@ -429,6 +431,18 @@ function usersTable(data: AdminUsersResponse, state: { sort: UserSort; dir: stri
 
 // ── One user ──────────────────────────────────────────────────────────────
 
+/**
+ * What Paddle charges, apart from the plan set here: a hand edit changes the plan the account has,
+ * never Paddle's subscription, which is cancelled or refunded in Paddle's dashboard.
+ */
+function paddleLine(p: PaddleStanding): string {
+  const status = { active: 'active', trialing: 'in its trial', past_due: 'a payment failed and Paddle is retrying', paused: 'paused', canceled: 'canceled' }[p.status];
+  const price = p.price && p.interval ? `, ${formatPrice({ amount: p.price.amount, currency: p.price.currency, interval: p.interval, yearly: null })} a ${p.interval}` : '';
+  const next = p.change ? `; set to ${p.change.action === 'pause' ? 'pause' : 'end'} on ${day(p.change.at)}` : p.nextBilledAt ? `; next charge ${day(p.nextBilledAt)}` : '';
+  const live = p.status === 'active' || p.status === 'trialing' || p.status === 'past_due';
+  return `Paddle: ${status}${price}${next}.${live ? ' Changing the plan here does not change what Paddle charges: cancel or refund in Paddle’s dashboard.' : ''}`;
+}
+
 /** A date input's value as the end of that day, UTC: "until 31 Dec" includes 31 Dec. */
 function endOfDay(value: string): string | null {
   return value ? `${value}T23:59:59.999Z` : null;
@@ -478,6 +492,7 @@ async function user(): Promise<void> {
         ? `${sub.planName}${sub.endsAt ? `, until ${day(sub.endsAt)}` : ', with no end date'}. Set ${sub.source === 'manual' ? 'by hand' : `by ${sub.source}`}, last changed ${when(sub.updatedAt)}.`
         : 'No subscription.',
     ),
+    ...(sub?.paddle ? [el('p', 'card-text', paddleLine(sub.paddle))] : []),
     el(
       'div',
       'form-row',
@@ -1290,6 +1305,7 @@ function describe(e: LogEntry): LogLine {
       updated: { tone: 'sub', icon: 'card', text: ['Paddle updated ', user, '’s ', plan, ' subscription'] },
       canceled: { tone: 'danger', icon: 'card', text: [user, '’s ', plan, ' subscription was canceled'] },
       'past due': { tone: 'warn', icon: 'alert', text: [user, '’s payment for ', plan, ' failed; Paddle is retrying'] },
+      'duplicate canceled': { tone: 'warn', icon: 'alert', text: ['A second ', plan, ' subscription of ', user, ' was canceled: refund its payment in Paddle'] },
       paused: { tone: 'warn', icon: 'pause', text: [user, '’s ', plan, ' subscription is paused'] },
       resumed: { tone: 'pay', icon: 'play', text: [user, '’s ', plan, ' subscription resumed'] },
       trialing: { tone: 'pay', icon: 'card', text: [user, ' started a ', plan, ' trial'] },
@@ -1332,7 +1348,7 @@ function describe(e: LogEntry): LogLine {
   return { tone: e.subject === 'plan' ? 'plan' : e.subject === 'account' ? 'account' : 'sub', icon: 'edit', text: [`${e.subject} ${e.action}: `, e.user ? user : plan], by };
 }
 
-const FIELD_LABELS: Record<string, string> = { plan: 'Plan', status: 'Status', endsAt: 'Ends', role: 'Role', source: 'Billing', library: 'Extra in the library', perDay: 'Extra a day' };
+const FIELD_LABELS: Record<string, string> = { plan: 'Plan', status: 'Status', endsAt: 'Ends', role: 'Role', source: 'Billing', paddle: 'At Paddle', period: 'Paid', library: 'Extra in the library', perDay: 'Extra a day' };
 
 /** A plan's price in a few words: "$9 a month or $84 a year", "Free". */
 function priceWords(v: unknown): string {
@@ -1407,8 +1423,23 @@ function chips(e: LogEntry): HTMLElement[] {
   const toPlan = planOfFields(after);
   if (toPlan && fromPlan !== toPlan) out.push(chip('Plan', fromPlan, toPlan));
   const show = (k: string, v: unknown) =>
-    v === null || v === undefined ? '—' : k === 'source' ? (v === 'paddle' ? 'Paddle' : 'by hand') : typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) ? day(v) : typeof v === 'object' ? '…' : String(v);
-  for (const k of ['status', 'endsAt', 'role', 'source', 'library', 'perDay']) {
+    v === null || v === undefined
+      ? '—'
+      : k === 'source'
+        ? v === 'paddle'
+          ? 'Paddle'
+          : 'by hand'
+        : k === 'period'
+          ? `by the ${String(v)}`
+          : k === 'paddle'
+            ? String(v).replace('_', ' ')
+            : typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v)
+              ? day(v)
+              : typeof v === 'object'
+                ? '…'
+                : String(v);
+  // Paddle's status and the period are in a Paddle event's line (routes/billing.ts) from migration 0024 on.
+  for (const k of ['status', 'endsAt', 'role', 'source', 'paddle', 'period', 'library', 'perDay']) {
     if (!(k in before) && !(k in after)) continue;
     if (same(before[k], after[k])) continue;
     out.push(chip(FIELD_LABELS[k], k in before ? show(k, before[k]) : null, show(k, after[k])));
@@ -1491,13 +1522,18 @@ const MAIL_COPY: Record<MailKind, { title: string; text: string; band: string }>
   new_subscription: { title: 'New subscription', text: 'Someone buys a plan: which one, by the month or by the year, and its price.', band: '#ffd23f' },
   plan_switch: { title: 'Plan changed', text: 'A paying account moves to another plan: from which to which, and what it now bills.', band: '#0ea5e9' },
   cancellation: { title: 'Subscription cancelled', text: 'A paying account cancels: its plan, and the day it ends.', band: '#0d0b26' },
-  refund: { title: 'Refund or chargeback', text: 'Money goes back: a refund made in Paddle, full or partial, or a bank’s chargeback, and how much.', band: '#d91f1a' },
+  refund: { title: 'Refund or chargeback', text: 'Money goes back: a refund made in Paddle, full or partial, or a bank’s chargeback (or its reversal), how much, and whether it ended the plan.', band: '#d91f1a' },
+  billing_problem: {
+    title: 'Billing problem',
+    text: 'Something to put right in Paddle: a second subscription the site canceled, one paid for a deleted account (both to refund), one no account can be found for, one billing a price no plan has, a checkout refused because a price at Paddle is not the site’s. On until you turn it off.',
+    band: '#db2777',
+  },
   publish_failed: { title: 'Not published', text: 'Automatic publishing could not post a recording at its turn: which one, on which platform, and why.', band: '#f97316' },
 };
 
-/** Who turned a notice last; every notice starts off. */
+/** Who turned a notice last; every notice starts off, but the few on until turned off (MAIL_ON_BY_DEFAULT). */
 function mailStatus(m: MailSetting): string {
-  if (!m.updatedAt) return 'Off until you turn it on';
+  if (!m.updatedAt) return MAIL_ON_BY_DEFAULT.includes(m.kind) ? 'On until you turn it off' : 'Off until you turn it on';
   return `Turned ${m.enabled ? 'on' : 'off'} by ${m.updatedBy ?? 'a deleted account'}, ${date(m.updatedAt)}`;
 }
 

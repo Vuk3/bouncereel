@@ -1,4 +1,4 @@
-import type { BillingRedirect, PlanTone, PlansResponse, Price, PublicPlan, SwitchPreview } from '../../shared/api.ts';
+import { paddleInForce, type BillingRedirect, type PaddleStanding, type PlanTone, type PlansResponse, type Price, type PublicPlan, type SwitchPreview } from '../../shared/api.ts';
 import { GAME_LABELS, GAMES, LOOK_LABELS, LOOKS, gameAllowed, gamePlans, soundAllowed, type Features, type Game } from '../../shared/features.ts';
 import { SIGNUPS_OPEN } from '../../shared/site.ts';
 import { api } from '../api.ts';
@@ -198,7 +198,7 @@ function planCard(
   member: boolean,
   heading: 'h2' | 'h3',
   period: Period,
-  paying = false,
+  paddle: PaddleStanding | null = null,
 ): HTMLLIElement {
   const f = plan.features;
   const mine = current === plan.id;
@@ -243,7 +243,20 @@ function planCard(
   cost.append(price, deal, billed);
 
   let action: HTMLElement;
-  if (mine && paying && data.billing) {
+  const sold = periodOf(plan, period);
+  if (mine && paddle && data.billing && paddle.change) {
+    // Set to end (or pause) at the end of the period: taking that back is the way to any other change.
+    const keep = el('button', 'button button-primary button-wide', 'Keep my plan');
+    keep.type = 'button';
+    keep.addEventListener('click', () => void keepPlan(keep));
+    action = keep;
+  } else if (mine && paddle && data.billing && paddle.interval && sold !== paddle.interval) {
+    // The same plan by the other period (the switch over the cards says which): the same subscription moves.
+    const move = el('button', 'button button-primary button-wide', `Switch to ${sold === 'year' ? 'yearly' : 'monthly'}`);
+    move.type = 'button';
+    move.addEventListener('click', () => void openSwitch(move, plan, period));
+    action = move;
+  } else if (mine && paddle && data.billing) {
     // Paid through Paddle: its page for the subscription (the card, the bills, cancelling).
     const manage = el('button', 'button button-wide', 'Manage billing');
     manage.type = 'button';
@@ -263,7 +276,7 @@ function planCard(
     const start = el('a', plan.tone === 'bold' ? 'button button-primary button-wide' : 'button button-wide', member ? 'Open studio' : 'Start free');
     start.href = member ? '/app' : '/signup';
     action = start;
-  } else if (data.billing && paying) {
+  } else if (data.billing && paddle) {
     // Already paying through Paddle: the same subscription moves to this plan (openSwitch), never a second one.
     const move = el('button', plan.tone === 'bold' ? 'button button-primary button-wide' : 'button button-wide', `Switch to ${plan.name}`);
     move.type = 'button';
@@ -330,9 +343,12 @@ const money = (amount: number, currency: string) =>
 const longDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
 /**
- * Another plan for a subscription Paddle already charges: Paddle's price for the move first
- * (POST /api/billing/switch/preview), said in a dialog, and only on its Switch the move itself
- * (POST /api/billing/switch). The account page then waits for Paddle's word (?switched=<plan>).
+ * Another plan, or the same by the other period, for a subscription Paddle already charges:
+ * Paddle's price for the move first (POST /api/billing/switch/preview), said in a dialog, and only
+ * on its Switch the move itself (POST /api/billing/switch). Between the month and the year Paddle
+ * starts a new period that day, so what is charged now is the new period less what is left of the
+ * old one, and the dialog says so (`restarts`). The account page then waits for Paddle's word
+ * (?switched=<plan>&period=<period>).
  */
 async function openSwitch(button: HTMLButtonElement, plan: PublicPlan, period: Period): Promise<void> {
   const label = button.textContent;
@@ -352,27 +368,35 @@ async function openSwitch(button: HTMLButtonElement, plan: PublicPlan, period: P
 
   const dialog = el('dialog', 'switch-dialog');
   dialog.setAttribute('aria-labelledby', 'switch-title');
-  const title = el('h2', 'switch-title', `Switch to ${quote.plan}`);
+  const target = quote.restarts ? `${quote.plan} ${quote.period === 'year' ? 'yearly' : 'monthly'}` : quote.plan;
+  const title = el('h2', 'switch-title', `Switch to ${target}`);
   title.id = 'switch-title';
   const per = quote.period === 'year' ? 'a year' : 'a month';
   const lines: HTMLElement[] = [];
   if (quote.now && quote.now.amount > 0) {
     const sum = el('p', 'switch-now');
     sum.append(el('strong', '', money(quote.now.amount, quote.now.currency)));
-    sum.append(quote.now.action === 'charge' ? ' now, for what is left of this billing period.' : ' you have not used comes off your next payments.');
+    if (quote.now.action === 'charge') {
+      sum.append(quote.restarts ? ` now: ${per} of ${quote.plan} from today, less what is left of what you paid.` : ' now, for what is left of this billing period.');
+    } else {
+      sum.append(quote.restarts ? ` of what you paid is left after ${per} of ${quote.plan} from today: it comes off your next payments.` : ' you have not used comes off your next payments.');
+    }
     lines.push(sum);
+  } else if (quote.restarts) {
+    lines.push(el('p', 'switch-now', `What is left of what you paid covers ${per} of ${quote.plan} from today.`));
   }
   if (quote.recurring) {
     const next = quote.nextBilledAt ? `, from ${longDate.format(new Date(quote.nextBilledAt))}` : '';
     lines.push(el('p', 'switch-then', `Then ${money(quote.recurring.amount, quote.recurring.currency)} ${per}${next}.`));
   }
-  lines.push(el('p', 'switch-note', quote.now?.action === 'charge' ? `${quote.plan} starts at once, charged to the card you pay with. Paddle sends the receipt.` : `${quote.plan} starts at once.`));
+  lines.push(el('p', 'switch-note', quote.now?.action === 'charge' ? `${target} starts at once, charged to the card you pay with. Paddle sends the receipt.` : `${target} starts at once.`));
   const error = el('p', 'switch-error');
   error.setAttribute('role', 'alert');
   error.hidden = true;
-  const cancel = el('button', 'button', 'Keep my plan');
+  // Not "Keep my plan": that is the account page's way to take back a cancellation.
+  const cancel = el('button', 'button', 'Not now');
   cancel.type = 'button';
-  const go = el('button', 'button button-primary', `Switch to ${quote.plan}`);
+  const go = el('button', 'button button-primary', `Switch to ${target}`);
   go.type = 'button';
   const actions = el('div', 'switch-actions');
   actions.append(cancel, go);
@@ -388,10 +412,10 @@ async function openSwitch(button: HTMLButtonElement, plan: PublicPlan, period: P
     go.textContent = 'Switching…';
     try {
       await api('POST', '/api/billing/switch', body);
-      location.assign(`/account?switched=${quote.planId}`);
+      location.assign(`/account?switched=${quote.planId}&period=${quote.period}`);
     } catch (err) {
       go.disabled = cancel.disabled = false;
-      go.textContent = `Switch to ${quote.plan}`;
+      go.textContent = `Switch to ${target}`;
       error.textContent = err instanceof Error ? err.message : String(err);
       error.hidden = false;
     }
@@ -399,6 +423,22 @@ async function openSwitch(button: HTMLButtonElement, plan: PublicPlan, period: P
   document.body.append(dialog);
   dialog.showModal();
   go.focus();
+}
+
+/**
+ * A cancellation (or pause) set for the end of the period taken back (POST /api/billing/keep): the
+ * subscription renews again, and the account page waits for Paddle's word (?kept=1). Paddle's own
+ * portal cannot do this.
+ */
+async function keepPlan(button: HTMLButtonElement): Promise<void> {
+  button.disabled = true;
+  try {
+    await api('POST', '/api/billing/keep', {});
+    location.assign('/account?kept=1');
+  } catch (err) {
+    button.disabled = false;
+    sayUnderCards(err instanceof Error ? err.message : String(err));
+  }
 }
 
 /** Paddle's page for the account's subscription (POST /api/billing/portal); a failure is said under the cards. */
@@ -555,12 +595,14 @@ export async function renderPlans(): Promise<PlansResponse | null> {
     const [data, account] = await Promise.all([api<PlansResponse>('GET', '/api/plans'), memberAccount()]);
     // A superadmin has every feature whatever its plan, so no card is its own; previewing a plan, that plan's is.
     const current = account && !superadminView(account) ? account.plan.id : null;
-    const paying = Boolean(account && account.subscription?.source === 'paddle' && account.subscription.planId === current);
+    // A Paddle subscription in force (charging, retrying, or set to end): its own card manages or keeps it, the others switch it.
+    const standing = account?.subscription?.paddle ?? null;
+    const paddle = current !== null && paddleInForce(standing) ? standing : null;
     // A plan's name is one level under the heading above the list: h2 on /pricing, h3 in the home page's section.
     const heading = list.dataset.heading === 'h2' ? 'h2' : 'h3';
     const compare = document.querySelector<HTMLElement>('#plans-compare');
     const draw = (period: Period) => {
-      list.replaceChildren(...data.plans.map((plan, i) => planCard(plan, data.plans[i - 1] ?? null, data, current, account !== null, heading, period, paying)));
+      list.replaceChildren(...data.plans.map((plan, i) => planCard(plan, data.plans[i - 1] ?? null, data, current, account !== null, heading, period, paddle)));
       if (compare) compare.replaceChildren(compareTable(data.plans, period));
     };
     draw('year');

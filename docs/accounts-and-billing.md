@@ -436,8 +436,13 @@ Pro adds, the watermark no longer being its alone.
 ## 7. Subscriptions
 
 One row per account (`subscriptions`, made at sign-up on the default plan): plan, `status`,
-`source` (`manual`, or the provider's name later), an optional `ends_at`, the provider's
-customer and subscription ids (NULL until there is one), who changed it last and when.
+`source` (`manual`, or `paddle`), an optional `ends_at`, the provider's customer and subscription
+ids (NULL until there is one), who changed it last and when. That is **the plan side**, what the
+account may do, which a superadmin edits by hand. **The provider side** (`provider_status`,
+`provider_change`, `provider_change_at`, `provider_price_id`, `provider_interval`,
+`provider_amount`, `provider_currency`, `provider_next_billed_at`, `provider_event_at`; migration
+0024) is Paddle's own word on its subscription, written by Paddle's webhook alone, and is what
+every check that guards money reads (§11): a hand edit never hides what Paddle charges.
 
 **What an account may do is worked out on every request** from that row and the clock
 (`entitlements` in [worker/plans.ts](../worker/plans.ts), two reads in one round trip). There
@@ -510,10 +515,12 @@ no session yet; the narrow-screen layout is the one it shows. The manifest is pu
 **The account page** opens on **its plan** (`#plan-card`, `renderPlan` in
 [src/account.ts](../src/account.ts)): the plan's name large on its card tone's colour (Free on the
 race's tint; Rookie the arena's deep blue, Pro the race's deep violet, Champion the night, the way
-forward yellow on them), a word on its standing (Active, Free, Ends <date>), Manage billing or
-Upgrade to <next plan>, the day's videos and the library as bars, what it includes, and what the
-next plan up adds (from `GET /api/plans`, loaded beside the account). Then the profile, the
-password, signing out and deleting.
+forward yellow on them), a word on its standing (Active, Free, Ends <date>, Pauses <date>,
+Payment due), what Paddle charges ("Paid through Paddle: $5 a month, next payment on 9 January
+2027", §11), Manage billing, Keep my plan (a cancellation taken back), Billing history (Paddle's
+portal once a subscription is over) or Upgrade to <next plan>, the day's videos and the library as
+bars, what it includes, and what the next plan up adds (from `GET /api/plans`, loaded beside the
+account). Then the profile, the password, signing out and deleting.
 
 - **Overview**: accounts, new in the last 7 and 30 days, suspended; each plan's accounts in
   force as a bar against every account, then the superadmins' (on no plan, every feature), so the
@@ -562,17 +569,19 @@ password, signing out and deleting.
 ### The Emails page
 
 **What reaches the superadmins' inboxes when something happens** ([worker/mail/notices.ts](../worker/mail/notices.ts),
-`notify`): five notices, each on or off for every superadmin at once (`mail_settings`,
-migration 0017; `MAIL_KINDS` in shared/api.ts). **Every notice starts off**: the owner turns on
-the ones he wants.
+`notify`): seven notices, each on or off for every superadmin at once (`mail_settings`,
+migration 0017; `MAIL_KINDS` in shared/api.ts). **Every notice starts off but one**: the owner
+turns on the ones he wants; Billing problem is on until he turns it off (`MAIL_ON_BY_DEFAULT`),
+since it asks for a payment to be refunded.
 
 | Notice | When |
 | --- | --- |
 | New member | an account is made, with an email address or with Google (routes/auth.ts `signup`, `googleCallback`): how, and the plan it starts on |
 | New subscription | a Paddle subscription lands on an account for the first time and is in force: the plan, by the month or the year, and its price (Paddle's `unit_price` and `billing_cycle`) |
-| Plan changed | the same subscription moves to another plan: from which to which, and what it now bills |
+| Plan changed | the same subscription moves to another plan, or the same plan to the other period: from which to which, and what it now bills |
 | Subscription cancelled | a paying subscription is cancelled, at the period's end or at once: the plan, and the day it ends |
-| Refund or chargeback | Paddle approves an adjustment that pays money back (a full or partial refund, a chargeback): the kind, how much, the plan |
+| Refund or chargeback | Paddle approves an adjustment that pays money back (a full or partial refund, a chargeback) or a chargeback's reversal: the kind, how much, the plan, whether it ended the plan |
+| Billing problem | something to put right in Paddle (routes/billing.ts): a second subscription the site canceled, one paid for a deleted account (both to refund), one no account can be found for, one billing a price no plan has, a checkout refused because a price at Paddle is not the site's. In magenta; on until turned off |
 | Not published | automatic publishing could not post a recording at its turn (worker/publisher.ts): the recording, the platform, why. In orange, with the Publishing page as its link; no account |
 
 **No notice names anyone** (the owner's choice): what happened, the plan, the account's number,
@@ -588,12 +597,12 @@ its switch is read just before it would go out ([worker/admin.ts](../worker/admi
 **The mail has every mail's look** (§3, "Mail"; `noticeMail` in
 [worker/mail/templates.ts](../worker/mail/templates.ts)), under "BounceReel Admin": the line along
 the card's top in the kind's colour (a new member violet, a new subscription the question yellow,
-a plan changed sky, a cancellation the night, a refund red), the kind on a tint of it and when
+a plan changed sky, a cancellation the night, a refund red, a billing problem magenta), the kind on a tint of it and when
 (UTC), a heading ("Someone bought Pro", "Rookie → Pro"), a line, the facts in a table, the button,
 and where to choose which notices arrive.
 
 **The page**: a row per notice, its swatch in the colour of its mail's line, what it says, who
-turned it last ("Turned on by …, 6 Dec 2026", or "Off until you turn it on"), **Send me a test** (that
+turned it last ("Turned on by …, 6 Dec 2026", "Off until you turn it on", or "On until you turn it off"), **Send me a test** (that
 notice as it would arrive, about the asking superadmin's own account and the site's real plans, to
 them alone, whether it is on or not; "Test:" in its subject and a note in it) and its switch. Without
 `RESEND_API_KEY` it says that nothing goes out (a test goes to the Worker's log).
@@ -749,8 +758,9 @@ The video routes (signed in, each account its own) are in
 | PUT | `/api/account/avatar` | signed in | the picture's bytes (WebP, JPEG or PNG, 200 KB at most) → `{ avatarUrl }`; 413 `avatar_too_large`, 415 `invalid_avatar` |
 | DELETE | `/api/account/avatar` | signed in | removes the picture → `{ avatarUrl: null }` |
 | GET | `/api/avatars/:account/:name` | signed in | a picture, to its account or a superadmin; else 404 |
-| POST | `/api/billing/checkout` `{ planId, period }`, `/api/billing/portal` | signed in | `{ url }` of Paddle's checkout or portal (section 11); 501 `billing_not_configured` while billing is off |
-| POST | `/api/billing/switch/preview`, `/api/billing/switch` `{ planId, period }` | signed in | another plan for a subscription Paddle charges: its price (`SwitchPreview`), then the move (`{ planId }`); 409 `no_subscription`, `subscription_ending`, `same_plan`, or `billing_refused` with Paddle's reason (section 11) |
+| POST | `/api/billing/checkout` `{ planId, period }`, `/api/billing/portal` | signed in | `{ url }` of Paddle's checkout or portal (section 11); 409 `subscription_exists`, `subscription_ending`, `price_mismatch` (the price at Paddle is not the plan's); 501 `billing_not_configured` while billing is off |
+| POST | `/api/billing/switch/preview`, `/api/billing/switch` `{ planId, period }` | signed in | another plan, or the same by the other period, for a subscription Paddle charges: its price (`SwitchPreview`, with `restarts` when the period changes), then the move (`{ planId }`); 409 `no_subscription`, `subscription_ending`, `same_plan` (the price it already bills), or `billing_refused` with Paddle's reason (section 11) |
+| POST | `/api/billing/keep` | signed in | a cancellation or pause set for the period's end taken back (Keep my plan) → `{ ok }`; 409 `nothing_to_keep`, `billing_refused` |
 | GET | `/api/admin/overview` | superadmin | the overview's numbers |
 | GET | `/api/admin/users?q=&plan=&status=&sort=&dir=&page=` | superadmin | one page of accounts and the total |
 | GET | `/api/admin/users/:id` | superadmin | the account, subscription, history, videos |
@@ -769,8 +779,8 @@ The video routes (signed in, each account its own) are in
 | POST | `/api/admin/users/:id/suspend`, `/unsuspend` | superadmin | 409 `cannot_change_self`, `last_superadmin` |
 | POST | `/api/admin/users/:id/reset` | superadmin | mails a password link → `{ mail: 'sent' \| 'failed' \| 'off' }` |
 | DELETE | `/api/admin/users/:id` | superadmin | `{ confirm: <the address> }` |
-| GET, POST | `/api/admin/plans` | superadmin | every plan with its subscriber count; a new plan |
-| PUT, DELETE | `/api/admin/plans/:id` | superadmin | edit; delete (409 `plan_has_subscribers`, `default_plan`) |
+| GET, POST | `/api/admin/plans` | superadmin | every plan with its subscriber count; a new plan; 400 `invalid_paddle` when its Paddle prices are not the site's (§11) |
+| PUT, DELETE | `/api/admin/plans/:id` | superadmin | edit (400 `invalid_paddle` as above, 502 `billing_unavailable` while Paddle does not answer to check them); delete (409 `plan_has_subscribers`, `default_plan`) |
 | POST | `/api/admin/plans/:id/archive`, `/restore` | superadmin | 409 `default_plan` |
 | POST | `/api/admin/plans/order` | superadmin | `{ ids }`, every plan once |
 | GET | `/api/admin/log?page=` | superadmin | the change log, newest first |
@@ -795,7 +805,7 @@ The video routes (signed in, each account its own) are in
 | 403 | `forbidden`, `cross_origin`, `account_suspended`, `wrong_password`, `not_in_plan`, `day_used`, `library_full` |
 | 404 | `not_found`, `link_invalid`, `user_not_found`, `plan_not_found`, `video_not_found`, `post_not_found` |
 | 405 | `method_not_allowed` |
-| 409 | `email_taken`, `last_superadmin`, `cannot_change_self`, `plan_archived`, `plan_has_subscribers`, `default_plan`, `post_taken` |
+| 409 | `email_taken`, `last_superadmin`, `cannot_change_self`, `plan_archived`, `plan_has_subscribers`, `default_plan`, `post_taken`, `subscription_renews`, `subscription_exists`, `subscription_ending`, `price_mismatch`, `no_subscription`, `same_plan`, `nothing_to_keep`, `billing_refused` |
 | 413 | `body_too_large`, `avatar_too_large` |
 | 415 | `unsupported_media_type` |
 | 429 | `too_many_attempts` |
@@ -821,99 +831,182 @@ Serbia; Paddle does.
 | `PADDLE_WEBHOOK_SECRET` | a Worker secret; `.env` locally | the secret of the notification destination pointing at `https://bouncereel.com/api/billing/webhook` (`pdl_ntfset_…`) |
 
 `billing` in `GET /api/plans` and `GET /api/account` is `paddleReady`; while it is false every
-upgrade button reads "Upgrades open soon". **Each plan's prices at Paddle** (`pri_…`, by the month
-and by the year: `plans.paddle_price_month`, `paddle_price_year`, migration 0015) are entered in the
-admin area's plan editor (Paddle → Price id); a plan without the one asked for cannot be bought.
-The prices themselves live at Paddle and must match the plan's on the site.
+upgrade button reads "Upgrades open soon". An API key that plainly belongs to the other
+environment (`pdl_sdbx_` live, `pdl_live_` in the sandbox) keeps billing off too.
+
+**Each plan's prices at Paddle** (`pri_…`, by the month and by the year: `plans.paddle_price_month`,
+`paddle_price_year`, migration 0015) are entered in the admin area's plan editor (Paddle → Price
+id); a plan without the one asked for cannot be bought. **The prices live at Paddle and are checked
+against the site's twice**:
+
+- **On saving a plan** whose ids or price changed (payments on): Paddle's preview of a transaction
+  for a buyer in Germany (`pricesProblem` in paddle.ts; the Transactions permission, reading prices
+  would need another) must bill the field's period (the monthly id monthly, the yearly one yearly,
+  every one period), the site's amount and currency, **with the tax included** (what a German
+  buyer pays is the price, as the pricing page shows it). Anything else is a 400 `invalid_paddle`
+  saying what differs ("Paddle bills it every year, not by the month", "Paddle charges $5.00, the
+  site shows $9.00", "Paddle adds the tax on top"); Paddle not answering is a 502, the save waits.
+- **At every checkout**: the transaction's price must still be the plan's (`priceProblem`), as a
+  price can be changed at Paddle later. If not, the transaction is canceled, nothing is charged,
+  the buyer gets a 409 `price_mismatch` ("cannot be bought by the month right now"), and the
+  superadmins a Billing problem notice (once a day per plan and period).
+
+**The subscription row has two sides** (§7): the plan side (plan, `status`, `ends_at`, `source`),
+which says what the account may do and which a superadmin edits by hand, and **the provider side**
+(migration 0024), Paddle's own word, written by the webhook alone: `provider_status` (Paddle's
+status), `provider_change` and `provider_change_at` (a cancellation or pause set for the period's
+end), `provider_price_id`, `provider_interval`, `provider_amount`, `provider_currency` (what it
+bills), `provider_next_billed_at`, and `provider_event_at` (the last event applied). Everything that
+guards money reads the provider side, never the plan side (`paddleHold` in routes/billing.ts): a
+hand edit can change the plan, never hide what Paddle charges. A Paddle subscription is **in
+force** while `active`, `trialing` or `past_due` (Paddle's advice: keep access while it retries a
+failed payment), set to end or not, and **renews** while in force and not set to end or pause.
+A row whose provider side is only migration 0024's reading of a row a superadmin had edited (no
+`provider_event_at`) is asked of Paddle (`GET /subscriptions/{id}`) where it matters, until its
+next event fills it. `Subscription.paddle` in the API (`PaddleStanding`) carries it to the pages.
 
 - **Checkout** (`POST /api/billing/checkout { planId, period }`, signed in): the plan must be
-  visible, not archived, not the default, and have the price id for that period; an account
-  already paying through Paddle (source `paddle`, in force) gets 409 `subscription_exists` and
-  changes or cancels in the portal, so one account is never charged twice. The account's Paddle
-  customer is reused, else found by its address, else made; a transaction is made for the price
-  with `custom_data.account_id` and `custom_data.account_sig` (`accountData` in paddle.ts: an
-  HMAC-SHA256 of the account and that customer under the webhook secret), and the answer is the
-  site's own `/checkout?_ptxn=txn_…`. ⚠️ The signature is what the webhook trusts: Paddle.js
-  opens a checkout with any custom data its caller writes (the client-side token is public), so
-  a bare `account_id` could name anyone's account. A new webhook secret voids the signature of a
-  checkout opened before it and paid after (logged, given by hand in the admin area); subscriptions
-  already applied find their account by their id and are not touched.
+  visible, not archived, not the default, and have the price id for that period. An account with a
+  Paddle subscription in force gets 409 `subscription_exists` (switch plans instead) or, if it is
+  set to end, 409 `subscription_ending` (Keep my plan first); one that is paused or over may buy
+  anew. The account's Paddle customer is reused, else found by its address, else made; a
+  transaction is made for the price with `custom_data.account_id` and `custom_data.account_sig`
+  (`accountData` in paddle.ts: an HMAC-SHA256 of the account and that customer under the webhook
+  secret), its price is checked (above), and the answer is the site's own `/checkout?_ptxn=txn_…`.
+  ⚠️ The signature is what the webhook trusts: Paddle.js opens a checkout with any custom data its
+  caller writes (the client-side token is public), so a bare `account_id` could name anyone's
+  account. A new webhook secret voids the signature of a checkout opened before it and paid after
+  (a Billing problem notice: "a subscription the site cannot place", given by hand in the admin
+  area); subscriptions already applied find their account by their id and are not touched.
   The pricing page's "Choose <plan>" posts it (a visitor not signed in signs in first and comes
-  back to the plans) and goes there.
+  back to the plans) and goes there. **Two checkouts opened before either is paid** (two tabs, or
+  an old checkout link) can both be paid: the webhook cancels the second (below).
 - **The checkout page** ([checkout.html](../checkout.html), [src/site/checkout.ts](../src/site/checkout.ts)):
   it reads `GET /api/billing/client` (public: the environment and the client-side token), loads
   Paddle.js from Paddle (`cdn.paddle.com/paddle/v2/paddle.js`, not on npm) and opens the
   transaction in Paddle's overlay: Paddle's card form, no card number on the site. Paid, Paddle
   goes to `/account?paid=1`: the plan section's banner says the payment is in and asks
   `GET /api/account` every two seconds (up to ninety) until the Paddle subscription is in force,
-  then welcomes the plan ("You're on Rookie") with a toast; slower than that, it says so. Closed
-  unpaid, back to the plans. On the pricing page the account's own plan has a ring and "Your plan"
-  on its corner, and Manage billing when Paddle charges it. It is also **Paddle's default payment link**
+  then welcomes the plan ("You're on Rookie") with a toast; slower than that, it says so. While it
+  waits, the plan's buttons wait too, so a second purchase cannot start before the first has
+  landed. Closed unpaid, back to the plans. It is also **Paddle's default payment link**
   (`https://bouncereel.com/checkout`, Checkout → Checkout settings), so the links in Paddle's mails
   (`?_ptxn=`) open the same way. **It is the one page without cross-origin isolation**
   (public/_headers detaches the two, vite.config.ts drops them in dev and preview): Paddle's frame
   would not load under COEP, nor its card checks' windows open under COOP. Paddle's hosted
   checkout page is not used: on live accounts Paddle offers it to mobile and desktop apps only.
+- **The pricing page** for an account with a Paddle subscription in force: its own card says
+  Manage billing; **Switch to yearly** (or monthly) when the switch over the cards shows the other
+  period and the plan is sold so; **Keep my plan** when it is set to end. The other paid cards say
+  Switch to <plan>, by the period the switch shows.
 - **Switching plans** (`POST /api/billing/switch/preview`, then `POST /api/billing/switch`, signed
-  in; `previewSwitch` and `applySwitch` in paddle.ts): an account Paddle already charges sees
-  "Switch to <plan>" on the pricing page's other paid cards. Paddle's preview gives the price of
-  the move, said in a dialog (charged now, or credited against the next bills, then each period
-  and from when); its Switch moves **the same subscription** to the new price (`PATCH
-  /subscriptions/{id}`, the whole items list, `prorated_immediately`, `on_payment_failure:
-  prevent_change`). **The change is always at once**: Paddle cannot schedule a price for the next
-  period. A bigger plan charges what the rest of the period costs more; a smaller one leaves the
-  unused part as credit on the customer's next bills. Paddle's subscription.updated then moves the
-  account's plan through the webhook, and the account page (`?switched=<plan>`) waits for it as
-  after a payment. Refused: no Paddle subscription in force, one set to end (resumed in Manage
-  billing first, so a switch never undoes a cancellation), the plan it is already on; Paddle's own
-  refusals (past due, a declined card, a renewal under 30 minutes away) come back as 409
-  `billing_refused` with its reason.
+  in; `previewSwitch` and `applySwitch` in paddle.ts): another plan, or **the same plan by the other
+  period** (a switch is refused only to the price the subscription already bills, 409 `same_plan`;
+  Paddle's portal changes no plan). Paddle's preview gives the price of the move, said in a dialog;
+  its Switch moves **the same subscription** to the new price (`PATCH /subscriptions/{id}`, the
+  whole items list, `prorated_immediately`, `on_payment_failure: prevent_change`). **The change is
+  always at once**: Paddle cannot schedule a price for the next period. Within a period, a bigger
+  plan charges what the rest of the period costs more ("$4.00 now, for what is left of this billing
+  period") and a smaller one leaves the unused part as credit on the next bills. **Between the month
+  and the year Paddle starts a new period that day** (`restarts` in `SwitchPreview`): it charges the
+  new period less what is left of the old one ("$75.00 now: a year of Pro from today, less what is
+  left of what you paid. Then $84 a year, from 9 December 2027"), or credits the difference.
+  Paddle's subscription.updated then moves the account's plan, and the account page
+  (`?switched=<plan>&period=<period>`) waits for the plan and the period as after a payment.
+  Refused: no Paddle subscription in force (`no_subscription`), one set to end or pause
+  (`subscription_ending`: Keep my plan first, so a switch never quietly undoes it), the price it
+  already bills; Paddle's own refusals (past due, a declined card, a renewal under 30 minutes away)
+  come back as 409 `billing_refused` with its reason.
+- **Keep my plan** (`POST /api/billing/keep`, signed in; `keepSubscription` in paddle.ts): a
+  cancellation (or a pause) set for the end of the period taken back (`PATCH /subscriptions/{id}`
+  `{ scheduled_change: null }`), so the subscription renews again. Paddle's portal cannot do it,
+  only its API; without it, an account that cancelled and changed its mind could neither switch nor
+  buy until its period ended. On the account page and the pricing page's own card while the plan
+  is set to end; the account page then waits for Paddle's word (`?kept=1`). 409 `nothing_to_keep`
+  when nothing is set to end.
 - **Credit** (`subscriptions.credit_amount`, `credit_currency`, migration 0016): what a smaller
   plan left at Paddle, taken off the customer's next payments. Kept in the row, not asked of Paddle
-  on every page load: **the webhook refreshes it after each subscription event** (a switch leaves
-  it, a renewal spends it; `creditBalance` in paddle.ts, `GET /customers/{id}/credit-balances`),
-  and a switch refreshes it at once too. Paddle not answering leaves the last amount and a warning.
-  The account page says it under the plan ("$2.00 of credit with Paddle: it comes off your next
-  payment", or "your first payment if you subscribe again" once the subscription is set to end:
-  Paddle keeps it on the customer); `Subscription.credit` in `GET /api/account`. A credit made by hand in Paddle's
+  on every page load: **the webhook refreshes it after each subscription event**, after its answer
+  (Paddle asks for one within five seconds; a switch leaves credit, a renewal spends it;
+  `creditBalance` in paddle.ts, `GET /customers/{id}/credit-balances`), and a switch refreshes it at
+  once too. Paddle not answering leaves the last amount and a warning. The account page says it
+  under the plan ("$2.00 of credit with Paddle: it comes off your next payment", or "your first
+  payment if you subscribe again" once the subscription is set to end or over: Paddle keeps it on
+  the customer); `Subscription.credit` in `GET /api/account`. A credit made by hand in Paddle's
   dashboard shows after the subscription's next event.
 - **Portal** (`POST /api/billing/portal`): a session of Paddle's customer portal (cancel, the card,
-  the bills) for the account's customer; the account page's "Manage billing" opens it once the
-  subscription is Paddle's ("Upgrade" goes to the plans otherwise).
+  the bills) for the account's customer. The account page's **Manage billing** opens it while the
+  Paddle subscription is in force (whatever plan a superadmin set by hand), **Billing history**
+  once it is over (the receipts), and "Upgrade" goes to the plans otherwise.
+- **The account page says what Paddle charges** (`Subscription.paddle`): "Paid through Paddle: $5 a
+  month, next payment on 9 January 2027"; **Payment due** and "Your last payment did not go
+  through… update your card in Manage billing" while Paddle retries a failed payment (`past_due`);
+  "Ends <date>" or "Pauses <date>" with Keep my plan while one is set.
 - **Webhook** (`POST /api/billing/webhook`, public, outside the session and origin checks):
   `Paddle-Signature` is `ts=…;h1=…`, an HMAC-SHA256 of `ts + ":" + raw body` under the
   webhook secret, checked with WebCrypto (`crypto.subtle.verify`, constant time; any of several
   `h1` while a secret rotates); a timestamp more than five minutes off is refused (400). The
   event's id goes into `billing_events` in the same batch as the change it makes, so a retry
-  changes nothing. Of the events, `subscription.created`, `activated`, `updated`, `canceled`,
-  `past_due`, `paused`, `resumed` and `trialing` are applied: the account that already has the
-  subscription's id, else `custom_data.account_id` only if `account_sig` holds for that account
-  and the subscription's customer (`signedAccount` in paddle.ts; anything else is logged as
-  "account not signed by this site" and not applied, so a subscription bought with someone
-  else's account id cannot replace theirs), the plan from the first
-  item's price id, and the standing (`standing` in paddle.ts): active, trialing and past due keep
-  the plan; cancelling at the period's end keeps it until then (`canceled` with `ends_at`);
-  canceled or paused, it ends at once. The row becomes `source` `paddle` with Paddle's customer
-  and subscription ids, `updated_at` the event's own time, and an event older than that is
-  skipped (Paddle may deliver out of order); a `change_log` line ("paddle created", "paddle
-  updated"…) goes with it, `actor_id` NULL. What cannot be applied (no such account, a price no
-  plan has) is logged and answered 200: retrying would not fix it.
+  changes nothing, and two deliveries at once apply it once. Of the events, `subscription.created`,
+  `activated`, `updated`, `canceled`, `past_due`, `paused`, `resumed` and `trialing` are applied
+  (`subscriptionEvent` in routes/billing.ts):
+  - **the account**: the one that already has the subscription's id, else `custom_data.account_id`
+    only if `account_sig` holds for that account and the subscription's customer (`signedAccount`
+    in paddle.ts; anything else is "account not signed by this site", not applied, and if Paddle
+    charges it, a Billing problem notice: a subscription the site cannot place);
+  - **in order**: an event older than the last applied for the same subscription is skipped. Times
+    compare as `eventTime` writes them (UTC, six decimals): Paddle's carry two, three or six
+    ("…14.99Z", "…14.606208Z"), and as they come "…05.9Z" sorts after "…05.95Z";
+  - **one subscription per account**: one that is not the account's own never replaces one Paddle
+    still has in force. In force itself, it is **a second subscription** (two checkouts paid at
+    once): it is canceled at Paddle at once (`duplicate`), the account keeps the first and is told
+    in its inbox ("You paid for a second subscription… its payment is refunded to you"), the
+    superadmins get a Billing problem notice to refund it, and a change_log line ("paddle duplicate
+    canceled"). Over, it is let be (its late events change nothing). One that arrives when the
+    account's own is paused or over replaces it (a new purchase);
+  - **the plan** from the first item's price id. A price no plan has keeps the account's plan for its
+    own subscription (cancelling, pausing, a failed payment still apply: a price id replaced in the
+    admin area never leaves a cancelled subscription on its plan), and gives a new subscription
+    nothing (a Billing problem notice: give it by hand or refund it);
+  - **an account deleted meanwhile** (a checkout left open while it went): a subscription Paddle
+    would charge again is canceled at once, with a Billing problem notice to refund it;
+  - **the standing** (`standing` in paddle.ts): active, trialing and past due keep the plan;
+    cancelling or pausing at the period's end keeps it until then (`canceled` with `ends_at`);
+    canceled or paused, it ends at once. The row becomes `source` `paddle` with Paddle's customer
+    and subscription ids and its provider side (`providerState`); a `change_log` line ("paddle
+    created", "paddle updated"…) goes with it, `actor_id` NULL, with Paddle's status and the period.
+
+  What cannot be applied is logged and answered 200: retrying would not fix it. A call to Paddle the
+  event needs that fails (a cancellation, Paddle's subscription) is a 502, and Paddle sends the
+  event again: up to 60 times over two days live, 3 times in two minutes in the sandbox.
 - **Deleting an account Paddle still charges** is refused (409 `subscription_renews`, on the
-  account page and in the admin area; `renewsAtPaddle` in plans.ts): its subscription is cancelled
-  first (Manage billing, or Paddle's dashboard), so nobody is billed for an account that is gone.
-  One set to end may be deleted; its later events find no account and are logged.
+  account page and in the admin area; `chargedAgain` in routes/billing.ts, from the provider side):
+  its subscription is cancelled first (Manage billing, or Paddle's dashboard), so nobody is billed
+  for an account that is gone, whatever a superadmin set on its plan. One set to end may be deleted;
+  its later events find no account and are logged.
 - **A refund ends the plan it pays back, by itself**: Paddle does not cancel a subscription on a
-  refund, so the webhook does. On `adjustment.created` / `adjustment.updated`, a **full refund once
-  approved, or a chargeback** (`endsSubscription` in paddle.ts; a partial refund, a goodwill
-  gesture, leaves the plan) cancels the subscription at Paddle at once (`cancelNow`,
-  `POST /subscriptions/{id}/cancel`, `effective_from: immediately`), and Paddle's
-  subscription.canceled then ends the plan here. Paddle refusing (already canceled) is logged and
-  answered 200; Paddle not answering is a 502, so Paddle sends the event again. The notification
-  destination must have the **Adjustment** events (`adjustment.created`, `adjustment.updated`)
-  besides the Subscription ones.
-- **An admin change and Paddle's**: a subscription whose source is `paddle` is Paddle's, and its
-  next event overwrites a hand edit; refunds and cancellations of a paying account are made in
-  Paddle's dashboard. An admin change sets the source back to `manual`.
+  refund, so the webhook does. On `adjustment.created` / `adjustment.updated` (a refund waits for
+  Paddle's approval, then comes as updated; auto-approved refunds and chargebacks come as created
+  only), once approved: **a chargeback**, or **a full refund of the payment for the period in
+  force, from its start** (`paidPeriodInForce` in paddle.ts: the first payment, the renewal that
+  began the period, or the charge that began a new one, a move to the year), cancels the
+  subscription at Paddle at once (`cancelNow`, `POST /subscriptions/{id}/cancel`,
+  `effective_from: immediately`, which replaces any scheduled change), and Paddle's
+  subscription.canceled then ends the plan here. **A refund that leaves the plan**: a partial one
+  (a goodwill gesture), a full refund of a prorated charge for moving up (its lines start at the
+  move, after the period does), or of a period gone by. Paddle answering "already canceled" is
+  done; **any other refusal is a 502** (Paddle locks a subscription in the 30 minutes before its
+  renewal), so the event comes again until the cancellation goes through, never recorded as done
+  while Paddle still charges. The superadmins hear of every approved refund, chargeback and
+  chargeback reversal (Paddle won the dispute; the plan the chargeback ended stays ended), with
+  whether it ended the plan, once per adjustment. The notification destination must have the
+  **Adjustment** events (`adjustment.created`, `adjustment.updated`) besides the Subscription ones.
+- **An admin change and Paddle's**: a hand edit changes the plan side only (`source` back to
+  `manual`); Paddle's next event for the subscription writes the plan side again. What Paddle
+  charges is never changed here: refunds and cancellations of a paying account are made in
+  Paddle's dashboard, and the user's page in the admin area says what Paddle charges beside the
+  form ("Paddle: active, $9 a month; next charge 9 Jan 2027. Changing the plan here does not change
+  what Paddle charges").
 
 **To go live**: in Paddle's sandbox first (a sandbox account, its keys in `.env`, a test card),
 then the live account once Paddle has verified the seller and approved the site (its default
@@ -1056,3 +1149,4 @@ the same later; a message's own words are its body, kept with their line breaks.
 - 2026-12-08 - the Publishing page says Development (or Test) environment outside production (`APP_ENVIRONMENT`), where automatic publishing sends nothing.
 - 2026-12-08 - the inbox (section 12): BounceReel Support gives more than the plan (library, videos a day), changes a plan and starts conversations the account answers while open; each reaches the account's open pages at once through an `Inbox` Durable Object per account, in the middle of the screen, and stays under a bell; the admin area's Messages page (migration 0022).
 - 2026-12-08 - a plan's end is told once, on the account's first visit after its end date, or when a superadmin ends it (notice keys, migration 0023).
+- 2026-12-09 - payments audited end to end in Paddle's sandbox, and put right: the subscription row's provider side (migration 0024), Paddle's own word written by the webhook alone, guards deleting an account, a second checkout and the account page's Manage billing whatever a superadmin edits by hand; a second subscription on one account (two checkouts paid at once) is canceled at Paddle, the account told and the superadmins asked to refund it; a price no plan has keeps the plan of the account's own subscription, so its cancellation still applies; Paddle's event times compared in one form (two, three or six decimals); a refund or chargeback whose cancellation Paddle refuses (a renewal minutes away) is retried, not recorded as done; a full refund ends the plan only when it pays back the period in force from its start, never a prorated charge or a month gone by; the same plan moves between the month and the year (Switch to yearly), with the dialog saying the new period starts that day; Keep my plan takes back a cancellation (Paddle's portal cannot); the account page says the price, the period, the next payment, a failed payment, and Billing history once a subscription is over, and waits with its buttons off while Paddle's word is on its way; a plan's Paddle prices are checked on saving (period, amount, tax included) and at every checkout; a Billing problem notice, on until turned off; credit refreshed after the webhook's answer; an API key from the other environment keeps billing off.

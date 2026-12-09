@@ -1,5 +1,7 @@
+import { PRICE_INTERVALS, type PaddlePrices, type PaddleStatus, type Price, type PriceInterval } from '../shared/api.ts';
 import { HttpError } from './lib/http.ts';
 import { log } from './lib/log.ts';
+import { money } from './mail/notices.ts';
 
 // Paddle, the payment provider and merchant of record (docs/accounts-and-billing.md §11): it sells
 // the plans in its own name, charges, and collects and pays the tax of every buyer's country. Its
@@ -13,7 +15,7 @@ import { log } from './lib/log.ts';
 //   PADDLE_WEBHOOK_SECRET the notification destination's secret (pdl_ntfset_…)            a Worker secret, .env
 
 export function paddleReady(env: Env): boolean {
-  return Boolean(env.PADDLE_API_KEY && env.PADDLE_WEBHOOK_SECRET && clientToken(env));
+  return Boolean(apiKey(env) && env.PADDLE_WEBHOOK_SECRET && clientToken(env));
 }
 
 /**
@@ -28,6 +30,19 @@ function clientToken(env: Env): string | null {
   return null;
 }
 
+/**
+ * The server API key, unless it plainly belongs to the other environment (pdl_sdbx_ live, pdl_live_
+ * in the sandbox): Paddle would refuse every call, and the pages would say payments are not
+ * answering. A key without either prefix (Paddle's older format) is let through.
+ */
+function apiKey(env: Env): string | null {
+  const key = env.PADDLE_API_KEY?.trim() ?? '';
+  if (!key) return null;
+  if (env.PADDLE_ENVIRONMENT === 'live' && key.startsWith('pdl_sdbx_')) return null;
+  if (env.PADDLE_ENVIRONMENT === 'sandbox' && key.startsWith('pdl_live_')) return null;
+  return key;
+}
+
 /** What the checkout page hands Paddle.js (GET /api/billing/client); null while billing is off. */
 export function paddleClient(env: Env): { environment: 'sandbox' | 'live'; token: string } | null {
   const token = paddleReady(env) ? clientToken(env) : null;
@@ -38,30 +53,45 @@ function apiBase(env: Env): string {
   return env.PADDLE_ENVIRONMENT === 'sandbox' ? 'https://sandbox-api.paddle.com' : 'https://api.paddle.com';
 }
 
+/** Paddle saying no to this request (a 4xx with its reason): `message` is what the page shows, `paddleCode` Paddle's own code. */
+export class PaddleRefusal extends HttpError {
+  readonly paddleCode: string;
+
+  constructor(paddleCode: string, detail: string) {
+    super(409, 'billing_refused', `Paddle could not make this change${detail ? `: ${detail.replace(/\.$/, '')}` : ''}.`);
+    this.paddleCode = paddleCode;
+  }
+}
+
+function unavailable(): HttpError {
+  return new HttpError(502, 'billing_unavailable', 'Payments are not answering right now. Try again in a minute.');
+}
+
 /**
  * One call to Paddle's API. Anything but a 2xx is logged (without the key) and answered as payments
  * being unavailable; with `refusal`, a 4xx (Paddle saying no: a past-due subscription, a declined
- * card, a renewal minutes away) is answered 409 with Paddle's own reason, which the page shows.
+ * card, a renewal minutes away) is a PaddleRefusal with Paddle's own reason, which the page shows.
+ * 401 and 403 (the key) and 429 (too many calls) are about the site, not the request: unavailable.
  */
 async function call<T>(env: Env, method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown, refusal = false): Promise<T> {
   const response = await fetch(apiBase(env) + path, {
     method,
-    headers: { Authorization: `Bearer ${env.PADDLE_API_KEY}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${apiKey(env)}`, 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await response.text();
   if (!response.ok) {
     log('error', 'paddle request failed', { path: path.split('?')[0], method, status: response.status, body: text.slice(0, 400) });
-    if (refusal && response.status >= 400 && response.status < 500 && response.status !== 401 && response.status !== 403) {
-      let detail = '';
+    if (refusal && response.status >= 400 && response.status < 500 && ![401, 403, 429].includes(response.status)) {
+      let error: { code?: string; detail?: string } = {};
       try {
-        detail = String((JSON.parse(text) as { error?: { detail?: string } }).error?.detail ?? '');
+        error = (JSON.parse(text) as { error?: typeof error }).error ?? {};
       } catch {
         // Not JSON: the plain refusal below.
       }
-      throw new HttpError(409, 'billing_refused', `Paddle could not make this change${detail ? `: ${detail.replace(/\.$/, '')}` : ''}.`);
+      throw new PaddleRefusal(String(error.code ?? ''), String(error.detail ?? ''));
     }
-    throw new HttpError(502, 'billing_unavailable', 'Payments are not answering right now. Try again in a minute.');
+    throw unavailable();
   }
   return (JSON.parse(text) as { data: T }).data;
 }
@@ -76,16 +106,33 @@ export async function customerFor(env: Env, email: string): Promise<string> {
 /**
  * A checkout for one price: a transaction made here carries the account's id, signed (custom_data,
  * accountData below, which Paddle copies onto the subscription it creates and every event of it),
- * and the site's /checkout page opens it in Paddle.js's overlay (src/site/checkout.ts). `?_ptxn=` is the form Paddle itself
- * uses for the links in its mails, which go to the default payment link, the same page.
+ * and the site's /checkout page opens it in Paddle.js's overlay (src/site/checkout.ts). `?_ptxn=` is
+ * the form Paddle itself uses for the links in its mails, which go to the default payment link, the
+ * same page. Answers the transaction's price as well, which the caller checks against the plan's
+ * before handing the address out (a price changed at Paddle and not on the site).
  */
-export async function checkoutUrl(env: Env, origin: string, priceId: string, customerId: string, accountId: number): Promise<string> {
-  const transaction = await call<{ id: string }>(env, 'POST', '/transactions', {
+export async function createCheckout(
+  env: Env,
+  origin: string,
+  priceId: string,
+  customerId: string,
+  accountId: number,
+): Promise<{ url: string; transactionId: string; price: PaddlePrice | undefined }> {
+  const transaction = await call<{ id: string; items: { price: PaddlePrice }[] }>(env, 'POST', '/transactions', {
     items: [{ price_id: priceId, quantity: 1 }],
     customer_id: customerId,
     custom_data: await accountData(env.PADDLE_WEBHOOK_SECRET!, accountId, customerId),
   });
-  return `${origin}/checkout?_ptxn=${encodeURIComponent(transaction.id)}`;
+  return { url: `${origin}/checkout?_ptxn=${encodeURIComponent(transaction.id)}`, transactionId: transaction.id, price: transaction.items[0]?.price };
+}
+
+/** A checkout's transaction that must not be paid (its price did not match the plan's): canceled, or logged if Paddle will not. */
+export async function cancelTransaction(env: Env, transactionId: string): Promise<void> {
+  try {
+    await call<unknown>(env, 'PATCH', `/transactions/${encodeURIComponent(transactionId)}`, { status: 'canceled' });
+  } catch {
+    log('warn', 'paddle transaction not canceled', { transactionId });
+  }
 }
 
 /**
@@ -93,8 +140,10 @@ export async function checkoutUrl(env: Env, origin: string, priceId: string, cus
  * left out), billed at once for the difference (`prorated_immediately`: a bigger plan charges what
  * the rest of the period costs more; a smaller one leaves the unused part as credit on the
  * customer's next bills). Paddle cannot schedule a price for the next period, so the change is
- * always now; and if the charge fails, nothing changes (`prevent_change`). Its event
- * (subscription.updated) then moves the account's plan, as for any other change.
+ * always now. Between the month and the year, Paddle starts a new period that day and charges the
+ * new period less what is left of the old one (or credits the difference). If the charge fails,
+ * nothing changes (`prevent_change`). Its event (subscription.updated) then moves the account's
+ * plan, as for any other change.
  */
 function switchBody(priceId: string) {
   return { items: [{ price_id: priceId, quantity: 1 }], proration_billing_mode: 'prorated_immediately', on_payment_failure: 'prevent_change' };
@@ -131,6 +180,14 @@ export async function applySwitch(env: Env, subscriptionId: string, priceId: str
 }
 
 /**
+ * A cancellation or pause set for the end of the period, taken back (Keep my plan): Paddle's portal
+ * cannot, only its API (`scheduled_change: null`). Refused within 30 minutes of the change.
+ */
+export async function keepSubscription(env: Env, subscriptionId: string): Promise<void> {
+  await call<unknown>(env, 'PATCH', `/subscriptions/${encodeURIComponent(subscriptionId)}`, { scheduled_change: null }, true);
+}
+
+/**
  * The customer's credit at Paddle that its next payments can use (GET /customers/{id}/credit-balances:
  * one balance per currency, amounts as strings in the minor unit); null for none.
  */
@@ -140,9 +197,26 @@ export async function creditBalance(env: Env, customerId: string): Promise<{ amo
   return found ? { amount: Number(found.balance.available), currency: found.currency_code } : null;
 }
 
-/** A subscription ended now (a full refund or a chargeback paid it back): Paddle's subscription.canceled follows. */
-export async function cancelNow(env: Env, subscriptionId: string): Promise<void> {
-  await call<unknown>(env, 'POST', `/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, { effective_from: 'immediately' }, true);
+/**
+ * A subscription ended now: a refund or a chargeback paid it back, it is a second one on the account,
+ * or its account is gone. Paddle's subscription.canceled follows. Answers false when Paddle had
+ * canceled it already. Any other refusal (a renewal under 30 minutes away locks the subscription)
+ * is thrown as payments unavailable, so the webhook that asked answers 502 and Paddle sends its
+ * event again, until the cancellation goes through: never recorded as done while Paddle still
+ * charges.
+ */
+export async function cancelNow(env: Env, subscriptionId: string): Promise<boolean> {
+  try {
+    await call<unknown>(env, 'POST', `/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, { effective_from: 'immediately' }, true);
+    return true;
+  } catch (err) {
+    if (err instanceof PaddleRefusal && err.paddleCode === 'subscription_is_canceled_action_invalid') return false;
+    if (err instanceof PaddleRefusal) {
+      log('warn', 'paddle subscription not canceled yet', { subscription: subscriptionId, code: err.paddleCode });
+      throw unavailable();
+    }
+    throw err;
+  }
 }
 
 /** Paddle's page where the customer cancels or changes the card; a session is temporary, never kept. */
@@ -150,6 +224,82 @@ export async function portalUrl(env: Env, customerId: string): Promise<string> {
   const session = await call<{ urls: { general: { overview: string } } }>(env, 'POST', `/customers/${encodeURIComponent(customerId)}/portal-sessions`);
   return session.urls.general.overview;
 }
+
+/** A subscription as Paddle has it now (where the site's copy is only a guess, or a refund asks which period it paid). */
+export async function getSubscription(env: Env, subscriptionId: string): Promise<PaddleSubscription> {
+  return call<PaddleSubscription>(env, 'GET', `/subscriptions/${encodeURIComponent(subscriptionId)}`);
+}
+
+export async function getTransaction(env: Env, transactionId: string): Promise<PaddleTransaction> {
+  return call<PaddleTransaction>(env, 'GET', `/transactions/${encodeURIComponent(transactionId)}`);
+}
+
+// ── Prices: what Paddle bills against what the site shows ────────────────
+
+/** A plan's price at Paddle, as a transaction or a subscription carries it. */
+export interface PaddlePrice {
+  id: string;
+  unit_price?: { amount: string; currency_code: string };
+  billing_cycle?: { interval: string; frequency: number } | null;
+}
+
+/** What the site shows a plan costs by the month or by the year; null when it shows no such price. */
+export function sitePrice(price: Price | null, period: PriceInterval): { amount: number; currency: string } | null {
+  if (!price || price.amount === 0) return null;
+  if (period === 'month') return price.interval === 'month' ? { amount: price.amount, currency: price.currency } : null;
+  if (price.interval === 'year') return { amount: price.amount, currency: price.currency };
+  return price.interval === 'month' && price.yearly !== null ? { amount: price.yearly, currency: price.currency } : null;
+}
+
+/**
+ * Why a Paddle price does not sell what the site shows for that period (a yearly price in the
+ * monthly field, $10 at Paddle against $9 on the pricing page); null when it does.
+ */
+export function priceProblem(paddle: PaddlePrice | undefined, period: PriceInterval, shown: { amount: number; currency: string } | null): string | null {
+  const word = period === 'year' ? 'by the year' : 'by the month';
+  if (!shown) return `the site shows no price ${word} to sell it for`;
+  const cycle = paddle?.billing_cycle;
+  if (!cycle || cycle.frequency !== 1 || cycle.interval !== period) {
+    const every = cycle ? (cycle.frequency === 1 ? `every ${cycle.interval}` : `every ${cycle.frequency} ${cycle.interval}s`) : 'once';
+    return `Paddle bills it ${every}, not ${word}`;
+  }
+  const unit = paddle.unit_price;
+  if (!unit || unit.currency_code !== shown.currency.toUpperCase() || Number(unit.amount) !== shown.amount) {
+    return `Paddle charges ${unit ? money(Number(unit.amount), unit.currency_code) : 'another amount'}, the site shows ${money(shown.amount, shown.currency)}`;
+  }
+  return null;
+}
+
+/**
+ * The admin area's check of a plan's Paddle prices before it is saved: each must bill its field's
+ * period at the site's price, with the tax included (the pricing page's number is what a buyer
+ * pays, in the EU too). Paddle's preview of a transaction (Transactions permission; reading prices
+ * would need another) for a buyer in Germany says all three. Answers what is wrong, or null.
+ */
+export async function pricesProblem(env: Env, plan: { price: Price | null; paddle: PaddlePrices }): Promise<string | null> {
+  for (const period of PRICE_INTERVALS) {
+    const id = plan.paddle[period];
+    if (!id) continue;
+    const field = period === 'year' ? 'The yearly price id' : 'The monthly price id';
+    let preview: { items: { price: PaddlePrice }[]; details: { totals: { grand_total: string } } };
+    try {
+      preview = await call(env, 'POST', '/transactions/preview', { items: [{ price_id: id, quantity: 1 }], address: { country_code: 'DE' } }, true);
+    } catch (err) {
+      if (err instanceof PaddleRefusal) return `${field} (${id}): Paddle does not sell it (${err.paddleCode || 'refused'}).`;
+      throw err;
+    }
+    const price = preview.items[0]?.price;
+    const problem = priceProblem(price, period, sitePrice(plan.price, period));
+    if (problem) return `${field} (${id}): ${problem}.`;
+    const total = Number(preview.details.totals.grand_total);
+    if (price?.unit_price && total !== Number(price.unit_price.amount)) {
+      return `${field} (${id}): Paddle adds the tax on top (a buyer in Germany would pay ${money(total, price.unit_price.currency_code)}), while the site shows prices with the tax in them. Set the price's tax to included in Paddle.`;
+    }
+  }
+  return null;
+}
+
+// ── The webhook: signature, the account, events ──────────────────────────
 
 const encoder = new TextEncoder();
 
@@ -210,6 +360,19 @@ export async function signedAccount(secret: string, custom: Record<string, unkno
   return (await crypto.subtle.verify('HMAC', key, bytes, accountMessage(id, customerId))) ? id : null;
 }
 
+/**
+ * An RFC 3339 time as Paddle writes it, in UTC with six decimals, so two compare as text the way
+ * they do as times. Paddle's carry two, three or six decimals ("…14.99Z", "…14.606208Z"), and as
+ * they come "…05.9Z" sorts after "…05.95Z". null for anything else.
+ */
+export function eventTime(value: string): string | null {
+  const parts = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)$/i.exec(value);
+  if (!parts) return null;
+  const seconds = Date.parse(`${parts[1]}${parts[3]}`);
+  if (Number.isNaN(seconds)) return null;
+  return `${new Date(seconds).toISOString().slice(0, 19)}.${(parts[2] ?? '').padEnd(6, '0').slice(0, 6)}Z`;
+}
+
 /** The parts of a Paddle event, its subscription and its adjustment (a refund, a chargeback) that the Worker reads. */
 export interface PaddleEvent {
   event_id: string;
@@ -222,44 +385,105 @@ export interface PaddleAdjustment {
   id: string;
   action: 'refund' | 'credit' | 'chargeback' | 'chargeback_reverse' | 'chargeback_warning' | 'credit_reverse' | string;
   /** full or partial; a full refund pays the whole transaction back. */
-  type?: 'full' | 'partial';
+  type?: 'full' | 'partial' | null;
   status: 'pending_approval' | 'approved' | 'rejected' | 'reversed' | string;
+  transaction_id: string;
   subscription_id: string | null;
+  customer_id: string;
   /** What it pays back, in the currency's smallest unit (the superadmins' notice says how much). */
   totals?: { total: string; currency_code: string } | null;
 }
 
-/**
- * Whether an adjustment pays a subscription's charge back, so the plan it bought ends now: a
- * full refund once approved (the refund policy says a refund ends the plan), or a chargeback (the
- * bank took the money back). A partial refund (goodwill) leaves the plan as it is.
- */
-export function endsSubscription(adjustment: PaddleAdjustment): boolean {
-  if (adjustment.status !== 'approved' || !adjustment.subscription_id) return false;
-  return adjustment.action === 'chargeback' || (adjustment.action === 'refund' && adjustment.type === 'full');
-}
-
 export interface PaddleSubscription {
   id: string;
-  status: 'active' | 'canceled' | 'past_due' | 'paused' | 'trialing';
+  status: PaddleStatus;
   customer_id: string;
   custom_data: Record<string, unknown> | null;
-  /** Its price: the id the plan is found by, and what it bills, for the superadmins' notice. */
-  items: { price: { id: string; unit_price?: { amount: string; currency_code: string }; billing_cycle?: { interval: string; frequency: number } | null } }[];
+  /** Its price: the id the plan is found by, and what it bills. */
+  items: { quantity?: number; price: PaddlePrice }[];
   current_billing_period: { starts_at: string; ends_at: string } | null;
+  next_billed_at?: string | null;
   scheduled_change: { action: 'cancel' | 'pause' | 'resume'; effective_at: string } | null;
   canceled_at?: string | null;
 }
 
+/** The parts of a transaction a refund is weighed by: what started it, and the period it paid. */
+export interface PaddleTransaction {
+  id: string;
+  origin: string;
+  billing_period: { starts_at: string; ends_at: string } | null;
+  details?: { line_items?: { totals?: { total: string }; proration?: { billing_period: { starts_at: string } } | null }[] } | null;
+}
+
+/**
+ * Whether a payment paid for the subscription's period in force from its start: the first payment,
+ * the renewal that began the period, or the charge that began a new one (a move between the month
+ * and the year, which starts the period that moment). Not a prorated charge for moving up part-way
+ * through a period, whose lines start at the move, after the period does (51 seconds after, in the
+ * sandbox's quickest try), nor the payment of a period gone by: refunding those leaves the plan
+ * (docs/accounts-and-billing.md §11). Five seconds' slack: Paddle stamps the parts of one change
+ * a few milliseconds apart.
+ */
+export function paidPeriodInForce(transaction: PaddleTransaction, sub: PaddleSubscription): boolean {
+  const start = sub.current_billing_period?.starts_at;
+  const paid = transaction.billing_period?.starts_at;
+  if (!start || !paid || !inForce(sub.status)) return false;
+  const from = Date.parse(paid);
+  if (Math.abs(from - Date.parse(start)) > SAME_MOMENT) return false;
+  return !(transaction.details?.line_items ?? []).some(
+    (line) => Number(line.totals?.total ?? 0) > 0 && line.proration && Date.parse(line.proration.billing_period.starts_at) - from > SAME_MOMENT,
+  );
+}
+
+const SAME_MOMENT = 5_000;
+
+/** A Paddle status that keeps the plan: charging, or retrying a failed payment (Paddle's advice: keep access meanwhile). */
+export function inForce(status: string | null): boolean {
+  return status === 'active' || status === 'trialing' || status === 'past_due';
+}
+
 /**
  * What a Paddle subscription means for the account, in the subscription row's terms (IN_FORCE in
- * plans.ts): active, trialing and past due keep the plan (Paddle's own advice: a failed payment it
- * is still retrying keeps access); one that cancels at the end of its period keeps it until then;
- * canceled or paused, it ends now.
+ * plans.ts): active, trialing and past due keep the plan; one that cancels or pauses at the end of
+ * its period keeps it until then; canceled or paused, it ends now.
  */
 export function standing(sub: PaddleSubscription, at: string): { status: 'active' | 'canceled'; endsAt: string | null } {
   if (sub.status === 'canceled') return { status: 'canceled', endsAt: sub.canceled_at ?? at };
   if (sub.status === 'paused') return { status: 'canceled', endsAt: at };
-  if (sub.scheduled_change?.action === 'cancel') return { status: 'canceled', endsAt: sub.scheduled_change.effective_at };
+  if (sub.scheduled_change?.action === 'cancel' || sub.scheduled_change?.action === 'pause') return { status: 'canceled', endsAt: sub.scheduled_change.effective_at };
   return { status: 'active', endsAt: null };
+}
+
+/** Paddle's side of the subscription row (provider_* columns, migration 0024): what Paddle charges, apart from the plan. */
+export interface ProviderState {
+  status: PaddleStatus;
+  change: 'cancel' | 'pause' | null;
+  changeAt: string | null;
+  priceId: string | null;
+  interval: PriceInterval | null;
+  amount: number | null;
+  currency: string | null;
+  nextBilledAt: string | null;
+}
+
+export function providerState(sub: PaddleSubscription): ProviderState {
+  const item = sub.items[0];
+  const cycle = item?.price.billing_cycle;
+  const change = sub.scheduled_change?.action === 'cancel' || sub.scheduled_change?.action === 'pause' ? sub.scheduled_change : null;
+  const unit = item?.price.unit_price;
+  return {
+    status: sub.status,
+    change: change?.action === 'cancel' || change?.action === 'pause' ? change.action : null,
+    changeAt: change?.effective_at ?? null,
+    priceId: item?.price.id ?? null,
+    interval: cycle && cycle.frequency === 1 && (cycle.interval === 'month' || cycle.interval === 'year') ? cycle.interval : null,
+    amount: unit ? Number(unit.amount) * (item.quantity ?? 1) : null,
+    currency: unit?.currency_code ?? null,
+    nextBilledAt: sub.next_billed_at ?? null,
+  };
+}
+
+/** Whether Paddle will charge it again: in force, and not set to end or pause. */
+export function renews(state: { status: string | null; change: string | null }): boolean {
+  return inForce(state.status) && state.change === null;
 }

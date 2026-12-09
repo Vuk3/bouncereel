@@ -239,8 +239,9 @@ export function resetMail(email: string, link: string) {
 // The same look, under "BounceReel Admin": the line along the card's top in the kind's colour (the
 // games' and the site's: a new member in the race's violet, a new subscription in the videos'
 // question yellow, a plan changed in the arena's sky, a cancellation in the night, a refund in the
-// red of what is live) and the kind's name on a tint of it. Never a name or an address (the
-// owner's choice): what happened, the plan, and a link to the account in the admin area.
+// red of what is live, a billing problem in magenta) and the kind's name on a tint of it. Never a
+// name or an address (the owner's choice): what happened, the plan, and a link to the account in
+// the admin area.
 
 /** What a notice says, by its kind. */
 export type NoticeFacts =
@@ -248,8 +249,50 @@ export type NoticeFacts =
   | { kind: 'new_subscription'; plan: string; billing: string | null }
   | { kind: 'plan_switch'; from: string; to: string; billing: string | null }
   | { kind: 'cancellation'; plan: string; endsAt: string | null }
-  | { kind: 'refund'; what: 'Full refund' | 'Partial refund' | 'Chargeback'; amount: string | null; plan: string | null }
+  | { kind: 'refund'; what: 'Full refund' | 'Partial refund' | 'Chargeback' | 'Chargeback reversed'; amount: string | null; plan: string | null; ended: boolean }
+  | { kind: 'billing_problem'; problem: BillingProblem; plan: string | null; billing: string | null; detail: string | null }
   | { kind: 'publish_failed'; title: string; platform: string; reason: string };
+
+/**
+ * What went wrong with a payment, for a person to put right in Paddle (routes/billing.ts): a second
+ * subscription on one account, canceled and to refund; one paid for an account deleted meanwhile,
+ * canceled and to refund; one the site cannot tie to an account; one billing a price no plan has;
+ * a checkout refused because the price at Paddle is not the site's.
+ */
+export type BillingProblem = 'duplicate' | 'no_account' | 'unplaced' | 'no_plan' | 'price_mismatch';
+
+const PROBLEMS: Record<BillingProblem, { subject: string; preview: string; heading: string; lead: string }> = {
+  duplicate: {
+    subject: 'A second subscription was canceled: refund it',
+    preview: 'One account paid twice; the second subscription was canceled.',
+    heading: 'Refund a second subscription',
+    lead: 'An account paid for a second subscription while its first was still charging (two checkouts at once). The site kept the first and canceled the second, so it charges no more, but its payment was taken: refund it in Paddle (Transactions). The account was told.',
+  },
+  no_account: {
+    subject: 'A subscription for a deleted account was canceled: refund it',
+    preview: 'A subscription was paid for an account that is gone.',
+    heading: 'Refund a subscription with no account',
+    lead: 'A subscription was paid for an account deleted before the payment went through. The site canceled it so it charges no more: refund its payment in Paddle (Transactions).',
+  },
+  unplaced: {
+    subject: 'Paddle charges a subscription the site cannot place',
+    preview: 'A subscription no account can be found for.',
+    heading: 'A subscription with no account',
+    lead: 'Paddle charges a subscription the site did not open and cannot tie to an account. Nothing was changed: find it in Paddle, then give its plan by hand in the admin area, or cancel and refund it.',
+  },
+  no_plan: {
+    subject: 'A subscription bills a price no plan has',
+    preview: 'A new subscription did not give its account a plan.',
+    heading: 'A price no plan has',
+    lead: 'A new subscription bills a Paddle price that no plan carries, so the account did not get a plan. Enter the price id on its plan (Plans) and give the plan by hand, or refund it.',
+  },
+  price_mismatch: {
+    subject: 'A plan cannot be bought: its price at Paddle is not the site’s',
+    preview: 'A checkout was refused for a price that does not match.',
+    heading: 'Checkout refused',
+    lead: 'A buyer could not check out, because the price at Paddle does not match the plan on the site. Make the two agree, at Paddle or on the plan (Plans); until then the plan cannot be bought that way.',
+  },
+};
 
 interface NoticeCopy {
   subject: string;
@@ -316,17 +359,41 @@ function noticeCopy(f: NoticeFacts, account: string): NoticeCopy {
         facts: [['Plan', f.plan], ['Plan ends', ends ?? 'Now'], who],
       };
     }
-    case 'refund':
+    case 'refund': {
+      const reversed = f.what === 'Chargeback reversed';
       return {
         subject: `${f.what}${f.amount ? `: ${f.amount}` : ''}`,
         preview: `${f.what}${f.plan ? ` on ${f.plan}` : ''}.`,
-        label: f.what === 'Chargeback' ? 'Chargeback' : 'Refund',
+        label: f.what.startsWith('Chargeback') ? f.what : 'Refund',
         accent: '#d91f1a',
         tag: ['#fde8e8', '#b42318'],
-        heading: f.amount ? `${f.amount} paid back` : f.what,
-        lead: f.what === 'Chargeback' ? 'A bank took a payment back.' : `A ${f.what.toLowerCase()} was made in Paddle.`,
-        facts: [['Kind', f.what], ['Plan', f.plan ?? 'Not known'], who],
+        heading: reversed ? (f.amount ? `${f.amount} back` : f.what) : f.amount ? `${f.amount} paid back` : f.what,
+        lead: reversed
+          ? 'Paddle won a dispute: the bank gave the payment back. The plan the chargeback ended stays ended: give it back by hand if you want.'
+          : f.what === 'Chargeback'
+            ? 'A bank took a payment back.'
+            : `A ${f.what.toLowerCase()} was made in Paddle.`,
+        facts: [['Kind', f.what], ['Plan', f.plan ?? 'Not known'], ['The plan', reversed ? 'Stays ended' : f.ended ? 'Ended now' : 'Stays'], who],
       };
+    }
+    case 'billing_problem': {
+      const copy = PROBLEMS[f.problem];
+      const facts: [string, string][] = [];
+      if (f.plan) facts.push(['Plan', f.plan]);
+      if (f.billing) facts.push(['Billed', f.billing]);
+      if (f.detail) facts.push([f.problem === 'price_mismatch' ? 'What differs' : 'At Paddle', f.detail]);
+      facts.push(who);
+      return {
+        subject: copy.subject,
+        preview: copy.preview,
+        label: 'Billing problem',
+        accent: '#db2777',
+        tag: ['#fce7f3', '#9d174d'],
+        heading: copy.heading,
+        lead: copy.lead,
+        facts,
+      };
+    }
     // Automatic publishing (worker/publisher.ts), in orange: nothing about an account, so no Account row.
     case 'publish_failed':
       return {

@@ -33,7 +33,7 @@ import {
   unsuspendUser,
 } from './routes/admin.ts';
 import { forgot, googleCallback, googleStart, login, logout, reset, resetInfo, signup, verify } from './routes/auth.ts';
-import { checkout, client, portal, switchPlan, switchPreview, webhook } from './routes/billing.ts';
+import { checkout, client, keepPlan, portal, switchPlan, switchPreview, webhook } from './routes/billing.ts';
 import type { RouteHandler } from './routes/context.ts';
 import { connectTikTok, deleteTikTok, deleteTikTokEvery, getTikTok, putTikTokEvery, tiktokCallback } from './routes/tiktok.ts';
 import { getAdminThread, getInbox, getLive, getThread, getThreads, postClose, postRead, postReopen, postReply, postSupportMessage, postThread, putExtras } from './routes/inbox.ts';
@@ -113,6 +113,7 @@ const ROUTES: Route[] = [
   { method: 'POST', pattern: /^\/api\/billing\/portal$/, handler: portal },
   { method: 'POST', pattern: /^\/api\/billing\/switch\/preview$/, handler: switchPreview },
   { method: 'POST', pattern: /^\/api\/billing\/switch$/, handler: switchPlan },
+  { method: 'POST', pattern: /^\/api\/billing\/keep$/, handler: keepPlan },
 
   { method: 'GET', pattern: /^\/api\/videos$/, handler: listVideos },
   { method: 'POST', pattern: /^\/api\/videos$/, handler: createVideo },
