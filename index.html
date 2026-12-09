@@ -43,7 +43,8 @@
       <section class="home-hero deep rd" data-air="race" aria-labelledby="hero-title">
         <div class="home-hero-inner">
           <div class="hero-words">
-            <h1 class="display" id="hero-title">Game videos for Shorts, TikTok and Reels.</h1>
+            <!-- A word a span: on load they land one after another, as balls on a layer (site.css, .hero-title). -->
+            <h1 class="display hero-title" id="hero-title"><span style="--i: 0">Game</span> <span style="--i: 1">videos</span> <span style="--i: 2">for</span> <span style="--i: 3">Shorts,</span> <span style="--i: 4">TikTok</span> <span style="--i: 5">and</span> <span style="--i: 6">Reels.</span></h1>
             <p class="hero-lede">Ball races, flag battles and football derbies, balanced to end on time. Press Record, and the MP4 is ready when the game ends.</p>
             <div class="hero-actions">
               <a class="button button-primary button-large" href="/signup" data-guest data-signups="open">Start free</a>
@@ -121,6 +122,43 @@
               Roll a new matchup
             </button>
           </div>
+        </div>
+
+        <!--
+          A broadcaster's crawl along the hero's foot: matchups the games really play (the hero's
+          classics, hero.ts; the arena's and the pitch's SHOWCASES, arena.ts and pitch.ts, named as
+          describeBattle and describeMatch name them). home-motion.ts adds a second copy, hidden from
+          screen readers, and the two run as one loop; Pause is a checkbox (site.css .crawl). Without
+          a script, or under reduced motion, the one list stands and scrolls by hand. The icons load
+          lazily, after the screen's still: they must never race the LCP for the line.
+        -->
+        <div class="crawl">
+          <div class="crawl-window">
+            <div class="crawl-track">
+              <ul class="crawl-list" aria-label="Matchups the three games play">
+                <li><img src="/games/ball-race.svg" width="18" height="18" alt="" loading="lazy" />Fibonacci vs Slow Factorial</li>
+                <li><img src="/games/arena-clash.svg" width="18" height="18" alt="" loading="lazy" />China vs India vs United States vs Russia</li>
+                <li><img src="/games/goal-rush.svg" width="18" height="18" alt="" loading="lazy" />El Clásico: Real Madrid vs Barcelona</li>
+                <li><img src="/games/ball-race.svg" width="18" height="18" alt="" loading="lazy" />Doubling vs Fibonacci</li>
+                <li><img src="/games/arena-clash.svg" width="18" height="18" alt="" loading="lazy" />The Balkans: Serbia vs Croatia vs Slovenia</li>
+                <li><img src="/games/goal-rush.svg" width="18" height="18" alt="" loading="lazy" />The Eternal Derby: Red Star Belgrade vs Partizan</li>
+                <li><img src="/games/ball-race.svg" width="18" height="18" alt="" loading="lazy" />Prime vs Square</li>
+                <li><img src="/games/arena-clash.svg" width="18" height="18" alt="" loading="lazy" />The Americas: Brazil vs Argentina vs Mexico</li>
+                <li><img src="/games/goal-rush.svg" width="18" height="18" alt="" loading="lazy" />The GOAT debate: Lionel Messi vs Cristiano Ronaldo</li>
+                <li><img src="/games/ball-race.svg" width="18" height="18" alt="" loading="lazy" />Tribonacci vs Tripling</li>
+                <li><img src="/games/arena-clash.svg" width="18" height="18" alt="" loading="lazy" />Europe: Sweden vs Norway vs Denmark</li>
+                <li><img src="/games/goal-rush.svg" width="18" height="18" alt="" loading="lazy" />Der Klassiker: Bayern Munich vs Borussia Dortmund</li>
+                <li><img src="/games/ball-race.svg" width="18" height="18" alt="" loading="lazy" />Golden Ratio vs Tripling</li>
+                <li><img src="/games/goal-rush.svg" width="18" height="18" alt="" loading="lazy" />The Superclásico: Boca Juniors vs River Plate</li>
+              </ul>
+            </div>
+          </div>
+          <label class="crawl-pause">
+            <input type="checkbox" />
+            <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5.5" width="4" height="13" rx="1.2" /><rect x="13.5" y="5.5" width="4" height="13" rx="1.2" /></svg>
+            <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
+            <span class="visually-hidden">Pause the matchups</span>
+          </label>
         </div>
       </section>
 
@@ -551,6 +589,7 @@
           </header>
           <div class="feed">
             <figure class="voice" id="voice">
+              <!-- Its words light up as the voice says them (home.ts followWords, OPENING_AT: a time a word, so keep the two in step). -->
               <blockquote class="voice-quote">
                 <p>“Fibonacci Ball versus Slow Factorial Ball! Fibonacci adds up its last two hits. Slow Factorial multiplies by the next number. By its twentieth hit, Factorial deals over two quintillion. Which one are you betting on?”</p>
               </blockquote>
@@ -656,10 +695,11 @@
         </div>
       </section>
 
-      <!-- The end card: the one way in again, on the other side of the palette. -->
+      <!-- The end card: the one way in again, on the other side of the palette; the three channels' bars along its top fill as it comes up (site.css). -->
       <section class="band band-close rd" aria-labelledby="close-title">
         <div class="band-inner">
           <div class="close-card deep">
+            <span class="close-bars" aria-hidden="true"><i></i><i></i><i></i></span>
             <h2 id="close-title">Your first video is one roll away.</h2>
             <p data-guest data-signups="open">Free to start, no card needed.</p>
             <p data-guest data-signups="closed">Sign-ups open soon. Until then, the studio's steps above work right here.</p>

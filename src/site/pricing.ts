@@ -5,6 +5,7 @@ import { api } from '../api.ts';
 import { memberAccount } from '../session.ts';
 import { openCheckout, payingCheckout, refreshPaymentDock } from '../ui/dock.ts';
 import { superadminView } from '../ui/preview.ts';
+import { drums } from './roll.ts';
 
 // The plans, read from GET /api/plans: on the home page's pricing section and on /pricing.
 // What each plan includes is written from its features (shared/features.ts), so the page always
@@ -228,7 +229,8 @@ function planCard(
     const { sign, number } = moneyParts(p, byYear ? Math.round(p.yearly! / 12) : p.amount);
     const amount = el('span', 'plan-amount');
     if (sign) amount.append(el('span', 'plan-sign', sign));
-    amount.append(number);
+    // Its own element, so the switch between the year and the month can roll its digits (renderPlans).
+    amount.append(el('span', 'plan-num', number));
     price.append(amount);
     if (lines.per) price.append(el('span', 'plan-per', lines.per));
     if (lines.was) {
@@ -635,8 +637,10 @@ export async function renderPlans(): Promise<PlansResponse | null> {
     // A plan's name is one level under the heading above the list: h2 on /pricing, h3 in the home page's section.
     const heading = list.dataset.heading === 'h2' ? 'h2' : 'h3';
     const compare = document.querySelector<HTMLElement>('#plans-compare');
-    const draw = (next: Period) => {
+    const draw = (next: Period, roll = false) => {
       period = next;
+      // The prices on show, by plan, so the switch can roll each to its new amount.
+      const before = roll ? data.plans.map((_, i) => list.children[i]?.querySelector('.plan-num')?.textContent ?? null) : [];
       // A superadmin has every feature whatever its plan, so no card is its own; previewing a plan, that plan's is.
       const current = account && !superadminView(account) ? account.plan.id : null;
       // A Paddle subscription in force (charging, retrying, or set to end): its own card manages or keeps it, the others switch it.
@@ -647,6 +651,16 @@ export async function renderPlans(): Promise<PlansResponse | null> {
       list.replaceChildren(...data.plans.map((plan, i) => planCard(plan, data.plans[i - 1] ?? null, data, current, account !== null, heading, next, paddle, waiting)));
       if (compare) compare.replaceChildren(compareTable(data.plans, next));
       paintWaiting(waiting.paying);
+      // Yearly / Monthly pressed: each price that changes rolls to the new one, down to the year's
+      // and up to the month's, so the eye sees what the switch did (roll.ts).
+      if (!roll) return;
+      data.plans.forEach((_, i) => {
+        const num = list.children[i]?.querySelector<HTMLElement>('.plan-num');
+        const was = before[i];
+        if (!num || !was || was === num.textContent) return;
+        const value = (text: string) => Number(text.replace(/[^\d.]/g, ''));
+        void drums(num, was, { trend: value(num.textContent ?? '') > value(was) ? 1 : -1, delay: i * 40 })?.();
+      });
     };
     draw('year');
     // The payment dock read the account again (a payment landed, a checkout closed): the cards follow.
@@ -671,7 +685,7 @@ export async function renderPlans(): Promise<PlansResponse | null> {
       if (save) save.textContent = months > 0 ? `${months} month${months === 1 ? '' : 's'} free` : `Save up to ${best}%`;
       for (const input of switcher.querySelectorAll<HTMLInputElement>('input[name="plans-period"]')) {
         input.addEventListener('change', () => {
-          draw(input.value as Period);
+          draw(input.value as Period, true);
           mark();
         });
       }

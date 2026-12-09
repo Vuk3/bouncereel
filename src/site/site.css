@@ -677,8 +677,9 @@ main {
 }
 @media (min-width: 1024px) {
   .home-hero {
-    /* As tall as the window leaves under the header and the live line, and no taller than 760 px. */
-    --screen-h: clamp(380px, calc(100svh - 64px - 124px), 760px);
+    /* As tall as the window leaves under the header, the live line and the crawl (59 px with its
+     * finish line), and no taller than 760 px: the crawl is on the first screen too. */
+    --screen-h: clamp(380px, calc(100svh - 64px - 110px - 59px), 760px);
     --screen-w: calc(var(--screen-h) * 9 / 16);
   }
   .home-hero-inner {
@@ -686,8 +687,8 @@ main {
     grid-template-areas: 'words show channels';
     align-items: center;
     column-gap: clamp(32px, 4vw, 64px);
-    min-height: calc(100svh - 64px);
-    padding-block: 28px 36px;
+    min-height: calc(100svh - 64px - 59px);
+    padding-block: 28px 22px;
   }
   .display {
     font-size: clamp(3.25rem, 1.1rem + 4.2vw, 5.25rem);
@@ -727,6 +728,167 @@ main {
   50% {
     opacity: 0.3;
   }
+}
+
+/*
+ * The page's one moment on load: the headline's words land one after another, as the videos' balls
+ * land on their layers, each dropping a little and settling past the line with the overshoot the
+ * videos' pops have (easeOutBack, src/render/draw.ts); the lede, the way in and the note come up as
+ * the last words land. Under a second, then still. Transform and opacity alone, so nothing moves
+ * around it, and the screen beside it (the first paint, the LCP) is never held back. A word a span
+ * in index.html, `--i` its place.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-title > span {
+    display: inline-block;
+    animation: land 0.52s cubic-bezier(0.34, 1.56, 0.64, 1) calc(60ms + var(--i) * 55ms) both;
+  }
+  .hero-words > :not(.hero-title) {
+    animation: arrive 0.45s var(--ease-out) 0.32s both;
+  }
+  .hero-words > .hero-note {
+    animation-delay: 0.42s;
+  }
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    translate: 0 -0.42em;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
+ * The crawl along the hero's foot: matchups the three games really play, running past as a
+ * channel's news crawl does, on a shade of the field, each with its game's icon. home-motion.ts
+ * adds a second copy and `data-loop`: the track then moves by half its width, one copy, and round.
+ * It rests under a mouse (to read one), on its Pause (a checkbox: no script of its own), and while
+ * nobody can see it (`data-rest`); the compositor moves it, so it never touches the engines'
+ * frames. Without the loop (no script, reduced motion) it stands still, scrolls by hand, and has
+ * no Pause.
+ */
+/* The finish line's 12 px under it (.home-hero::after): the hero's own padding, since the crawl's
+ * margin would fall through the hero's foot. */
+.home-hero {
+  padding-bottom: 12px;
+}
+.crawl {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: max(8px, calc(var(--page-pad) - 10px));
+  border-block: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(0 0 0 / 0.2);
+}
+/* It starts at the page's edge, lined up with the words above, and runs on out to the screen's. */
+.crawl-window {
+  flex: 1;
+  min-width: 0;
+  padding-left: var(--page-pad);
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 var(--page-pad), #000 calc(100% - 40px), transparent);
+}
+.crawl-track {
+  display: flex;
+  width: max-content;
+}
+.crawl-list {
+  display: flex;
+  flex: none;
+  gap: 36px;
+  /* The seam between the copies is the same gap as between two matchups. */
+  padding: 0 36px 0 0;
+  list-style: none;
+}
+.crawl-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: rgb(255 255 255 / 0.84);
+  font-size: var(--small);
+  font-weight: 620;
+  white-space: nowrap;
+}
+.crawl-list img {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.crawl-pause {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.12);
+  color: #ffffff;
+  cursor: pointer;
+}
+.crawl-pause:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+/* The whole round is the box: the checkbox over it, unseen, takes the press and the keyboard. */
+.crawl-pause input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.crawl-pause:has(input:focus-visible) {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+.crawl-pause svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+.crawl-pause .play-icon,
+.crawl-pause:has(input:checked) .pause-icon {
+  display: none;
+}
+.crawl-pause:has(input:checked) .play-icon {
+  display: block;
+}
+@media (max-width: 639px) {
+  .crawl-list li {
+    min-height: 40px;
+    font-size: var(--micro);
+  }
+}
+/* Looping once home-motion.ts has made the copy, never under reduced motion (it makes none then). */
+@media (prefers-reduced-motion: no-preference) {
+  .crawl[data-loop] .crawl-track {
+    animation: crawl 110s linear infinite;
+  }
+  .crawl-window:hover .crawl-track,
+  .crawl:has(input:checked) .crawl-track,
+  .crawl[data-rest] .crawl-track {
+    animation-play-state: paused;
+  }
+}
+@keyframes crawl {
+  to {
+    translate: -50% 0;
+  }
+}
+.crawl:not([data-loop]) .crawl-window {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.crawl:not([data-loop]) .crawl-pause {
+  display: none;
 }
 
 .ball {
@@ -1182,6 +1344,56 @@ main {
     scale: none;
     transition: none;
   }
+}
+
+/*
+ * A light that follows a mouse over the deep cards, the games' and the end card (home-motion.ts
+ * followLight), as a spotlight follows a player: a soft round of white on the card's ::after, moved
+ * by `translate` alone and faded in and out. Over the content, and faint enough that white words
+ * stay white and the yellow numbers the yellow. A finger never lights it.
+ */
+.gcard {
+  position: relative;
+}
+:is(.gcard, .close-card)::after {
+  content: '';
+  position: absolute;
+  top: -260px;
+  left: -260px;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.15), rgb(255 255 255 / 0.05) 55%, transparent);
+  translate: var(--light-x, 0) var(--light-y, 0);
+  opacity: 0;
+  transition: opacity 0.4s var(--ease-out);
+  pointer-events: none;
+}
+:is(.gcard, .close-card).lit::after {
+  opacity: 1;
+}
+
+/*
+ * A digit on its drum (src/site/roll.ts): the game cards' numbers rolling up, a plan's price rolling
+ * to the year's or the month's. The real digit holds its place, see-through, while a column of
+ * digits turns over it, cut at the line's top and bottom (and not at its sides, where a wider digit
+ * passing over a narrow one may reach).
+ */
+.roll {
+  position: relative;
+  display: inline-block;
+  clip-path: inset(0 -0.5em);
+}
+.roll-to {
+  color: transparent;
+}
+.roll-col {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 /*
@@ -2027,6 +2239,22 @@ main {
   color: rgb(255 255 255 / 0.72);
   font-size: var(--small);
   font-weight: 560;
+}
+/*
+ * While the voice plays, the opening reads along with it, as a video's captions do: the words still
+ * to come dim and each lights as it is said (home.ts followWords). Opacity alone; paused or ended,
+ * the quote is whole again.
+ */
+.voice-quote span {
+  transition: opacity 0.16s linear;
+}
+.voice.reading .voice-quote span:not([data-said]) {
+  opacity: 0.4;
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-quote span {
+    transition: none;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .voice.playing .wave i {
@@ -4410,12 +4638,58 @@ main {
   background-image: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.04) 0 2px, transparent 2px 58px);
   color: var(--text);
 }
-.close-card::before {
-  content: '';
+/*
+ * Along its top the three channels' colours, as three bars that fill one after another while the
+ * card comes up into view, as a story's bars fill (the game cards'): the page's video reaching its
+ * end. Driven by the scroll itself (a view timeline, on the compositor, back and forth with the
+ * scroll); a browser without scroll-driven animation, or reduced motion, shows them full, as they
+ * end.
+ */
+.close-bars {
   position: absolute;
   inset: 0 0 auto;
+  display: flex;
   height: 8px;
-  background: linear-gradient(90deg, var(--race) 0 33.34%, var(--arena) 0 66.67%, var(--rush) 0);
+  background: rgb(255 255 255 / 0.12);
+}
+.close-bars i {
+  flex: 1;
+}
+.close-bars i::after {
+  content: '';
+  display: block;
+  height: 100%;
+  background: var(--race);
+  transform-origin: left;
+}
+.close-bars i:nth-child(2)::after {
+  background: var(--arena);
+}
+.close-bars i:nth-child(3)::after {
+  background: var(--rush);
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .close-card {
+      view-timeline: --close-card block;
+    }
+    .close-bars i::after {
+      animation: bar-fill linear both;
+      animation-timeline: --close-card;
+      animation-range: entry 0% entry 40%;
+    }
+    .close-bars i:nth-child(2)::after {
+      animation-range: entry 30% entry 70%;
+    }
+    .close-bars i:nth-child(3)::after {
+      animation-range: entry 60% entry 100%;
+    }
+  }
+}
+@keyframes bar-fill {
+  from {
+    scale: 0 1;
+  }
 }
 .close-card h2 {
   color: var(--ink);

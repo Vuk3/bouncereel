@@ -15,6 +15,7 @@ the legal pages. Accounts, plans and the admin area are in
 | the live Arena Clash and Goal Rush in the hero, on /games, on the game pages and in How it works | [src/site/arena.ts](../src/site/arena.ts) `ArenaDemo`, [src/site/pitch.ts](../src/site/pitch.ts) `PitchDemo` (§4) |
 | a game's own page | [games/ball-race.html](../games/ball-race.html), [games/arena-clash.html](../games/arena-clash.html), [games/goal-rush.html](../games/goal-rush.html); its phones and clips [src/site/game-page.ts](../src/site/game-page.ts) (§4, The game pages) |
 | the recorded clips' player (home page, game pages) | [src/site/gallery.ts](../src/site/gallery.ts) `gallery`, `wholeFile` |
+| the home page's motion: the headline landing, the crawl, the rolling numbers and prices, the light on the deep cards, the reading along, the end card's bars | §3; [src/site/home-motion.ts](../src/site/home-motion.ts), [src/site/roll.ts](../src/site/roll.ts), `followWords` in [home.ts](../src/site/home.ts), `.hero-title`, `.crawl`, `.roll`, `.close-bars` in [site.css](../src/site/site.css) |
 | the pricing cards | [src/site/pricing.ts](../src/site/pricing.ts); what a plan includes, in words: `describeFeatures` in [shared/features.ts](../shared/features.ts) |
 | the sign-in forms | [src/site/auth.ts](../src/site/auth.ts) |
 | the hero's still frame, the looks, the share image | [scripts/stills.ts](../scripts/stills.ts) (section 5) |
@@ -134,7 +135,8 @@ compete with them: it is the frame around them, the network around the programme
 white, with the games playing live as the thing to look at and each game owning one colour, like
 a channel. The boldness is spent in one place, the hero's live screen with the three games as
 channels; everything else is quiet, on the left, in few words, with no eyebrow labels, no card
-grids by default and no fade-ups on scroll.
+grids by default and no fade-ups on scroll. Motion is the videos' own: one moment a band at most
+(below).
 
 - **The system** is two sheets: [src/ui/tokens.css](../src/ui/tokens.css) (every colour in both
   themes, the type scale, space, radii, shadows and motion, at zero specificity) and
@@ -214,47 +216,92 @@ itself, out to the screen's edges, the next card's edge showing; no table scroll
 band just before a coloured one keeps the section's space at its foot, so its last thing does not
 sit on the colour's edge.
 Focus is a visible 2 px ring in `--focus` (white or ink on the ink cards). Under
-`prefers-reduced-motion`, nothing moves.
+`prefers-reduced-motion`, nothing moves by itself, and every control still works.
 
-**Motion does a job, or there is none**, in CSS where it can be:
+**Motion: one moment a band at most, taken from the videos.** Each says something about the
+product (balls land, scoreboards roll, a narrator reads, a story's bars fill), never decoration.
+In CSS where it can be; **transform and opacity only**, so nothing moves around it (CLS 0) and the
+compositor runs it, not the main thread the engines share; nothing runs off screen or in a hidden
+tab. The home page's is [home-motion.ts](../src/site/home-motion.ts), [roll.ts](../src/site/roll.ts)
+(the drums) and `followWords` in [home.ts](../src/site/home.ts):
 
-| What | How |
-| --- | --- |
-| the cut | the hero's screen slides up to the next game when the one on air starts its next video, 640 ms, `--ease-cut` (§4) |
-| live | the red dot by "Playing live in your browser" breathes (2 s) |
-| answers | a button presses (scale 0.98); a segment's mark moves; a question opens to its height (`::details-content`, where the browser can); the narrator's wave moves while the opening plays |
+| What | Where | Set off by | How |
+| --- | --- | --- | --- |
+| the landing | the hero's headline | the page loading | its words land one after another as the videos' balls land on their layers: each drops 0.42 em and settles past the line with the videos' pop (easeOutBack, `cubic-bezier(0.34, 1.56, 0.64, 1)`), 55 ms apart, under a second in all; the lede, the way in and the note come up as the last words land. CSS keyframes on a span a word (`.hero-title`); never the screen beside it, the LCP |
+| the cut | the hero's screen | the game on air starting its next video, or a channel pressed | slides up to the next game, 640 ms, `--ease-cut` (§4) |
+| live | the hero | always | the red dot by "Playing live in your browser" breathes (2 s) |
+| the crawl | the hero's foot | always, while it is seen | matchups the three games really play run past as a channel's news crawl does (§4); a CSS animation over two copies of the list, the second made by the script; it rests under a mouse, on its Pause (a checkbox) and while off screen or the tab is hidden (`data-rest`) |
+| the stories | the game cards | their turn | a card's three moments play as a story, one card at a time (§4) |
+| the scoreboard | the game cards' numbers | a card's numbers coming fully into view, the first time | they roll up from zero on drums, digit by digit, the last digit a whole round more, 1.1 s; a card already in view when the page opens keeps its numbers |
+| the light | the game cards, the end card | a mouse moving over one | a soft round of white follows the pointer (the card's `::after`, moved by `translate`, set once a frame); never a finger or a pen |
+| reading along | the narrator's opening | its voice playing | the words still to come dim and each lights as it is said (opacity; `OPENING_AT` in home.ts, measured on the file, §5); paused or ended, the quote is whole |
+| the price | the plan cards (here and on /pricing) | Yearly / Monthly pressed | each price that changes rolls on drums to the new one, down to the year's and up to the month's ([pricing.ts](../src/site/pricing.ts) `draw`) |
+| the end | the end card's three bars | scrolling it into view | the three channels' bars fill one after another, as a story's do: a view timeline, scrubbed by the scroll both ways |
+| answers | everywhere | a press | a button presses (scale 0.98); a segment's mark moves; a question opens to its height (`::details-content`, where the browser can); the narrator's wave moves while the opening plays |
 
-Nothing rises in on scroll, nothing parallaxes, and the flags and kits on the game pages stand
-still. Under reduced motion none of it moves: the hero's channels swap in place, the engines stay
-still frames until a press asks for one, the gallery's videos start only on their button.
+**The drums** ([roll.ts](../src/site/roll.ts) `drums`): each digit that changes turns on a column
+of digits, clipped to its line, with the same easeOutBack; the real digits stay in place,
+see-through, so the width is the final number's from the first frame, and a screen reader reads the
+number whole from a hidden copy. When they stop, the plain text is back.
+
+How it works, the gallery and the questions get no moment of their own: the working studio and the
+recordings are the motion there (and the engines need the frames), and the questions are for
+reading. Nothing rises or fades in on scroll and nothing parallaxes; the bands keep their hard
+edges as the page scrolls (a crossfade of grounds would put words on a half-mixed colour, and a
+background colour is not the compositor's to animate); the flags and kits on the game pages stand
+still.
+
+Under reduced motion none of it moves by itself: the hero's channels swap in place, the headline is
+simply there, the crawl stands and scrolls by hand (no Pause), the numbers and prices are simply
+the new ones, the end card's bars stand full, the engines stay still frames until a press asks for
+one, the gallery's videos start only on their button. The light still follows a mouse and the
+opening's words still light with the voice: both answer the visitor. Where a browser has no
+scroll-driven animation the end card's bars stand full; without a script the crawl stands.
 
 ## 4. The home page
 
 In order, each thing said once, eight bands (about ten phone screens at 390 px):
 
-1. **The hero**: the headline **"Game videos for Shorts, TikTok and Reels."**, a line (ball races,
+1. **The hero**: the headline **"Game videos for Shorts, TikTok and Reels."**, its words landing
+   one after another as the page opens (§3), a line (ball races,
    flag battles and football derbies, balanced to end on time; the MP4 ready when the game ends),
    the one primary button (Start free; while sign-ups are closed See how it works with a "Coming
    soon" tag; signed in Open studio), "Free to start. Records in Chrome, Edge or Brave on a computer." with
    its Why, and **one large screen playing the games live**, no bezel, as tall as the window leaves
    on a laptop, with **the three games as channels** beside it (icon, name, what it plays, the one
-   on air marked in its colour) and a dice for the one on air.
-2. **The games** (`#games`, "Three games, a new matchup every roll."): a card a game (below).
+   on air marked in its colour) and a dice for the one on air. Along its foot, over the finish
+   line, **the crawl** (below).
+2. **The games** (`#games`, "Three games, a new matchup every roll."): a card a game (below), its
+   numbers rolling up as they come into view.
 3. **How it works** (`#how`, "Roll it. Set it. Record it."): a small working studio (below).
 4. **The gallery** (`#gallery`, "Straight from the studio."): three recordings, and where
    BounceReel posts its own (below).
 5. **Made for the first second** (`#feed`): the narrator's real opening on a black card with its
-   voice on a press, beside six lines of what keeps people watching (a question on the first
+   voice on a press, its words lighting up as they are said, beside six lines of what keeps people
+   watching (a question on the first
    frame, the narrator, the follow button, the loop, your own words, the library), each with a tag
    of the plans that have it, written from the plans (`fillFeaturePlans` in
    [pricing.ts](../src/site/pricing.ts), `data-feature-plans`).
-6. **The plans** (`#pricing`, "Free to start."): the cards from `GET /api/plans` (below) and a link
-   to compare them on /pricing.
+6. **The plans** (`#pricing`, "Free to start."): the cards from `GET /api/plans` (below), their
+   prices rolling to the new amount when Yearly / Monthly changes, and a link to compare them on
+   /pricing.
 7. **The questions** (`#faq`, "Questions, answered."): six, the objections first: which browsers
    (`#browsers`), the watermark, posting and earning with the videos (the terms, §8), editing,
    choosing who wins, cancelling; the heading and the address beside them on a laptop.
-8. **The end card**: "Your first video is one roll away." in ink (white on the night page), the one
-   way in again on each side of the switch.
+8. **The end card**: "Your first video is one roll away." on the race's deep violet, the one way in
+   again on each side of the switch; the three channels' bars along its top fill as it comes up,
+   and a mouse over it carries a soft light (§3).
+
+**The crawl** (`.crawl` in [index.html](../index.html) and [site.css](../src/site/site.css), looped
+by [home-motion.ts](../src/site/home-motion.ts)): along the hero's foot, on a shade of its field,
+matchups the three games really play run past as a channel's news crawl does, each after its game's
+icon: the hero's classics (Fibonacci vs Slow Factorial, Doubling vs Fibonacci…), the arena's
+showcases named as `describeBattle` names them and the big rivalries as `describeMatch` does,
+taking turns. Written in the page, so a change to `CLASSICS`, `SHOWCASES` or a derby's name is a
+change here too; nothing in it is invented. The script adds a second copy, hidden from screen
+readers, and the two loop (110 s round); a Pause (a checkbox, its round at the right) stops it,
+and a mouse over it rests it. On a laptop it sits on the first screen: the hero's screen gives up
+its 59 px (`--screen-h`). The icons load lazily, so they never race the still for the line.
 
 **A game card** (`.gcard` in [site.css](../src/site/site.css), played by
 [src/site/game-cards.ts](../src/site/game-cards.ts)) is the game's deep field (`--game-deep`) with
@@ -264,10 +311,11 @@ On it a phone plays the game in three moments as a story does (`public/games/<id
 `whistle`), white bars across its top filling as each plays and the moment on show drawing in a
 little. Under it the icon and name, one line, its three rules as those moments (the one on the
 phone lit, with a yellow bar and its detail open; a click on a rule shows its moment), three
-numbers from the code in the scoreboard's yellow (§4, the facts), which plans make it (a tick and
+numbers from the code in the scoreboard's yellow (§4, the facts), rolling up from zero on drums the
+first time they come fully into view (§3; out of view they wait on zero), which plans make it (a tick and
 `data-game-plans`) and a text link to its page. One card plays at a time, in turn, and only one at
-least half in view; a pointer or the keyboard in a card makes it the one playing; under reduced
-motion nothing moves by itself. The three share their rows (a subgrid), so names, rules, numbers
+least half in view; a pointer or the keyboard in a card makes it the one playing, and a mouse over
+it carries a soft light (§3); under reduced motion nothing moves by itself. The three share their rows (a subgrid), so names, rules, numbers
 and feet line up whatever the length of each line, and a card keeps its height from moment to
 moment (its rules hold the height they have with the longest detail open). Three abreast from
 1024 px; under that a row to swipe, the next card's edge showing. That clubs and players are drawn
@@ -479,7 +527,8 @@ page always says what the studio and the server enforce. **By the year first**: 
 /pricing and on the home page, a switch (`#plans-period`, the studio's segments, on the plans'
 tint a white track with the chosen side in the race's deep violet) of Yearly, with
 what it gives in whole months when every yearly plan gives at least one ("2 months free"; else "Save
-up to 22%"), and Monthly, shown once a plan is sold by the year. By the year a card gives the year's
+up to 22%"), and Monthly, shown once a plan is sold by the year; pressing it rolls each price that
+changes to the new one on drums (§3). By the year a card gives the year's
 price as a month, the month's struck through under it with what the year gives in months, as a
 green pill, and what is billed once a year with the dollars saved ("$7 / month", "~~$9~~ 2 months
 free", "$84 billed once a year, $24 less"; `priceLines`, `freeMonths`, `yearSaving`). The months
@@ -563,7 +612,11 @@ show (a new look) is worth a new file name. **Make the opening again** when its 
 (the classic's names, `autoScript` in [src/audio/narration.ts](../src/audio/narration.ts),
 `QUESTIONS` in [opening.ts](../src/audio/opening.ts) or a sequence's `brief` and `fact` in
 [sequences.ts](../src/sim/sequences.ts)),
-and the quote in index.html with it. **Record the gallery again** when a change shows in a video
+and the quote in index.html with it, and measure its words again for the reading along (§3):
+`OPENING_AT` in [home.ts](../src/site/home.ts) is the second each word starts, from the file's
+stretches of speech (`ffmpeg -i opening-heart.m4a -af silencedetect=noise=-38dB:d=0.12 -f null -`)
+and each word's share of its stretch by syllables; a quote whose word count no longer matches is
+simply not followed. **Record the gallery again** when a change shows in a video
 (the renderer, the layout, a look, a built-in matchup it uses); `/gallery` is kept a week too.
 The page that draws the images is only built on request:
 
@@ -593,6 +646,13 @@ own CLI against a Chrome started with a debugging port (`lighthouse <url> --port
 --only-categories=accessibility,best-practices,seo`); the numbers above come from the observer
 and the `steps …` measures. The gallery's three posters (100 KB) load with the page, behind the
 still, and a video (0.87–1.03 MB) only once it is half on screen.
+
+**Lighthouse's performance score** on the preview (its CLI, 13.5, simulated throttling; the preview
+does not compress, so the page's bytes weigh more than on Cloudflare): mobile 80–81 over five runs,
+desktop 99, CLS 0, the LCP the hero's still. The score moves a few points from run to run; compare
+the median of five or more. The page's motion (§3) is 2.6 kB of script (1.4 kB compressed) and runs
+on the compositor; what it adds to the page itself is kept out of it on purpose: the crawl's second
+copy and the opening's word spans are made by the script, and the crawl's icons load lazily.
 
 ⚠️ **A roll can be a long task on a slow phone.** `randomMatchup` tries candidates until one
 balances, so a roll costs one balance or several: in Node on this Mac, 300 rolls at 30 s took 2.1 ms
@@ -781,3 +841,4 @@ used for.
 - 2026-12-09 - the payment dock on every page where an account is signed in (src/ui/dock.ts), a deep field in the state's colour with the yellow way forward, as the deep bands; the checkout page as three steps on a field in the state's colour, with the way on for a checkout replaced, closed or paid; the pricing cards' Continue to payment and their wait while a payment goes through.
 - 2026-12-09 - the home page's games as three cards in their deep colours, side by side (a row to swipe on a phone), in place of a row each: a phone plays each game's three moments as a story, its rule lit beside it, one card at a time; the rows shared across the three; the drawn-sides note left to How it works, /games and Goal Rush's page.
 - 2026-12-09 - phones: the header's links behind a menu button (a deep violet sheet, Start free yellow at its foot); the compare table stacked with the plans' heads staying under the header instead of scrolling sideways; the plan cards each as tall as it is, their names over them and staying in view; How it works with the screen first and the steps as tabs (1 Roll, 2 Set, 3 Record), its choices in equal parts; the gallery and the plans out to the screen's edges, the follow links as three tiles, the narrator's opening smaller; a plain band before a coloured one keeps its space at the foot.
+- 2026-12-09 - motion on the home page, at the owner's asking, one moment a band from the videos (§3, "Motion: one moment a band at most"): the headline's words landing on load, a crawl of real matchups along the hero's foot (`.crawl`, with a Pause), the game cards' numbers rolling up on drums the first time they come into view, a light following a mouse over the game cards and the end card, the narrator's opening read along with its voice (`OPENING_AT`), the plan prices rolling on Yearly / Monthly (here and on /pricing), the end card's three bars filling with the scroll; src/site/roll.ts and home-motion.ts; nothing under reduced motion; Lighthouse performance unchanged (mobile median 80 before and after, desktop 97–98 then 99), CLS 0.

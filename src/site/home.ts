@@ -5,6 +5,7 @@ import './chrome.ts';
 import { startGameCards } from './game-cards.ts';
 import { gallery, wholeFile } from './gallery.ts';
 import type { Settings } from './hero.ts';
+import { startHomeMotion } from './home-motion.ts';
 import { fillFeaturePlans, fillGamePlans, renderPlans } from './pricing.ts';
 
 // The home page. The still frames in the screens are the first paint; the race engine
@@ -36,8 +37,10 @@ const pitchCanvas = layers.match.querySelector('canvas')!;
 const roll = document.querySelector<HTMLButtonElement>('#roll')!;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// The games' cards take turns playing their three moments (src/site/game-cards.ts).
+// The games' cards take turns playing their three moments (src/site/game-cards.ts); the crawl, the
+// cards' numbers and the light on the deep cards are home-motion.ts.
 startGameCards();
+startHomeMotion();
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const how = {
@@ -539,6 +542,63 @@ function voicePlayer(): void {
   });
   // Setting `src` stops the early play() without a pause event, so a pause is always a real one.
   for (const type of ['pause', 'ended']) audio.addEventListener(type, () => show(false));
+  followWords(voice, audio);
+}
+
+/**
+ * The second each word of the opening starts in public/voice/opening-heart.m4a, in the quote's
+ * order. Measured: its stretches of speech from ffmpeg's silencedetect (-38 dB, 0.12 s), each word
+ * at its share of its stretch by syllables (a syllable, and half of one for its consonants). Measure
+ * again when the file is made again; a quote of another length is simply not followed.
+ */
+const OPENING_AT = [
+  0.33, 1, 1.47, 1.86, 2.1, 2.8, 4.01, 4.71, 4.94, 5.17, 5.41, 5.64, 5.87, 6.95, 7.2, 8.09, 8.63, 8.86, 9.09, 9.32, 10.66, 10.85, 11.04, 11.48, 12.04, 12.65, 12.85, 13.19,
+  13.39, 14.94, 15.12, 15.31, 15.49, 15.67, 15.98,
+];
+
+/**
+ * The opening's words light up as the voice says them, as captions do on a video: while it plays,
+ * the words still to come are dimmed (site.css, `.voice.reading`) and each lights at the second it
+ * starts. The quote becomes a span a word on the first play, not before: a page that never plays it
+ * carries none. Read once a frame, and only while the sound plays: nothing runs otherwise. Paused or
+ * ended, the quote is whole again.
+ */
+function followWords(voice: HTMLElement, audio: HTMLAudioElement): void {
+  const quote = voice.querySelector<HTMLElement>('.voice-quote p')!;
+  let words: HTMLElement[] = [];
+  const split = () => {
+    const text = quote.textContent!.trim().split(/\s+/);
+    if (text.length !== OPENING_AT.length) return;
+    words = text.map((word) => el('span', '', word));
+    quote.replaceChildren(...words.flatMap((word, i) => (i ? [' ', word] : [word])));
+  };
+  // A word lit a hair early reads as on time: the eye is slower to notice a change than the ear.
+  const LEAD = 0.06;
+  let frame = 0;
+  let said = 0;
+  const follow = () => {
+    const now = audio.currentTime + LEAD;
+    let upTo = 0;
+    while (upTo < words.length && OPENING_AT[upTo] <= now) upTo++;
+    // Forward as it plays; back to the start when it plays again from there.
+    for (let i = Math.min(said, upTo); i < Math.max(said, upTo); i++) words[i].toggleAttribute('data-said', i < upTo);
+    said = upTo;
+    frame = audio.paused ? 0 : requestAnimationFrame(follow);
+  };
+  audio.addEventListener('playing', () => {
+    if (!words.length) split();
+    if (!words.length) return;
+    voice.classList.add('reading');
+    cancelAnimationFrame(frame);
+    follow();
+  });
+  for (const type of ['pause', 'ended']) {
+    audio.addEventListener(type, () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      voice.classList.remove('reading');
+    });
+  }
 }
 
 /**
