@@ -7,6 +7,8 @@
  * below.
  */
 @import './ui/tokens.css';
+/* The payment dock (src/ui/dock.ts), the same on every page that has an account. */
+@import './ui/dock.css';
 
 /*
  * The studio in the design system (docs/redesign/DIRECTION.md §9): ink and paper, BounceReel Sans,

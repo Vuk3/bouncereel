@@ -761,6 +761,8 @@ The video routes (signed in, each account its own) are in
 | GET | `/api/avatars/:account/:name` | signed in | a picture, to its account or a superadmin; else 404 |
 | POST | `/api/billing/checkout` `{ planId, period }`, `/api/billing/portal` | signed in | `{ url }` of Paddle's checkout or portal (section 11); the account's open checkout again for the same plan; 409 `subscription_exists`, `subscription_ending`, `payment_pending` (paid, not yet confirmed), `checkout_opening` (another request is making one), `price_mismatch` (the price at Paddle is not the plan's); 501 `billing_not_configured` while billing is off |
 | GET | `/api/billing/checkout/:txn` | signed in | whether the account's own checkout is still open → `{ state: 'open' \| 'paid' \| 'closed' }` (`CheckoutState`); another's reads `open` |
+| POST | `/api/billing/checkout/paid` | signed in | `{ txn }`: the account's browser saw its checkout paid → `{ ok }` (the payment dock's "going through"; nothing is refused on it) |
+| POST | `/api/billing/checkout/cancel` | signed in | the account's open checkout closed at Paddle and forgotten → `{ ok }`; 409 `payment_pending` if it was paid that moment |
 | POST | `/api/billing/switch/preview`, `/api/billing/switch` `{ planId, period }` | signed in | another plan, or the same by the other period, for a subscription Paddle charges: its price (`SwitchPreview`, with `restarts` when the period changes), then the move (`{ planId }`); 409 `no_subscription`, `subscription_ending`, `same_plan` (the price it already bills), or `billing_refused` with Paddle's reason (section 11) |
 | POST | `/api/billing/keep` | signed in | a cancellation or pause set for the period's end taken back (Keep my plan) → `{ ok }`; 409 `nothing_to_keep`, `billing_refused` |
 | GET | `/api/admin/overview` | superadmin | the overview's numbers |
@@ -910,19 +912,30 @@ next event fills it. `Subscription.paddle` in the API (`PaddleStanding`) carries
   The pricing page's "Choose <plan>" posts it (a visitor not signed in signs in first and comes
   back to the plans) and goes there.
 - **The checkout page** ([checkout.html](../checkout.html), [src/site/checkout.ts](../src/site/checkout.ts)):
-  signed in, it first asks `GET /api/billing/checkout/:txn` whether the account's own checkout is
-  still open (read at Paddle; its own by the signature in its custom data, which Paddle copies to
-  every later transaction of the subscription): one replaced by a newer checkout or canceled says
-  "This payment is closed", one paid in another tab "This payment is made", instead of Paddle's bare
-  "Page Not Found"; any other, or a reader not signed in (a link in Paddle's mail), opens as before.
+  the payment's own page, under Paddle's overlay. It says where the purchase stands in three steps
+  (Plan chosen → Payment → Plan on), a mark, the plan ("Pro · monthly · $9 a month") and the way on,
+  on a field in the state's colour: the race's deep violet while it opens and is open, the pitch's
+  deep green once paid, the night when closed. Signed in, it first asks
+  `GET /api/billing/checkout/:txn` whether the account's own checkout is still open (read at
+  Paddle; its own by the signature in its custom data, which Paddle copies to every later
+  transaction of the subscription): one replaced by a newer checkout says **"This checkout was
+  replaced"** with **Continue to the newer checkout**, one canceled "This checkout is closed" with
+  the plans, both "Nothing was paid", instead of Paddle's bare "Page Not Found"; one paid in another
+  tab follows the plan until it is on ("Payment received", then "Pro is on" with Open the studio).
+  Any other, or a reader not signed in (a link in Paddle's mail), opens as before; Paddle.js that
+  cannot load says so, with Try again.
   It reads `GET /api/billing/client` (public: the environment and the client-side token), loads
   Paddle.js from Paddle (`cdn.paddle.com/paddle/v2/paddle.js`, not on npm) and opens the
-  transaction in Paddle's overlay: Paddle's card form, no card number on the site. Paid, Paddle
+  transaction in Paddle's overlay: Paddle's card form, no card number on the site. Paid
+  (Paddle.js's `checkout.completed`), the page tells the Worker at once
+  (`POST /api/billing/checkout/paid { txn }`, kept alive through the navigation), so every page's
+  payment dock says the payment is going through before Paddle's webhook confirms it, and Paddle
   goes to `/account?paid=1`: the plan section's banner says the payment is in and asks
   `GET /api/account` every two seconds (up to ninety) until the Paddle subscription is in force,
   then welcomes the plan ("You're on Rookie") with a toast; slower than that, it says so. While it
   waits, the plan's buttons wait too, so a second purchase cannot start before the first has
-  landed. Closed unpaid, back to the plans. It is also **Paddle's default payment link**
+  landed (the account page follows a payment going through by itself too, however it was reached).
+  Closed unpaid, back to the plans, where the dock leads back to it. It is also **Paddle's default payment link**
   (`https://bouncereel.com/checkout`, Checkout → Checkout settings), so the links in Paddle's mails
   (`?_ptxn=`) open the same way. **It is the one page without cross-origin isolation**
   (public/_headers detaches the two, vite.config.ts drops them in dev and preview): Paddle's frame
@@ -931,7 +944,31 @@ next event fills it. `Subscription.paddle` in the API (`PaddleStanding`) carries
 - **The pricing page** for an account with a Paddle subscription in force: its own card says
   Manage billing; **Switch to yearly** (or monthly) when the switch over the cards shows the other
   period and the plan is sold so; **Keep my plan** when it is set to end. The other paid cards say
-  Switch to <plan>, by the period the switch shows.
+  Switch to <plan>, by the period the switch shows. With a checkout left open, its plan's card (that
+  period) says **Continue to payment**, back to the same transaction; with a payment going through,
+  every way to pay waits ("Payment going through" on its card, "Opens once it is on" on the others,
+  a line under the cards), and the cards follow the dock as the plan lands (`billing-changed`).
+- **The payment dock** ([src/ui/dock.ts](../src/ui/dock.ts), [src/ui/dock.css](../src/ui/dock.css)):
+  a card at the bottom right of every page where an account is signed in (across the bottom on a
+  phone), while something about its payment is under way or needs it, in the state's colour as a
+  plane (its mark's square, the card on a tint of it), each with the one action that moves it on:
+
+  | State | Says | Action |
+  | --- | --- | --- |
+  | a checkout open, unpaid, within 30 minutes (`Subscription.checkout`) | "Checkout open: Pro, monthly", "$9 a month, nothing paid yet… choosing another plan closes this one" | Continue to payment, Cancel it (`POST /api/billing/checkout/cancel`: closed at Paddle) |
+  | paid, Paddle's word not here yet | "Payment received", "Switching Pro on: a few seconds. Buying or switching plans opens again as soon as it is on" (after two minutes: still confirming, nothing more to pay) | Your account; Write to us |
+  | the plan landed | "Pro is on" (nine seconds) | Open the studio, or Reload the studio in it |
+  | a payment failed (`past_due`) | "Your last payment did not go through… Update your card to keep Pro; until then it stays on" | Update card (the portal) |
+  | set to end or pause | "Pro ends on 9 January 2027", "Everything in it stays until then, and you are not charged again" | Keep my plan, then "Keeping Pro…", "Pro carries on" |
+
+  Hidden (its chevron), it folds to a pill in the same corner with the state in two words ("Checkout
+  open", "Ends 9 Jan", "Payment failed"), per state, so a new state shows again; it is never out of
+  sight while the state lasts, and with nothing to say there is none. In the studio what only waits
+  (open, ending, failed) starts as the pill, clear of the preview; on the account page, whose plan
+  card says the rest itself, it keeps to a checkout left open; on the checkout page there is none. It
+  follows the account by itself: every three seconds while a payment goes through, at once on a page
+  with the live connection when Paddle's word lands (the webhook sends `{ type: 'billing' }`, §12),
+  and when a tab comes back to the front. A superadmin's own account and a plan preview have none.
 - **Switching plans** (`POST /api/billing/switch/preview`, then `POST /api/billing/switch`, signed
   in; `previewSwitch` and `applySwitch` in paddle.ts): another plan, or **the same plan by the other
   period** (a switch is refused only to the price the subscription already bills, 409 `same_plan`;
@@ -1111,7 +1148,8 @@ messages it sleeps and an open page costs nothing; the page pings every 50 s (Cl
 WebSocket idle for 100 s) and the object answers without waking. A route that writes a notice or
 a message then sends an event to the accounts concerned after the answer (`deliver`, `waitUntil`):
 `notice`, `read` (other tabs follow), `message`, `thread` (closed or opened), `support` (the
-superadmins' count). A delivery that fails is logged, never the request's failure. A page that was
+superadmins' count), `billing` (Paddle's webhook applied an event for the account: the payment dock
+and the plan card read the account again, §11). A delivery that fails is logged, never the request's failure. A page that was
 closed, asleep or offline reads its inbox again on each (re)connection, which `src/live.ts` retries
 after 1, 2, 4… s, at most a minute, and at once when a hidden tab comes back. The live route checks
 the session like every route and the Origin like a write, since a browser sends cookies with
@@ -1185,6 +1223,7 @@ the same later; a message's own words are its body, kept with their line breaks.
 - 2026-12-08 - the Publishing page says Development (or Test) environment outside production (`APP_ENVIRONMENT`), where automatic publishing sends nothing.
 - 2026-12-08 - the inbox (section 12): BounceReel Support gives more than the plan (library, videos a day), changes a plan and starts conversations the account answers while open; each reaches the account's open pages at once through an `Inbox` Durable Object per account, in the middle of the screen, and stays under a bell; the admin area's Messages page (migration 0022).
 - 2026-12-08 - a plan's end is told once, on the account's first visit after its end date, or when a superadmin ends it (notice keys, migration 0023).
+- 2026-12-09 - the payment dock on every signed-in page (a checkout open, a payment going through, the plan on, a failed payment, a plan set to end, each with its action; a pill when hidden; live on Paddle's word, `billing` events) and the checkout page as three steps in the state's colour, with Continue to the newer checkout for one replaced; the pricing cards lead back to an open checkout and wait while a payment goes through; `POST /api/billing/checkout/paid`, `/cancel`; `checkout_paid_at` (migration 0026).
 - 2026-12-09 - one payable checkout per account (`checkout_txn`, migration 0025), so no account pays twice: the same plan again gets the same transaction, another plan cancels the first at Paddle, one paid and not yet confirmed refuses a new one (`payment_pending`), two requests at once get `checkout_opening`, deleting the account closes its open checkout; the checkout page says when a checkout is closed or paid (`GET /api/billing/checkout/:txn`) instead of Paddle's "Page Not Found".
 - 2026-12-09 - the catalog at Paddle written down: live and sandbox alike, $5/$48, $9/$84, $19/$180, tax included, with the sandbox price ids.
 - 2026-12-09 - payments audited end to end in Paddle's sandbox, and put right: the subscription row's provider side (migration 0024), Paddle's own word written by the webhook alone, guards deleting an account, a second checkout and the account page's Manage billing whatever a superadmin edits by hand; a second subscription on one account (two checkouts paid at once) is canceled at Paddle, the account told and the superadmins asked to refund it; a price no plan has keeps the plan of the account's own subscription, so its cancellation still applies; Paddle's event times compared in one form (two, three or six decimals); a refund or chargeback whose cancellation Paddle refuses (a renewal minutes away) is retried, not recorded as done; a full refund ends the plan only when it pays back the period in force from its start, never a prorated charge or a month gone by; the same plan moves between the month and the year (Switch to yearly), with the dialog saying the new period starts that day; Keep my plan takes back a cancellation (Paddle's portal cannot); the account page says the price, the period, the next payment, a failed payment, and Billing history once a subscription is over, and waits with its buttons off while Paddle's word is on its way; a plan's Paddle prices are checked on saving (period, amount, tax included) and at every checkout; a Billing problem notice, on until turned off; credit refreshed after the webhook's answer; an API key from the other environment keeps billing off.

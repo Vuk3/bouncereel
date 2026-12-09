@@ -2,6 +2,8 @@
 @import '../ui/preview.css';
 /* The design system: its tokens, lettering and parts (src/ui/tokens.css, src/ui/base.css). */
 @import '../ui/base.css';
+/* The payment dock (src/ui/dock.ts), the same on every page that has an account. */
+@import '../ui/dock.css';
 
 /*
  * The public site: home, pricing, /games and the game pages, 404, the legal pages and the sign-in
@@ -2986,6 +2988,181 @@ main {
 }
 .lost .hero-actions {
   margin-top: 32px;
+}
+
+/*
+ * The checkout page (checkout.html, src/site/checkout.ts): where a purchase stands, on a field in
+ * the state's colour (the race's deep violet while it opens and is open, the pitch's deep green once
+ * paid and on, the night when it is closed or cannot open), its mark in a ring, three steps (plan
+ * chosen, payment, plan on), the words, the plan, and the way on.
+ */
+.checkout-page {
+  --game-deep: var(--race-deep);
+  min-height: calc(100svh - 64px - 160px);
+  transition: background-color 0.4s var(--ease-out);
+}
+.checkout-page[data-state='paid'],
+.checkout-page[data-state='on'] {
+  --game-deep: var(--rush-deep);
+}
+.checkout-page[data-state='closed'],
+.checkout-page[data-state='error'] {
+  --game-deep: var(--night);
+}
+.checkout-status {
+  max-width: 44rem;
+}
+.checkout-status h1 {
+  margin-top: 20px;
+  font-size: var(--h1);
+  font-weight: 860;
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+}
+.checkout-text {
+  max-width: 36rem;
+  margin-top: 16px;
+  font-size: var(--lede);
+  line-height: 1.45;
+}
+.checkout-plan {
+  display: inline-flex;
+  margin-top: 20px;
+  padding: 8px 16px;
+  border-radius: var(--r-pill);
+  background: rgb(255 255 255 / 0.14);
+  color: var(--ink);
+  font-weight: 640;
+}
+.checkout-status .hero-actions {
+  margin-top: 28px;
+}
+.checkout-fine {
+  max-width: 36rem;
+  margin-top: 40px;
+  color: var(--muted);
+  font-size: var(--small);
+}
+
+/* The state's mark: a ring on the field, the yellow of the way forward once the plan is on. */
+.checkout-mark {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-top: 36px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.12);
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.28);
+  color: #ffffff;
+}
+.checkout-page[data-state='on'] .checkout-mark {
+  background: var(--sun);
+  box-shadow: none;
+  color: #15120a;
+}
+.checkout-mark svg {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.checkout-mark.busy::after {
+  content: '';
+  width: 28px;
+  height: 28px;
+  border: 3px solid rgb(255 255 255 / 0.25);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: checkout-turn 0.9s linear infinite;
+}
+@keyframes checkout-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* Plan chosen → Payment → Plan on: a dot each, the line between them filled as far as it got. */
+.checkout-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--small);
+  font-weight: 640;
+}
+.checkout-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--faint);
+}
+.checkout-steps li + li::before {
+  order: -2;
+  content: '';
+  width: clamp(20px, 5vw, 48px);
+  height: 2px;
+  margin-right: 10px;
+  margin-left: 2px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.2);
+}
+.checkout-steps li[data-state='done'] + li::before {
+  background: var(--sun);
+}
+.checkout-steps li::after {
+  order: -1;
+  content: '';
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.28);
+}
+.checkout-steps li[data-state='done'],
+.checkout-steps li[data-state='active'] {
+  color: var(--ink);
+}
+.checkout-steps li[data-state='done']::after {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m7 12.5 3 3 7-7.5' fill='none' stroke='%2315120a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / 16px no-repeat,
+    var(--sun);
+  box-shadow: none;
+}
+.checkout-steps li[data-state='active']::after {
+  box-shadow:
+    inset 0 0 0 2px #ffffff,
+    0 0 0 5px rgb(255 255 255 / 0.14);
+  animation: checkout-step 1.6s ease-in-out infinite;
+}
+@keyframes checkout-step {
+  50% {
+    box-shadow:
+      inset 0 0 0 2px #ffffff,
+      0 0 0 9px rgb(255 255 255 / 0.04);
+  }
+}
+.checkout-steps li[data-state='stop']::after {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m8 8 8 8M16 8l-8 8' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E")
+      center / 14px no-repeat,
+    rgb(255 255 255 / 0.18);
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .checkout-steps li[data-state='active']::after {
+    animation: none;
+  }
+  .checkout-mark.busy::after {
+    animation-duration: 2.4s;
+  }
 }
 
 /* ── Kits: clubs and players as their balls are drawn (Goal Rush's page) ── */

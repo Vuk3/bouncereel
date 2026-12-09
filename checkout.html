@@ -8,16 +8,28 @@
   <body class="rd">
     <!-- site:header -->
 
-    <!-- Paddle.js draws its checkout over this page (src/site/checkout.ts); what is here is what
-         shows while it loads, if it cannot, and once it is closed. -->
-    <main id="main" class="band band-first lost deep">
+    <!-- The payment's own page (src/site/checkout.ts): Paddle.js draws its checkout over it. What is
+         here says where the purchase stands, in three steps, on a field in the state's colour (the
+         race's violet while it is open, green once paid, the night when it is closed), with the way
+         on for each: back to a newer checkout, the plan switching on, the studio. -->
+    <main id="main" class="band band-first band-deep deep checkout-page" data-state="loading">
       <div class="band-inner">
-        <h1 id="checkout-title">Opening the checkout…</h1>
-        <p id="checkout-text" role="status">Paddle, who sells BounceReel’s plans, takes the payment in a secure window over this page.</p>
-        <div class="hero-actions">
-          <a class="button button-primary button-large" href="/pricing">Back to the plans</a>
-          <a class="text-link" href="/account">Your account</a>
-        </div>
+        <section class="checkout-status" aria-labelledby="checkout-title">
+          <ol class="checkout-steps" aria-label="Where your purchase stands">
+            <li data-step="chosen">Plan chosen</li>
+            <li data-step="pay">Payment</li>
+            <li data-step="on">Plan on</li>
+          </ol>
+          <span id="checkout-mark" class="checkout-mark" aria-hidden="true"></span>
+          <h1 id="checkout-title">Opening the checkout…</h1>
+          <p id="checkout-text" class="checkout-text" role="status">Paddle, who sells BounceReel’s plans, takes the payment in a secure window over this page.</p>
+          <p id="checkout-plan" class="checkout-plan" hidden></p>
+          <div id="checkout-actions" class="hero-actions">
+            <a class="button button-primary button-large" href="/pricing">Back to the plans</a>
+            <a class="text-link" href="/account">Your account</a>
+          </div>
+          <p class="checkout-fine">Paddle.com is the reseller and merchant of record: it takes the payment and sends the receipt. Your card never reaches BounceReel.</p>
+        </section>
       </div>
     </main>
 

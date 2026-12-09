@@ -1,4 +1,4 @@
-import { PADDLE_STATUSES, PLAN_TONES, type AdminPlan, type Day, type Extras, type LogEntry, type PaddlePrices, type PaddleStanding, type PlanBody, type PlanPreview, type PlanTone, type Price, type PublicPlan, type Subscription, type SubscriptionStatus } from '../shared/api.ts';
+import { PADDLE_STATUSES, PLAN_TONES, type OpenCheckout, type AdminPlan, type Day, type Extras, type LogEntry, type PaddlePrices, type PaddleStanding, type PlanBody, type PlanPreview, type PlanTone, type Price, type PublicPlan, type Subscription, type SubscriptionStatus } from '../shared/api.ts';
 import { EVERYTHING, readFeatures, type Features } from '../shared/features.ts';
 import type { AuthUser } from './auth/session.ts';
 import { avatarUrl } from './files.ts';
@@ -45,6 +45,14 @@ interface SubscriptionRow {
   provider_amount: number | null;
   provider_currency: string | null;
   provider_next_billed_at: string | null;
+  checkout_txn: string | null;
+  checkout_at: string | null;
+  checkout_paid_at: string | null;
+  checkout_plan_id: number | null;
+  checkout_plan_name: string | null;
+  checkout_period: string | null;
+  checkout_amount: number | null;
+  checkout_currency: string | null;
 }
 
 const PLAN_COLUMNS = 'id, name, description, price_amount, price_currency, price_interval, price_year_amount, sort_order, visible, is_default, archived_at, features, tone, badge, updated_at, paddle_price_month, paddle_price_year';
@@ -90,7 +98,21 @@ function toAdminPlan(row: PlanRow & { subscribers: number }): AdminPlan {
 
 function toSubscription(row: SubscriptionRow): Subscription {
   const credit = row.credit_amount > 0 && row.credit_currency ? { amount: row.credit_amount, currency: row.credit_currency } : null;
-  return { planId: row.plan_id, planName: row.plan_name, status: row.status, source: row.source, endsAt: row.ends_at, updatedAt: row.updated_at, credit, paddle: toPaddleStanding(row) };
+  return { planId: row.plan_id, planName: row.plan_name, status: row.status, source: row.source, endsAt: row.ends_at, updatedAt: row.updated_at, credit, paddle: toPaddleStanding(row), checkout: toOpenCheckout(row) };
+}
+
+/** The account's open checkout as the pages read it; null for none, or one still being made. */
+function toOpenCheckout(row: SubscriptionRow): OpenCheckout | null {
+  if (!row.checkout_txn || row.checkout_txn === OPENING || !row.checkout_at) return null;
+  return {
+    txn: row.checkout_txn,
+    planId: row.checkout_plan_id,
+    planName: row.checkout_plan_name,
+    period: row.checkout_period === 'year' ? 'year' : 'month',
+    price: row.checkout_amount !== null && row.checkout_currency ? { amount: row.checkout_amount, currency: row.checkout_currency } : null,
+    openedAt: row.checkout_at,
+    paidAt: row.checkout_paid_at,
+  };
 }
 
 /** The row's Paddle side as the pages read it; null without a Paddle subscription. */
@@ -188,10 +210,16 @@ export function planSnapshot(plan: PublicPlan & { visible?: boolean; archivedAt?
 
 // ── Subscriptions ─────────────────────────────────────────────────────────
 
+// The open checkout's plan, period and price, by its Paddle price (one plan has it, by the month or the year).
 const SUBSCRIPTION_SELECT = `SELECT s.user_id, s.plan_id, p.name AS plan_name, s.status, s.source, s.ends_at, s.updated_at, s.credit_amount, s.credit_currency,
     s.provider_subscription_id, s.provider_status, s.provider_change, s.provider_change_at, s.provider_interval, s.provider_amount, s.provider_currency,
-    s.provider_next_billed_at
-  FROM subscriptions s JOIN plans p ON p.id = s.plan_id`;
+    s.provider_next_billed_at, s.checkout_txn, s.checkout_at, s.checkout_paid_at,
+    cp.id AS checkout_plan_id, cp.name AS checkout_plan_name,
+    CASE WHEN cp.paddle_price_year = s.checkout_price_id THEN 'year' ELSE 'month' END AS checkout_period,
+    CASE WHEN cp.paddle_price_year = s.checkout_price_id THEN COALESCE(cp.price_year_amount, cp.price_amount) ELSE cp.price_amount END AS checkout_amount,
+    cp.price_currency AS checkout_currency
+  FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+  LEFT JOIN plans cp ON s.checkout_price_id IS NOT NULL AND (cp.paddle_price_month = s.checkout_price_id OR cp.paddle_price_year = s.checkout_price_id)`;
 
 export async function selectSubscription(db: D1Database, userId: number): Promise<Subscription | null> {
   const row = await db.prepare(`${SUBSCRIPTION_SELECT} WHERE s.user_id = ?1`).bind(userId).first<SubscriptionRow>();
@@ -249,10 +277,11 @@ export interface BillingRow {
   provider_price_id: string | null;
   provider_interval: string | null;
   provider_event_at: string | null;
-  /** The account's one open checkout (migration 0025): its transaction, or OPENING while one is made; its price; when. */
+  /** The account's one open checkout (migration 0025): its transaction, or OPENING while one is made; its price; when; when it was seen paid (0026). */
   checkout_txn: string | null;
   checkout_price_id: string | null;
   checkout_at: string | null;
+  checkout_paid_at: string | null;
   updated_at: string;
 }
 
@@ -260,7 +289,7 @@ export async function selectBilling(db: D1Database, userId: number): Promise<Bil
   return db
     .prepare(
       `SELECT plan_id, status, source, ends_at, provider_customer_id, provider_subscription_id, provider_status, provider_change, provider_change_at,
-              provider_price_id, provider_interval, provider_event_at, checkout_txn, checkout_price_id, checkout_at, updated_at
+              provider_price_id, provider_interval, provider_event_at, checkout_txn, checkout_price_id, checkout_at, checkout_paid_at, updated_at
          FROM subscriptions WHERE user_id = ?1`,
     )
     .bind(userId)
@@ -315,10 +344,20 @@ export async function claimCheckout(db: D1Database, userId: number, seen: string
 }
 
 /** The account's open checkout written (a transaction made or kept), or cleared (all NULL), while this request holds the lock. */
-export function setCheckout(db: D1Database, userId: number, checkout: { txn: string; priceId: string; at: string } | null): D1PreparedStatement {
+export function setCheckout(db: D1Database, userId: number, checkout: { txn: string; priceId: string; at: string; paidAt: string | null } | null): D1PreparedStatement {
   return db
-    .prepare(`UPDATE subscriptions SET checkout_txn = ?2, checkout_price_id = ?3, checkout_at = ?4 WHERE user_id = ?1 AND checkout_txn = ?5`)
-    .bind(userId, checkout?.txn ?? null, checkout?.priceId ?? null, checkout?.at ?? null, OPENING);
+    .prepare(`UPDATE subscriptions SET checkout_txn = ?2, checkout_price_id = ?3, checkout_at = ?4, checkout_paid_at = ?6 WHERE user_id = ?1 AND checkout_txn = ?5`)
+    .bind(userId, checkout?.txn ?? null, checkout?.priceId ?? null, checkout?.at ?? null, OPENING, checkout?.paidAt ?? null);
+}
+
+/** The account's open checkout seen paid (its first sighting kept): what the payment dock reads until the webhook confirms it. */
+export function markCheckoutPaid(db: D1Database, userId: number, txn: string, at: string): D1PreparedStatement {
+  return db.prepare('UPDATE subscriptions SET checkout_paid_at = COALESCE(checkout_paid_at, ?3) WHERE user_id = ?1 AND checkout_txn = ?2').bind(userId, txn, at);
+}
+
+/** The account's open checkout forgotten, if it is still `txn` (closed at Paddle by the account: Cancel in the payment dock). */
+export function clearCheckout(db: D1Database, userId: number, txn: string): D1PreparedStatement {
+  return db.prepare('UPDATE subscriptions SET checkout_txn = NULL, checkout_price_id = NULL, checkout_at = NULL, checkout_paid_at = NULL WHERE user_id = ?1 AND checkout_txn = ?2').bind(userId, txn);
 }
 
 /**
@@ -353,7 +392,8 @@ export function setProviderSubscription(
               provider_interval = ?12, provider_amount = ?13, provider_currency = ?14, provider_next_billed_at = ?15, provider_event_at = ?16,
               checkout_txn = CASE WHEN ?8 IN ('active', 'trialing', 'past_due') THEN NULL ELSE checkout_txn END,
               checkout_price_id = CASE WHEN ?8 IN ('active', 'trialing', 'past_due') THEN NULL ELSE checkout_price_id END,
-              checkout_at = CASE WHEN ?8 IN ('active', 'trialing', 'past_due') THEN NULL ELSE checkout_at END
+              checkout_at = CASE WHEN ?8 IN ('active', 'trialing', 'past_due') THEN NULL ELSE checkout_at END,
+              checkout_paid_at = CASE WHEN ?8 IN ('active', 'trialing', 'past_due') THEN NULL ELSE checkout_paid_at END
         WHERE user_id = ?1`,
     )
     .bind(

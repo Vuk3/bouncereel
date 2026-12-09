@@ -525,7 +525,9 @@ function bind(a: AccountResponse): void {
   bindProfile(a);
   renderPlan(a);
   bindBilling();
+  // Back from a payment, a switch or Keep my plan; or here while a payment made elsewhere goes through.
   if (awaiting) void followPayment(a, awaiting);
+  else if (a.subscription?.checkout?.paidAt && !paddleOf(a)) void followPayment(a, { kind: 'paid' });
 
   // An account made with Google has no password: the mail that sets one, instead of the form.
   if (!a.account.hasPassword) {

@@ -2,6 +2,8 @@ import type { AccountResponse, Day } from '../../shared/api.ts';
 import { GAME_LABELS, GAMES, gameAllowed, LOOK_LABELS, LOOKS, MAX_VIDEO_SECONDS, soundAllowed, type Features } from '../../shared/features.ts';
 import { api } from '../api.ts';
 import { startInbox } from '../inbox.ts';
+import { loadAccount } from '../session.ts';
+import { startPaymentDock } from './dock.ts';
 import { avatar } from './avatar.ts';
 import { paintPreview } from './preview.ts';
 
@@ -112,6 +114,15 @@ export function bindAccountChrome(account: AccountResponse): void {
   startInbox();
   paintAccountLinks(account);
   paintPreview(account);
+  // The payment dock; the account page's plan card says the payment it follows, the end date and a
+  // failed payment itself, so there the dock keeps to a checkout left open. In the studio what only
+  // waits on the account starts as the pill, clear of the preview; a payment going through does not.
+  const own = location.pathname === '/account';
+  startPaymentDock(account, {
+    reload: loadAccount,
+    skip: own ? ['paying', 'slow', 'arrived', 'failed', 'ending', 'keeping', 'kept'] : [],
+    compact: location.pathname === '/app' ? ['open', 'ending', 'failed'] : [],
+  });
   const banner = document.querySelector<HTMLElement>('#verify');
   if (!banner || account.account.verified) return;
   const send = Object.assign(document.createElement('button'), { type: 'button', className: 'link-button', textContent: 'Send it again' });

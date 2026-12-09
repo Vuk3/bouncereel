@@ -1,7 +1,9 @@
 import type { AccountResponse } from '../../shared/api.ts';
+import { api } from '../api.ts';
 import { logout, memberAccount } from '../session.ts';
 import { avatar, displayName } from '../ui/avatar.ts';
 import { paintPreview } from '../ui/preview.ts';
+import { startPaymentDock } from '../ui/dock.ts';
 import { bindThemeToggle } from '../ui/theme.ts';
 
 // What every public page runs: the theme toggle in the header (the same one as the studio's), the
@@ -112,6 +114,8 @@ if (document.documentElement.hasAttribute('data-member')) {
     if (account) {
       accountMenu(account);
       if (previewing) paintPreview(account, false);
+      // The payment dock, but on the checkout page, which is the payment's own page.
+      if (location.pathname !== '/checkout') startPaymentDock(account, { reload: () => api<AccountResponse>('GET', '/api/account').catch(() => null) });
     } else if (previewing && !document.documentElement.hasAttribute('data-member')) {
       paintPreview(null);
     }

@@ -42,7 +42,7 @@ Vite, and its address is the file's path without `.html` (Workers Assets'
 | `/signup`, `/login` | signed out (the Worker sends a signed-in visitor on) | [signup.html](../signup.html), [login.html](../login.html) |
 | `/forgot`, `/reset?token=`, `/verify?token=` | everyone | [forgot.html](../forgot.html), [reset.html](../reset.html), [verify.html](../verify.html) |
 | `/terms`, `/privacy`, `/refunds` | everyone | the three legal pages |
-| `/checkout?_ptxn=` | everyone (not listed: noindex) | [checkout.html](../checkout.html): Paddle's checkout over the page, for a payment begun on the plans or linked from Paddle's mails; the one page without cross-origin isolation ([accounts-and-billing §11](./accounts-and-billing.md#11-payments-paddle)) |
+| `/checkout?_ptxn=` | everyone (not listed: noindex) | [checkout.html](../checkout.html): where the purchase stands (three steps, the state's colour, the way on) under Paddle's checkout, for a payment begun on the plans or linked from Paddle's mails; the one page without cross-origin isolation ([accounts-and-billing §11](./accounts-and-billing.md#11-payments-paddle)) |
 | `/app` | signed in | [app.html](../app.html), the studio |
 | `/app/videos` | signed in | [app/videos.html](../app/videos.html), the Videos page |
 | `/account` | signed in | [account.html](../account.html) |
@@ -494,7 +494,9 @@ theirs, a superadmin on none but the plan it previews
 sees, on its own card, Manage billing, Switch to yearly (or monthly) when the switch over the cards
 shows the other period, or Keep my plan when it is set to end; on the other paid cards, Switch to
 <plan>, with Paddle's price for the move in a dialog first ("Not now" or the switch;
-[accounts and billing §11](./accounts-and-billing.md#11-payments-paddle)). A plan without a price says
+[accounts and billing §11](./accounts-and-billing.md#11-payments-paddle)). A checkout left open
+leads back from its card (Continue to payment); a payment going through holds every card until
+the plan is on, and the payment dock at the corner of every signed-in page says what is happening. A plan without a price says
 "Price to come". **On a phone the cards are a row to swipe**, a card at a time, the plans' names
 under it marking the one in view, between a back and a next arrow (`planNav`; no arrows under
 480 px); two by two from 700 px; the four abreast from 1180 px. Until the plans
@@ -746,3 +748,4 @@ used for.
 - 2026-12-06 - the privacy page names the welcome mail among the mails an account gets and among what Resend sends.
 - 2026-12-06 - /signup asks for the first name and offers the last, side by side (one above the other under 380 px), the last marked "optional" (`.form-pair`, `.label-optional`); the privacy page says the first name is asked at sign-up.
 - 2026-12-09 - the pricing page for an account Paddle charges: Switch to yearly (or monthly) on its own card, Keep my plan when it is set to end, the switch dialog's "Not now" and its words for a move between the month and the year; the plans' questions say a move between the month and the year starts a new period, that Keep my plan takes back a cancellation, and that Paddle collects the tax (it is in the price); the privacy page lists the price, period and next charge the site keeps.
+- 2026-12-09 - the payment dock on every page where an account is signed in (src/ui/dock.ts); the checkout page as three steps on a field in the state's colour, with the way on for a checkout replaced, closed or paid; the pricing cards' Continue to payment and their wait while a payment goes through.

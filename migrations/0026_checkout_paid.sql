@@ -1,0 +1,13 @@
+-- When the account's open checkout was seen paid (docs/accounts-and-billing.md §11, "The payment
+-- dock").
+--
+-- Between the moment a buyer pays and the moment Paddle's webhook confirms the subscription (seconds,
+-- sometimes minutes), every page the account has open should say the payment is going through and
+-- that buying or switching opens again once it is on, not offer to buy again.
+--
+-- * checkout_paid_at: when the account's browser saw its checkout paid (Paddle.js's
+--   checkout.completed, POST /api/billing/checkout/paid), or the Worker found it paid at Paddle.
+--   What the pages say only: the Worker asks Paddle before it refuses anything. Cleared with the
+--   rest of the open checkout when a subscription in force lands. NULL on every existing row, which
+--   is true: none was seen paid through this.
+ALTER TABLE subscriptions ADD COLUMN checkout_paid_at TEXT;

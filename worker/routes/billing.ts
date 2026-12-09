@@ -1,4 +1,4 @@
-import { PRICE_INTERVALS, type BillingRedirect, type CheckoutState, type PaddleClient, type PriceInterval, type SwitchPreview } from '../../shared/api.ts';
+import { CHECKOUT_REUSE_MINUTES, PRICE_INTERVALS, type BillingRedirect, type CheckoutState, type PaddleClient, type PriceInterval, type SwitchPreview } from '../../shared/api.ts';
 import { throttleCount, throttleHit } from '../auth/store.ts';
 import { countUnread, deliver, insertNotice } from '../inbox.ts';
 import { HttpError, json, readJsonObject, readText } from '../lib/http.ts';
@@ -40,7 +40,9 @@ import {
 import {
   billingEventSeen,
   claimCheckout,
+  clearCheckout,
   logChange,
+  markCheckoutPaid,
   OPENING,
   recordBillingEvent,
   selectBilling,
@@ -171,7 +173,7 @@ async function priceFor(context: RouteContext): Promise<{ plan: NonNullable<Awai
  * click makes a fresh transaction and closes the old. It never keeps anyone from paying: only from
  * paying twice.
  */
-const CHECKOUT_REUSE = 30 * 60_000;
+const CHECKOUT_REUSE = CHECKOUT_REUSE_MINUTES * 60_000;
 /** A checkout being made holds the lock this long at most: past it, the request that took it is taken to have died. */
 const CHECKOUT_OPENING = 20_000;
 
@@ -206,18 +208,24 @@ export async function checkout(context: RouteContext): Promise<Response> {
   if (held.inForce && held.change) throw ending(held);
   if (held.inForce) throw new HttpError(409, 'subscription_exists', 'You already have a subscription: switch plans on the pricing page, or cancel it in Manage billing.');
   const nowIso = now.toISOString();
-  const seen = { txn: current?.checkout_txn ?? null, priceId: current?.checkout_price_id ?? null, at: current?.checkout_at ?? null };
+  const seen = { txn: current?.checkout_txn ?? null, priceId: current?.checkout_price_id ?? null, at: current?.checkout_at ?? null, paidAt: current?.checkout_paid_at ?? null };
   if (!(await claimCheckout(env.DB, user.id, seen.txn, priceId, nowIso, new Date(now.getTime() - CHECKOUT_OPENING).toISOString()))) {
     throw new HttpError(409, 'checkout_opening', 'Your checkout is already opening, here or in another tab. Wait a moment, then try again.');
   }
   // Put back what was there: the open checkout kept, or none. A no-op once this request has written its own.
-  const putBack = () => setCheckout(env.DB, user.id, seen.txn && seen.txn !== OPENING && seen.priceId && seen.at ? { txn: seen.txn, priceId: seen.priceId, at: seen.at } : null).run();
+  const putBack = () => setCheckout(env.DB, user.id, seen.txn && seen.txn !== OPENING && seen.priceId && seen.at ? { txn: seen.txn, priceId: seen.priceId, at: seen.at, paidAt: seen.paidAt } : null).run();
+  // Found paid at Paddle: the checkout kept, marked paid, so every page's payment dock says it is going through.
+  const pending = async (txn: string) => {
+    await putBack();
+    await markCheckoutPaid(env.DB, user.id, txn, nowIso).run();
+    return paymentPending();
+  };
   try {
     if (seen.txn && seen.txn !== OPENING) {
       const open = await getTransaction(env, seen.txn);
       if (transactionPaid(open.status)) {
         // Paid in another tab, the webhook not here yet: no second payment.
-        if (await paidAndInForce(env, open)) throw paymentPending();
+        if (await paidAndInForce(env, open)) throw await pending(seen.txn);
       } else if (open.status === 'draft' || open.status === 'ready') {
         // The same plan again, soon: the same transaction, payable once.
         if (seen.priceId === priceId && seen.at && now.getTime() - Date.parse(seen.at) < CHECKOUT_REUSE) {
@@ -225,7 +233,7 @@ export async function checkout(context: RouteContext): Promise<Response> {
           const redirect: BillingRedirect = { url: checkoutPage(siteOrigin(env, url), seen.txn) };
           return json(redirect);
         }
-        if ((await closeTransaction(env, seen.txn)) === 'paid') throw paymentPending();
+        if ((await closeTransaction(env, seen.txn)) === 'paid') throw await pending(seen.txn);
       }
     }
     const customerId = current?.provider_customer_id ?? (await customerFor(env, user.email));
@@ -239,7 +247,7 @@ export async function checkout(context: RouteContext): Promise<Response> {
       notify(context, facts, null, `price-${plan.id}-${period}-${nowIso.slice(0, 10)}`);
       throw new HttpError(409, 'price_mismatch', `${plan.name} cannot be bought ${byPeriod(period)} right now. Try again later, or write to hello@bouncereel.com.`);
     }
-    await setCheckout(env.DB, user.id, { txn: made.transactionId, priceId, at: nowIso }).run();
+    await setCheckout(env.DB, user.id, { txn: made.transactionId, priceId, at: nowIso, paidAt: null }).run();
     const redirect: BillingRedirect = { url: made.url };
     return json(redirect);
   } catch (err) {
@@ -264,6 +272,40 @@ export async function checkoutState(context: RouteContext): Promise<Response> {
   const own = transaction.customer_id !== null && (await signedAccount(env.PADDLE_WEBHOOK_SECRET!, transaction.custom_data, transaction.customer_id)) === signedIn(context).id;
   const body: CheckoutState = { state: !own ? 'open' : transactionPaid(transaction.status) ? 'paid' : transaction.status === 'canceled' ? 'closed' : 'open' };
   return json(body);
+}
+
+/**
+ * POST /api/billing/checkout/paid { txn }: the account's browser saw its checkout paid (Paddle.js's
+ * checkout.completed, src/site/checkout.ts), before Paddle's webhook confirms the subscription. Every
+ * page's payment dock then says the payment is going through. What the pages say only: nothing is
+ * refused on it (checkout asks Paddle), so the browser's word is enough, for its own checkout.
+ */
+export async function checkoutPaid(context: RouteContext): Promise<Response> {
+  const body = await readJsonObject(context.request);
+  const txn = typeof body.txn === 'string' && /^txn_[a-z0-9]{26}$/.test(body.txn) ? body.txn : null;
+  if (!txn) throw new HttpError(400, 'invalid_txn', 'txn must be a Paddle transaction id.');
+  await markCheckoutPaid(context.env.DB, signedIn(context).id, txn, context.now.toISOString()).run();
+  return json({ ok: true });
+}
+
+/**
+ * POST /api/billing/checkout/cancel: the account's open checkout closed at Paddle and forgotten (the
+ * payment dock's Cancel), so its tab or link can no longer be paid. One paid that moment is a 409
+ * `payment_pending`; none open is a no-op.
+ */
+export async function cancelCheckout(context: RouteContext): Promise<Response> {
+  const { env } = context;
+  if (!paddleReady(env)) throw notConfigured();
+  await throttle(context, 'checkout');
+  const userId = signedIn(context).id;
+  const txn = (await selectBilling(env.DB, userId))?.checkout_txn;
+  if (!txn || txn === OPENING) return json({ ok: true });
+  if ((await closeTransaction(env, txn)) === 'paid') {
+    await markCheckoutPaid(env.DB, userId, txn, context.now.toISOString()).run();
+    throw paymentPending();
+  }
+  await clearCheckout(env.DB, userId, txn).run();
+  return json({ ok: true });
 }
 
 /**
@@ -549,8 +591,9 @@ async function subscriptionEvent(context: RouteContext, event: PaddleEvent): Pro
     notice = { kind: 'plan_switch', from, to, billing };
   } else if (own && before && (state.change === 'cancel' || state.status === 'canceled')) notice = { kind: 'cancellation', plan: planName, endsAt: next.endsAt };
   if (notice) notify(context, notice, userId, `${notice.kind}-${event.event_id}`);
-  // A switch leaves credit and a renewal spends it: what is left, for the account page, after the answer.
-  context.ctx.waitUntil(refreshCredit(env, userId, sub.customer_id));
+  // A switch leaves credit and a renewal spends it: what is left, for the account page, after the
+  // answer; then the account's open pages hear it (the payment dock, the plan card), not polling.
+  context.ctx.waitUntil(refreshCredit(env, userId, sub.customer_id).then(() => deliver(env, context.ctx, [userId], { type: 'billing' })));
   return json({ ok: true });
 }
 

@@ -479,7 +479,29 @@ export interface Subscription {
   credit: { amount: number; currency: string } | null;
   /** The account's Paddle subscription as Paddle last said, whatever the admin area set by hand; null for none ever. */
   paddle: PaddleStanding | null;
+  /** The account's one open checkout (docs/accounts-and-billing.md §11), for the payment dock; null for none. */
+  checkout: OpenCheckout | null;
 }
+
+/**
+ * A checkout the account opened and has not finished: its transaction (the page to pay it is
+ * `/checkout?_ptxn=<txn>`), the plan and period it is for and their price, when it was opened, and
+ * when the account's browser saw it paid (then it is going through, until Paddle confirms the
+ * subscription and it goes). One open longer than CHECKOUT_REUSE_MINUTES and unpaid is stale: the
+ * pages leave it out, and the next checkout replaces it.
+ */
+export interface OpenCheckout {
+  txn: string;
+  planId: number | null;
+  planName: string | null;
+  period: PriceInterval;
+  price: { amount: number; currency: string } | null;
+  openedAt: string;
+  paidAt: string | null;
+}
+
+/** How long a checkout stays the account's own to come back to (the Worker's CHECKOUT_REUSE). */
+export const CHECKOUT_REUSE_MINUTES = 30;
 
 /** Paddle's statuses: the first three are in force (past_due: a payment failed and Paddle is retrying), the last two are not. */
 export const PADDLE_STATUSES = ['active', 'trialing', 'past_due', 'paused', 'canceled'] as const;
@@ -734,7 +756,9 @@ export type LiveEvent =
   /** A conversation closed or opened again. */
   | { type: 'thread'; threadId: number; closedAt: string | null }
   /** For a superadmin: conversations with an unread answer. */
-  | { type: 'support'; unread: number };
+  | { type: 'support'; unread: number }
+  /** Paddle's word on the account's payment arrived (a subscription landed, changed or ended): the pages read the account again. */
+  | { type: 'billing' };
 
 /** PUT /api/admin/users/:id/subscription: any of the three. */
 export interface SubscriptionBody {

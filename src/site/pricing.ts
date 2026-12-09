@@ -1,8 +1,9 @@
-import { paddleInForce, type BillingRedirect, type PaddleStanding, type PlanTone, type PlansResponse, type Price, type PublicPlan, type SwitchPreview } from '../../shared/api.ts';
+import { paddleInForce, type AccountResponse, type BillingRedirect, type OpenCheckout, type PaddleStanding, type PlanTone, type PlansResponse, type Price, type PublicPlan, type SwitchPreview } from '../../shared/api.ts';
 import { GAME_LABELS, GAMES, LOOK_LABELS, LOOKS, gameAllowed, gamePlans, soundAllowed, type Features, type Game } from '../../shared/features.ts';
 import { SIGNUPS_OPEN } from '../../shared/site.ts';
 import { api } from '../api.ts';
 import { memberAccount } from '../session.ts';
+import { openCheckout, payingCheckout, refreshPaymentDock } from '../ui/dock.ts';
 import { superadminView } from '../ui/preview.ts';
 
 // The plans, read from GET /api/plans: on the home page's pricing section and on /pricing.
@@ -199,6 +200,7 @@ function planCard(
   heading: 'h2' | 'h3',
   period: Period,
   paddle: PaddleStanding | null = null,
+  waiting: { open: OpenCheckout | null; paying: OpenCheckout | null } = { open: null, paying: null },
 ): HTMLLIElement {
   const f = plan.features;
   const mine = current === plan.id;
@@ -282,6 +284,14 @@ function planCard(
     move.type = 'button';
     move.addEventListener('click', () => void openSwitch(move, plan, period));
     action = move;
+  } else if (data.billing && waiting.paying) {
+    // A payment going through (the payment dock says so): every way to pay again waits for it.
+    action = el('p', 'plan-status', waiting.paying.planId === plan.id ? 'Payment going through' : 'Opens once it is on');
+  } else if (data.billing && waiting.open && waiting.open.planId === plan.id && waiting.open.period === sold) {
+    // The checkout this account left open for this plan and period: back to it, the same payment.
+    const back = el('a', 'button button-primary button-wide', 'Continue to payment');
+    back.href = `/checkout?_ptxn=${encodeURIComponent(waiting.open.txn)}`;
+    action = back;
   } else if (data.billing) {
     // The recommended plan's button is the one way forward on the cards; the others are outlined.
     const upgrade = el('button', plan.tone === 'bold' ? 'button button-primary button-wide' : 'button button-wide', `Choose ${plan.name}`);
@@ -328,6 +338,20 @@ function planCard(
 /** The period a card sells a plan by: the year when the cards show the year and the plan is sold so. */
 function periodOf(plan: PublicPlan, period: Period): 'month' | 'year' {
   return plan.price?.interval === 'year' || (period === 'year' && plan.price?.yearly != null) ? 'year' : 'month';
+}
+
+/** Under the cards while a payment goes through: why the buttons wait, and until when. */
+function paintWaiting(paying: OpenCheckout | null): void {
+  const note = document.querySelector<HTMLElement>('#plans-note');
+  if (!note) return;
+  if (paying) {
+    note.textContent = `Your payment for ${paying.planName ?? 'a plan'} is going through. Buying and switching open again as soon as it is on: a few seconds.`;
+    note.dataset.waiting = '';
+    note.hidden = false;
+  } else if (note.dataset.waiting !== undefined) {
+    delete note.dataset.waiting;
+    note.hidden = true;
+  }
 }
 
 function sayUnderCards(message: string): void {
@@ -468,6 +492,8 @@ async function choosePlan(button: HTMLButtonElement, plan: PublicPlan, period: P
     button.disabled = false;
     button.textContent = label;
     sayUnderCards(err instanceof Error ? err.message : String(err));
+    // Refused for a payment already made (payment_pending): the dock and the cards learn it now.
+    refreshPaymentDock();
   }
 }
 
@@ -592,20 +618,31 @@ export async function renderPlans(): Promise<PlansResponse | null> {
   if (!list) return null;
   try {
     // The account is the header's menu's too: asked once for both (memberAccount).
-    const [data, account] = await Promise.all([api<PlansResponse>('GET', '/api/plans'), memberAccount()]);
-    // A superadmin has every feature whatever its plan, so no card is its own; previewing a plan, that plan's is.
-    const current = account && !superadminView(account) ? account.plan.id : null;
-    // A Paddle subscription in force (charging, retrying, or set to end): its own card manages or keeps it, the others switch it.
-    const standing = account?.subscription?.paddle ?? null;
-    const paddle = current !== null && paddleInForce(standing) ? standing : null;
+    const [data, first] = await Promise.all([api<PlansResponse>('GET', '/api/plans'), memberAccount()]);
+    let account: AccountResponse | null = first;
+    let period: Period = 'year';
     // A plan's name is one level under the heading above the list: h2 on /pricing, h3 in the home page's section.
     const heading = list.dataset.heading === 'h2' ? 'h2' : 'h3';
     const compare = document.querySelector<HTMLElement>('#plans-compare');
-    const draw = (period: Period) => {
-      list.replaceChildren(...data.plans.map((plan, i) => planCard(plan, data.plans[i - 1] ?? null, data, current, account !== null, heading, period, paddle)));
-      if (compare) compare.replaceChildren(compareTable(data.plans, period));
+    const draw = (next: Period) => {
+      period = next;
+      // A superadmin has every feature whatever its plan, so no card is its own; previewing a plan, that plan's is.
+      const current = account && !superadminView(account) ? account.plan.id : null;
+      // A Paddle subscription in force (charging, retrying, or set to end): its own card manages or keeps it, the others switch it.
+      const standing = account?.subscription?.paddle ?? null;
+      const paddle = current !== null && paddleInForce(standing) ? standing : null;
+      // A checkout left open (its card leads back to it) or a payment going through (the cards wait).
+      const waiting = { open: openCheckout(account), paying: payingCheckout(account) };
+      list.replaceChildren(...data.plans.map((plan, i) => planCard(plan, data.plans[i - 1] ?? null, data, current, account !== null, heading, next, paddle, waiting)));
+      if (compare) compare.replaceChildren(compareTable(data.plans, next));
+      paintWaiting(waiting.paying);
     };
     draw('year');
+    // The payment dock read the account again (a payment landed, a checkout closed): the cards follow.
+    document.addEventListener('billing-changed', (event) => {
+      account = (event as CustomEvent<AccountResponse>).detail;
+      draw(period);
+    });
     // The row to swipe on a phone gets its buttons under it (planNav), once.
     const { nav, mark } = planNav(list, data.plans);
     list.after(nav);

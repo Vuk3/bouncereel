@@ -194,6 +194,9 @@ function hear(event: LiveEvent): void {
   } else if (event.type === 'thread' && conversation?.id === event.threadId) {
     conversation.closedAt = event.closedAt;
     paintThread();
+  } else if (event.type === 'billing') {
+    // Paddle's word on a payment arrived: the payment dock and the plan card read the account again.
+    document.dispatchEvent(new CustomEvent('account-changed'));
   }
 }
 
