@@ -37,7 +37,8 @@ export const GOOGLE_LOGIN = true;
 export const SITE_HOST = new URL(SITE_URL).host;
 
 /**
- * The address for questions, shown in the footer, the legal pages and every mail (as Reply-To).
+ * The address for questions, shown on /contact, in the footer, the legal pages and every mail (as
+ * Reply-To).
  * Cloudflare Email Routing forwards it to Vuk's own mailbox; there is no mailbox on the domain.
  */
 export const CONTACT_EMAIL = 'hello@bouncereel.com';

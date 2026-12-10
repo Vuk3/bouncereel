@@ -4413,6 +4413,129 @@ main {
   line-height: 1;
 }
 
+/*
+ * ── /contact (contact.html, src/site/contact.ts) ───────────────────────
+ *
+ * The address, as large as the page allows, on the race's deep field; what people write about, a
+ * card each in its own colour (a payment green, recording blue, the rest the yellow); the accounts.
+ */
+.contact-hero {
+  padding-bottom: clamp(48px, 7vw, 96px);
+  background: var(--race-deep);
+  background-image: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.045) 0 2px, transparent 2px 58px);
+}
+/* The drawing stands beside the words where the address leaves it room; narrower, the words have it all. */
+.contact-art {
+  display: none;
+}
+@media (min-width: 1200px) {
+  .contact-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    align-items: center;
+    gap: 64px;
+  }
+  .contact-art {
+    display: block;
+    width: 100%;
+  }
+}
+.contact-hero h1 {
+  font-size: var(--display);
+  font-weight: 860;
+  line-height: 0.94;
+  letter-spacing: -0.025em;
+}
+.contact-lede {
+  max-width: 34rem;
+  margin-top: 20px;
+  font-size: var(--lede);
+  line-height: 1.45;
+}
+/* On one line at every width: the address is under 12 em wide. */
+.contact-address {
+  margin-top: clamp(28px, 4vw, 48px);
+  font-size: min(3.5rem, (100vw - 2 * var(--page-pad)) / 12);
+  font-weight: 820;
+  font-stretch: 110%;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.contact-address a {
+  color: var(--sun);
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.16em;
+}
+.contact-hero .hero-actions {
+  margin-top: 32px;
+}
+.contact-cards {
+  display: grid;
+  gap: 16px;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 900px) {
+  .contact-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.contact-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: clamp(24px, 2.4vw, 32px);
+  border-radius: var(--r-screen);
+}
+.contact-card[data-about='payment'] {
+  background: var(--rush-deep);
+}
+.contact-card[data-about='recording'] {
+  background: var(--arena-deep);
+}
+.contact-card[data-about='else'] {
+  background: var(--sun);
+}
+.contact-card > svg {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 8px;
+  fill: none;
+  stroke: var(--sun);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.contact-card > svg .dot {
+  fill: #ff453a;
+  stroke: none;
+}
+.contact-card.sunny > svg {
+  stroke: var(--ink);
+}
+.contact-card.sunny :focus-visible {
+  outline-color: var(--ink);
+}
+.contact-card > p {
+  font-size: var(--ui);
+  line-height: 1.55;
+}
+/* At the foot of every card, however long its words. */
+.contact-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+@media (scripting: none) {
+  #contact-copy {
+    display: none;
+  }
+}
+
 /* ── Footer (the redesign's): the name and what it makes, the accounts, four short columns ── */
 
 .site-footer {

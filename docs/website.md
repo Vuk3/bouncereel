@@ -7,7 +7,7 @@ the legal pages. Accounts, plans and the admin area are in
 
 | I need to change... | Touch |
 | --- | --- |
-| a page's words | its HTML file at the root: [index.html](../index.html), [pricing.html](../pricing.html), [games.html](../games.html), [signup.html](../signup.html), [login.html](../login.html), [forgot.html](../forgot.html), [reset.html](../reset.html), [verify.html](../verify.html), [terms.html](../terms.html), [privacy.html](../privacy.html), [refunds.html](../refunds.html), [checkout.html](../checkout.html), [404.html](../404.html) |
+| a page's words | its HTML file at the root: [index.html](../index.html), [pricing.html](../pricing.html), [games.html](../games.html), [signup.html](../signup.html), [login.html](../login.html), [forgot.html](../forgot.html), [reset.html](../reset.html), [verify.html](../verify.html), [terms.html](../terms.html), [privacy.html](../privacy.html), [refunds.html](../refunds.html), [contact.html](../contact.html), [checkout.html](../checkout.html), [404.html](../404.html) |
 | the header, the footer, the shared head | [src/site/partials/](../src/site/partials/) (`header.html`, `footer.html`, `head.html`) |
 | a new page | its HTML file, its line in `PAGES` in [vite.config.ts](../vite.config.ts), and its address in [public/sitemap.xml](../public/sitemap.xml) if search engines should list it (§7) |
 | the look: colours, type, components | the design system: [src/ui/tokens.css](../src/ui/tokens.css) (every token, both themes, the faces) and [src/ui/base.css](../src/ui/base.css) (the parts), shown on `scripts/system.html` (§5); the public pages' own: [src/site/site.css](../src/site/site.css); the home page's alone: [src/site/home.css](../src/site/home.css), linked after it |
@@ -46,6 +46,7 @@ Vite, and its address is the file's path without `.html` (Workers Assets'
 | `/signup`, `/login` | signed out (the Worker sends a signed-in visitor on) | [signup.html](../signup.html), [login.html](../login.html) |
 | `/forgot`, `/reset?token=`, `/verify?token=` | everyone | [forgot.html](../forgot.html), [reset.html](../reset.html), [verify.html](../verify.html) |
 | `/terms`, `/privacy`, `/refunds` | everyone | the three legal pages |
+| `/contact` | everyone | [contact.html](../contact.html): the address to write to (§4, The contact page) |
 | `/checkout?_ptxn=` | everyone (not listed: noindex) | [checkout.html](../checkout.html): where the purchase stands (three steps, the state's colour, the way on) under Paddle's checkout, for a payment begun on the plans or linked from Paddle's mails; the one page without cross-origin isolation ([accounts-and-billing §11](./accounts-and-billing.md#11-payments-paddle)) |
 | `/app` | signed in | [app.html](../app.html), the studio |
 | `/app/videos` | signed in | [app/videos.html](../app/videos.html), the Videos page |
@@ -74,7 +75,7 @@ plugin in [vite.config.ts](../vite.config.ts), `sitePartials`, from
 | Placeholder | Becomes |
 | --- | --- |
 | `<!-- site:head /path -->` | charset, viewport, the canonical URL (`SITE_URL` + the path), Open Graph and Twitter tags built from the page's own `<title>` and `<meta name="description">`, the browser bar's colour (§3), the icons (§5), the sitemap link, the font preload, the boot script, the stylesheet. `<!-- site:head /path noindex -->` adds a robots `noindex` |
-| `<!-- site:header -->`, `<!-- site:footer -->` | the header (Pricing, Sign in, Start free / Open studio, the theme toggle, and signed in the account's round picture with its menu) and the footer (the plans, the legal pages, the contact address) |
+| `<!-- site:header -->`, `<!-- site:footer -->` | the header (Pricing, Sign in, Start free / Open studio, the theme toggle, and signed in the account's round picture with its menu) and the footer (the plans, the legal pages, the contact page and address) |
 | `<!-- app:head -->`, `<!-- app:theme -->`, `<!-- admin:nav -->` | the same for the account page and the admin area, which use the studio's stylesheet |
 | `data-signups="open\|closed"`, `data-google="on\|off"` on an element | one of the two versions of a place that depends on a switch in shared/site.ts (`SIGNUPS_OPEN`, `GOOGLE_LOGIN`): the build keeps the side the switch names, without the attribute, and drops the other, again until nothing changes, so a pair inside a kept one is picked too (`pairs()`). Sign-ups: the header, the footer, the hero and the close, /login and /signup (its title, description, section and script); Google: the "Continue with Google" button on /login and the open side of /signup, and the privacy page's lines on Google and its cookie. A marked element must not contain an element of its own tag. What each side says: [accounts-and-billing](./accounts-and-billing.md#closing-sign-ups) |
 | `<!-- site:social -->`, `<!-- site:follow -->`, `<!-- site:marks -->`, `%SAME_AS%` | BounceReel's accounts, from `SOCIAL` in [shared/site.ts](../shared/site.ts): the footer's row of round marks (each named "BounceReel on …" for a screen reader), the home page's three follow cards, the bare marks of its library scene (§4), and the JSON list of their addresses. Each opens in a new tab with `rel="me"`. The marks are the networks' logos from Simple Icons 16.36 (CC0), inline in the text's colour |
@@ -546,6 +547,16 @@ Every screen marked `data-play` (`race`, `battle`, `match`) is the studio's engi
 runs only while it is on screen, loads after the page has, never under reduced motion (the stills
 stay); `data-first` the showcase it opens on, so no two on a page play the same.
 
+**The contact page** ([contact.html](../contact.html), [src/site/contact.ts](../src/site/contact.ts)),
+linked from the footer's Contact column: the address (`CONTACT_EMAIL`) as large as the page allows
+on the race's deep field, Write an email and Copy the address; then what people write about, a card
+each (a payment or a refund, trouble recording, anything else), each opening the email with its
+subject filled in and linking to the page that may answer first; then BounceReel's accounts
+(`<!-- site:follow -->`). **There is no form**: the links are `mailto:`, so the message leaves from
+the visitor's own address, one that can be answered, and the site neither receives nor stores it.
+Copy is for whoever has no mail app; where the browser refuses the clipboard it selects the address
+instead.
+
 **How it works is a working studio, not pictures of one** ([src/site/home.ts](../src/site/home.ts),
 the engine's side in [src/site/hero.ts](../src/site/hero.ts), arena.ts and pitch.ts). A choice of
 game over the steps (the studio's segments, each game's icon and name) shows the steps of one game
@@ -798,7 +809,7 @@ height of what is already on screen.
 behind the sign-in is:
 
 - [public/sitemap.xml](../public/sitemap.xml) lists `/`, `/pricing`, `/signup`, `/login`,
-  `/forgot`, `/terms`, `/privacy` and `/refunds` on `SITE_URL`. A new public page goes in it. It
+  `/forgot`, `/contact`, `/terms`, `/privacy`, `/refunds` and the games' pages on `SITE_URL`. A new public page goes in it. It
   has no `lastmod`: a date kept by hand drifts, and search engines ignore one they cannot trust.
 - [robots.txt](../public/robots.txt) disallows `/app`, `/account`, `/admin` and `/api`, and names
   the sitemap.
@@ -954,3 +965,4 @@ used for.
 - 2026-12-09 - motion on the home page, at the owner's asking, taken from the videos (§3): the headline's words landing on load, a crawl of real matchups along the hero's foot (`.crawl`, with a Pause), the game cards' numbers rolling up on drums the first time they come into view, a light following a mouse over the game cards and the end card, the narrator's opening read along with its voice (`OPENING_AT`), the plan prices rolling on Yearly / Monthly (here and on /pricing), the end card's three bars filling with the scroll; src/site/roll.ts and home-motion.ts; nothing under reduced motion; Lighthouse performance unchanged (mobile median 80 before and after, desktop 97–98 then 99), CLS 0.
 - 2026-12-09 - the plans redesigned at the owner's asking (here and on the home page): each card a tile in its plan's colour on its own ground (Rookie in the arena's blue), the recommended one raised under its flag, the limits and games as a spec sheet, what it adds as a list, every way in filled, the Yearly / Monthly switch with a sliding thumb across from the heading; the comparison in four groups under heads that are the cards' tiles again, with the same buttons, the recommended plan's lane and a yellow tick for what one plan alone has; a tablet gets a table, a phone the stack.
 - 2026-12-10 - the home page livelier, at the owner's word, with the taste rules that held the look back out of these docs for good (§3: a rule stays only if it keeps the site fast, accessible, honest or safe): the bouncing ball in every heading, with the hop and the content coming in after it, the hero's falling through the checkered line and the end card's breaking three layers; the dice's tumble and reels, and the cut for a rolled matchup; cards and buttons lifting under a mouse; links that glide; "Made for the first second" on a stage with a scene a line; the game cards' phones wider, with real clips, all three playing; nine recordings in one row; the end card's 3D die; step 3's phone larger; the header clear over the hero with a yellow way in; on a phone the block that says videos are recorded on a computer, Send it to my computer and the bar along the bottom; the headline "Make game videos for Shorts, TikTok and Reels." and its share image; src/site/home.css, ball.ts, reel.ts, feed.ts, die.ts, home-header.ts, phone.ts, home-start.ts; the scripts after the first paint (LCP 2.0 s from 3.0, as Cloudflare serves it).
+- 2026-12-11 - a contact page (`/contact`, in the footer and the sitemap): the address, copied on a press, and three cards that open an email with its subject; no form.

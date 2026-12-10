@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- site:head /contact -->
+    <title>Contact · BounceReel</title>
+    <meta name="description" content="Write to BounceReel: payments and refunds, trouble recording a video, or an idea. One address, hello@bouncereel.com." />
+  </head>
+  <body class="rd">
+    <!-- site:header -->
+
+    <main id="main">
+      <!--
+        No form, on purpose: the visitor's own mail app sends it, from an address that answers
+        (docs/website.md §4, The contact page). The copy button is src/site/contact.ts's.
+      -->
+      <section class="band band-first deep contact-hero" aria-labelledby="contact-title">
+        <div class="band-inner contact-inner">
+          <div>
+            <h1 id="contact-title">Write to us.</h1>
+            <p class="contact-lede">A question, a problem or an idea: one address for all of it, and the answer comes by email.</p>
+            <p class="contact-address"><a id="contact-address" href="mailto:%CONTACT_EMAIL%">%CONTACT_EMAIL%</a></p>
+            <div class="hero-actions">
+              <a class="button button-primary button-large" href="mailto:%CONTACT_EMAIL%">Write an email</a>
+              <button class="button button-large" id="contact-copy" type="button"><span>Copy the address</span></button>
+            </div>
+            <p class="visually-hidden" id="contact-said" role="status"></p>
+          </div>
+          <!-- The mark's picture in the games' colours: a ball through the first of three layers. -->
+          <svg class="contact-art" viewBox="0 0 360 340" aria-hidden="true">
+            <defs>
+              <linearGradient id="trail" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffd23f" stop-opacity="0.7" /><stop offset="1" stop-color="#ffd23f" stop-opacity="0" /></linearGradient>
+              <radialGradient id="ball" cx="0.34" cy="0.3" r="0.8"><stop offset="0.1" stop-color="#fff6d6" /><stop offset="0.5" stop-color="#ffd23f" /><stop offset="1" stop-color="#b98c0c" /></radialGradient>
+            </defs>
+            <path fill="url(#trail)" d="M150 130 172 0h16l22 130Z" />
+            <g fill="#8b63ff"><path d="M8 176h92l-14 14 18 8-12 14H8a8 8 0 0 1-8-8v-20a8 8 0 0 1 8-8Z" /><path d="M352 176h-96l14 12-18 10 12 14h88a8 8 0 0 0 8-8v-20a8 8 0 0 0-8-8Z" /><path d="m112 150 14-8 6 14-12 6ZM238 140l16 4-4 14-14-4ZM86 132l10 2-2 10-10-4ZM270 118l10-4 4 10-10 4ZM128 200l10 4-6 10-8-6ZM226 204l12-4 2 12-12 2Z" /></g>
+            <rect y="232" width="360" height="36" rx="8" fill="#22b3f5" />
+            <rect y="288" width="360" height="36" rx="8" fill="#24c45f" />
+            <circle cx="180" cy="134" r="34" fill="url(#ball)" />
+          </svg>
+        </div>
+      </section>
+
+      <section class="band" aria-labelledby="about-title">
+        <div class="band-inner">
+          <header class="band-head">
+            <h2 id="about-title">What is it about?</h2>
+            <p>Pick one, and the email opens with its subject filled in.</p>
+          </header>
+          <ul class="contact-cards">
+            <li class="contact-card deep" data-about="payment">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5" /><path d="M3 10h18M7 14.5h4" /></svg>
+              <h3>A payment or a refund</h3>
+              <p>Your card, your bills and cancelling are in Manage billing, on your account page. For anything else, write from your account's address. Paddle takes the payments, so you can also ask at <a href="https://www.paddle.net" rel="noopener">paddle.net</a>, with the receipt it mailed you.</p>
+              <p class="contact-links">
+                <a class="text-link" href="mailto:%CONTACT_EMAIL%?subject=Payment%20or%20refund">Email about a payment</a>
+                <a class="text-link" href="/refunds">The refund policy</a>
+              </p>
+            </li>
+            <li class="contact-card deep" data-about="recording">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="5" width="15" height="10.5" rx="1.8" /><path d="M2.5 19h19" /><circle class="dot" cx="12" cy="10.2" r="2.2" /></svg>
+              <h3>Trouble recording</h3>
+              <p>Videos are recorded on a computer, in Chrome, Edge or Brave. Still stuck? Say which game, which browser, and what you saw; a screenshot helps.</p>
+              <p class="contact-links">
+                <a class="text-link" href="mailto:%CONTACT_EMAIL%?subject=Trouble%20recording">Email about recording</a>
+                <a class="text-link" href="/#browsers">Which browsers work</a>
+              </p>
+            </li>
+            <li class="contact-card sunny" data-about="else">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a7.5 7.5 0 0 1-10.9 6.7L4 20l1.4-4.6A7.5 7.5 0 1 1 20 12Z" /></svg>
+              <h3>Anything else</h3>
+              <p>A game you wish for, a club or a flag that is missing, a question about your data, or the video you are proud of.</p>
+              <p class="contact-links">
+                <a class="text-link" href="mailto:%CONTACT_EMAIL%?subject=Hello">Say hello</a>
+                <a class="text-link" href="/privacy">Your data</a>
+              </p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="band" aria-labelledby="follow-title">
+        <div class="band-inner">
+          <header class="band-head">
+            <h2 id="follow-title">Or come and watch.</h2>
+            <p>BounceReel posts its own videos on TikTok, Instagram and YouTube.</p>
+          </header>
+          <!-- site:follow -->
+        </div>
+      </section>
+    </main>
+
+    <!-- site:footer -->
+    <script type="module" src="/src/site/contact.ts"></script>
+  </body>
+</html>

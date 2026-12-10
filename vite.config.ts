@@ -59,6 +59,7 @@ const PAGES = {
   terms: 'terms.html',
   privacy: 'privacy.html',
   refunds: 'refunds.html',
+  contact: 'contact.html',
   checkout: 'checkout.html',
   notFound: '404.html',
   // Behind the sign-in (worker/pages.ts checks it before serving them).
