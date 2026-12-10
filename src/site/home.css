@@ -1,0 +1,1634 @@
+/*
+ * The home page alone (index.html links it after site.css, which has what the public pages share and
+ * the bands' plain layout): the header over the hero, the ball in every heading and how the bands
+ * come in, the reels of the dice, what lifts under a mouse, the row of recordings, the stage of
+ * "Made for the first second", the end card's layers and die, and what a phone gets.
+ * docs/website.md §3 and §4 say why each is as it is.
+ *
+ * What moves, moves by transform and opacity; nothing here moves under prefers-reduced-motion, and
+ * nothing is hidden but by a script that shows it again.
+ */
+
+/* A link within the page stops with its band's edge under the sticky header, and glides there once the page has loaded (ball.ts sets data-glide). */
+:root {
+  scroll-padding-top: 64px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-glide] {
+    scroll-behavior: smooth;
+  }
+}
+/* A ball or a shard past the window's side is cut there, and scrolls nothing. */
+.home main {
+  overflow-x: clip;
+}
+
+/*
+ * ── The header over the hero ───────────────────────────────────────────
+ *
+ * Clear, with white words, on the hero's own field; with the hero's colour under it once the page
+ * has scrolled, so what goes by beneath does not show through it; the page's, with its line, once
+ * the hero has passed (home-header.ts sets data-scrolled, data-past and data-air). Its way in is the
+ * hero's yellow throughout. The two grounds are layers that fade in, the hero's colour easing from
+ * game to game with the hero's.
+ */
+.home .site-header {
+  margin-bottom: -64px;
+  border-bottom: 0;
+  background: none;
+}
+.home .site-header::before,
+.home .site-header::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  transition:
+    opacity 0.25s var(--ease-out),
+    background-color var(--dur-cut) var(--ease-cut);
+}
+.home .site-header::before {
+  background: var(--race-deep);
+}
+.home .site-header[data-air='arena']::before {
+  background: var(--arena-deep);
+}
+.home .site-header[data-air='match']::before {
+  background: var(--rush-deep);
+}
+.home .site-header::after {
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.home .site-header:is([data-scrolled], [data-open])::before,
+.home .site-header[data-past]::after {
+  opacity: 1;
+}
+/* No script to say where the page is: it stays with the hero. */
+@media (scripting: none) {
+  .home .site-header {
+    position: absolute;
+    inset: 0 0 auto;
+    margin: 0;
+  }
+}
+.home .site-header:not([data-past]) :is(.wordmark, .theme-toggle, .nav-toggle, .nav-link) {
+  color: #ffffff;
+}
+.home .site-header:not([data-past]) :is(.theme-toggle, .nav-link):hover {
+  background: rgb(255 255 255 / 0.14);
+}
+.home .site-header:not([data-past]) .status-tag {
+  background: rgb(255 255 255 / 0.14);
+  color: #ffffff;
+}
+.home .site-header:not([data-past]) .header-inner > :focus-visible,
+.home .site-header:not([data-past]) .site-nav > :focus-visible {
+  outline-color: var(--sun);
+}
+.home .site-nav .button-primary {
+  border-color: var(--sun);
+  background: var(--sun);
+  color: #15120a;
+}
+.home .site-nav .button-primary:hover {
+  border-color: #ffe17a;
+  background: #ffe17a;
+}
+/* The hero starts at the window's top, under the header. */
+.home .home-hero {
+  padding-top: 64px;
+}
+.hero-top {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 8px;
+}
+
+/* The headline: a word a span, each free to land and hop; a pair kept on one line. */
+.home .w {
+  display: inline-block;
+}
+.nb {
+  white-space: nowrap;
+}
+/* A phone: three lines, "Make game videos" on one, so a game is on the first screen under them. */
+@media (max-width: 639px) {
+  .home .hero-title {
+    font-size: clamp(1.75rem, 9.1vw, 2.75rem);
+  }
+}
+/* Four lines of two words beside the screen: a step smaller than the display size, which left "TikTok" alone. */
+@media (min-width: 1024px) {
+  .home .home-hero {
+    --screen-w: min(var(--screen-h) * 9 / 16, 30vw);
+  }
+  .home .hero-title {
+    /* And no wider than its column, which a tall window's larger screen narrows: the window less the
+     * screen, the channels (250 px), the gutters and the gaps; "Shorts, TikTok" is 7.2 em wide. */
+    font-size: min(
+      clamp(3.125rem, 1.35rem + 3.35vw, 4.75rem),
+      (min(100vw, 90rem) - var(--screen-w) - 250px - 2 * var(--page-pad) - 2 * clamp(32px, 4vw, 64px)) / 7.4
+    );
+  }
+}
+
+/*
+ * ── The ball ───────────────────────────────────────────────────────────
+ *
+ * A heading's full stop as a ball (ball.ts): on the stop's own baseline, in the heading's ems, so it
+ * is where the stop is at any size. The glyph stays in the text, see-through, for a screen reader;
+ * until the script comes, and under reduced motion, it is the plain full stop. A ball in flight is
+ * over the page and its header; one at rest is part of its heading.
+ */
+.stop {
+  position: relative;
+  --ball: #6a3df0;
+}
+:root[data-theme='dark'] .stop {
+  --ball: #9b7bff;
+}
+:is(.deep, :root[data-theme='dark'] .band-sun) .stop {
+  --ball: var(--sun);
+}
+.stop[data-ball] {
+  color: transparent;
+}
+.stop[data-ball='fly'] {
+  z-index: 11;
+}
+/* Its edge, as the videos' balls have one: it crosses every ground on its way down. */
+.stop[data-ball='fly'] .stop-skin {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.6);
+}
+.stop[data-ball='wait'] .stop-ball {
+  visibility: hidden;
+}
+/* The point it stands on: the stop's middle, on the line. */
+.stop-ball {
+  --dot: 0.22em;
+  position: absolute;
+  left: 50%;
+  bottom: 0.315em;
+  width: 0;
+  height: 0;
+}
+.stop-fly,
+.stop-skin,
+.stop-trail {
+  position: absolute;
+}
+.stop-skin {
+  left: calc(var(--dot) / -2);
+  bottom: 0;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 34% 30%,
+    color-mix(in srgb, var(--ball) 30%, white) 0 14%,
+    var(--ball) 52%,
+    color-mix(in srgb, var(--ball) 78%, black)
+  );
+  transform-origin: 50% 100%;
+}
+/* Its tail: as wide as the ball in flight, narrowing to nothing over it. */
+.stop-trail {
+  left: -11px;
+  bottom: 14px;
+  width: 22px;
+  height: 104px;
+  background: linear-gradient(to top, color-mix(in srgb, var(--ball) 80%, transparent), transparent);
+  clip-path: polygon(0 100%, 34% 0, 66% 0, 100% 100%);
+  transform-origin: 50% 100%;
+  opacity: 0;
+}
+/*
+ * The hero's goes on through the page: as it scrolls, the ball hops off the headline, falls past
+ * everything under it and through the checkered line at the hero's foot (which lights as it goes),
+ * towards the next heading. The scroll itself drives it, both ways; where a browser cannot, it stays.
+ */
+.home .hero-title .stop {
+  z-index: 5;
+}
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-title .stop[data-ball='rest'] .stop-ball {
+      animation: fall-through linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 8px 78svh;
+    }
+    .home .home-hero::after {
+      animation: line-lights linear;
+      animation-timeline: scroll(root block);
+      animation-range: 8px 78svh;
+    }
+  }
+}
+@keyframes fall-through {
+  0% {
+    translate: 0 0;
+    scale: 1;
+    animation-timing-function: cubic-bezier(0.333, 0.667, 0.667, 1);
+  }
+  7% {
+    translate: 0 -16px;
+    scale: 1.5;
+    animation-timing-function: cubic-bezier(0.333, 0, 0.667, 0.333);
+  }
+  94% {
+    translate: 0 var(--through, 0);
+    scale: var(--grow, 1);
+    opacity: 1;
+  }
+  100% {
+    translate: 0 calc(var(--through, 0px) + 40px);
+    scale: var(--grow, 1);
+    opacity: 0;
+  }
+}
+@keyframes line-lights {
+  70%,
+  100% {
+    opacity: 0.16;
+  }
+  86% {
+    opacity: 0.7;
+  }
+}
+
+/* What waits for its band's ball (ball.ts marks it, and only what is under the window as the page opens). */
+[data-wait] {
+  opacity: 0;
+}
+@media print {
+  [data-wait] {
+    opacity: 1;
+  }
+}
+
+/*
+ * A name spinning in on a reel (reel.ts): the new name holds the place, unseen, and the column of
+ * names runs past it, each as tall as the place, cut at its top and bottom and fading there.
+ */
+.reel {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+}
+.reel-place {
+  display: block;
+  visibility: hidden;
+}
+.reel-column {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-auto-rows: 1fr;
+}
+.reel-column > span {
+  overflow: hidden;
+}
+
+/*
+ * ── Under a mouse ──────────────────────────────────────────────────────
+ *
+ * The cards lift 6 px off the page, a deeper shadow fading in under them; a primary button rises
+ * 2 px with a small bounce, and still gives under the press (base.css). A finger lifts nothing.
+ */
+@media (hover: hover) and (pointer: fine) {
+  .home :is(.gcard, .plan, .gallery-phone, .follow-card) {
+    position: relative;
+  }
+  .home :is(.gcard, .plan, .follow-card)::before,
+  .home .gallery figure::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    box-shadow: 0 30px 50px -18px rgb(20 10 70 / 0.5);
+    opacity: 0;
+    transition: opacity 0.3s var(--ease-out);
+    pointer-events: none;
+  }
+  :root[data-theme='dark'] .home :is(.gcard, .plan, .follow-card)::before,
+  :root[data-theme='dark'] .home .gallery figure::before {
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.14),
+      0 30px 50px -14px rgb(0 0 0);
+  }
+  .home :is(.gcard, .plan, .follow-card) {
+    isolation: isolate;
+  }
+  .home .gallery figure {
+    position: relative;
+    isolation: isolate;
+  }
+  /* The shadow is the screen's, not the caption's under it. */
+  .home .gallery figure::before {
+    inset: 0 0 auto;
+    aspect-ratio: 9 / 16;
+    border-radius: 20px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .home :is(.gcard, .plan, .gallery figure, .follow-card) {
+      transition: translate 0.3s var(--ease-out);
+    }
+    .home :is(.gcard, .plan, .gallery figure, .follow-card):hover {
+      translate: 0 -6px;
+    }
+    .home .button-primary {
+      transition:
+        background-color var(--dur-press) var(--ease-out),
+        border-color var(--dur-press) var(--ease-out),
+        color var(--dur-press) var(--ease-out),
+        scale var(--dur-press) var(--ease-out),
+        translate 0.32s cubic-bezier(0.34, 1.9, 0.64, 1);
+    }
+    .home .button-primary:hover {
+      translate: 0 -2px;
+    }
+  }
+  .home :is(.gcard, .plan, .follow-card):hover::before,
+  .home .gallery figure:hover::before {
+    opacity: 1;
+  }
+}
+
+/* ── The recordings: one row across the window, to swipe or scroll ───── */
+
+.gallery-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+.gallery-nav {
+  display: none;
+  gap: 8px;
+  margin-bottom: clamp(32px, 4.4vw, 64px);
+}
+@media (min-width: 760px) {
+  .gallery-nav {
+    display: flex;
+  }
+}
+.gallery-arrow {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.gallery-arrow:hover {
+  background: var(--surface);
+}
+.gallery-arrow:disabled {
+  border-color: var(--line);
+  color: var(--faint);
+  cursor: default;
+}
+.gallery-arrow svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* From the page's edge on the left, as the headings are, and on out of the window's right. */
+.home .gallery {
+  --edge: max(var(--page-pad), calc((100vw - var(--page-max)) / 2 + var(--page-pad)));
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(190px, 18.5vw, 268px);
+  grid-template-columns: none;
+  gap: clamp(14px, 1.6vw, 24px);
+  margin: 0;
+  /* Room over the row for a recording to lift in, taken back from the heading's. */
+  padding: 12px var(--edge) 28px;
+  margin-top: -12px;
+  overflow-x: auto;
+  scroll-padding-inline: var(--edge);
+  scroll-snap-type: x proximity;
+}
+@media (max-width: 759px) {
+  .home .gallery {
+    grid-auto-columns: min(60vw, 240px);
+    scroll-snap-type: x mandatory;
+  }
+}
+/* A recording's first frame under its video, which shows nothing until it plays: lazy, as a poster never is. */
+.home .gallery-phone img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.home .gallery-phone video {
+  position: relative;
+}
+/* Without a script the video has the browser's own controls, on a grey that would cover the picture: they come with a pointer, a tap or the keyboard. */
+@media (scripting: none) {
+  .home .gallery-phone:not(:hover, :focus-within) video {
+    opacity: 0;
+  }
+}
+.home .follow {
+  margin-top: clamp(24px, 3vw, 40px);
+}
+
+/*
+ * ── Made for the first second ──────────────────────────────────────────
+ *
+ * Six lines and a stage that plays a short scene of the one picked (feed.ts): side by side from
+ * 1000 px, the stage staying in view; under that the stage is in the picked line, under its words.
+ */
+.feed {
+  position: relative;
+  display: grid;
+  gap: 28px;
+}
+.feed-list {
+  display: grid;
+  align-content: start;
+  padding: 0;
+  list-style: none;
+}
+.feed-line {
+  position: relative;
+  padding: 16px 20px 16px 24px;
+  border-radius: var(--r-panel);
+}
+/* The bar beside the line on the stage fills as its turn passes. */
+.feed-line::before,
+.feed-line::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 16px;
+  bottom: 16px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.feed-line::after {
+  background: var(--ink);
+  transform: scaleY(0);
+  transform-origin: 50% 0;
+}
+.feed-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+.feed-line h3 {
+  font-size: 1.1875rem;
+  font-weight: 720;
+}
+.feed-line button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* The whole line is the button's. */
+.feed-line button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.feed-line:has(button:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.feed-line button:focus-visible {
+  outline: none;
+}
+.feed-line p {
+  max-width: 38rem;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: var(--ui);
+  line-height: 1.5;
+}
+.band-sun .feed-line .tag {
+  background: rgb(255 255 255 / 0.7);
+}
+:root[data-theme='dark'] .band-sun .feed-line .tag {
+  background: var(--surface-2);
+}
+.feed[data-live] .feed-line[data-on] {
+  background: rgb(255 255 255 / 0.55);
+}
+:root[data-theme='dark'] .feed[data-live] .feed-line[data-on] {
+  background: rgb(255 255 255 / 0.07);
+}
+.feed[data-live] .feed-line[data-on] p {
+  color: var(--text);
+}
+.feed[data-run] .feed-line[data-on]::after {
+  animation: turn-fills var(--turn, 5s) linear forwards;
+}
+.feed[data-live]:not([data-run]) .feed-line[data-on]::after {
+  transform: none;
+}
+@keyframes turn-fills {
+  to {
+    transform: none;
+  }
+}
+@media (hover: hover) {
+  .feed[data-live] .feed-line:not([data-on]):hover {
+    background: rgb(255 255 255 / 0.28);
+  }
+  :root[data-theme='dark'] .feed[data-live] .feed-line:not([data-on]):hover {
+    background: rgb(255 255 255 / 0.04);
+  }
+}
+
+.feed-stage {
+  position: relative;
+  height: 430px;
+  overflow: hidden;
+  container-type: size;
+  border-radius: var(--r-screen);
+  background:
+    radial-gradient(80% 60% at 50% 42%, rgb(124 77 255 / 0.55), transparent),
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.045) 0 2px, transparent 2px 58px),
+    var(--race-deep);
+}
+@media (min-width: 1000px) {
+  .feed {
+    grid-template-columns: minmax(0, 13fr) minmax(0, 12fr);
+    align-items: start;
+    column-gap: clamp(32px, 4vw, 72px);
+  }
+  /* The bars line up with the headings' edge. */
+  .feed-list {
+    margin-left: -8px;
+  }
+  .feed-stage {
+    position: sticky;
+    top: calc(64px + 20px);
+    height: min(660px, calc(100svh - 64px - 40px));
+  }
+}
+/*
+ * Under 1000 px, once the script runs: a line is its name, and the one picked opens under it, its
+ * words and then the stage. feed.ts moves the lines after it down, and the stage to its place, by
+ * transform; the list keeps the room, so a turn moves nothing else on the page.
+ */
+@media (max-width: 999px) {
+  .feed[data-live] {
+    gap: 0;
+  }
+  .feed[data-live] .feed-line {
+    transition: transform 0.5s var(--ease-cut);
+  }
+  .feed[data-live] .feed-line p {
+    position: absolute;
+    inset: 100% 0 auto;
+    margin: 0;
+    padding: 10px 4px 14px;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.2s var(--ease-out),
+      visibility 0s 0.2s;
+  }
+  .feed[data-live] .feed-line[data-on] p {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.35s var(--ease-out) 0.2s;
+  }
+  .feed[data-live] .feed-stage {
+    position: absolute;
+    inset: 0 0 auto;
+    transition: transform 0.5s var(--ease-cut);
+  }
+}
+@media (min-width: 600px) and (max-width: 999px) {
+  .feed-stage {
+    height: 560px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .feed[data-live] :is(.feed-line, .feed-line p, .feed-stage) {
+    transition: none;
+  }
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.35s var(--ease-out),
+    visibility 0s 0.35s;
+}
+.scene.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.35s var(--ease-out);
+}
+.feed-stage .voice {
+  position: absolute;
+  margin: 0;
+  align-content: center;
+  gap: clamp(18px, 4cqh, 32px);
+  padding: clamp(20px, 7cqw, 48px);
+  border-radius: 0;
+}
+.feed-stage .voice-quote p {
+  font-size: clamp(1.0625rem, 5.4cqmin, 1.75rem);
+}
+/* A phone: the wave has the line to itself (the button says what it plays). */
+@container (max-width: 420px) {
+  .feed-stage .voice-name {
+    display: none;
+  }
+  .feed-stage .wave i {
+    max-width: 6px;
+  }
+}
+.feed-pause {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.55);
+  color: #ffffff;
+  cursor: pointer;
+}
+.feed-pause:hover {
+  background: rgb(0 0 0 / 0.75);
+}
+.feed-pause svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+.feed-pause .play-icon,
+.feed-pause[aria-pressed='true'] .pause-icon {
+  display: none;
+}
+.feed-pause[aria-pressed='true'] .play-icon {
+  display: block;
+}
+
+/* A scene's video: a frame of a real one, upright; what is over it is sized to it (cqw). */
+.sc-phone {
+  position: absolute;
+  top: 7cqh;
+  left: 50%;
+  height: 86cqh;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  container-type: inline-size;
+  border-radius: 22px;
+  background: #000;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.16),
+    0 30px 60px -20px rgb(0 0 0 / 0.8);
+  translate: -50% 0;
+}
+.sc-phone > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* The first frame has its question drawn on it: this covers it, in the ground's own colour, for the one that pops in. */
+.sc-cover {
+  position: absolute;
+  top: 52.4%;
+  left: 19%;
+  width: 62%;
+  height: 4.2%;
+  background: #171a3c;
+}
+.sc-pill {
+  position: absolute;
+  top: 54.6%;
+  left: 50%;
+  padding: 1.5cqw 4cqw 1.3cqw;
+  border-radius: 99px;
+  background: #0b0a16;
+  color: #ffd23f;
+  font: 900 5.1cqw / 1.2 var(--font);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  translate: -50% -50%;
+}
+
+/* The video's own lettering, once the stage is near (feed.ts): asked for with the page, Rubik would race the hero's still for a phone's line. */
+.feed[data-near] :is(.sc-pill, .sc-follow) {
+  font-family: var(--font-video);
+}
+
+/* A question: the frame, and the pill popping in as the camera goes to it. */
+[data-scene='question'] .sc-phone {
+  transform-origin: 50% 54.6%;
+  transform: scale(1.18);
+}
+.feed[data-run] .on[data-scene='question'] .sc-phone {
+  animation: look-closer 5s var(--ease-cut) infinite;
+}
+.feed[data-run] .on[data-scene='question'] .sc-pill {
+  animation: pill-pops 5s linear infinite;
+}
+@keyframes look-closer {
+  0%,
+  10% {
+    transform: none;
+  }
+  30%,
+  92% {
+    transform: scale(1.42);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes pill-pops {
+  0%,
+  14% {
+    transform: scale(0);
+  }
+  19% {
+    transform: scale(1.4) rotate(-3deg);
+  }
+  23% {
+    transform: scale(0.92) rotate(1deg);
+  }
+  27%,
+  52% {
+    transform: none;
+  }
+  55% {
+    transform: scale(1.14) rotate(2deg);
+  }
+  58% {
+    transform: scale(0.97) rotate(-1deg);
+  }
+  61%,
+  94% {
+    transform: none;
+  }
+  100% {
+    transform: scale(0);
+  }
+}
+
+/* The follow button, as the video draws it (src/render/follow.ts): the platforms' red, the hand, then Following. */
+.sc-follow {
+  position: absolute;
+  top: 79%;
+  left: 50%;
+  display: grid;
+  width: 62cqw;
+  height: 13.5cqw;
+  translate: -50% -50%;
+  color: #ffffff;
+  font: 900 7cqw / 1 var(--font);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.sc-follow > span {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.4cqw;
+  border-radius: 99px;
+  background: #fe2c55;
+}
+.sc-follow svg {
+  width: 6.4cqw;
+  height: 6.4cqw;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sc-follow .sc-follow-done {
+  background: #1d1f2c;
+  box-shadow: inset 0 0 0 0.6cqw rgb(255 255 255 / 0.2);
+  opacity: 0;
+}
+.sc-phone > .sc-hand {
+  inset: auto;
+  top: 80%;
+  left: 27%;
+  width: 24cqw;
+  height: auto;
+  filter: drop-shadow(1cqw 2cqw 2cqw rgb(0 0 0 / 0.5));
+  rotate: -6deg;
+}
+.feed[data-run] .on[data-scene='follow'] .sc-follow {
+  animation: follow-pops 5.2s linear infinite;
+}
+.feed[data-run] .on[data-scene='follow'] .sc-follow-done {
+  animation: follow-done 5.2s linear infinite;
+}
+.feed[data-run] .on[data-scene='follow'] .sc-hand {
+  animation: hand-taps 5.2s linear infinite;
+}
+@keyframes follow-pops {
+  0%,
+  6% {
+    transform: scale(0);
+  }
+  11% {
+    transform: scale(1.18);
+  }
+  14% {
+    transform: scale(0.95);
+  }
+  17%,
+  37% {
+    transform: none;
+  }
+  39% {
+    transform: scale(0.92);
+  }
+  42% {
+    transform: scale(1.08);
+  }
+  46%,
+  94% {
+    transform: none;
+  }
+  100% {
+    transform: scale(0);
+  }
+}
+@keyframes follow-done {
+  0%,
+  39.5% {
+    opacity: 0;
+  }
+  42%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes hand-taps {
+  0%,
+  20% {
+    opacity: 0;
+    transform: translate(60%, 90%);
+  }
+  31% {
+    opacity: 1;
+    transform: translate(16%, 22%);
+    animation-timing-function: ease-in;
+  }
+  37% {
+    opacity: 1;
+    transform: none;
+  }
+  39.5% {
+    transform: scale(0.93);
+  }
+  44% {
+    opacity: 1;
+    transform: translate(10%, 18%);
+  }
+  56%,
+  100% {
+    opacity: 0;
+    transform: translate(50%, 110%);
+  }
+}
+
+/* The loop: the playhead round the video, its frames going by, the last one meeting the first at the top. */
+.sc-ring {
+  position: absolute;
+  top: 50cqh;
+  left: 50%;
+  width: 90cqmin;
+  height: 90cqmin;
+  border-radius: 50%;
+  translate: -50% -50%;
+}
+.sc-ring::before,
+.sc-arc {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.16);
+  mask: radial-gradient(closest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+}
+.sc-arc {
+  background: conic-gradient(transparent 55%, var(--sun));
+}
+/* The playhead is an arm as tall as the ring, its ball at the top. */
+.sc-head {
+  position: absolute;
+  inset: 0;
+}
+.sc-head::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: calc(50% - 12px);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #fff6d6 0 14%, var(--sun) 52%, #c99d12);
+}
+[data-scene='loop'] .sc-phone {
+  top: 50cqh;
+  height: 70cqmin;
+  translate: -50% -50%;
+}
+[data-scene='loop'] .sc-phone > img:not(:first-child) {
+  opacity: 0;
+}
+.sc-seam {
+  position: absolute;
+  top: calc(50cqh - 45cqmin - 4px);
+  left: 50%;
+  display: grid;
+  translate: -50% 0;
+}
+.sc-seam span {
+  grid-area: 1 / 1;
+  margin-top: 24px;
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: var(--sun);
+  color: #15120a;
+  font: 700 var(--small) / 1 var(--font);
+  text-align: center;
+  white-space: nowrap;
+}
+.sc-seam span:first-child {
+  opacity: 0;
+}
+.feed[data-run] .on[data-scene='loop'] :is(.sc-arc, .sc-head) {
+  animation: playhead 6.4s linear infinite;
+}
+.feed[data-run] .on[data-scene='loop'] .sc-phone {
+  animation: meets 6.4s linear infinite;
+}
+.feed[data-run] .on[data-scene='loop'] .sc-phone > img {
+  animation: frame-1 6.4s linear infinite;
+}
+.feed[data-run] .on[data-scene='loop'] .sc-phone > img:nth-child(2) {
+  animation-name: frame-2;
+}
+.feed[data-run] .on[data-scene='loop'] .sc-phone > img:nth-child(3) {
+  animation-name: frame-3;
+}
+.feed[data-run] .on[data-scene='loop'] .sc-phone > img:nth-child(4) {
+  animation-name: frame-4;
+}
+.feed[data-run] .on[data-scene='loop'] .sc-seam span {
+  animation: seam-first 6.4s linear infinite;
+}
+.feed[data-run] .on[data-scene='loop'] .sc-seam span:first-child {
+  animation-name: seam-last;
+}
+@keyframes playhead {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes meets {
+  0% {
+    transform: scale(1.06);
+  }
+  8%,
+  94% {
+    transform: none;
+  }
+  100% {
+    transform: scale(1.06);
+  }
+}
+@keyframes frame-1 {
+  0%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes frame-2 {
+  0%,
+  23% {
+    opacity: 0;
+  }
+  27%,
+  93% {
+    opacity: 1;
+  }
+  94%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes frame-3 {
+  0%,
+  48% {
+    opacity: 0;
+  }
+  52%,
+  93% {
+    opacity: 1;
+  }
+  94%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes frame-4 {
+  0%,
+  73% {
+    opacity: 0;
+  }
+  77%,
+  94% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes seam-first {
+  0%,
+  14% {
+    opacity: 1;
+  }
+  18%,
+  97% {
+    opacity: 0;
+  }
+  99%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes seam-last {
+  0%,
+  80% {
+    opacity: 0;
+  }
+  84%,
+  97% {
+    opacity: 1;
+  }
+  99%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Your own words: the studio's field over the frame, the question retyped in it changing on the video (feed.ts). */
+.sc-field {
+  position: absolute;
+  top: 6cqh;
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  width: min(84cqw, 420px);
+  padding: 16px 18px 18px;
+  border-radius: var(--r-panel);
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 24px 50px -18px rgb(0 0 0 / 0.7);
+  translate: -50% 0;
+}
+.sc-field b {
+  color: #000000;
+  font-size: var(--ui);
+  font-weight: 640;
+}
+.sc-field > span {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1.5px solid #6a3df0;
+  border-radius: var(--r-control);
+  box-shadow: 0 0 0 3px rgb(106 61 240 / 0.18);
+  font-size: 1rem;
+  white-space: nowrap;
+}
+.sc-field i {
+  width: 2px;
+  height: 1.2em;
+  margin-left: 1px;
+  background: #6a3df0;
+}
+.feed[data-run] .on[data-scene='words'] .sc-field i {
+  animation: caret 1s steps(1) infinite;
+}
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+[data-scene='words'] .sc-phone {
+  top: 24cqh;
+  height: 106cqh;
+}
+
+/* The library: recordings sliding in, then the platforms each is on. */
+.sc-lib-head {
+  position: absolute;
+  top: 7cqh;
+  left: 8cqw;
+  color: #ffffff;
+  font-size: clamp(1.25rem, 5.4cqmin, 1.875rem);
+  font-weight: 800;
+  font-stretch: var(--wide);
+  line-height: 1;
+  letter-spacing: -0.015em;
+}
+.sc-lib {
+  position: absolute;
+  inset: 17cqh 8cqw auto;
+  display: grid;
+  gap: 2cqh;
+  padding: 0;
+  list-style: none;
+}
+.sc-lib li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 16cqh;
+  padding: 1.6cqh 18px 1.6cqh 1.6cqh;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 18px 36px -18px rgb(0 0 0 / 0.6);
+}
+.sc-lib img {
+  width: auto;
+  height: 100%;
+  aspect-ratio: 9 / 16;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.sc-lib li > span:not(.sc-marks) {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.25;
+}
+.sc-lib b {
+  overflow: hidden;
+  color: #000000;
+  font-size: clamp(0.9375rem, 3cqw, 1.125rem);
+  font-weight: 720;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sc-lib em {
+  color: #5e626b;
+  font-size: var(--small);
+  font-style: normal;
+  white-space: nowrap;
+}
+.sc-marks {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
+}
+.sc-marks svg {
+  width: clamp(22px, 5.4cqw, 34px);
+  height: clamp(22px, 5.4cqw, 34px);
+  padding: clamp(5px, 1.2cqw, 8px);
+  border-radius: 9px;
+  background: #000000;
+  fill: #ffffff;
+}
+.feed[data-run] .on[data-scene='library'] .sc-lib li {
+  animation: slides-in 0.7s cubic-bezier(0.3, 1.3, 0.5, 1) calc(0.25s + var(--n) * 0.28s) backwards;
+}
+.feed[data-run] .on[data-scene='library'] .sc-marks svg {
+  animation: mark-pops 0.4s cubic-bezier(0.34, 1.9, 0.64, 1) calc(1s + var(--n) * 0.34s + var(--m) * 0.13s) backwards;
+}
+.sc-lib li:nth-child(1) {
+  --n: 0;
+}
+.sc-lib li:nth-child(2) {
+  --n: 1;
+}
+.sc-lib li:nth-child(3) {
+  --n: 2;
+}
+.sc-lib li:nth-child(4) {
+  --n: 3;
+}
+.sc-marks svg:nth-child(1) {
+  --m: 0;
+}
+.sc-marks svg:nth-child(2) {
+  --m: 1;
+}
+.sc-marks svg:nth-child(3) {
+  --m: 2;
+}
+@keyframes slides-in {
+  from {
+    opacity: 0;
+    transform: translateX(115%);
+  }
+}
+@keyframes mark-pops {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+/* The narrator's, until its sound is pressed: the wave moves as the words are read. */
+.feed[data-run] .voice.reading .wave i {
+  animation: voice-eq 1.1s ease-in-out infinite;
+}
+.feed[data-run] .voice.reading .wave i:nth-child(2n) {
+  animation-duration: 0.9s;
+  animation-delay: -0.3s;
+}
+.feed[data-run] .voice.reading:not(.playing) .voice-play {
+  animation: press-me 1.8s ease-in-out infinite;
+}
+@keyframes press-me {
+  50% {
+    scale: 1.1;
+  }
+}
+
+/*
+ * ── The end card ───────────────────────────────────────────────────────
+ *
+ * Words on the left, a die on the right; along the top three layers in the games' colours, which the
+ * heading's ball breaks through on its way down (ball.ts): shards, and two ends left hanging either
+ * side of where it hit (--hit). The card cuts nothing: the ball comes from over it, and the layers
+ * round their own corners.
+ */
+.home .close-card {
+  overflow: visible;
+  align-items: center;
+  gap: 40px 48px;
+  padding-top: calc(clamp(32px, 6vw, 96px) + 44px);
+}
+@media (min-width: 900px) {
+  .home .close-card {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+.close-words {
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+}
+.close-bars {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  gap: 5px;
+  overflow: hidden;
+  border-radius: var(--r-panel) var(--r-panel) 0 0;
+}
+.close-bars i {
+  position: relative;
+  height: 14px;
+  color: #8b63ff;
+}
+.close-bars i:nth-child(2) {
+  color: #22b3f5;
+}
+.close-bars i:nth-child(3) {
+  color: #24c45f;
+}
+/* Its two ends, meeting where the ball will hit. */
+.close-bars i::before,
+.close-bars i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  right: calc(100% - var(--hit, 50%) - 0.5px);
+  background: currentColor;
+  transform-origin: 0 0;
+}
+.close-bars i::after {
+  right: 0;
+  left: var(--hit, 50%);
+  transform-origin: 100% 0;
+}
+.close-bars i[data-broken]::before {
+  clip-path: polygon(0 0, calc(100% - 46px) 0, calc(100% - 64px) 45%, calc(100% - 40px) 60%, calc(100% - 58px) 100%, 0 100%);
+}
+.close-bars i[data-broken]::after {
+  clip-path: polygon(52px 0, 100% 0, 100% 100%, 40px 100%, 60px 55%, 42px 40%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .close-bars i[data-broken]::before {
+    animation: end-swings-left 0.6s var(--ease-out);
+  }
+  .close-bars i[data-broken]::after {
+    animation: end-swings-right 0.6s var(--ease-out);
+  }
+}
+@keyframes end-swings-left {
+  30% {
+    transform: rotate(0.9deg);
+  }
+}
+@keyframes end-swings-right {
+  30% {
+    transform: rotate(-0.9deg);
+  }
+}
+.close-shards {
+  position: absolute;
+  z-index: 2;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.close-shards i {
+  position: absolute;
+  border-radius: 2px;
+  clip-path: polygon(0 18%, 62% 0, 100% 64%, 34% 100%);
+}
+
+/* The die: a cube of six faces in perspective, standing a little turned so three of them show. */
+.close-die {
+  --die: clamp(128px, 15vw, 200px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 26px;
+}
+.die-roll {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(var(--die) * 1.6);
+  height: calc(var(--die) * 1.62);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-panel);
+  background: none;
+  cursor: pointer;
+  perspective: calc(var(--die) * 5);
+}
+.die-hop,
+.die-tilt,
+.die {
+  display: block;
+  width: var(--die);
+  height: var(--die);
+  transform-style: preserve-3d;
+}
+.die-hop {
+  position: relative;
+  z-index: 1;
+}
+.die-tilt {
+  transform: rotateX(-24deg) rotateY(-32deg);
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@media (hover: hover) {
+  .die-roll:hover .die-tilt {
+    transform: rotateX(-30deg) rotateY(-22deg);
+  }
+}
+.die {
+  position: relative;
+}
+.die-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  place-items: center;
+  padding: 13%;
+  border-radius: 16%;
+  background: radial-gradient(circle at 32% 26%, #ffffff, #efeaff 62%, #d8cffa);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.8);
+  transform-style: preserve-3d;
+}
+/* Behind each face's round corners, a smaller square one: no gap shows through the cube's edges. */
+.die-face::before {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  background: #cfc4f7;
+  transform: translateZ(calc(var(--die) * -0.04));
+}
+.die-face i {
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 70%, #4a2fb8, #1b0f54 70%);
+}
+.die-face[data-n='1'] {
+  transform: translateZ(calc(var(--die) / 2));
+}
+.die-face[data-n='2'] {
+  transform: rotateY(90deg) translateZ(calc(var(--die) / 2));
+}
+.die-face[data-n='3'] {
+  transform: rotateX(90deg) translateZ(calc(var(--die) / 2));
+}
+.die-face[data-n='4'] {
+  transform: rotateX(-90deg) translateZ(calc(var(--die) / 2));
+}
+.die-face[data-n='5'] {
+  transform: rotateY(-90deg) translateZ(calc(var(--die) / 2));
+}
+.die-face[data-n='6'] {
+  transform: rotateY(180deg) translateZ(calc(var(--die) / 2));
+}
+.die-shadow {
+  position: absolute;
+  bottom: 3%;
+  left: 14%;
+  width: 72%;
+  height: 13%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.55), transparent);
+}
+.home .close-card .die-matchup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: min(100%, 24rem);
+  /* Two lines, whichever matchup: a roll moves nothing under it. */
+  min-height: calc(2lh + 24px);
+  padding: 12px 18px;
+  border-radius: var(--r-panel);
+  background: rgb(255 255 255 / 0.12);
+  color: #ffffff;
+  font-size: var(--ui);
+  font-weight: 640;
+  line-height: 1.3;
+  text-align: center;
+}
+/* On one line each as they go by, whatever the one it stops at takes. */
+.die-matchup .reel-column > span {
+  align-content: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.die-matchup img {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+@media (max-width: 899px) {
+  .close-die {
+    justify-self: stretch;
+  }
+}
+
+/*
+ * ── A phone ────────────────────────────────────────────────────────────
+ *
+ * Visitors come from a video on a phone, and the videos are recorded on a computer: the hero says so
+ * under its button, in the small print's place, with the site's address to send there; and a bar
+ * along the bottom has both once the hero's are out of view (phone.ts).
+ */
+.hero-computer,
+.phone-bar {
+  display: none;
+}
+@media (max-width: 760px) {
+  .home .hero-note {
+    display: none;
+  }
+  .hero-computer {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px 12px;
+    margin-top: 16px;
+    padding: 12px 14px 14px;
+    border-radius: var(--r-panel);
+    background: rgb(255 255 255 / 0.1);
+  }
+  .hero-computer > svg {
+    width: 28px;
+    height: 28px;
+    fill: none;
+    stroke: var(--sun);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .hero-computer p {
+    font-size: var(--small);
+    line-height: 1.4;
+  }
+  .hero-computer a {
+    font-weight: 620;
+    text-underline-offset: 3px;
+  }
+  .hero-computer .button {
+    grid-column: 1 / -1;
+    min-height: 44px;
+  }
+  .phone-bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 9;
+    display: flex;
+    gap: 10px;
+    padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+    background: var(--night);
+    box-shadow: 0 -10px 30px -12px rgb(0 0 0 / 0.5);
+    transform: translateY(110%);
+    visibility: hidden;
+    transition:
+      transform 0.3s var(--ease-out),
+      visibility 0s 0.3s;
+  }
+  .phone-bar[data-on] {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.3s var(--ease-out);
+  }
+  /* Under an open menu, and where the payment dock's card stands. */
+  body:is(:has(.site-header[data-open]), :has(.pay-dock:not(.pay-dock-min))) .phone-bar {
+    transform: translateY(110%);
+    visibility: hidden;
+  }
+  /* The dock's pill, and a plan preview's tab along the window's foot, stand on it. */
+  body:has(.phone-bar[data-on]) .pay-dock-min {
+    bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+  :root[data-preview] .phone-bar {
+    padding-bottom: 38px;
+  }
+  .phone-bar .button {
+    min-height: 52px;
+    padding: 0 14px;
+    font-size: var(--ui);
+    line-height: 1.15;
+    white-space: normal;
+  }
+  .phone-bar .button-primary {
+    flex: none;
+    padding: 0 20px;
+  }
+  .phone-bar button {
+    flex: 1;
+    min-width: 0;
+  }
+  .phone-bar :focus-visible {
+    outline-color: var(--sun);
+  }
+  /* The footer's last lines clear of it. */
+  .home .site-footer {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone-bar,
+  .phone-bar[data-on] {
+    transition: none;
+  }
+}
+@media (scripting: none) {
+  [data-send] {
+    display: none;
+  }
+}

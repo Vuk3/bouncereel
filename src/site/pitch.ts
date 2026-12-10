@@ -87,6 +87,8 @@ export class PitchDemo {
   /** The next match's first frame, at full size: what the end of this one fades into. */
   private readonly still = new MatchRenderer(document.createElement('canvas'));
   private readonly onMatch: (cfg: Config) => void;
+  /** Called as a new match is about to be drawn, the old one's last frame still on the canvas: the hero keeps it for its cut (home.ts). */
+  beforeLoad: (() => void) | null = null;
   private cfg: Config | null = null;
   private next: Config | null = null;
   private showcase = 0;
@@ -163,6 +165,7 @@ export class PitchDemo {
   }
 
   private load(cfg: Config): void {
+    this.beforeLoad?.();
     this.cfg = cfg;
     this.next = null;
     this.world = new MatchWorld(cfg);

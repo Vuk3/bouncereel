@@ -6,7 +6,7 @@
  * A broadcaster's frame for the vertical feed: ink and paper are true black and white; the games
  * each own a colour, like channels (violet for Ball Race, sky for Arena Clash, green for Goal Rush,
  * from their icons and the mark); one red is the light on a camera, for what is live or recording.
- * Everything else is grey. Contrast ratios are in DIRECTION.md §3.
+ * Contrast ratios are in DIRECTION.md §3.
  *
  * At zero specificity (`:where`): a sheet that names a token again wins. style.css does, for the
  * studio's own names that share the system's (`--ink`, `--line`, `--muted`…), with the system's
@@ -130,13 +130,13 @@
   --r-small: 8px;
   --r-pill: 999px;
 
-  /* Flat by default: a screen in the light theme, and what floats (menus, dialogs). */
+  /* Depth: a screen's (a video, live or recorded), and that of what floats (menus, dialogs). */
   --shadow-screen:
     0 0 0 1px rgb(0 0 0 / 0.08),
     0 32px 64px -24px rgb(0 0 0 / 0.38);
   --shadow-pop: 0 16px 40px -12px rgb(0 0 0 / 0.3);
 
-  /* Motion that answers, or cuts from one game to the next. */
+  /* Motion: what answers a press, and the cut from one game to the next. */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-cut: cubic-bezier(0.6, 0, 0.2, 1);
   --dur-press: 120ms;

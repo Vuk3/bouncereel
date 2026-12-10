@@ -103,6 +103,9 @@ const SOCIAL_ROW = `<ul class="social" aria-label="BounceReel on social media">$
   (s) => `<li>${socialLink(s, 'social-link', mark(s.mark), ` aria-label="BounceReel on ${s.name}" title="${s.name}"`)}</li>`,
 ).join('')}</ul>`;
 
+/** The three networks' marks alone, for the eye: a recording's links in the home page's library scene. */
+const MARKS = `<span class="sc-marks">${SOCIAL.map((s) => mark(s.mark)).join('')}</span>`;
+
 /** The home page's follow cards: the mark, the network and the handle, and a Follow pill. */
 const FOLLOW = `<ul class="follow-list" aria-label="BounceReel on social media">${SOCIAL.map(
   (s) =>
@@ -158,8 +161,9 @@ function pairsOnce(html: string): string {
  *                                 and on the admin's Publishing page
  *   data-signups="open|closed", data-google="on|off"   one of two versions of a place that
  *                                 depends on a switch (pairs() above)
- *   <!-- site:social -->, <!-- site:follow -->, %SAME_AS%   BounceReel's accounts (SOCIAL): the
- *                                 footer's marks, the home page's follow cards, and the list of
+ *   <!-- site:social -->, <!-- site:follow -->, <!-- site:marks -->, %SAME_AS%   BounceReel's
+ *                                 accounts (SOCIAL): the footer's marks, the home page's follow
+ *                                 cards, the bare marks of its library scene, and the list of
  *                                 their addresses in its structured data
  *   <!-- game:icon ball-race -->  a game's icon (gameIcon), as many times as a page wants it
  *
@@ -184,6 +188,7 @@ function sitePartials(): Plugin {
             .replace('<!-- app:video-dialogs -->', partial('video-dialogs'))
             .replace('<!-- site:social -->', SOCIAL_ROW)
             .replace('<!-- site:follow -->', FOLLOW)
+            .replaceAll('<!-- site:marks -->', MARKS)
             .replace(/<!-- game:icon ([a-z-]+) -->/g, (_, id: string) => gameIcon(id)),
         );
         const title = /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? 'BounceReel';
@@ -207,11 +212,39 @@ function sitePartials(): Plugin {
   };
 }
 
+/**
+ * The home page's scripts come after its picture: its still (the LCP), its sheets and its lettering
+ * have a slow phone's line to themselves, and the scripts start after the first paint
+ * (src/site/home-start.ts). Here their files are named in the page, at low priority, so they are
+ * there by then. Nothing above the fold waits for a script (docs/website.md §6).
+ */
+function homeScriptsLast(): Plugin {
+  return {
+    name: 'bouncereel-home-scripts-last',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { path, bundle }) {
+        if (path !== '/index.html' || !bundle) return html;
+        const low = html.replace(/<(script type="module"|link rel="modulepreload") crossorigin/g, '<$1 fetchpriority="low" crossorigin');
+        const home = Object.values(bundle).find((file) => file.type === 'chunk' && file.facadeModuleId?.endsWith('/src/site/home.ts'));
+        if (home?.type !== 'chunk') return low;
+        const missing = [home.fileName, ...home.imports].filter((file) => !low.includes(`/${file}"`));
+        // Its own sheet after the site's, as index.html links them: the build orders them by where they are shared.
+        const sheets = low.match(/ *<link rel="stylesheet"[^>]*>\n/g) ?? [];
+        const own = sheets.filter((sheet) => /\/home-/.test(sheet));
+        return own
+          .reduce((page, sheet) => page.replace(sheet, ''), low)
+          .replace('</head>', [...own, ...missing.map((file) => `    <link rel="modulepreload" fetchpriority="low" crossorigin href="/${file}">\n`)].join('') + '  </head>');
+      },
+    },
+  };
+}
+
 export default defineConfig({
   // Many pages and no SPA fallback, as in production: /pricing is pricing.html.
   appType: 'mpa',
   // The Worker (/api, the pages behind the sign-in) and its local D1 run inside the dev and preview servers.
-  plugins: [checkoutWithoutIsolation(), sitePartials(), cloudflare()],
+  plugins: [checkoutWithoutIsolation(), sitePartials(), homeScriptsLast(), cloudflare()],
   server: { headers: isolation },
   preview: { headers: isolation },
   // Stored with every recorded video (src/library.ts).

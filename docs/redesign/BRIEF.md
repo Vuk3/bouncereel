@@ -32,7 +32,7 @@ None of these is about the look. They protect production, my data, honesty and f
 
 ## 3. The bar
 - **The home page's first screen, on a phone and on a laptop.** In one glance, a visitor knows what this makes (game videos for Shorts, TikTok and Reels, made in the browser), sees one playing, and sees one button to start. The live games are the strongest thing we have, so make them the hero.
-- **Distinctive, not a template.** Use bold type, a clear hierarchy, a palette chosen on purpose and motion that does a job. Avoid the generic AI landing page: violet-blue gradients everywhere, floating blobs, glass cards, emoji bullets, everything centred.
+- **Distinctive, not a template.** Use bold type, a clear hierarchy, and a palette chosen on purpose.
 - **The important things stand out on every page:** what it makes, the three games, how fast it is, what's free and what's paid, and the next action.
 - **Conversion:**
   - one primary action per screen

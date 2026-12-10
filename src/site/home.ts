@@ -1,12 +1,18 @@
 import type { PublicPlan } from '../../shared/api.ts';
 import { LOOK_LABELS, LOOKS, MAX_VIDEO_SECONDS, soundAllowed, type Sound } from '../../shared/features.ts';
 import type { Config, Skin } from '../config.ts';
+import { bandGrew, startBalls } from './ball.ts';
 import './chrome.ts';
+import { startDie } from './die.ts';
+import { startFeed } from './feed.ts';
 import { startGameCards } from './game-cards.ts';
 import { gallery, wholeFile } from './gallery.ts';
 import type { Settings } from './hero.ts';
+import { headerOnAir, startHeader } from './home-header.ts';
 import { startHomeMotion } from './home-motion.ts';
+import { startPhone } from './phone.ts';
 import { fillFeaturePlans, fillGamePlans, renderPlans } from './pricing.ts';
+import { crawlMatchups, crawlSides, spin, textOf, tumble } from './reel.ts';
 
 // The home page. The still frames in the screens are the first paint; the race engine
 // (src/site/hero.ts, the simulation and the renderer) loads only after the page has, so it never
@@ -16,10 +22,15 @@ import { fillFeaturePlans, fillGamePlans, renderPlans } from './pricing.ts';
 // The hero is one screen with the three games as channels: a race (hero.ts), an Arena Clash
 // (arena.ts) and a Goal Rush (pitch.ts), a layer each, one on air at a time. When the one on air
 // starts its next video, the screen cuts to the next game, as a feed swipes on; a press on a channel
-// cuts to it, and the dice rolls the one on air. How it works is a small working studio, a
+// cuts to it, and the dice rolls the one on air, which cuts to its new game the same way. How it works is a small working studio, a
 // game at a time (picked over the steps): step 1 rolls the dice, step 2 sets the video, step 3
 // shows the video as it will be posted, and the screen beside them plays what they set. The
 // narrator's opening plays on a press; the gallery's videos only while they are on screen.
+//
+// The rest of the page is in files of its own: the header over the hero (home-header.ts), the ball
+// and how the bands come in (ball.ts), the reels (reel.ts), the game cards (game-cards.ts), the
+// scenes of "Made for the first second" (feed.ts), the end card's die (die.ts), what a phone gets
+// (phone.ts), and the crawl, the numbers, the light and the gallery's arrows (home-motion.ts).
 
 type Channel = 'race' | 'arena' | 'match';
 const CHANNELS: Channel[] = ['race', 'arena', 'match'];
@@ -37,10 +48,11 @@ const pitchCanvas = layers.match.querySelector('canvas')!;
 const roll = document.querySelector<HTMLButtonElement>('#roll')!;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// The games' cards take turns playing their three moments (src/site/game-cards.ts); the crawl, the
-// cards' numbers and the light on the deep cards are home-motion.ts.
+startHeader();
 startGameCards();
 startHomeMotion();
+startPhone();
+startDie();
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const how = {
@@ -87,11 +99,22 @@ let onAir: Channel = 'race';
 const loaded: Record<Channel, number> = { race: 0, arena: 0, match: 0 };
 const aired: Record<Channel, number> = { race: 1, arena: 1, match: 1 };
 const channelItems = [...document.querySelectorAll<HTMLElement>('.channel-item')];
+/** The game the dice is rolling, until its new matchup is on the screen. */
+let rolling: Channel | null = null;
+const GAME_IDS: Record<Channel, string> = { race: 'ball-race', arena: 'arena-clash', match: 'goal-rush' };
 
 /** A game on the hero's screen started a video: under its channel, what it is; on air and past its first, the cut to the next game. */
 function loadedOn(channel: Channel, note: string, text: string): void {
-  $(note).textContent = text;
+  const said = $(note);
+  const before = textOf(said);
+  said.textContent = text;
   loaded[channel]++;
+  // Rolled: the name spins in on a reel, and the new matchup slides up over the old one's last frame.
+  if (channel === rolling) {
+    rolling = null;
+    spin(said, before, crawlMatchups(GAME_IDS[channel]));
+    return recut(channel);
+  }
   if (channel === onAir && loaded[channel] > aired[channel] && !reducedMotion) cut(CHANNELS[(CHANNELS.indexOf(channel) + 1) % CHANNELS.length]);
 }
 
@@ -110,6 +133,7 @@ function cut(to: Channel): void {
   next.dataset.state = 'on';
   layers[from].dataset.state = 'above';
   heroBand.dataset.air = to;
+  headerOnAir(to);
   for (const item of channelItems) {
     const on = item.dataset.channel === to;
     item.classList.toggle('is-on', on);
@@ -119,6 +143,40 @@ function cut(to: Channel): void {
 }
 
 for (const item of channelItems) item.querySelector('button')!.addEventListener('click', () => cut(item.dataset.channel as Channel));
+
+/** The last frame of the game being rolled, as a layer over the screen, until its new matchup has slid up in its place. */
+let lastFrame: HTMLElement | null = null;
+
+/** The channel's picture as it stands (its live canvas, or its still before it has one) held over the screen: its engine is about to draw another game. */
+function hold(channel: Channel): void {
+  if (reducedMotion || channel !== onAir) return;
+  const live = layers[channel].querySelector('canvas')!;
+  const picture = live.classList.contains('live') ? live : layers[channel].querySelector('img')!;
+  const copy = Object.assign(document.createElement('canvas'), { width: live.width, height: live.height, className: 'live' });
+  copy.getContext('2d')!.drawImage(picture, 0, 0, copy.width, copy.height);
+  lastFrame?.remove();
+  lastFrame = el('div', 'screen-layer');
+  lastFrame.dataset.state = 'on';
+  lastFrame.append(copy);
+  screen.append(lastFrame);
+}
+
+/** The cut within a channel: the frame held slides out at the top, the new matchup in from under it, as cut() does between channels. */
+function recut(channel: Channel): void {
+  const out = lastFrame;
+  lastFrame = null;
+  if (!out) return;
+  const layer = layers[channel];
+  if (channel === onAir) {
+    layer.style.transition = 'none';
+    layer.dataset.state = 'below';
+    void layer.offsetHeight;
+    layer.style.transition = '';
+    layer.dataset.state = 'on';
+  }
+  out.dataset.state = 'above';
+  window.setTimeout(() => out.remove(), 700);
+}
 
 /**
  * Only one place plays at a time: of the screens on screen, the most visible plays and the others
@@ -197,12 +255,20 @@ function start(): NonNullable<typeof engine> {
 
 // The dice rolls the game on air; the video that roll loads is not a cut (`aired`).
 roll.addEventListener('click', async () => {
+  tumble(roll);
   roll.disabled = true;
   try {
     const { hero, arena, pitch } = await start();
     const channel = onAir;
+    const game = { race: hero, arena, match: pitch }[channel];
     aired[channel] = loaded[channel] + 1;
-    ({ race: hero, arena, match: pitch })[channel].roll();
+    rolling = channel;
+    // Only the load that follows this roll: the arena and the match balance theirs first, and play on meanwhile.
+    game.beforeLoad = () => {
+      game.beforeLoad = null;
+      hold(channel);
+    };
+    game.roll();
   } finally {
     roll.disabled = false;
   }
@@ -241,6 +307,12 @@ function caption(cfg: Config | null): void {
 
 /** The margin as the studio's matchup card says it. */
 const marginLabel = (margin: number) => (Number.isFinite(margin) ? `${margin.toFixed(1)} s` : 'a mile');
+
+/** The names of a rolled matchup spin in, a row after another; `past` is what they spin past. */
+function spinRows(list: HTMLElement, before: string[], past: string[]): void {
+  list.querySelectorAll<HTMLElement>('.piece-row b').forEach((name, i) => spin(name, before[i] ?? past[0] ?? '', past, { delay: i * 110 }));
+}
+const rowNames = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>('.piece-row b')].map(textOf);
 
 /** The steps' matchup in words: the two balls in step 1, how it ends, and the video as it will be posted. */
 function describeSteps(module: HeroModule, cfg: Config, outcome?: ReturnType<Phone['show']>): void {
@@ -281,11 +353,13 @@ async function play(module: HeroModule, demo: Phone, cfg: Config): Promise<void>
   if (steps === cfg) timed('facts', () => describeSteps(module, cfg, outcome));
 }
 
-let rolling = false;
+let stepsRolling = false;
 how.roll.addEventListener('click', async () => {
   // Not disabled while the engine loads: a disabled button drops the keyboard's focus.
-  if (rolling) return;
-  rolling = true;
+  if (stepsRolling) return;
+  stepsRolling = true;
+  tumble(how.roll);
+  const before = rowNames(how.balls);
   try {
     const { module, demo } = await start();
     await play(
@@ -293,8 +367,9 @@ how.roll.addEventListener('click', async () => {
       demo,
       timed('roll', () => module.rollMatchup(settings())),
     );
+    spinRows(how.balls, before, crawlSides('ball-race').map((name) => `${name} Ball`));
   } finally {
-    rolling = false;
+    stepsRolling = false;
   }
 });
 
@@ -464,9 +539,13 @@ async function showHowBattle(): Promise<void> {
 
 $('#how-roll-battle').addEventListener('click', () => {
   const count = Number(checked('how-battle-count'));
-  void import('./arena.ts').then((arena) => {
+  tumble($('#how-roll-battle'));
+  const flags = $('#how-flags');
+  const before = rowNames(flags);
+  void import('./arena.ts').then(async (arena) => {
     battle = { flags: arena.dealFlags(count), seed: newSeed() };
-    void showHowBattle();
+    await showHowBattle();
+    spinRows(flags, before, crawlSides('arena-clash'));
   });
 });
 for (const input of document.querySelectorAll<HTMLInputElement>('input[name="how-battle-count"]')) {
@@ -504,12 +583,16 @@ async function showHowMatch(): Promise<void> {
 }
 
 $('#how-roll-match').addEventListener('click', () => {
-  void import('./pitch.ts').then((pitch) => {
+  tumble($('#how-roll-match'));
+  const sides = $('#how-sides');
+  const before = rowNames(sides);
+  void import('./pitch.ts').then(async (pitch) => {
     const others = pitch.SHOWCASES.filter((s) => s.home !== match.home || s.away !== match.away);
     const next = others[Math.floor(Math.random() * others.length)];
     match = { mode: next.mode, home: next.home, away: next.away, seed: newSeed() };
     document.querySelector<HTMLInputElement>('input[name="how-match-winner"][value=""]')!.checked = true;
-    void showHowMatch();
+    await showHowMatch();
+    spinRows(sides, before, crawlSides('goal-rush'));
   });
 });
 for (const input of document.querySelectorAll<HTMLInputElement>('input[name="how-match-winner"]')) input.addEventListener('change', () => void showHowMatch());
@@ -517,8 +600,11 @@ lengthSlider(howLengths['goal-rush'], $('#how-match-length-out'), () => void sho
 
 // ── The narrator's opening, the plans ─────────────────────────────────
 
-/** The opening as Kokoro says it, a file made once (public/voice/), fetched on the first press. */
-function voicePlayer(): void {
+/**
+ * The opening as Kokoro says it, a file made once (public/voice/), fetched on the first press.
+ * Returns what reads it without the sound: the narrator's scene (feed.ts), while it is on.
+ */
+function voicePlayer(): (on: boolean) => void {
   const voice = $('#voice');
   const press = $<HTMLButtonElement>('#voice-play');
   const audio = $<HTMLAudioElement>('#voice-audio');
@@ -542,7 +628,7 @@ function voicePlayer(): void {
   });
   // Setting `src` stops the early play() without a pause event, so a pause is always a real one.
   for (const type of ['pause', 'ended']) audio.addEventListener(type, () => show(false));
-  followWords(voice, audio);
+  return followWords(voice, audio);
 }
 
 /**
@@ -560,10 +646,11 @@ const OPENING_AT = [
  * The opening's words light up as the voice says them, as captions do on a video: while it plays,
  * the words still to come are dimmed (site.css, `.voice.reading`) and each lights at the second it
  * starts. The quote becomes a span a word on the first play, not before: a page that never plays it
- * carries none. Read once a frame, and only while the sound plays: nothing runs otherwise. Paused or
- * ended, the quote is whole again.
+ * carries none. Read once a frame, and only while it is read: nothing runs otherwise. Paused or
+ * ended, the quote is whole again. The function returned reads it in silence, at the voice's pace
+ * (the narrator's scene); the sound, once pressed, takes over.
  */
-function followWords(voice: HTMLElement, audio: HTMLAudioElement): void {
+function followWords(voice: HTMLElement, audio: HTMLAudioElement): (on: boolean) => void {
   const quote = voice.querySelector<HTMLElement>('.voice-quote p')!;
   let words: HTMLElement[] = [];
   const split = () => {
@@ -576,29 +663,41 @@ function followWords(voice: HTMLElement, audio: HTMLAudioElement): void {
   const LEAD = 0.06;
   let frame = 0;
   let said = 0;
+  /** When the silent reading started, or null. */
+  let silent: number | null = null;
   const follow = () => {
-    const now = audio.currentTime + LEAD;
+    const now = (audio.paused && silent !== null ? (performance.now() - silent) / 1000 : audio.currentTime) + LEAD;
     let upTo = 0;
     while (upTo < words.length && OPENING_AT[upTo] <= now) upTo++;
     // Forward as it plays; back to the start when it plays again from there.
     for (let i = Math.min(said, upTo); i < Math.max(said, upTo); i++) words[i].toggleAttribute('data-said', i < upTo);
     said = upTo;
-    frame = audio.paused ? 0 : requestAnimationFrame(follow);
+    frame = audio.paused && silent === null ? 0 : requestAnimationFrame(follow);
   };
-  audio.addEventListener('playing', () => {
+  const read = () => {
     if (!words.length) split();
     if (!words.length) return;
     voice.classList.add('reading');
     cancelAnimationFrame(frame);
     follow();
+  };
+  const rest = () => {
+    silent = null;
+    cancelAnimationFrame(frame);
+    frame = 0;
+    voice.classList.remove('reading');
+  };
+  audio.addEventListener('playing', () => {
+    silent = null;
+    read();
   });
-  for (const type of ['pause', 'ended']) {
-    audio.addEventListener(type, () => {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      voice.classList.remove('reading');
-    });
-  }
+  for (const type of ['pause', 'ended']) audio.addEventListener(type, rest);
+  return (on) => {
+    if (!audio.paused) return;
+    if (!on) return rest();
+    silent = performance.now();
+    read();
+  };
 }
 
 /**
@@ -621,9 +720,18 @@ function freeLine(plans: PublicPlan[]): string | null {
   );
 }
 
-voicePlayer();
+startFeed(voicePlayer());
 gallery();
+startBalls();
+// An address of another page's that opens an answer here (/#browsers).
+const asked = location.hash ? document.getElementById(location.hash.slice(1)) : null;
+if (asked instanceof HTMLDetailsElement) asked.open = true;
+/** Where the page opened, kept until the visitor moves: the plans arrive under it, and over what an address asked for. */
+let moved = false;
+for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(type, () => (moved = true), { once: true, passive: true });
 void renderPlans().then((data) => {
+  bandGrew('#pricing');
+  if (asked && !moved) asked.scrollIntoView({ behavior: 'instant' });
   const line = data && freeLine(data.plans);
   if (line) how.free.textContent = line;
   if (data) {

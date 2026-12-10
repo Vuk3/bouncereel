@@ -269,6 +269,8 @@ async function main(): Promise<void> {
   first.reset(hero);
   first.draw(createWorld(hero), hero, 0, { winner: 0, age: 0, opening: 1 });
   offer(scaled(first.canvas, 0, 0, W, H, 540, 960), 'hero/first-frame-4.webp', 'image/webp', 0.86);
+  // And the size a phone's smaller screen takes (index.html's srcset).
+  offer(scaled(first.canvas, 0, 0, W, H, 405, 720), 'hero/first-frame-4-405.webp', 'image/webp', 0.84);
 
   // 2. The three looks, the same race mid-way.
   const frames: Partial<Record<Skin, HTMLCanvasElement>> = {};
@@ -323,8 +325,8 @@ async function main(): Promise<void> {
 
   // 3. Open Graph, 1200×630, as the home page's hero (docs/website.md §3): the race's deep violet
   // with its faint layers, the mark and the name, the headline set wide and heavy in BounceReel Sans,
-  // one line on what it makes and the address on the left; on the right the three games as screens
-  // with no bezel, each with a bar in its own colour under it, as the hero's channels.
+  // one line on what it makes and the address on the left; on the right the three games as screens,
+  // each with a bar in its own colour under it, as the hero's channels.
   // This page has no @font-face for the site's lettering: the face is added here, as the site's tokens declare it.
   const sansFace = new FontFace('BounceReel Sans', 'url(/fonts/bouncereel-sans-latin.woff2)', { weight: '400 900', stretch: '100% 125%' });
   document.fonts.add(await sansFace.load());
@@ -346,14 +348,14 @@ async function main(): Promise<void> {
   ctx.fillText('BounceReel', 124, 87);
   ctx.textBaseline = 'alphabetic';
   // The headline, as the hero's.
-  sans(860, 66);
-  ctx.letterSpacing = '-1.5px';
-  ['Game videos for', 'Shorts, TikTok', 'and Reels.'].forEach((line, i) => ctx.fillText(line, 62, 238 + i * 66));
+  sans(860, 59);
+  ctx.letterSpacing = '-1.4px';
+  ['Make game videos', 'for Shorts, TikTok', 'and Reels.'].forEach((line, i) => ctx.fillText(line, 62, 240 + i * 62));
   ctx.letterSpacing = '0px';
   ctx.fontStretch = 'normal';
   ctx.font = '450 25px "BounceReel Sans"';
   ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-  ['Ball races, flag battles and football derbies,', 'made in your browser. Free to start.'].forEach((line, i) => ctx.fillText(line, 64, 452 + i * 36));
+  ['Ball races, flag battles and football derbies,', 'made in your browser. Free to start.'].forEach((line, i) => ctx.fillText(line, 64, 444 + i * 36));
   // The address along the bottom, narrowed if it would reach the screens (x 630).
   let size = 28;
   ctx.font = `760 ${size}px "BounceReel Sans"`;
@@ -368,7 +370,8 @@ async function main(): Promise<void> {
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, 18);
     ctx.clip();
-    ctx.drawImage(frame, x, y, w, h);
+    // Halved step by step, as the cards' frames are: in one step an Arena Clash's strings beat into waves.
+    ctx.drawImage(halved(frame, 2), x, y, w, h);
     ctx.restore();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
     ctx.lineWidth = 1.5;

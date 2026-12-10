@@ -61,6 +61,8 @@ export class Hero {
   private readonly onMatchup: (cfg: Config) => void;
   /** Plays its matchup again and again (the steps' phone) instead of moving on to the next classic. */
   private readonly replay: boolean;
+  /** Called as a new race is about to be drawn, the old one's last frame still on the canvas: the hero keeps it for its cut (home.ts). */
+  beforeLoad: (() => void) | null = null;
   private cfg: Config;
   private next: Config | null = null;
   private classic = 0;
@@ -159,6 +161,7 @@ export class Hero {
   }
 
   private load(cfg: Config): void {
+    this.beforeLoad?.();
     this.cfg = cfg;
     this.next = null;
     this.world = createWorld(cfg);

@@ -1,5 +1,8 @@
 # Direction
 
+**The authority on the look is [docs/website.md §3](../website.md#3-the-look)**: where this page and
+that one differ, that one is right.
+
 The visual direction of the redesign: what every later phase builds to. Decided in Phase 0
 (2026-12-06) from the audit ([AUDIT.md](./AUDIT.md)) and the brief ([BRIEF.md](./BRIEF.md)); the
 owner's go is needed before Phase 1. When a phase ends, the lasting parts move into
@@ -20,29 +23,20 @@ what is free, what is paid, how to start.
 ## 2. The idea: a broadcaster's frame for the vertical feed
 
 The videos are loud: saturated balls, flags and kits, heavy rounded capitals, scoreboards, VS
-cards, a question in yellow. The site does not compete with them. It is **the network around the
-programmes**: black and white, set in one wide, heavy typeface, with the colour coming from the
-games themselves, each of which owns one colour like a channel.
+cards, a question in yellow. The site is **the network around the programmes**, set in one wide,
+heavy typeface, with the colour coming from the games themselves, each of which owns one colour like
+a channel.
 
-- **The signature, where the boldness is spent:** the home page opens on **one large live screen**
-  (the real engine, no phone bezel) with **the three games as channels beside it**. When a video
+- **The signature:** the home page opens on **one large live screen** (the real engine) with **the
+  three games as channels beside it**. When a video
   ends, the screen cuts to the next game the way a feed swipes to the next video; a press on a
   channel cuts to it. It is the product, playing, and it says "three games" without a word.
 - **The type does the shouting:** headlines are set wide and heavy, short, in sentence case; the
   numbers the product produces (1080×1920, 60 fps, 30 s, 5 a day) are set bold, and in tabular
   figures where they line up or count, like a scoreboard.
-- **Colour has a job or it is not there.** Ink and paper for the frame. Violet, sky and green are
-  the three games' own (from their icons and the mark), used only where a game is meant. One
-  signal red, the light on a camera: what is live or recording, and the Record button. No
-  gradients as decoration, no glows behind cards, no glass.
-- **Everything else is quiet:** left-aligned, few words, no eyebrow labels, no card grids as a
-  default, no fade-ups on scroll.
-
-What changed after checking it against the clusters of generated design: the first plan had a
-yellow action colour on black (the videos' question colour), which lands in "near-black with one
-bright accent"; the action is now plain ink, and colour belongs to the games. A checkered
-finish-line strip under the hero read as decoration and was cut. The phone bezel went: a bezel is a
-mockup; the screen is the thing.
+- **Colour:** ink and paper for the frame; violet, sky and green are the three games' own (from
+  their icons and the mark); one signal red, the light on a camera: what is live or recording, and
+  the Record button.
 
 ## 3. Palette
 
@@ -114,8 +108,7 @@ The width axis is the hierarchy: wide and heavy for what shouts, normal width fo
 | Small | 14 px | 100 % | 480 | 1.45 | 0 |
 | Figures (specs, limits, prices) | as the text around them | 100–112 % | 700 | 1.1 | 0; `tabular-nums` only where figures line up in a column or change in place (tables, the studio's clock): Mona's tabular figures have a footed 1 that reads like code in running text |
 
-Sentence case everywhere, including headings and buttons. No tracked capitals, no monospace. Line
-length under 70 characters for text.
+Sentence case, in headings and buttons too. Line length under 70 characters for text.
 
 ## 5. Space, shape, depth, motion
 
@@ -124,16 +117,14 @@ length under 70 characters for text.
 - **Radii, by what a thing is** (not one radius everywhere): a screen (a video, live or recorded)
   28 px, 20 px under 640 px; a panel 18 px; a control (button, field, tab) 12 px; a chip or tag
   999 px; a table 12 px outside, square inside.
-- **Depth**: flat by default. A screen in the light theme carries one long shadow
-  (`0 32px 64px -24px rgb(0 0 0 / 0.38)` plus a 1 px edge); in the dark theme only a 1 px edge
-  (`rgb(255 255 255 / 0.12)`). Menus and dialogs: `0 16px 40px -12px rgb(0 0 0 / 0.3)`. Nothing
-  else has a shadow.
-- **Motion** that does a job, in CSS where it can be:
+- **Depth**: a screen in the light theme carries one long shadow
+  (`0 32px 64px -24px rgb(0 0 0 / 0.38)` plus a 1 px edge); in the dark theme a 1 px edge
+  (`rgb(255 255 255 / 0.12)`). Menus and dialogs: `0 16px 40px -12px rgb(0 0 0 / 0.3)`.
+- **Motion**, in CSS where it can be:
   - *the cut*: the hero's screen slides up to the next game, 640 ms, `cubic-bezier(0.6, 0, 0.2, 1)`;
   - *live*: the red dot by "Playing live" breathes (2 s);
   - *answers*: a button presses (scale 0.98, 120 ms); a tab's marker moves (220 ms); a question
-    opens to its height;
-  - nothing rises in on scroll, nothing parallaxes.
+    opens to its height.
   - Under `prefers-reduced-motion`: no cut (a channel swaps in place), no breathing, the engines
     stay still frames until a press asks for one (as today). Nothing is hidden without JS: every
     hidden channel is only off to the side of the screen, and its still is in the HTML.

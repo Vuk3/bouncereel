@@ -117,8 +117,8 @@ scripts and connections is not on yet, because it has to be tried against Kokoro
 and a recording, and against a real Paddle checkout (3-D Secure included). Tried as
 `Content-Security-Policy-Report-Only` first, it would be: `default-src 'self'`; `script-src 'self'
 'wasm-unsafe-eval'` plus a `'sha256-…'` for each inline script (the theme scripts in
-src/site/partials/head.html, src/site/partials/app-head.html and app.html, whose hashes change
-with their text) and `https://cdn.paddle.com` on /checkout; `connect-src 'self'` plus Hugging Face
+src/site/partials/head.html, src/site/partials/app-head.html and app.html, and the home page's
+browser bar colour in index.html, whose hashes change with their text) and `https://cdn.paddle.com` on /checkout; `connect-src 'self'` plus Hugging Face
 (`https://huggingface.co`, `https://*.huggingface.co`, `https://*.hf.co`) and, on /checkout,
 Paddle's; `worker-src 'self' blob:`; `img-src 'self' data: blob:`; `media-src 'self' blob:`;
 `style-src 'self' 'unsafe-inline'`; `frame-src` Paddle's checkout on /checkout; and the three above.
@@ -131,7 +131,7 @@ page's narrator clip (`/voice/`) and its gallery's videos (`/gallery/`) for a we
 ⚠️ **Workers Assets answer a Range request with the whole file** (200, never 206), and Safari
 (Mac, iPhone, iPad) plays a `<video>` or `<audio>` only from range answers. So the home page
 fetches its media whole and plays it from a blob URL (`wholeFile` in
-[src/site/home.ts](../src/site/home.ts), [website](./website.md#4-the-home-page)); a video or sound
+[src/site/gallery.ts](../src/site/gallery.ts), [website](./website.md#4-the-home-page)); a video or sound
 linked straight from `public/` would not play in Safari.
 
 **The public pages are indexed** ([website](./website.md#7-search-engines)): `INDEXED` on, a

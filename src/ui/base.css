@@ -9,8 +9,8 @@
  * part sets its own type.
  *
  * Shapes by what a thing is: a control has 12 px corners, a panel 18, a tag is round. Ink is the
- * way forward (one primary button a screen), an outline the rest, words underlined; the rec red
- * only for Record. Nothing has a shadow but what floats.
+ * way forward (one primary button a screen), an outline the rest, words underlined; the rec red is
+ * Record's.
  */
 @import './tokens.css';
 

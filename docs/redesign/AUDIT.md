@@ -41,7 +41,6 @@ and as a superadmin previewing Champion. The screenshots were kept outside the r
     control.
   - **The dark "stage" is a second site**: the ink panels with their own tiles and glows look
     unlike the grey pages around them.
-  - **Motion everywhere, meaning little**: everything rises in on scroll.
 
 ## Page by page
 

@@ -106,7 +106,7 @@ turf green); `npm run check` passes.
   themes, no console errors.
 - [x] `/games/ball-race`, `/games/arena-clash`, `/games/goal-rush`: rewritten by a script from their
   own words and images (the hero beside its live screen, moments, rules beside a second screen,
-  recordings, what you choose with the looks or the flags or kits standing still, questions, the
+  recordings, what you choose with the looks or the flags or kits, questions, the
   other games, the end card). Checked at 360 and 1440 in both themes, no console errors.
 - [x] `/signup` (both sides of the switch)
 - [x] `/login`
@@ -143,7 +143,7 @@ turf green); `npm run check` passes.
   compared side by side: Archivo wider and more editorial, Hubot's tabular figures read like code.
 - **Tabular figures** only where figures line up in a column or change in place (tables, timers):
   Mona's tabular 1 has a foot and reads like code in running text.
-- **The hero is one screen, no bezel, with the three games as channels**; it cuts to the next game
+- **The hero is one screen with the three games as channels**; it cuts to the next game
   when the one on air starts its next video (not its first, nor one a roll made); a channel press
   cuts to it; the dice rolls the game on air only.
 - **The race is the first channel**: its still (`hero/first-frame-4.webp`) is the documented LCP
@@ -168,8 +168,6 @@ turf green); `npm run check` passes.
 - **The hero's demos draw at three quarters** (810×1440) when the screen is 300 px wide or more on a
   sharp screen (`heroScale` in home.ts); half otherwise. hero.ts, arena.ts and pitch.ts take a
   `scale` argument (default 0.5); nothing in src/render or src/sim changed.
-- **No scroll-driven motion in the new parts**: the header's scroll line and lift and the old
-  hero's recede are deleted; the old sections keep their rise-ins until Phase 2.
 - **The home page's games section is a row a game**, all with the frame on the left (not
   alternating sides as DIRECTION.md §7 had it): one place for the eye to go down, like a channel
   guide; each row a frame from the middle of a video (`games/<id>/last|out|goal.webp`, not the
@@ -184,7 +182,7 @@ turf green); `npm run check` passes.
   numbered (a sequence) in ink discs; choices are `.segmented` (wrapping); the dice is an outline
   `.button`; ids, names and values are as home.ts reads them. A phone: the game picker becomes a tab
   bar (icon over name) so the three fit at 360 px.
-- **The gallery**: the three recordings as bezel-less screens (the game pages' galleries share the
+- **The gallery**: the three recordings as screens (the game pages' galleries share the
   rules, so they took the new look early), the game's name in each caption a link to its page (no
   "· More"); the follow links sit beside them as a fourth column from 1100 px, under them otherwise.
 - **"Made for the first second."** replaces the "Built for short video" stage and its bento: the
@@ -212,7 +210,7 @@ turf green); `npm run check` passes.
 - **The game pages keep their words**: `tools/gamepage.py` in the session scratchpad (not in the
   repo) rewrote each from its own sections; headings got a full stop like the rest, the eyebrow
   ("Games · Numbers") became a "All games" crumb, the old disabled "Coming soon" buttons became the
-  switch's two sides, the flags and kits stand still (no marquee: motion with no job), and the
+  switch's two sides, and the
   "moments" are a row of frames with their time in the game's colour.
 - **Plan names written in the copy** stay where the owner wrote them in the game pages' choices
   ("(Champion)"); where a new line names a plan, it is a `data-feature-plans` tag filled from the
