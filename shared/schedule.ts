@@ -37,18 +37,19 @@ export interface Schedule {
 
 /**
  * The windows a count starts from when it is picked, on Belgrade's clock, for an audience in Europe
- * and America at once (the owner's aim). They follow 2026's large studies rather than an even
- * spacing: Shorts do best from 16:00 to 19:00 in the viewer's own time and worst from 3 to 7 in the
+ * and America at once (the owner's aim). They follow 2026's large studies: Shorts do best from 16:00 to 19:00 in the viewer's own time and worst from 3 to 7 in the
  * morning (Buffer, 1.8M videos; SocialPilot), Instagram around 9:00, noon and 18:00 (Buffer, 9.6M
  * posts). So each window catches the peak of two markets, or the strongest of one: 00:00–01:00 is
- * America's evening (18–19 in New York, 15–16 in Los Angeles), 15:30–16:30 America's morning with
- * Europe's afternoon, 18:30–19:30 Europe's evening with New York's lunch. More a day add Europe's
- * midday, its late evening (America after school) and the West Coast's evening.
+ * America's evening (18–19 in New York, 15–16 in Los Angeles), 12:30–13:30 Europe's midday,
+ * 18:30–19:30 Europe's evening with New York's lunch. Three a day stand about six hours apart, so
+ * each clip has spread before the next (the owner asked for them apart). More a day add America's
+ * morning with Europe's afternoon, Europe's late evening (America after school) and the West
+ * Coast's evening.
  */
 export const SCHEDULE_PRESETS: Record<number, ScheduleWindow[]> = {
   1: [{ from: '18:30', to: '19:30' }],
   2: [{ from: '00:00', to: '01:00' }, { from: '18:30', to: '19:30' }],
-  3: [{ from: '00:00', to: '01:00' }, { from: '15:30', to: '16:30' }, { from: '18:30', to: '19:30' }],
+  3: [{ from: '00:00', to: '01:00' }, { from: '12:30', to: '13:30' }, { from: '18:30', to: '19:30' }],
   4: [{ from: '00:00', to: '01:00' }, { from: '12:30', to: '13:30' }, { from: '15:30', to: '16:30' }, { from: '18:30', to: '19:30' }],
   5: [{ from: '00:00', to: '01:00' }, { from: '12:30', to: '13:30' }, { from: '15:30', to: '16:30' }, { from: '18:30', to: '19:30' }, { from: '21:30', to: '22:30' }],
   6: [{ from: '00:00', to: '01:00' }, { from: '03:00', to: '04:00' }, { from: '12:30', to: '13:30' }, { from: '15:30', to: '16:30' }, { from: '18:30', to: '19:30' }, { from: '21:30', to: '22:30' }],
