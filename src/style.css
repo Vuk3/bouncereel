@@ -131,6 +131,100 @@ h2 {
   background: url('/mark.svg') center / contain no-repeat;
 }
 
+/*
+ * The ways out of the studio, under the name: Videos, a superadmin's Admin, the account, the inbox
+ * and the theme, a tile each in equal parts, its icon over its name, so nobody has to guess one. Each
+ * has a colour: its icon's line (--tone, AA on the tile) and the tile's wash (--tint, the same hue bright).
+ */
+.quick {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-bottom: 18px;
+  --wash: 18%;
+}
+:root[data-theme='dark'] .quick {
+  --wash: 24%;
+}
+.quick > :is(.quick-link, .inbox-bell) {
+  --tone: var(--race-text);
+  --tint: var(--race);
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 5px;
+  width: auto;
+  height: auto;
+  padding: 10px 2px 8px;
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--tint) var(--wash), transparent);
+  color: var(--ink);
+  font: 640 12px/1.25 var(--font);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.quick > :is(.quick-link, .inbox-bell):hover {
+  background: color-mix(in srgb, var(--tint) calc(var(--wash) * 1.7), transparent);
+}
+.quick > [data-quick='admin'] {
+  --tone: var(--rush-text);
+  --tint: var(--rush);
+}
+.quick > [data-quick='account'] {
+  --tone: var(--arena-text);
+  --tint: var(--arena);
+}
+/* The yellow is pale: more of it, to read as a colour beside the others. */
+.quick > .inbox-bell {
+  --wash: 34%;
+  --tone: var(--warn);
+  --tint: var(--sun);
+}
+.quick > [data-quick='theme'] {
+  --tone: var(--muted);
+  --tint: var(--muted);
+}
+.quick :is(.quick-link, .inbox-bell) svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.quick svg > :first-child {
+  fill: color-mix(in srgb, var(--tone) 20%, transparent);
+}
+.quick [data-quick='videos'] path {
+  fill: var(--tone);
+}
+.quick .avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+  box-shadow: 0 0 0 2px var(--tone);
+}
+.quick .inbox-name {
+  display: block;
+}
+/* The unread count on the bell's shoulder, not the tile's corner. */
+.quick .inbox-badge {
+  top: 5px;
+  right: calc(50% - 23px);
+}
+.quick .sun,
+:root[data-theme='dark'] .quick .moon {
+  display: none;
+}
+:root[data-theme='dark'] .quick .sun {
+  display: block;
+}
+
 /* The theme toggle shows the theme it switches to: a moon in light, a sun in dark. */
 /* As the site's theme toggle: a square with the system's corners, no edge, grey under the pointer. */
 .icon-button {
@@ -163,13 +257,6 @@ h2 {
   width: 32px;
   height: 32px;
 }
-/* The account's picture in place of the studio's person icon (ui/plan.ts paintAccountLinks). */
-.icon-button .avatar {
-  width: 28px;
-  height: 28px;
-  font-size: 11px;
-}
-
 /*
  * A person: their profile picture, else their initials on one of the two balls' colours, picked by
  * their id (ui/avatar.ts). Here rather than in console.css: the studio's top bar shows one too.
@@ -1375,6 +1462,7 @@ textarea:focus-visible {
 a:focus-visible,
 .button:focus-visible,
 .icon-button:focus-visible,
+.quick-link:focus-visible,
 .tab:focus-visible,
 .swatch:focus-visible {
   outline: 2px solid var(--focus);

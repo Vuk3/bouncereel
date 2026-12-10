@@ -107,7 +107,8 @@ export function startInbox(): void {
   started = true;
   badge = el('span', 'inbox-badge');
   badge.hidden = true;
-  bell = button('icon-button inbox-bell', [icon('bell'), badge], () => (panel.hidden ? openPanel() : closePanel()));
+  // Its name shows in the studio alone, where every icon has one (style.css .quick).
+  bell = button('icon-button inbox-bell', [icon('bell'), el('span', 'inbox-name', 'Inbox'), badge], () => (panel.hidden ? openPanel() : closePanel()));
   bell.setAttribute('aria-haspopup', 'dialog');
   bell.setAttribute('aria-expanded', 'false');
   bell.setAttribute('aria-controls', 'inbox-panel');
@@ -303,12 +304,12 @@ function closePanel(): void {
   conversation = null;
 }
 
-/** Under the bell, its right edge with the bell's; a phone's is a sheet from the bottom (inbox.css). */
+/** Under the bell, its right edge with the bell's, as far as the window's left edge lets it (the studio's bell is in the panel on the left); a phone's is a sheet from the bottom (inbox.css). */
 function place(): void {
   if (panel.hidden) return;
   const box = bell.getBoundingClientRect();
   panel.style.top = `${Math.round(box.bottom + 10)}px`;
-  panel.style.right = `${Math.max(12, Math.round(window.innerWidth - box.right))}px`;
+  panel.style.right = `${Math.max(12, Math.min(Math.round(window.innerWidth - box.right), window.innerWidth - panel.offsetWidth - 12))}px`;
 }
 
 function paintList(): void {

@@ -144,12 +144,12 @@ export function bindAccountChrome(account: AccountResponse): void {
 
 /**
  * The account's picture (or initials) on every way to the account page: in place of the studio's
- * person icon, and before "Account" in the console's top bar. Again after the profile changes.
+ * person icon, over its "Account", and before "Account" in the console's top bar. Again after the profile changes.
  */
 export function paintAccountLinks(account: AccountResponse): void {
   for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href="/account"]')) {
     link.querySelector('.avatar')?.remove();
-    if (link.classList.contains('icon-button')) link.replaceChildren(avatar(account.account));
-    else link.prepend(avatar(account.account));
+    if (link.classList.contains('quick-link')) link.querySelector('svg')?.remove();
+    link.prepend(avatar(account.account));
   }
 }

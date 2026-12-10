@@ -190,9 +190,12 @@ as when a long winner line held the card. The status's and the clock's text cost
 each change (in Chrome a flex or grid item is never a layout boundary); 10 s of play measured
 14–19 a second, none over 0.6 ms, and no long task.
 
-The panel's header holds the **Videos** page (a play sign in a box,
-[video library](./video-library.md#6-the-videos-page)), the **admin area** (a shield, for a
-superadmin), the **account** page and the theme. Under it, until the address is confirmed, a
+The panel opens on the mark and the name, and under them **the ways out of the studio**
+(`.quick` in [style.css](../src/style.css)): Videos
+([video library](./video-library.md#6-the-videos-page)), the admin area (a superadmin's), the
+account (its picture), the inbox's bell (joined by [inbox.ts](../src/inbox.ts)) and the theme, a tile
+each in equal parts, **its icon over its name** in a colour of its own, so none has to be guessed.
+Under them, until the address is confirmed, a
 banner asks for it with a button that sends the mail again.
 
 **The plan card**, under the header on a plan that holds anything back: "Your plan: Free",
@@ -363,3 +366,4 @@ browser's Cache Storage. The videos themselves live in D1, locally in `.wrangler
 - 2026-12-06 - the studio in the redesign's design system: the system's values under the studio's token names, BounceReel Sans for the panel (Rubik only for the names the video writes), ink for the way forward and the camera's red for Record, the preview on a black field without the balls' light, square icon buttons, sentence-case section titles; theme-color #ffffff / #000000 behind the sign-in.
 - 2026-12-06 - colour in the studio: the stage in the game's own night and the panel on its tint (the owner's colour pass); the sequence numbers in the matchup card in the muted grey (the faint one was under AA).
 - 2026-12-06 - the studio's toast as every page's: on the night, with a round mark for its kind.
+- 2026-12-11 - the panel's icons as named tiles under the name, each in its colour (five of them ran into the name).
