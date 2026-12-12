@@ -37,6 +37,8 @@ body {
 }
 main {
   flex: 1;
+  /* A ball, a shard or a disc past the window's side is cut there, and scrolls nothing (clip, not hidden: no scroll box, so sticky still holds). */
+  overflow-x: clip;
 }
 [hidden] {
   display: none !important;
@@ -740,7 +742,7 @@ main {
  */
 @media (prefers-reduced-motion: no-preference) {
   .hero-title .w {
-    animation: land 0.52s cubic-bezier(0.34, 1.56, 0.64, 1) calc(60ms + var(--i) * 55ms) both;
+    animation: land var(--dur-land) var(--ease-pop) calc(60ms + var(--i) * 55ms) both;
   }
   .hero-words > :not(.hero-title) {
     animation: arrive 0.45s var(--ease-out) 0.32s both;
@@ -929,6 +931,198 @@ main {
   color: var(--muted);
   font-size: var(--lede);
   line-height: 1.45;
+}
+
+/*
+ * ── The ball, the entrances and the answers, on every public page ──────
+ *
+ * docs/website.md §3. What moves, moves by transform and opacity; nothing here moves under
+ * prefers-reduced-motion, and nothing is hidden but by a script that shows it again (ball.ts).
+ */
+
+/* A link within the page stops with its band's edge under the sticky header, and glides there once the page has loaded (ball.ts sets data-glide). */
+:root {
+  scroll-padding-top: 64px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-glide] {
+    scroll-behavior: smooth;
+  }
+}
+
+/* A heading's words, a span each (the headlines' in their HTML, the others' made by ball.ts), each free to land and hop; a pair kept on one line. */
+.w {
+  display: inline-block;
+}
+.nb {
+  white-space: nowrap;
+}
+/*
+ * A page's headline lands as the home page's does (site.css, .hero-title): its words drop as balls
+ * on a layer, one after another, with the videos' pop, and the lines under it come up as the last
+ * lands. A CSS animation from the first paint, so it waits for no script, and ends with every word
+ * in place whether or not a script ever runs. `--i` is each word's place, in the HTML.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .lands .w {
+    animation: land var(--dur-land) var(--ease-pop) calc(60ms + var(--i, 0) * 55ms) both;
+  }
+}
+
+/*
+ * ── The ball ───────────────────────────────────────────────────────────
+ *
+ * A heading's full stop as a ball (ball.ts): on the stop's own baseline, in the heading's ems, so it
+ * is where the stop is at any size. The glyph stays in the text, see-through, for a screen reader;
+ * until the script comes, and under reduced motion, it is the plain full stop. A ball in flight is
+ * over the page and its header; one at rest is part of its heading.
+ */
+.stop {
+  position: relative;
+  --ball: #6a3df0;
+}
+:root[data-theme='dark'] .stop {
+  --ball: #9b7bff;
+}
+:is(.deep, :root[data-theme='dark'] .band-sun) .stop {
+  --ball: var(--sun);
+}
+.stop[data-ball] {
+  color: transparent;
+}
+.stop[data-ball='fly'] {
+  z-index: 11;
+}
+/* Its edge, as the videos' balls have one: it crosses every ground on its way down. */
+.stop[data-ball='fly'] .stop-skin {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.6);
+}
+.stop[data-ball='wait'] .stop-ball {
+  visibility: hidden;
+}
+/* The point it stands on: the stop's middle, on the line. */
+.stop-ball {
+  --dot: 0.22em;
+  position: absolute;
+  left: 50%;
+  bottom: 0.315em;
+  width: 0;
+  height: 0;
+}
+.stop-fly,
+.stop-skin,
+.stop-trail {
+  position: absolute;
+}
+.stop-skin {
+  left: calc(var(--dot) / -2);
+  bottom: 0;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 34% 30%,
+    color-mix(in srgb, var(--ball) 30%, white) 0 14%,
+    var(--ball) 52%,
+    color-mix(in srgb, var(--ball) 78%, black)
+  );
+  transform-origin: 50% 100%;
+}
+/* Its tail: as wide as the ball in flight, narrowing to nothing over it. */
+.stop-trail {
+  left: -11px;
+  bottom: 14px;
+  width: 22px;
+  height: 104px;
+  background: linear-gradient(to top, color-mix(in srgb, var(--ball) 80%, transparent), transparent);
+  clip-path: polygon(0 100%, 34% 0, 66% 0, 100% 100%);
+  transform-origin: 50% 100%;
+  opacity: 0;
+}
+
+/* What waits for its band's ball (ball.ts marks it, and only what is under the window as the page opens). */
+[data-wait] {
+  opacity: 0;
+}
+@media print {
+  [data-wait] {
+    opacity: 1;
+  }
+}
+
+/*
+ * ── Under a mouse, under a finger ──────────────────────────────────────
+ *
+ * A card lifts 6 px off the page under a mouse, a deeper shadow fading in under it (its own layer's
+ * opacity, never the shadow itself); a primary button rises 2 px with a small bounce, and still gives
+ * under the press (base.css). Under a finger a card gives as a button does (scale 0.98) while it is
+ * pressed, so a tap is answered at once.
+ */
+@media (hover: hover) and (pointer: fine) {
+  :is(.gcard, .plan, .follow-card, .gp-other, .contact-card, .games-jump a)::before,
+  .gallery figure::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    box-shadow: 0 30px 50px -18px rgb(20 10 70 / 0.5);
+    opacity: 0;
+    transition: opacity 0.3s var(--ease-out);
+    pointer-events: none;
+  }
+  :root[data-theme='dark'] :is(.gcard, .plan, .follow-card, .gp-other, .contact-card, .games-jump a)::before,
+  :root[data-theme='dark'] .gallery figure::before {
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.14),
+      0 30px 50px -14px rgb(0 0 0);
+  }
+  :is(.gcard, .plan, .follow-card, .gp-other, .contact-card, .games-jump a),
+  .gallery figure {
+    position: relative;
+    isolation: isolate;
+  }
+  /* The shadow is the screen's, not the caption's under it. */
+  .gallery figure::before {
+    inset: 0 0 auto;
+    aspect-ratio: 9 / 16;
+    border-radius: 20px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.gcard, .plan, .follow-card, .gp-other, .contact-card, .games-jump a),
+    .gallery figure {
+      transition:
+        translate 0.3s var(--ease-out),
+        background-color var(--dur-press) var(--ease-out);
+    }
+    :is(.gcard, .plan, .follow-card, .gp-other, .contact-card, .games-jump a):hover,
+    .gallery figure:hover {
+      translate: 0 -6px;
+    }
+    .button-primary {
+      transition:
+        background-color var(--dur-press) var(--ease-out),
+        border-color var(--dur-press) var(--ease-out),
+        color var(--dur-press) var(--ease-out),
+        scale var(--dur-press) var(--ease-out),
+        translate 0.32s var(--ease-pop);
+    }
+    .button-primary:hover {
+      translate: 0 -2px;
+    }
+  }
+  :is(.gcard, .plan, .follow-card, .gp-other, .contact-card, .games-jump a):hover::before,
+  .gallery figure:hover::before {
+    opacity: 1;
+  }
+}
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+  :is(.gcard, .plan, .follow-card, .gp-other, .contact-card, .games-jump a, .gallery-phone, .moment-phone) {
+    transition: scale var(--dur-press) var(--ease-out);
+  }
+  :is(.gcard, .plan, .follow-card, .gp-other, .contact-card, .games-jump a, .gallery-phone, .moment-phone):active {
+    scale: 0.98;
+  }
 }
 
 /*
@@ -2047,6 +2241,63 @@ main {
 .gallery-play[aria-pressed='true'] .pause-icon {
   display: block;
 }
+/*
+ * The screen as a button (gallery.ts adds it): a press opens the recording large (viewer.ts). Its mark
+ * in the corner comes with a mouse over it or the keyboard on it, and is always there under a finger.
+ */
+.gallery-open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: zoom-in;
+}
+.gallery-open:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+.gallery-open svg {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 40px;
+  height: 40px;
+  padding: 11px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.6);
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  scale: 0.8;
+  transition:
+    opacity var(--dur-ui) var(--ease-out),
+    scale var(--dur-ui) var(--ease-pop);
+}
+.gallery-phone:hover .gallery-open svg,
+.gallery-open:focus-visible svg {
+  opacity: 1;
+  scale: 1;
+}
+@media (hover: none) {
+  .gallery-open svg {
+    opacity: 1;
+    scale: 1;
+  }
+}
+.gallery-play {
+  z-index: 2;
+}
+/* Its video away in the viewer: the card keeps its picture (the poster, where it has no still of its own). */
+.gallery-phone[data-away] {
+  background-position: center;
+  background-size: cover;
+}
 .gallery figcaption {
   display: grid;
   gap: 2px;
@@ -3064,7 +3315,7 @@ main {
   background: rgb(13 11 38 / 0.55);
 }
 .switch-dialog[open] {
-  animation: switch-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: switch-in var(--dur-ui) var(--ease-out) both;
 }
 @keyframes switch-in {
   from {
@@ -3529,17 +3780,30 @@ main {
 .faq-list summary::-webkit-details-marker {
   display: none;
 }
+/* A plus on a round of the ink, which turns into a cross as its answer opens. */
 .faq-list summary::after {
   content: '';
   flex: none;
-  width: 14px;
-  height: 14px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
   background:
-    linear-gradient(currentColor, currentColor) center / 14px 2px no-repeat,
-    linear-gradient(currentColor, currentColor) center / 2px 14px no-repeat;
+    linear-gradient(var(--on-ink), var(--on-ink)) center / 14px 2px no-repeat,
+    linear-gradient(var(--on-ink), var(--on-ink)) center / 2px 14px no-repeat,
+    var(--ink);
 }
 .faq-list details[open] summary::after {
-  background: linear-gradient(currentColor, currentColor) center / 14px 2px no-repeat;
+  rotate: 45deg;
+}
+.faq-list summary:hover::after {
+  scale: 1.08;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .faq-list summary::after {
+    transition:
+      rotate var(--dur-ui) var(--ease-pop),
+      scale var(--dur-press) var(--ease-out);
+  }
 }
 .faq-list details p {
   max-width: 40rem;
@@ -4099,6 +4363,54 @@ main {
 }
 .gp-other:hover {
   background: var(--surface-2);
+}
+/* Each other game on its own deep field, its words white, as its card is on the home page. */
+.gp-other.deep {
+  background: var(--game-deep);
+}
+.gp-other.deep:hover {
+  background: color-mix(in srgb, var(--game-deep) 84%, #ffffff);
+}
+.gp-other.deep .gp-other-go {
+  color: var(--sun);
+}
+/*
+ * A game's screen on /games and in a game page's head stands on a disc of the game's colour, as the
+ * home page's story has it: a ball on its layer.
+ */
+.game-band-show,
+.game-hero .game-show {
+  position: relative;
+  isolation: isolate;
+}
+.game-band-show::before,
+.game-hero .game-show::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: calc(min(64vw, 320px) * 8 / 9);
+  left: calc(min(64vw, 320px) / 2);
+  width: calc(min(64vw, 320px) * 1.42);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 30%, rgb(255 255 255 / 0.3), transparent 46%),
+    var(--game);
+  box-shadow:
+    0 0 0 14px color-mix(in srgb, var(--game) 16%, transparent),
+    0 0 0 30px color-mix(in srgb, var(--game) 8%, transparent);
+  translate: -50% -50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .game-hero .game-show::before {
+    animation: disc-opens 0.9s var(--ease-pop) 0.15s both;
+  }
+}
+@keyframes disc-opens {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
 }
 .gp-other img {
   width: 96px;
@@ -4938,12 +5250,13 @@ main {
 .band-tint,
 .band-deep,
 .band-night,
-.band-sun {
+.band-sun,
+.band-sky {
   padding-bottom: var(--section-space);
 }
 /* So does a plain band just before one: the next band's own top is inside its colour, and the
  * plain band's last thing (the home page's game cards, the follow links) would sit on its edge. */
-.band:not(.band-tint, .band-deep, .band-night, .band-sun, .plans-band):has(+ :is(.band-tint, .band-deep, .band-night, .band-sun, .plans-band)) {
+.band:not(.band-tint, .band-deep, .band-night, .band-sun, .band-sky, .plans-band):has(+ :is(.band-tint, .band-deep, .band-night, .band-sun, .band-sky, .plans-band, .band-close)) {
   padding-bottom: var(--section-space);
 }
 .band-tint {
@@ -4973,6 +5286,43 @@ main {
 }
 :root[data-theme='dark'] .band-sun {
   background: var(--sun-tint);
+}
+/*
+ * The arena's sky as a whole band (the home page's recordings): ink on it by day (7.6:1 for black,
+ * the muted words 5.2:1), so the dark screens of the videos stand on the brightest blue of the
+ * games; at night the arena's deep field, with a deep field's white words.
+ */
+.band-sky {
+  background: var(--arena);
+}
+:root:not([data-theme='dark']) .band-sky {
+  --ink: #000000;
+  --text: #031a28;
+  --muted: rgb(0 0 0 / 0.72);
+  --faint: rgb(0 0 0 / 0.5);
+  --line: rgb(0 0 0 / 0.16);
+  --field-line: rgb(0 0 0 / 0.5);
+  --surface: rgb(255 255 255 / 0.55);
+  --surface-2: rgb(255 255 255 / 0.8);
+  --focus: #000000;
+  --on-ink: #ffffff;
+  color: var(--text);
+}
+:root[data-theme='dark'] .band-sky {
+  --ink: #ffffff;
+  --text: #f2f0fa;
+  --muted: rgb(255 255 255 / 0.76);
+  --faint: rgb(255 255 255 / 0.52);
+  --line: rgb(255 255 255 / 0.16);
+  --surface: rgb(255 255 255 / 0.08);
+  --surface-2: rgb(255 255 255 / 0.14);
+  --focus: #ffd23f;
+  background: var(--arena-deep);
+  background-image: repeating-conic-gradient(from 190deg at 80% 30%, rgb(255 255 255 / 0.05) 0 0.9deg, transparent 0.9deg 5deg);
+  color: var(--text);
+}
+:root[data-theme='dark'] .band-sky .stop {
+  --ball: var(--sun);
 }
 
 /* The faint textures, each the videos' own: as a layer under a band's content. */
@@ -5072,13 +5422,54 @@ main {
 :root[data-theme='dark'] .band-sun .voice-play:focus-visible {
   outline-color: #000000;
 }
-/* The end card: the race's deep violet in both themes (the home page's has the layers and the die too, home.css). */
+/*
+ * The end card: the whole band, edge to edge, as a video's winner card fills its screen: the race's
+ * deep violet in both themes, in the light of the three games, the headline as large as a hero's, the
+ * way in in the yellow's own light, and a finish line along its foot where the footer's night takes
+ * over (the home page's has the layers its ball breaks and the die too, home.css).
+ */
+.band-close {
+  padding: 0;
+}
+.band-close > .band-inner {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+}
+main:has(> .band-close:last-child) + .site-footer {
+  margin-top: 0;
+}
 .close-card {
+  --edge: max(var(--page-pad), calc((100vw - var(--page-max)) / 2 + var(--page-pad)));
   position: relative;
   overflow: hidden;
-  background: var(--race-deep);
-  background-image: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.04) 0 2px, transparent 2px 58px);
+  padding: clamp(64px, 9vw, 128px) var(--edge) clamp(80px, 10vw, 144px);
+  border-radius: 0;
+  background-color: var(--race-deep);
+  background-image:
+    radial-gradient(60% 70% at 78% 55%, rgb(124 77 255 / 0.5), transparent 70%),
+    radial-gradient(40% 50% at 12% 100%, rgb(14 165 233 / 0.28), transparent 70%),
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.045) 0 2px, transparent 2px 58px);
   color: var(--text);
+}
+.close-card::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 12px;
+  background: repeating-conic-gradient(rgb(255 255 255 / 0.85) 0 25%, transparent 0 50%) 0 0 / 12px 12px;
+  opacity: 0.2;
+  pointer-events: none;
+}
+.close-card h2 {
+  max-width: 11ch;
+  font-size: clamp(2.75rem, 0.9rem + 5.6vw, 6.25rem);
+}
+.close-card .close-actions .button-primary {
+  min-height: 62px;
+  padding: 0 34px;
+  font-size: 1.1875rem;
+  box-shadow: 0 14px 34px -12px rgb(255 210 63 / 0.7);
 }
 .close-card h2 {
   color: var(--ink);
@@ -5147,7 +5538,7 @@ main {
   animation: none;
 }
 :root[data-theme-flip]::view-transition-new(root) {
-  animation: theme-flip 650ms cubic-bezier(0.4, 0, 0.2, 1);
+  animation: theme-flip 650ms var(--ease-cut);
 }
 @keyframes theme-flip {
   from {

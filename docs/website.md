@@ -14,8 +14,11 @@ the legal pages. Accounts, plans and the admin area are in
 | the live race in the hero | [src/site/hero.ts](../src/site/hero.ts); when it loads: [src/site/home.ts](../src/site/home.ts), itself started by [src/site/home-start.ts](../src/site/home-start.ts) after the first paint (§6) |
 | the live Arena Clash and Goal Rush in the hero, on /games, on the game pages and in How it works | [src/site/arena.ts](../src/site/arena.ts) `ArenaDemo`, [src/site/pitch.ts](../src/site/pitch.ts) `PitchDemo` (§4) |
 | a game's own page | [games/ball-race.html](../games/ball-race.html), [games/arena-clash.html](../games/arena-clash.html), [games/goal-rush.html](../games/goal-rush.html); its phones and clips [src/site/game-page.ts](../src/site/game-page.ts) (§4, The game pages) |
-| the recorded clips' player (home page, game pages) | [src/site/gallery.ts](../src/site/gallery.ts) `gallery`, `wholeFile` |
-| the ball in every heading, and how the bands come in | §3, The ball; [src/site/ball.ts](../src/site/ball.ts), `.stop` in [index.html](../index.html) and [home.css](../src/site/home.css) |
+| the recorded clips' player (home page, game pages) | [src/site/gallery.ts](../src/site/gallery.ts) `gallery`, `wholeFile`; the viewer a press opens: [src/site/viewer.ts](../src/site/viewer.ts), [viewer.css](../src/site/viewer.css) (§4) |
+| the ball in every heading, and how the bands come in | §3, The ball; [src/site/ball.ts](../src/site/ball.ts), `.stop` in each page's HTML, its CSS in [site.css](../src/site/site.css); the hero's fall where there is no scroll timeline: [ball-scroll.ts](../src/site/ball-scroll.ts) |
+| the easings and durations every move uses | `--ease-*`, `--dur-*`, `--stagger` in [src/ui/tokens.css](../src/ui/tokens.css), read by scripts through [src/site/timing.ts](../src/site/timing.ts) (§3) |
+| GSAP: what it loads, when ScrollTrigger runs | [src/site/motion.ts](../src/site/motion.ts) (§3, §6) |
+| the home page's games as a scroll story (laptops) | [src/site/game-story.ts](../src/site/game-story.ts), [game-story.css](../src/site/game-story.css) (§4) |
 | the home page's other motion: the headline landing, the crawl, the rolling numbers and prices, the reels of the dice, the light and the lift under a mouse, the reading along | §3; [src/site/home-motion.ts](../src/site/home-motion.ts), [src/site/roll.ts](../src/site/roll.ts), [src/site/reel.ts](../src/site/reel.ts), `followWords` in [home.ts](../src/site/home.ts), `.hero-title`, `.crawl`, `.roll` in [site.css](../src/site/site.css) |
 | the scenes of "Made for the first second" | §4; [src/site/feed.ts](../src/site/feed.ts), `.scene` in [home.css](../src/site/home.css) |
 | the header over the hero, the phone's bar and its "Send it to my computer", the end card's die | §4; [src/site/home-header.ts](../src/site/home-header.ts), [src/site/phone.ts](../src/site/phone.ts), [src/site/die.ts](../src/site/die.ts) |
@@ -151,22 +154,27 @@ of these docs holds it as a rule.
   the tokens. A page drawn in the system carries `.rd` on its body, which sets its lettering,
   colours and plain elements: every public page and sign-in page does. `scripts/system.html`
   (built with `STILLS=1`) shows every part in both themes.
-- **Colour in planes** (the owner's colour pass: white alone read as empty next to the videos):
-  the page is a rhythm of grounds. The hero is the deep field of the game on air (`--race-deep`
-  #2b1680, `--arena-deep` #07335a, `--rush-deep` #0b4a2a; `data-air` on `.home-hero`, set by
-  home.ts at the cut, eases the colour with the screen's slide), each with a faint texture from its
-  video (the race's layers, the arena's fans of strings, the pitch's mown stripes) and a finish line
-  along its foot. Quiet bands take a game's light tint (`--race-tint`, `--arena-tint`,
-  `--rush-tint`; `.band-tint`, out to the screen's edges), and the home page's game cards are each
-  game's deep field; the
-  mini studio and the recordings sit on the night (`--night` #0d0b26, `.band-night`); "Made for the
-  first second" on the videos' question yellow (`--sun` #ffd23f, `.band-sun`, a dark amber at
-  night); the plans on the race's tint, each card a tile in its plan's colour on its own ground (lilac
-  and the arena's blue on paper, the race's violet on its deep violet for the recommended one, the
-  night edged in yellow; §4); the end card
-  deep violet under three layers in the games' colours; the footer on the night. On a deep
-  field (`.deep` in base.css) words are white and the way forward is the yellow; on the yellow
-  they are ink. White stays where reading is the point (the questions, the legal pages).
+- **Colour in planes** (the owner's colour passes: white alone read as empty next to the videos):
+  the page is a rhythm of grounds, and no band is the white "paper". The hero is the deep field of
+  the game on air (`--race-deep` #2b1680, `--arena-deep` #07335a, `--rush-deep` #0b4a2a; `data-air`
+  on `.home-hero`, set by home.ts at the cut, eases the colour with the screen's slide), each with a
+  faint texture from its video (the race's layers, the arena's fans of strings, the pitch's mown
+  stripes), the screen in the light of its game (a round of its colour and the rings of its arena)
+  and a finish line along its foot. Quiet bands take a game's light tint (`--race-tint`,
+  `--arena-tint`, `--rush-tint`; `.band-tint`, its game from `data-game`, out to the screen's
+  edges): the home page's games under 1024 px and the plans (the race's), the questions (the
+  pitch's), the sign-in pages (the race's). On a laptop the games are their scroll story, each
+  game's deep field in turn (§4). The mini studio sits on the night (`--night` #0d0b26,
+  `.band-night`); the recordings on the arena's sky itself (`--arena` #0ea5e9, `.band-sky`: ink on
+  it, 7.6:1, the muted words 5.2:1; at night the arena's deep field); "Made for the first second"
+  on the videos' question yellow (`--sun` #ffd23f, `.band-sun`, a dark amber at night); each plan
+  card a tile in its plan's colour on its own ground (lilac and the arena's blue on paper, the race's
+  violet on its deep violet for the recommended one, the night edged in yellow; §4); **the end card**
+  the whole band on every page, edge to edge, deep violet in the light of the three games with a
+  finish line along its foot where the footer's night takes over (the home page's under three layers
+  in the games' colours); the footer on the night. On a deep field (`.deep` in base.css) words are
+  white and the way forward is the yellow; on the yellow and the sky they are ink. White stays only
+  on the legal pages, where reading is all there is.
 - **The paper and ink.** Paper `#ffffff` and ink `#000000`, greys for surfaces (`--surface`, `--surface-2`)
   and secondary text (`--muted`, 6.1:1); the night theme is true black with white ink, the arena's
   and the pitch's own stage, so a screen melts into the page. **Each game owns a colour**: Ball
@@ -210,7 +218,8 @@ boot script sets it before first paint, and the theme toggle with the theme
 colour while the header is over it, then the page's. ⚠️ It repeats those tokens, in the head and in
 [home-header.ts](../src/site/home-header.ts), and has to change with them.
 
-**The sign-in pages** (signup, login, forgot, reset, verify) are one band each: the form in a
+**The sign-in pages** (signup, login, forgot, reset, verify) are one band each, on the race's tint,
+the headline's words landing: the form in a
 narrow column (the system's fields and one wide primary button), the other ways (sign in, start
 free, forgot) as text links, an error or a confirmation as a line on its state's colour, and on a
 laptop a frame of a game beside it (a lazy image, so a phone, where it is hidden, never fetches
@@ -231,47 +240,92 @@ a story's bars fill. What keeps it good for a visitor: **transform and opacity o
 moves around it (CLS 0) and the compositor runs it, not the main thread the engines share;
 **nothing runs off screen or in a hidden tab**; nothing moves by itself under
 `prefers-reduced-motion`; and what a script hides to bring it in, only that script hides, so without
-one everything is there. The home page's:
+one everything is there.
+
+**One set of easings and durations** ([src/ui/tokens.css](../src/ui/tokens.css)): `--ease-out`
+(what answers a press, a part coming in), `--ease-cut` (a move from place to place: the cut, the
+viewer's grow), `--ease-pop` (the videos' easeOutBack, `cubic-bezier(0.34, 1.56, 0.64, 1)`: a word
+landing, a heading's hop, a drum stopping, a disc landing), `--ease-fall` and `--ease-rise`
+(gravity, exactly quadratic), and `--dur-press` 120 ms, `--dur-ui` 220, `--dur-land` 520,
+`--dur-enter` 560 with `--stagger` 60 between parts, `--dur-cut` 640. The scripts read the same values
+([timing.ts](../src/site/timing.ts): `EASE`, `DUR`, and `curve()`, which turns a CSS
+`cubic-bezier` into the function GSAP takes), so a move made by CSS, the Web Animations API or GSAP
+lands the same way.
+
+**GSAP** ([gsap](https://gsap.com) 3.15, GSAP's no-charge licence) is the site's one animation
+library, for what CSS does badly: the home page's games held while the scroll plays them through
+(ScrollTrigger, scrubbed; [game-story.ts](../src/site/game-story.ts)), a recording growing from its
+card into the viewer and back (Flip; [viewer.ts](../src/site/viewer.ts)), and the hero's ball falling
+through where a browser has no scroll timeline (ScrollTrigger; [ball-scroll.ts](../src/site/ball-scroll.ts)).
+It comes from the bundle (the pages are cross-origin isolated: no CDN), each piece as a dynamic import
+by a script that runs after the first paint (§6), registering only the plugin it uses
+([motion.ts](../src/site/motion.ts) ScrollTrigger, viewer.ts Flip); never by home-start.ts, the
+studio or `src/sim`. `gsap.matchMedia()` builds the scrubbed moves only with motion allowed and takes
+them down when the window or the preference changes. **Nothing of it runs while nothing moves**: its
+ticker is requestAnimationFrame and sleeps a second after the last move (`autoSleep`), and
+ScrollTrigger, which otherwise keeps a requestAnimationFrame going every frame and checks the page
+every 250 ms, is enabled only while the page scrolls or resizes and disabled 0.9 s after it stands
+still (`wake` in motion.ts; a trigger made while it is disabled never works, so whatever makes one
+wakes it first). Measured: no GSAP frame or timer in 4 s of a page standing still with the story built.
+⚠️ Never call `ScrollTrigger.config()`: in 3.15 it overwrites the id of that 250 ms interval, which
+then runs for good. **Never ScrollTrigger's `pin`**: it wraps and transforms the band, and the
+heading's ball needs no transformed or clipping ancestor (below); a band that holds is CSS `sticky`.
+
+The home page's, and where the other public pages share it:
 
 | What | Where | Set off by | How |
 | --- | --- | --- | --- |
-| the landing | the hero's headline | the page loading | its words land one after another as the videos' balls land on their layers: each drops 0.42 em and settles past the line with the videos' pop (easeOutBack, `cubic-bezier(0.34, 1.56, 0.64, 1)`), 55 ms apart, under a second in all; the lede, the way in and the note come up as the last words land. CSS keyframes on a span a word (`.w`); the screen beside it, the LCP, is there from the start |
-| the ball | every section's heading | the heading coming into view, the first time | its full stop falls from the top of the window, bounces and settles; the words hop and the band's content comes in after it (below) |
-| the cut | the hero's screen | the game on air starting its next video, a channel pressed, or the dice's new matchup | slides up to the next game, or the new matchup, 640 ms, `--ease-cut` (§4) |
+| the landing | the hero's headline; every page's headline (`.lands`: /games, the game pages, /pricing, /contact, the sign-in pages, 404) | the page loading | its words land one after another as the videos' balls land on their layers: each drops 0.42 em and settles past the line with `--ease-pop`, 55 ms apart, under a second in all; the lede, the way in and the note come up as the last words land. CSS keyframes on a span a word (`.w`, in the HTML), so it waits for no script and ends with every word in place without one; the screen beside it, the LCP, is there from the start |
+| the screen lands | the hero's screen and its light | the page loading | the screen drops 36 px and settles with the pop (translate and scale only: the still in it stays the LCP), the light of its game opening behind it; the channels come in from the side one after another, the dice after them |
+| the shine | the hero's Start free | the headline landed, and a mouse over it | a band of light crosses the yellow (a pseudo-element's translate); the button stands in its own yellow glow |
+| the lean | the hero's screen | a mouse over the hero | the screen leans a few degrees towards it in perspective (its transform, set once a frame, eased by CSS; [home-motion.ts](../src/site/home-motion.ts) `leanScreen`); straight again when the mouse leaves; a mouse's alone |
+| the ball | every section's heading on the home page, /games, the game pages, /pricing and /contact | the heading coming into view, the first time | its full stop falls from the top of the window, bounces and settles; the words hop and the band's content drops in after it (below) |
+| the cut | the hero's screen | the game on air starting its next video, a channel pressed, or the dice's new matchup | slides up to the next game, or the new matchup, `--dur-cut`, `--ease-cut` (§4) |
+| the story | the home page's games, from 1024 px | the scroll, through the band | the stage holds under the header while the scroll walks through the three games: the phone cuts from one to the next as the hero's screen does (down when the scroll goes back), the game's words come in part after part, its numbers turn on the drums from the last game's, the disc of its colour lands under the phone, the field behind takes its deep colour (opacity), its name drifts huge and faint across the foot, and the channels' bars fill with the scroll (scrubbed). ScrollTrigger reads the scroll, CSS `sticky` holds (§4) |
 | the roll | Roll a new matchup, Roll the dice, the end card's die | a press (the end card's also once, on arrival) | the die on the button hops and turns over twice; the matchup's names spin in on reels, past others the game plays (from the crawl), and come to rest a little over and back ([reel.ts](../src/site/reel.ts)) |
 | live | the hero | always | the red dot by "Playing live in your browser" breathes (2 s) |
 | the crawl | the hero's foot | always, while it is seen | matchups the three games really play run past as a channel's news crawl does (§4); a CSS animation over two copies of the list, the second made by the script; it rests under a mouse, on its Pause (a checkbox) and while off screen or the tab is hidden (`data-rest`) |
-| the stories | the game cards | their phones coming into view | the three play together: nine seconds of a recording each, its bars and the lit rule following the clip (§4) |
-| the scoreboard | the game cards' numbers | a card's numbers coming fully into view, the first time | they roll up from zero on drums, digit by digit, the last digit a whole round more, 1.1 s; a card already in view when the page opens keeps its numbers |
+| the stories | the game cards | their phones coming into view | the three play together (in the story, the one on air): nine seconds of a recording each, its bars and the lit rule following the clip (§4) |
+| the scoreboard | the game cards' numbers; /games' and the game pages' numbers | a list's numbers coming fully into view, the first time (a game page's head: as its name lands) | they roll up from zero on drums, digit by digit, the last digit a whole round more, 1.1 s; a list already in view when the page opens keeps its numbers ([roll.ts](../src/site/roll.ts) `rollInView`) |
 | the scenes | "Made for the first second" | the stage coming into view | a short scene of the line on it, looping, the six lines in turn (§4) |
+| the viewer | the recordings (home page, game pages) | a press on one, then Close, Escape or a press outside | the recording grows from its card into a large player over the page with its controls, and shrinks back into its card (Flip: transform only, from the top layer, which nothing clips); the night fades in under it (§4) |
 | the light | the game cards, the end card | a mouse moving over one | a soft round of white follows the pointer (`.light`, a box cut to the card's corners, its round moved by `translate`, set once a frame); a mouse's alone |
-| the lift | the game cards, the plan cards, the recordings, the follow cards, the primary buttons | a mouse over one | a card rises 6 px, a deeper shadow fading in under it (its own layer's opacity); a button rises 2 px with a small bounce, and still gives under the press |
+| the lift | the game cards, the plan cards, the recordings, the follow cards, /games' channels, the other games' cards, the contact cards, the primary buttons, on every public page | a mouse over one; a finger on one | under a mouse a card rises 6 px, a deeper shadow fading in under it (its own layer's opacity), a button rises 2 px with a small bounce and still gives under the press; under a finger a card gives (scale 0.98) while pressed |
 | reading along | the narrator's opening | its voice playing, or its turn on the stage | the words still to come dim and each lights as it is said (opacity; `OPENING_AT` in home.ts, measured on the file, §5), in silence until its sound is pressed; stopped, the quote is whole |
 | the price | the plan cards (here and on /pricing) | Yearly / Monthly pressed | each price that changes rolls on drums to the new one, down to the year's and up to the month's ([pricing.ts](../src/site/pricing.ts) `draw`) |
-| answers | everywhere | a press | a button presses (scale 0.98); a segment's mark moves (Yearly / Monthly's thumb slides); a question opens to its height (`::details-content`, where the browser can); the narrator's wave moves while the opening plays; a link within the page glides there |
+| the confetti | the end card | its ball breaking the last layer | the winner card's confetti, in the games' colours and the yellow, bursts up out of the hole and falls past the words |
+| answers | everywhere | a press | a button presses (scale 0.98); a segment's mark moves (Yearly / Monthly's thumb slides); a question opens to its height (`::details-content`, where the browser can) and its plus turns into a cross (`--ease-pop`); the narrator's wave moves while the opening plays; a link within the page glides there |
 
-**The ball** ([ball.ts](../src/site/ball.ts)) is the page's signature: the mark's ball, met again in
-every heading. Each heading's full stop (`.stop` in index.html) is one, yellow on a deep field and
-violet elsewhere. The first time a heading comes into view its ball falls from the top of the window,
-28 px across with a short trail, bounces twice with a squash, and shrinks to the full stop as it
-lands; one gravity for every height (18 ms × √px), so a longer fall takes longer. **Where it first
-hits**, the heading's words hop, the nearest first, with the headline's easeOutBack, and the band's
-content (`CONTENT`: the game cards, the recordings, the lines, the plans, the questions…) comes in,
-60 ms apart, rising 24 px. Once only: what is in view as the page opens, or passed on the way to a
-link's target, is simply there.
+**The ball** ([ball.ts](../src/site/ball.ts)) is the site's signature: the mark's ball, met again in
+every heading of the home page, /games, the game pages, /pricing and /contact (each page's script
+starts it). Each heading's full stop (`.stop` in the HTML, round the last word with `.nb`) is one,
+yellow on a deep field and violet elsewhere; a heading that is a name (a game's) has no full stop and
+no ball, and its band's content comes in as the band comes into view. The first time a heading comes
+into view its ball falls from the top of the window, 28 px across with a short trail, bounces twice
+with a squash, and shrinks to the full stop as it lands; one gravity for every height (18 ms × √px),
+so a longer fall takes longer. **Where it first hits**, the heading's words hop, the nearest first,
+with `--ease-pop`, and the band's content (`CONTENT`: the game cards, the recordings, the lines, the
+plans, the questions, /games' channels and bands, a game page's moments, rules and cards, the
+contact cards…) drops in, `--stagger` apart, from 26 px over its place with the pop. Once only: what
+is in view as the page opens, or passed on the way to a link's target, is simply there; a page's
+first heading drops its ball once its words have landed.
 
 - **The hero's is the first**: it falls once the headline has landed, and as the page scrolls on it
   hops off, falls through everything under it and through the checkered line at the hero's foot,
   towards the next heading, and comes back as the page scrolls up. A scroll timeline, the
-  compositor's; where a browser has none it stays the full stop.
+  compositor's; where a browser has none (`CSS.supports('animation-timeline: scroll()')` false) GSAP's
+  ScrollTrigger scrubs the same keyframes on the same range (ball-scroll.ts), the finish line lit as
+  an element of its own.
 - **The end card's breaks the three layers** along the card's top (`.close-bars`) on its way down, as
-  a ball does in a Ball Race: a bounce on each, shards of its colour, and two ragged ends left either
-  side of the hole.
+  a ball does in a Ball Race: a bounce on each, shards of its colour, two ragged ends left either
+  side of the hole, and the confetti.
 - **It cannot be misplaced**: it sits inside its heading, sized and placed in the heading's own ems,
   and only its flight is measured, once, as it starts. No band clips it (the end card and the game
-  cards cut nothing: what needs a clip inside them has its own box), and in flight it is over the
-  header. ⚠️ An ancestor that clips or makes a stacking context (a `transform`, an `overflow`) would
-  cut it or put it behind the next band.
+  cards cut nothing: what needs a clip inside them has its own box; `main` clips only sideways, with
+  `overflow-x: clip`, which makes no scroll box), and in flight it is over the header. ⚠️ An ancestor
+  that clips or makes a stacking context (a `transform`, an `overflow`, `position: sticky`) would cut
+  it or put it behind the next band: that is why the games' story holds its stage, not the band with
+  its heading.
 - **The plain full stop is always in the text**, see-through under the ball: it is what a screen
   reader reads, and what shows without a script and under reduced motion.
 
@@ -287,11 +341,12 @@ place the same way.
 visitor has moved; one that names an answer (`/#browsers`) opens it.
 
 Under reduced motion none of it moves by itself: the hero's channels and a rolled matchup swap in
-place, the headline and the headings are simply there with their full stops, the crawl stands and
-scrolls by hand (no Pause), the numbers, names and prices are simply the new ones, the game cards
-keep their stills (a rule pressed shows its own), the end card's layers stand whole, the scenes are
-pictures of where they end, the engines stay still frames until a press asks for one, and the
-gallery's videos start only on their button. The light still follows a mouse and the opening's words
+place, the headline and the headings are simply there with their full stops, the screen stands
+straight, the crawl stands and scrolls by hand (no Pause), the numbers, names and prices are simply
+the new ones, the games are the row of cards (no story), which keep their stills (a rule pressed
+shows its own), the end card's layers stand whole, the scenes are pictures of where they end, the
+engines stay still frames until a press asks for one, the gallery's videos start only on their button
+and the viewer opens and closes in place. The light still follows a mouse and the opening's words
 still light with the voice: both answer the visitor.
 
 ## 4. The home page
@@ -299,33 +354,38 @@ still light with the voice: both answer the visitor.
 In order, eight bands (about eleven phone screens at 390 px):
 
 1. **The hero**: the headline **"Make game videos for Shorts, TikTok and Reels."** (§3; pairs of words
-   stay together, so none stands alone on a line), a line (ball races,
-   flag battles and football derbies, balanced to end on time; the MP4 ready when the game ends),
-   the one primary button (Start free; while sign-ups are closed See how it works with a "Coming
-   soon" tag; signed in Open studio), "Free to start. Records in Chrome, Edge or Brave on a computer." with
-   its Why (on a phone, the block that says it and sends the link there, below), and **one large
-   screen playing the games live**, as tall as the window leaves
-   on a laptop, with **the three games as channels** beside it (icon, name, what it plays, the one
-   on air marked in its colour) and a dice for the one on air. Along its foot, over the finish
-   line, **the crawl** (below).
+   stay together, so none stands alone on a line), a line ("Ball races, flag battles and football
+   derbies, balanced to end on time. Press Record, post the MP4."), the one primary button (Start
+   free, in the yellow's own light and larger on a laptop; while sign-ups are closed See how it works
+   with a "Coming soon" tag; signed in Open studio), "Free to start. Records in Chrome, Edge or Brave
+   on a computer." with its Why, and **one large screen playing the games live**, as tall as the
+   window leaves on a laptop, in the light of the game on air (`.screen-glow`: a round of its colour
+   and the rings of its arena, a layer a game crossing as the cut does), with **the three games as
+   channels** beside it (icon, name, what it plays, the one on air marked in its colour) and a dice
+   for the one on air. Along its foot, over the finish line, **the crawl** (below). On a phone the
+   block that says videos are recorded on a computer comes under the screen and the channels, so the
+   whole game is on the first screen (below).
 2. **The games** (`#games`, "Three games, a new matchup every roll."): a card a game (below), its
-   numbers rolling up as they come into view.
+   numbers rolling up as they come into view; on a laptop, **the scroll story** (below).
 3. **How it works** (`#how`, "Roll it. Set it. Record it."): a small working studio (below).
-4. **The gallery** (`#gallery`, "Straight from the studio."): nine recordings in a row, and where
-   BounceReel posts its own (below).
+4. **The gallery** (`#gallery`, "Straight from the studio."), on the arena's sky: nine recordings in
+   a row, each opening large on a press (**the viewer**, below), and where BounceReel posts its own.
 5. **Made for the first second** (`#feed`): six lines of what keeps people watching, beside a stage
    that plays a scene of each (below).
 6. **The plans** (`#pricing`, "Free to start."): the cards from `GET /api/plans` (below), their
    prices rolling to the new amount when Yearly / Monthly changes, and a link to compare them on
    /pricing.
-7. **The questions** (`#faq`, "Questions, answered."): six, the objections first: which browsers
-   (`#browsers`), the watermark, posting and earning with the videos (the terms, §8), editing,
-   choosing who wins, cancelling; the heading and the address beside them on a laptop.
-8. **The end card**: "Your first video is one roll away." on the race's deep violet, the one way in
-   again on each side of the switch, under the three layers its ball breaks (§3), and **a die**: a
-   cube in CSS 3D (`.die` in [home.css](../src/site/home.css), [die.ts](../src/site/die.ts)) that
-   rolls once as the visitor arrives and again on a press, each roll showing a matchup from the
-   crawl's list, so what it says is always one the games play.
+7. **The questions** (`#faq`, "Questions, answered."), on the pitch's tint: six, the objections
+   first: which browsers (`#browsers`), the watermark, posting and earning with the videos (the
+   terms, §8), editing, choosing who wins, cancelling; the heading and the address beside them on a
+   laptop.
+8. **The end card**, the whole band: "Your first video is one roll away." as large as the hero's
+   headline, on the race's deep violet in the light of the three games, the one way in again on each
+   side of the switch, larger and in its own light, under the three layers its ball breaks (with the
+   winner card's confetti, §3), a finish line along its foot into the footer, and **a die**: a cube
+   in CSS 3D (`.die` in [home.css](../src/site/home.css), [die.ts](../src/site/die.ts)) that rolls
+   once as the visitor arrives and again on a press, each roll showing a matchup from the crawl's
+   list, so what it says is always one the games play.
 
 **The header over the hero** ([home-header.ts](../src/site/home-header.ts), the home page's alone):
 clear, with white words, on the hero's field; the hero's colour under it once the page has scrolled,
@@ -377,6 +437,27 @@ and on Goal Rush's page: the real ones are the owner's alone
 ([goal-rush](./goal-rush.md#3-the-sides-and-their-pictures)), and nothing on the site asks for
 them.
 
+**The scroll story** ([game-story.ts](../src/site/game-story.ts), `#games[data-story]` in
+[home.css](../src/site/home.css)), from 1024 px with a script and motion: the band is the race's deep
+field, its heading scrolls by as any band's, and then **the stage holds under the header** (CSS
+`position: sticky` on `.gstory-stage`, inside `.gstory`, three-quarters of a window of scroll a game)
+while the scroll walks through Ball Race, Arena Clash and Goal Rush. The three cards stand in one
+place, the one on air shown (`data-on`): its words on the left (name as large as a page's headline,
+line, rules, numbers, plans, link), its phone on a disc of its colour, and on the right the three
+games as channels (`.gstory-rail`, a button each that glides the scroll to its game, `aria-current`
+on the one on air), a bar each filling as the scroll passes through it. Passing a third of the way
+cuts to the next game as the hero's screen cuts (the clip slides up out of the frame and the next in
+from under it; down when the scroll goes back), the words come in part after part, the numbers turn
+on the drums from the last game's, the disc lands, the field behind takes the game's deep colour (a
+layer a game, by opacity) and its name drifts huge and faint along the stage's foot. Only the clip on
+air plays (game-cards.ts reads `data-off`). ScrollTrigger reads the scroll (scrub; never `pin`, §3);
+every card stays in the page and the accessibility tree, and the keyboard reaching one that is off
+air scrolls the story to it. A page opened past the band (a reload further down) keeps what it shows
+in place: the story's height comes in above the window and the scroll moves with it in the same
+frame; the story is never a scroll anchor (`overflow-anchor: none`). Under 1024 px, without a script
+and under reduced motion, the wrappers are plain boxes round the row of cards; a window that narrows
+or widens takes the story down or builds it (`gsap.matchMedia`).
+
 **/games** ([games.html](../games.html), [src/site/games-page.ts](../src/site/games-page.ts)) opens
 on "Three games, one studio." and the three games as channels (`.games-jump`, a link each with its
 plans), then a band a game: its screen playing it live (`Hero` from hero.ts for the race,
@@ -385,8 +466,9 @@ plans, line, **how it plays** (three rules), four numbers (the race: 15 sequence
 looks, 4 powers; the arena: 199 flags, 2–12 a battle, 6 regions for the dice, 4 in 5 on a comeback;
 the match: 157 clubs, 453 players, 201 classics, 4 in 5 a comeback or a late winner), **what you
 choose** (what only some plans have carries a tag filled from the data) and a link to the game's
-page; then **"In every game."**, six facts (`.facts`: the length you pick, a narrator, a follow
-button, a loop with no cut, the library, ready to post), and the end card. A game's icon is
+page; then **"In every game."** on the yellow, six facts (`.facts`: the length you pick, a narrator,
+a follow button, a loop with no cut, the library, ready to post), and the end card. Each band's
+screen stands on a disc of its game's colour. A game's icon is
 [public/games/](../public/games/)`<id>.svg` written into the page at build time
 (`<!-- game:icon <id> -->`, `gameIcon` in [vite.config.ts](../vite.config.ts)), so it needs no
 request and scales with its box. Which plans make a game is written in the page ("Every plan",
@@ -408,7 +490,24 @@ image under the video rather than a `poster`, which a browser fetches with the p
 anybody scrolls to it. Under reduced motion
 nothing starts by itself: the button plays it. Without JS each keeps the browser's own controls,
 which come over its picture with a pointer, a tap or the keyboard. The game pages' galleries share
-the rules, three to a page. **Under it, where the videos are posted** (`.follow`): "Watch more", a
+the rules, three to a page.
+
+**The viewer** ([viewer.ts](../src/site/viewer.ts)): with a script, each recording's screen is also a
+button (`.gallery-open`, "Watch … large", its mark in the corner under a mouse or the keyboard, always
+there under a finger; the play button stays over it). A press grows the recording from its card into
+a large player over the page (9:16, as large as the window allows), its title and game beside it on a
+laptop and under it on a phone, Close in the corner: a modal `<dialog>`, so the focus moves to Close,
+the page under it is inert, and it goes back to the card on closing; the page does not scroll while it
+is open (`html:has(.viewer[open])`, the scrollbar's gutter kept). Close, Escape or a press outside
+shrink it back into its card. The video element itself moves into the dialog and back, so it plays on
+from where it was, from the file already fetched, with its controls and unmuted. GSAP's Flip makes the
+grow and the shrink (transform only; the shrink is fitted onto the card from the top layer, so neither
+the row nor the card clips it on its way); under reduced motion it opens and closes in place. The
+module (with GSAP and Flip, 33 kB compressed) is fetched as the recordings come within a screen of
+the window. ⚠️ The recordings have no sound track (made silent, §5), so the viewer plays them without
+sound until they are recorded again with theirs.
+
+**Under it, where the videos are posted** (`.follow`): "Watch more", a
 line, and a card for each of BounceReel's accounts, three abreast
 (`<!-- site:follow -->`): the network's mark in the ink on a white square, its name and handle,
 and Follow.
@@ -528,20 +627,22 @@ a game, everything about it, linked from the home page's game cards, /games, the
 column and the sitemap. Each is built the same way, in its own words, the page's body carrying the
 game (`data-game`), so its colour is everywhere the page means the game:
 
-- **The head**: an "All games" crumb, the game's icon and name set as large as the home page's
-  headline, what it is, four numbers, the way in (each side of the sign-ups switch, as on the home
-  page, and See the plans), which plans make it (`data-game-plans`), and the game playing on its
-  screen beside it.
+- **The head**, on the game's deep field: an "All games" crumb, the game's icon and name set as large
+  as the home page's headline (its words landing), what it is, four numbers (rolling up as the name
+  lands), the way in (each side of the sign-ups switch, as on the home page, and See the plans),
+  which plans make it (`data-game-plans`), and the game playing on its screen beside it, on a disc of
+  its colour.
 - **A video, moment by moment**: the frames of its first showcase from the renderer (four for the
   race and the arena, five for the match), each with the second it shows in the game's colour and
   what happens there (public/games/<game>/, section 5); one row on a laptop, a row to swipe on a
   phone.
-- **How it plays**: six rules, two abreast, beside a second screen playing another showcase
-  (`data-first`), which stays in view on a laptop.
-- **Watch it played**: three recorded clips (section 5).
+- **How it plays**, on the yellow: six rules, two abreast, beside a second screen playing another
+  showcase (`data-first`), which stays in view on a laptop.
+- **Watch it played**, on the night: three recorded clips (section 5), each opening in the viewer.
 - **What you choose**: six facts with their drawings, then the race's three looks, or the flags or
   the clubs' kits in two rows fading at the edges.
-- **Questions** about the game, **the other games** (a card each with its frame), and the end card.
+- **Questions** about the game, on the night; **the other games** on the game's tint, a card each on
+  that game's deep field with its frame; and the end card. Every sentence heading carries the ball.
 
 Every screen marked `data-play` (`race`, `battle`, `match`) is the studio's engine, as the hero's: each
 runs only while it is on screen, loads after the page has, never under reduced motion (the stills
@@ -552,7 +653,8 @@ linked from the footer's Contact column: the address (`CONTACT_EMAIL`) as large 
 on the race's deep field, Write an email and Copy the address; then what people write about, a card
 each (a payment or a refund, trouble recording, anything else), each opening the email with its
 subject filled in and linking to the page that may answer first; then BounceReel's accounts
-(`<!-- site:follow -->`). **There is no form**: the links are `mailto:`, so the message leaves from
+(`<!-- site:follow -->`). The cards stand on the race's tint and the accounts on the arena's sky (`.band-sky`), and the
+headings carry the ball. **There is no form**: the links are `mailto:`, so the message leaves from
 the visitor's own address, one that can be answered, and the site neither receives nor stores it.
 Copy is for whoever has no mail app; where the browser refuses the clipboard it selects the address
 instead.
@@ -653,7 +755,8 @@ recommended card carries a flag** ("★ Recommended"; on the account's own plan 
 the card ringed): the four abreast, the flag is the card's own top edge and raises it 40 px over its
 neighbours, its padding grown by as much so its parts stay level; narrower, a tag beside the name.
 
-**The comparison** (on /pricing, `#compare`, `compareTable`) is the cards' second half; the home
+**The comparison** (on /pricing, `#compare`, `compareTable`, on the arena's tint; the plans'
+questions under it on the pitch's) is the cards' second half; the home
 page links to it under its cards. Each column's head is its card's tile again, small, with the
 price by the switch and the same way in (`planAction` makes both; none of it under 1024 px), and
 stays under the header while the table is in view; a message a head's button brings is said under
@@ -739,7 +842,7 @@ STILLS=1 npx vite build && npx vite preview --port 4199 --strictPort
 
 No framework. **The home page's scripts come after its picture.** Its HTML names one,
 [home-start.ts](../src/site/home-start.ts), a few lines that import the rest (home.ts and what it
-imports, ~35 kB, 12 kB compressed) once the browser says it has painted; their files are preloaded
+imports, 30 kB compressed with home-start and the shared chunks) once the browser says it has painted; their files are preloaded
 at low priority meanwhile (`homeScriptsLast` in [vite.config.ts](../vite.config.ts), which also
 keeps home.css after site.css), so the still, the two sheets and the lettering have a slow phone's
 line to themselves. The engine (the simulation and the renderer, ~45 kB,
@@ -754,6 +857,7 @@ no compression), from a PerformanceObserver set before the page's scripts:
 | a returning visitor (assets cached) | 0.7 s | 0.7 s | 0 | none, through load and the engine starting |
 | a first visit (no cache) | 1.8 s | 2.1 s | 0 | none, through load and the engine starting |
 | then 12 rolls, both sliders by keyboard, the sound changed 4 times | | | 0 | a roll, now and then (below) |
+| a laptop, first visit (1440×900, CPU 4×, network not slowed; the story built) | | 0.26 s | 0 | none from the page's own scripts in 6 loads; the engines' start (the hero's, the arena's flags) crosses 50 ms in about one load in three, as it did before |
 
 The chrome-devtools MCP's `lighthouse_audit` scores everything but performance, or Lighthouse's
 own CLI against a Chrome started with a debugging port (`lighthouse <url> --port=<port>
@@ -770,10 +874,35 @@ still and CLS 0 in each:
 | the same over HTTP/1.1 | 93–94 | 2.9–3.2 s |
 | the preview as it is (HTTP/1.1, uncompressed) | 81–87 | 3.8–4.5 s |
 
+Like with like on the preview, before and after the makeover of 2026-12-12 (medians; 5 runs of `/`,
+3 of each other page): `/` 82 → 81 (LCP 4.52 → 4.67 s), `/pricing` 94 → 93 (2.72 → 2.87 s), `/games`
+84 → 86 (3.47 → 3.25 s), Ball Race's page 82 → 81 (4.37 → 4.39 s), `/contact` 96 → 94 (2.56 →
+2.72 s); CLS 0 in every run. What the LCP lost is the shared sheet's growth (site.css 101 → 108 kB as
+the preview sends it, uncompressed: the ball, the answers and the colour now on every page; 1.2 kB
+more compressed), which the preview pays in full at 1.44 Mb/s.
+
 The preview says how the page moves, not how fast it is: compare like with like, and the median of
 several runs. What keeps it there: the scripts after the paint (above), the crawl's second copy, the
 ball, the reels and the opening's word spans all made by the script, and every picture but the still
 lazy.
+
+**GSAP comes later still, and only where it is used** (brotli, as Cloudflare serves it): the home
+page's story on a laptop (game-story 1.5 kB and its sheet 1.4 kB, ScrollTrigger with motion.ts
+15.6 kB, GSAP's core 24.1 kB: imported by home.ts in a task of its own after the first paint, from
+1024 px with motion); the viewer (8.9 kB with Flip, its sheet 0.7 kB, and the core if it is not there
+yet) as the recordings come within a screen; ball-scroll.ts (0.4 kB with ScrollTrigger and the core)
+only where a browser has no scroll timeline. A page that never needs one never fetches it: a phone
+on the home page fetches none of it until its gallery is near; /pricing, /games and /contact none.
+What each page loads up front, compressed, and how it changed with the ball and the drums on every
+page (December 2026): `/` 30.0 kB (27.5 before), `/pricing` 20.1 (15.4), `/games` 20.7 (16.7), a
+game page 21.6 (17.1), `/contact` 12.7 (8.3); the sign-in pages and 404 9.8 and 8.0, as they were.
+The sheets the story and the viewer need come with their scripts (`import './game-story.css'`,
+`'./viewer.css'`; src/site/css.d.ts), so the first paint carries none of them. ⚠️ A lazy chunk must
+not import from home.ts's own chunk: it gives home.ts a module namespace, the bundler put the helper
+that builds it in the Kokoro chunk, and the home page preloaded 2 MB of voice model;
+`homeScriptsLast` now refuses to build such a page. ⚠️ timing.ts reads each token the first time it is
+asked for: read as the module loads, it forced the whole page's style in home.ts's first task, a
+long task on a laptop at 4×.
 
 ⚠️ **A roll can be a long task on a slow phone.** `randomMatchup` tries candidates until one
 balances, so a roll costs one balance or several: in Node on this Mac, 300 rolls at 30 s took 2.1 ms
@@ -966,3 +1095,5 @@ used for.
 - 2026-12-09 - the plans redesigned at the owner's asking (here and on the home page): each card a tile in its plan's colour on its own ground (Rookie in the arena's blue), the recommended one raised under its flag, the limits and games as a spec sheet, what it adds as a list, every way in filled, the Yearly / Monthly switch with a sliding thumb across from the heading; the comparison in four groups under heads that are the cards' tiles again, with the same buttons, the recommended plan's lane and a yellow tick for what one plan alone has; a tablet gets a table, a phone the stack.
 - 2026-12-10 - the home page livelier, at the owner's word, with the taste rules that held the look back out of these docs for good (§3: a rule stays only if it keeps the site fast, accessible, honest or safe): the bouncing ball in every heading, with the hop and the content coming in after it, the hero's falling through the checkered line and the end card's breaking three layers; the dice's tumble and reels, and the cut for a rolled matchup; cards and buttons lifting under a mouse; links that glide; "Made for the first second" on a stage with a scene a line; the game cards' phones wider, with real clips, all three playing; nine recordings in one row; the end card's 3D die; step 3's phone larger; the header clear over the hero with a yellow way in; on a phone the block that says videos are recorded on a computer, Send it to my computer and the bar along the bottom; the headline "Make game videos for Shorts, TikTok and Reels." and its share image; src/site/home.css, ball.ts, reel.ts, feed.ts, die.ts, home-header.ts, phone.ts, home-start.ts; the scripts after the first paint (LCP 2.0 s from 3.0, as Cloudflare serves it).
 - 2026-12-11 - a contact page (`/contact`, in the footer and the sitemap): the address, copied on a press, and three cards that open an email with its subject; no form.
+- 2026-12-12 - GSAP (`gsap` 3.15) added for the site's motion, at the owner's asking, and the rules it runs under (§3).
+- 2026-12-12 - the landing page made over and GSAP's pieces built, at the owner's asking: the hero's screen in the light of the game on air (a round of its colour and its arena's rings), landing as the page opens and leaning towards a mouse, the way in larger with a shine, a shorter line, and on a phone the computer block under the game so the whole game is on the first screen; colour in every band (the recordings on the arena's sky, the questions on the pitch's tint, the games' row on the race's tint, the end card the whole band on every page, with confetti and a finish line into the footer); the games as a scroll story on a laptop (CSS sticky, ScrollTrigger scrubbed: game-story.ts); the recordings' viewer (a dialog, Flip: viewer.ts); the hero's ball falling through by ScrollTrigger where there is no scroll timeline (ball-scroll.ts); the ball, the landing words, the drops and the drums on /games, the game pages, /pricing and /contact, with colour where they were white (game pages' rules on the yellow and questions on the night, the other games on their deep fields, /games' facts on the yellow, the comparison and the plans' questions on tints, the sign-in pages on the race's tint); one set of easings and durations in tokens.css, read by the scripts (timing.ts); ScrollTrigger enabled only while the page scrolls (motion.ts), no `ScrollTrigger.config()`; the stills unchanged (the first frame is the same).

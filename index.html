@@ -53,7 +53,7 @@
           <div class="hero-words">
             <!-- A word a span (.w): on load they land one after another, as balls on a layer, and the full stop is the page's first ball (src/site/ball.ts). `.nb` keeps a pair on one line. -->
             <h1 class="display hero-title" id="hero-title"><span class="w" style="--i: 0">Make</span> <span class="w" style="--i: 1">game</span> <span class="w" style="--i: 2">videos</span> <span class="w" style="--i: 3">for</span> <span class="nb"><span class="w" style="--i: 4">Shorts,</span> <span class="w" style="--i: 5">TikTok</span></span> <span class="nb"><span class="w" style="--i: 6">and</span> <span class="w" style="--i: 7">Reels</span><span class="stop">.</span></span></h1>
-            <p class="hero-lede">Ball races, flag battles and football derbies, balanced to end on time. Press Record, and the MP4 is ready when the game ends.</p>
+            <p class="hero-lede">Ball races, flag battles and football derbies, balanced to end on time. Press Record, post the MP4.</p>
             <div class="hero-actions">
               <a class="button button-primary button-large" href="/signup" data-guest data-signups="open">Start free</a>
               <a class="button button-primary button-large" href="#how" data-guest data-signups="closed">See how it works</a>
@@ -63,15 +63,11 @@
               <a class="text-link" href="#how" data-member>See how it works</a>
             </div>
             <p class="hero-note">Free to start. Records in Chrome, Edge or Brave on a computer. <a href="#browsers" data-open="browsers">Why</a></p>
-            <!-- A phone, in the note's place: the videos are recorded on a computer, and the link to take there (src/site/phone.ts). -->
-            <div class="hero-computer">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="5" width="15" height="10.5" rx="1.8" /><path d="M2.5 19h19" /></svg>
-              <p><b>You record on a computer</b>, in Chrome, Edge or Brave. <a href="#browsers" data-open="browsers">Why</a></p>
-              <button class="button button-small" type="button" data-send><span>Send it to my computer</span></button>
-            </div>
           </div>
 
           <div class="hero-show">
+            <!-- The light of the game on air behind its screen, and the rings of its arena (site.css .screen-glow): drawn by CSS, for the eye. -->
+            <span class="screen-glow" aria-hidden="true"><i data-air="race"></i><i data-air="arena"></i><i data-air="match"></i></span>
             <div class="screen" id="hero-screen">
               <div class="screen-layer" id="hero-race" data-channel="race" data-state="on">
                 <img
@@ -138,6 +134,12 @@
               Roll a new matchup
             </button>
           </div>
+          <!-- A phone, under the game: the videos are recorded on a computer, and the link to take there (src/site/phone.ts). -->
+          <div class="hero-computer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="5" width="15" height="10.5" rx="1.8" /><path d="M2.5 19h19" /></svg>
+            <p><b>You record on a computer</b>, in Chrome, Edge or Brave. <a href="#browsers" data-open="browsers">Why</a></p>
+            <button class="button button-small" type="button" data-send><span>Send it to my computer</span></button>
+          </div>
         </div>
 
         <!--
@@ -185,12 +187,22 @@
         (src/site/game-cards.ts). Then its numbers (the code's: docs/website.md, "The facts are the
         code's"), which plans make it (fillGamePlans in src/site/pricing.ts) and the way to its page.
       -->
-      <section class="band rd" id="games" aria-labelledby="games-title">
+      <section class="band band-games rd" id="games" aria-labelledby="games-title">
         <div class="band-inner">
           <header class="band-head">
             <h2 id="games-title">Three games, a new matchup every <span class="nb">roll<span class="stop">.</span></span></h2>
             <p>Pick one at the top of the studio. The length, the sound, the narrator and your library work the same in all three.</p>
           </header>
+        </div>
+        <!--
+          On a laptop, the scroll story (src/site/game-story.ts): the stage holds under the header (CSS
+          sticky, so nothing wraps or transforms the band and the heading's ball flies free) while the
+          scroll walks through the three games, one phone cutting from one to the next. Under 1024 px,
+          without a script and under reduced motion, these wrappers are plain boxes round the row of cards.
+        -->
+        <div class="gstory">
+          <div class="gstory-stage">
+            <div class="band-inner">
           <ul class="gcards">
             <li class="gcard deep" data-game="ball-race">
               <div class="gcard-stage">
@@ -274,6 +286,8 @@
               </div>
             </li>
           </ul>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -536,12 +550,12 @@
         (src/site/gallery.ts). Under them, where BounceReel posts its own (the follow cards, from
         SOCIAL in shared/site.ts).
       -->
-      <section class="band rd" id="gallery" aria-labelledby="gallery-title">
+      <section class="band band-sky rd" id="gallery" aria-labelledby="gallery-title">
         <div class="band-inner">
           <div class="gallery-top">
             <header class="band-head">
               <h2 id="gallery-title">Straight from the <span class="nb">studio<span class="stop">.</span></span></h2>
-              <p>Nine recordings, as Record wrote them: 30 seconds each, shown here smaller and muted.</p>
+              <p>Nine recordings, as Record wrote them: 30 seconds each, shown here without their sound. Press one to watch it large.</p>
             </header>
             <div class="gallery-nav" role="group" aria-label="Move along the recordings" hidden>
               <button class="gallery-arrow" type="button" data-step="-1" aria-label="Back"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5" /></svg></button>
@@ -796,7 +810,7 @@
       </section>
 
       <!-- The questions a creator asks before starting: the browser, the watermark, using the videos, editing, the winner, cancelling (the terms' own words, terms.html §4 and §8). -->
-      <section class="band rd" id="faq" aria-labelledby="faq-title">
+      <section class="band band-tint rd" id="faq" data-game="goal-rush" aria-labelledby="faq-title">
         <div class="band-inner faq-layout">
           <header class="band-head">
             <h2 id="faq-title">Questions, <span class="nb">answered<span class="stop">.</span></span></h2>

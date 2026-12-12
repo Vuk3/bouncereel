@@ -1,3 +1,5 @@
+import { EASE } from './timing.ts';
+
 // What the home page's dice do (docs/website.md §3): the die on the button tumbles, and the new
 // matchup's name spins in as on a slot machine's reel, past others the game really plays. Both move
 // by transform and opacity alone, and neither does anything under prefers-reduced-motion: the new
@@ -10,9 +12,9 @@ export function tumble(button: HTMLElement): void {
   if (still()) return;
   button.querySelector('svg')?.animate(
     [
-      { transform: 'none', easing: 'cubic-bezier(0.333, 0.667, 0.667, 1)' },
-      { transform: 'translateY(-9px) rotate(300deg) scale(1.15)', offset: 0.42, easing: 'cubic-bezier(0.333, 0, 0.667, 0.333)' },
-      { transform: 'translateY(0) rotate(630deg)', offset: 0.78, easing: 'cubic-bezier(0.333, 0.667, 0.667, 1)' },
+      { transform: 'none', easing: EASE.rise },
+      { transform: 'translateY(-9px) rotate(300deg) scale(1.15)', offset: 0.42, easing: EASE.fall },
+      { transform: 'translateY(0) rotate(630deg)', offset: 0.78, easing: EASE.rise },
       { transform: 'translateY(-2px) rotate(690deg)', offset: 0.89 },
       { transform: 'rotate(720deg)' },
     ],
@@ -64,8 +66,8 @@ export function spin(el: HTMLElement, from: string, past: string[], { duration =
   const over = `translateY(${((1.14 - names.length) / names.length) * 100 - 28 / names.length}%)`;
   const run = column.animate(
     [
-      { transform: 'none', easing: 'cubic-bezier(0.3, 0.1, 0.25, 1)' },
-      { transform: over, offset: 0.82, easing: 'ease-in-out' },
+      { transform: 'none', easing: EASE.out },
+      { transform: over, offset: 0.82, easing: EASE.cut },
       { transform: up },
     ],
     { duration, delay, fill: 'both' },

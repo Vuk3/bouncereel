@@ -1,8 +1,11 @@
+import { startBalls } from './ball.ts';
 import './chrome.ts';
 
 // /contact: the address copied on a press, for whoever has no mail app to open (the links are plain
 // mailto:). Where the browser refuses the clipboard, the address on the page is selected instead,
-// ready to copy by hand.
+// ready to copy by hand. The headings' balls and the cards coming in after them are the home page's (ball.ts).
+
+startBalls();
 
 const button = document.querySelector<HTMLButtonElement>('#contact-copy')!;
 const label = button.querySelector('span')!;

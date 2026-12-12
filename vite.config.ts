@@ -230,6 +230,10 @@ function homeScriptsLast(): Plugin {
         const home = Object.values(bundle).find((file) => file.type === 'chunk' && file.facadeModuleId?.endsWith('/src/site/home.ts'));
         if (home?.type !== 'chunk') return low;
         const missing = [home.fileName, ...home.imports].filter((file) => !low.includes(`/${file}"`));
+        // ⚠️ A lazy chunk that imports from home.ts's own chunk makes the bundler give home.ts a module
+        // namespace, and the helper that builds it can land in the Kokoro chunk (2 MB): it would then be
+        // preloaded here. Lazy chunks import from shared modules only (docs/website.md §6).
+        if (missing.some((file) => file.includes('kokoro'))) throw new Error(`The home page would preload the Kokoro chunk: ${missing.join(', ')}`);
         // Its own sheet after the site's, as index.html links them: the build orders them by where they are shared.
         const sheets = low.match(/ *<link rel="stylesheet"[^>]*>\n/g) ?? [];
         const own = sheets.filter((sheet) => /\/home-/.test(sheet));

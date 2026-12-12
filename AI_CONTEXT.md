@@ -35,8 +35,8 @@ BounceReel's Instagram as a Reel, its YouTube channel as a Short and its TikTok 
 Vite + TypeScript pages, no framework: the public site (home, pricing, sign-in pages, legal
 pages), the studio (`/app`), the Videos page, the account page and the admin area. They are
 served by Cloudflare Workers Assets; a small Worker answers `/api/*` and checks the session
-before serving the pages behind the sign-in. The only runtime dependency is `kokoro-js`,
-loaded the first time the narrator speaks.
+before serving the pages behind the sign-in. The runtime dependencies are `kokoro-js`,
+loaded the first time the narrator speaks, and `gsap`, for the public site's motion alone.
 
 Its second game is **Arena Clash** (`game: 'arena-clash'`, on plans that make it: Rookie, Pro and Champion), the
 format known as the string circle: 2 to 12 balls, each a country's **flag**, in one round

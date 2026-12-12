@@ -1,27 +1,14 @@
 /*
- * The home page alone (index.html links it after site.css, which has what the public pages share and
- * the bands' plain layout): the header over the hero, the ball in every heading and how the bands
- * come in, the reels of the dice, what lifts under a mouse, the row of recordings, the stage of
- * "Made for the first second", the end card's layers and die, and what a phone gets.
- * docs/website.md §3 and §4 say why each is as it is.
+ * The home page alone (index.html links it after site.css, which has what the public pages share:
+ * the bands' plain layout, the ball in every heading, the entrances and what answers a mouse or a
+ * finger): the header over the hero, the hero's light and landing, the hero's ball falling through,
+ * the reels of the dice, the games' band (its scroll story comes with its script, game-story.css),
+ * the row of recordings, the stage of "Made for the first second", the end card's layers and die,
+ * and what a phone gets. docs/website.md §3 and §4 say why each is as it is.
  *
  * What moves, moves by transform and opacity; nothing here moves under prefers-reduced-motion, and
  * nothing is hidden but by a script that shows it again.
  */
-
-/* A link within the page stops with its band's edge under the sticky header, and glides there once the page has loaded (ball.ts sets data-glide). */
-:root {
-  scroll-padding-top: 64px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  :root[data-glide] {
-    scroll-behavior: smooth;
-  }
-}
-/* A ball or a shard past the window's side is cut there, and scrolls nothing. */
-.home main {
-  overflow-x: clip;
-}
 
 /*
  * ── The header over the hero ───────────────────────────────────────────
@@ -107,19 +94,171 @@
   height: 8px;
 }
 
-/* The headline: a word a span, each free to land and hop; a pair kept on one line. */
-.home .w {
-  display: inline-block;
-}
-.nb {
-  white-space: nowrap;
-}
 /* A phone: three lines, "Make game videos" on one, so a game is on the first screen under them. */
 @media (max-width: 639px) {
   .home .hero-title {
     font-size: clamp(1.75rem, 9.1vw, 2.75rem);
   }
 }
+/*
+ * ── The hero, on air ───────────────────────────────────────────────────
+ *
+ * The screen stands in the light of the game on air (`.screen-glow`: a round of its colour and the
+ * rings of its arena, one layer a game, crossing as the cut does, by opacity), lands as the page
+ * opens (translate and scale only: the still in it is the LCP, and a transform does not delay it),
+ * and leans towards a mouse over the hero (home-motion.ts sets its transform, eased here). On a phone
+ * the block that says videos are recorded on a computer comes under the game, so the game is on the
+ * first screen.
+ */
+.home-hero-inner {
+  grid-template-areas:
+    'words words'
+    'show channels'
+    'computer computer';
+}
+@media (min-width: 1024px) {
+  .home-hero-inner {
+    grid-template-areas: 'words show channels';
+  }
+}
+.hero-computer {
+  grid-area: computer;
+}
+.hero-show {
+  position: relative;
+}
+.hero-show > :not(.screen-glow) {
+  position: relative;
+  z-index: 1;
+}
+.screen-glow {
+  position: absolute;
+  top: calc(var(--screen-w) * 8 / 9);
+  left: calc(var(--screen-w) / 2);
+  width: calc(var(--screen-w) * 2.3);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.screen-glow i {
+  --glow: 124 77 255;
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, rgb(var(--glow) / 0.9), rgb(var(--glow) / 0.34) 50%, transparent 74%),
+    repeating-radial-gradient(circle, transparent 0 calc(var(--screen-w) * 0.16 - 2px), rgb(255 255 255 / 0.13) calc(var(--screen-w) * 0.16 - 2px) calc(var(--screen-w) * 0.16));
+  mask-image: radial-gradient(closest-side, #000 48%, transparent);
+  opacity: 0;
+  transition: opacity var(--dur-cut) var(--ease-cut);
+}
+.screen-glow [data-air='arena'] {
+  --glow: 14 165 233;
+}
+.screen-glow [data-air='match'] {
+  --glow: 34 197 94;
+}
+.home-hero[data-air='race'] .screen-glow [data-air='race'],
+.home-hero[data-air='arena'] .screen-glow [data-air='arena'],
+.home-hero[data-air='match'] .screen-glow [data-air='match'] {
+  opacity: 1;
+}
+/* The screen in its light: a rim of the game's light round its edge, over the long shadow. */
+.home-hero .screen {
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.22),
+    0 0 0 6px rgb(255 255 255 / 0.06),
+    0 40px 80px -24px rgb(0 0 0 / 0.75);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-hero .screen {
+    transition: transform 0.5s var(--ease-out);
+    animation: screen-lands 0.9s var(--ease-pop) 0.12s both;
+  }
+  .screen-glow {
+    animation: glow-opens 1.2s var(--ease-out) 0.1s both;
+  }
+  .hero-channels .dice,
+  .hero-show .live-tag {
+    animation: arrive var(--dur-enter) var(--ease-out) 0.5s both;
+  }
+  .channels > li {
+    animation: channel-in var(--dur-enter) var(--ease-pop) calc(0.45s + var(--n, 0) * 90ms) both;
+  }
+  .channels > li:nth-child(2) {
+    --n: 1;
+  }
+  .channels > li:nth-child(3) {
+    --n: 2;
+  }
+  .hero-channels .dice {
+    animation-delay: 0.8s;
+  }
+  .hero-computer {
+    animation: arrive var(--dur-enter) var(--ease-out) 0.6s both;
+  }
+}
+@keyframes screen-lands {
+  from {
+    translate: 0 -36px;
+    scale: 0.94;
+  }
+}
+@keyframes glow-opens {
+  from {
+    opacity: 0;
+    scale: 0.55;
+  }
+}
+@keyframes channel-in {
+  from {
+    opacity: 0;
+    translate: 18px 0;
+  }
+}
+/*
+ * The one way in, the loudest thing on the screen: the yellow, larger, in its own light, and a shine
+ * across it as the headline lands (and again under a mouse).
+ */
+.home-hero .hero-actions .button-primary {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 14px 34px -12px rgb(255 210 63 / 0.7);
+}
+.home-hero .hero-actions .button-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 32%, rgb(255 255 255 / 0.7) 50%, transparent 68%);
+  translate: -110% 0;
+  pointer-events: none;
+}
+@media (min-width: 1024px) {
+  .home-hero .hero-actions .button-large {
+    min-height: 62px;
+    padding: 0 34px;
+    font-size: 1.1875rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-hero .hero-actions .button-primary::after {
+    animation: shine 0.9s var(--ease-cut) 1.15s both;
+  }
+  .home-hero .hero-actions .button-primary:hover::after {
+    animation: shine-again 0.75s var(--ease-cut) both;
+  }
+}
+@keyframes shine {
+  to {
+    translate: 110% 0;
+  }
+}
+@keyframes shine-again {
+  to {
+    translate: 110% 0;
+  }
+}
+
 /* Four lines of two words beside the screen: a step smaller than the display size, which left "TikTok" alone. */
 @media (min-width: 1024px) {
   .home .home-hero {
@@ -135,76 +274,6 @@
   }
 }
 
-/*
- * ── The ball ───────────────────────────────────────────────────────────
- *
- * A heading's full stop as a ball (ball.ts): on the stop's own baseline, in the heading's ems, so it
- * is where the stop is at any size. The glyph stays in the text, see-through, for a screen reader;
- * until the script comes, and under reduced motion, it is the plain full stop. A ball in flight is
- * over the page and its header; one at rest is part of its heading.
- */
-.stop {
-  position: relative;
-  --ball: #6a3df0;
-}
-:root[data-theme='dark'] .stop {
-  --ball: #9b7bff;
-}
-:is(.deep, :root[data-theme='dark'] .band-sun) .stop {
-  --ball: var(--sun);
-}
-.stop[data-ball] {
-  color: transparent;
-}
-.stop[data-ball='fly'] {
-  z-index: 11;
-}
-/* Its edge, as the videos' balls have one: it crosses every ground on its way down. */
-.stop[data-ball='fly'] .stop-skin {
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.6);
-}
-.stop[data-ball='wait'] .stop-ball {
-  visibility: hidden;
-}
-/* The point it stands on: the stop's middle, on the line. */
-.stop-ball {
-  --dot: 0.22em;
-  position: absolute;
-  left: 50%;
-  bottom: 0.315em;
-  width: 0;
-  height: 0;
-}
-.stop-fly,
-.stop-skin,
-.stop-trail {
-  position: absolute;
-}
-.stop-skin {
-  left: calc(var(--dot) / -2);
-  bottom: 0;
-  width: var(--dot);
-  height: var(--dot);
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 34% 30%,
-    color-mix(in srgb, var(--ball) 30%, white) 0 14%,
-    var(--ball) 52%,
-    color-mix(in srgb, var(--ball) 78%, black)
-  );
-  transform-origin: 50% 100%;
-}
-/* Its tail: as wide as the ball in flight, narrowing to nothing over it. */
-.stop-trail {
-  left: -11px;
-  bottom: 14px;
-  width: 22px;
-  height: 104px;
-  background: linear-gradient(to top, color-mix(in srgb, var(--ball) 80%, transparent), transparent);
-  clip-path: polygon(0 100%, 34% 0, 66% 0, 100% 100%);
-  transform-origin: 50% 100%;
-  opacity: 0;
-}
 /*
  * The hero's goes on through the page: as it scrolls, the ball hops off the headline, falls past
  * everything under it and through the checkered line at the hero's foot (which lights as it goes),
@@ -231,12 +300,12 @@
   0% {
     translate: 0 0;
     scale: 1;
-    animation-timing-function: cubic-bezier(0.333, 0.667, 0.667, 1);
+    animation-timing-function: var(--ease-rise);
   }
   7% {
     translate: 0 -16px;
     scale: 1.5;
-    animation-timing-function: cubic-bezier(0.333, 0, 0.667, 0.333);
+    animation-timing-function: var(--ease-fall);
   }
   94% {
     translate: 0 var(--through, 0);
@@ -258,15 +327,17 @@
     opacity: 0.7;
   }
 }
-
-/* What waits for its band's ball (ball.ts marks it, and only what is under the window as the page opens). */
-[data-wait] {
-  opacity: 0;
+/* Where there is no scroll timeline, GSAP scrubs the same fall (ball-scroll.ts) and lights the line as an element of its own. */
+.home-hero[data-finish]::after {
+  display: none;
 }
-@media print {
-  [data-wait] {
-    opacity: 1;
-  }
+.hero-finish {
+  position: absolute;
+  inset: auto 0 0;
+  height: 12px;
+  background: repeating-conic-gradient(rgb(255 255 255 / 0.85) 0 25%, transparent 0 50%) 0 0 / 12px 12px;
+  opacity: 0.16;
+  pointer-events: none;
 }
 
 /*
@@ -294,69 +365,22 @@
 }
 
 /*
- * ── Under a mouse ──────────────────────────────────────────────────────
+ * ── The games ──────────────────────────────────────────────────────────
  *
- * The cards lift 6 px off the page, a deeper shadow fading in under them; a primary button rises
- * 2 px with a small bounce, and still gives under the press (base.css). A finger lifts nothing.
+ * On the race's tint, the three deep cards in a row to swipe (a phone, a tablet, and wherever the
+ * story does not run). From 1024 px, with a script and motion, the band is the scroll story
+ * (game-story.ts sets `data-story` and `.deep` on it): the stage holds under the header, CSS sticky
+ * (never ScrollTrigger's pin, which wraps and transforms the band, and a transformed or clipping
+ * ancestor would cut the heading's ball), while the scroll walks through the three games. The three
+ * cards stand in one place, the one on air shown: its words on the left, its phone on a disc of its
+ * colour, the channels on the right with a bar each that fills with the scroll; the field behind is
+ * the game's deep colour, its name huge and faint across it. Nothing in the stage changes its size
+ * as the games change. The story's own rules come with its script (game-story.css), so the first
+ * paint carries none of them.
  */
-@media (hover: hover) and (pointer: fine) {
-  .home :is(.gcard, .plan, .gallery-phone, .follow-card) {
-    position: relative;
-  }
-  .home :is(.gcard, .plan, .follow-card)::before,
-  .home .gallery figure::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    box-shadow: 0 30px 50px -18px rgb(20 10 70 / 0.5);
-    opacity: 0;
-    transition: opacity 0.3s var(--ease-out);
-    pointer-events: none;
-  }
-  :root[data-theme='dark'] .home :is(.gcard, .plan, .follow-card)::before,
-  :root[data-theme='dark'] .home .gallery figure::before {
-    box-shadow:
-      0 0 0 1px rgb(255 255 255 / 0.14),
-      0 30px 50px -14px rgb(0 0 0);
-  }
-  .home :is(.gcard, .plan, .follow-card) {
-    isolation: isolate;
-  }
-  .home .gallery figure {
-    position: relative;
-    isolation: isolate;
-  }
-  /* The shadow is the screen's, not the caption's under it. */
-  .home .gallery figure::before {
-    inset: 0 0 auto;
-    aspect-ratio: 9 / 16;
-    border-radius: 20px;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .home :is(.gcard, .plan, .gallery figure, .follow-card) {
-      transition: translate 0.3s var(--ease-out);
-    }
-    .home :is(.gcard, .plan, .gallery figure, .follow-card):hover {
-      translate: 0 -6px;
-    }
-    .home .button-primary {
-      transition:
-        background-color var(--dur-press) var(--ease-out),
-        border-color var(--dur-press) var(--ease-out),
-        color var(--dur-press) var(--ease-out),
-        scale var(--dur-press) var(--ease-out),
-        translate 0.32s cubic-bezier(0.34, 1.9, 0.64, 1);
-    }
-    .home .button-primary:hover {
-      translate: 0 -2px;
-    }
-  }
-  .home :is(.gcard, .plan, .follow-card):hover::before,
-  .home .gallery figure:hover::before {
-    opacity: 1;
-  }
+.band-games {
+  position: relative;
+  background: var(--race-tint);
 }
 
 /* ── The recordings: one row across the window, to swipe or scroll ───── */
@@ -1238,10 +1262,10 @@
   fill: #ffffff;
 }
 .feed[data-run] .on[data-scene='library'] .sc-lib li {
-  animation: slides-in 0.7s cubic-bezier(0.3, 1.3, 0.5, 1) calc(0.25s + var(--n) * 0.28s) backwards;
+  animation: slides-in 0.7s var(--ease-pop) calc(0.25s + var(--n) * 0.28s) backwards;
 }
 .feed[data-run] .on[data-scene='library'] .sc-marks svg {
-  animation: mark-pops 0.4s cubic-bezier(0.34, 1.9, 0.64, 1) calc(1s + var(--n) * 0.34s + var(--m) * 0.13s) backwards;
+  animation: mark-pops 0.4s var(--ease-pop) calc(1s + var(--n) * 0.34s + var(--m) * 0.13s) backwards;
 }
 .sc-lib li:nth-child(1) {
   --n: 0;
@@ -1301,11 +1325,12 @@
  * side of where it hit (--hit). The card cuts nothing: the ball comes from over it, and the layers
  * round their own corners.
  */
+/* The winner card (site.css) with room over its words for the three layers the ball breaks. */
 .home .close-card {
   overflow: visible;
   align-items: center;
-  gap: 40px 48px;
-  padding-top: calc(clamp(32px, 6vw, 96px) + 44px);
+  gap: 48px 64px;
+  padding-top: calc(clamp(64px, 9vw, 128px) + 44px);
 }
 @media (min-width: 900px) {
   .home .close-card {
@@ -1323,7 +1348,6 @@
   display: grid;
   gap: 5px;
   overflow: hidden;
-  border-radius: var(--r-panel) var(--r-panel) 0 0;
 }
 .close-bars i {
   position: relative;
@@ -1387,6 +1411,13 @@
   border-radius: 2px;
   clip-path: polygon(0 18%, 62% 0, 100% 64%, 34% 100%);
 }
+/* The winner card's confetti, out of the hole the ball made (ball.ts confetti). */
+.close-shards b {
+  position: absolute;
+  width: 9px;
+  height: 14px;
+  border-radius: 2px;
+}
 
 /* The die: a cube of six faces in perspective, standing a little turned so three of them show. */
 .close-die {
@@ -1423,7 +1454,7 @@
 }
 .die-tilt {
   transform: rotateX(-24deg) rotateY(-32deg);
-  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.4s var(--ease-pop);
 }
 @media (hover: hover) {
   .die-roll:hover .die-tilt {
@@ -1540,7 +1571,6 @@
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     gap: 10px 12px;
-    margin-top: 16px;
     padding: 12px 14px 14px;
     border-radius: var(--r-panel);
     background: rgb(255 255 255 / 0.1);

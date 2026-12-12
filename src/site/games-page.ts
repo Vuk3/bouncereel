@@ -1,7 +1,9 @@
 import type { PlansResponse } from '../../shared/api.ts';
 import { api } from '../api.ts';
+import { startBalls } from './ball.ts';
 import './chrome.ts';
 import { fillFeaturePlans, fillGamePlans } from './pricing.ts';
+import { rollInView } from './roll.ts';
 
 // /games: each game's band says which plans make it, and "In every game" which plans have the
 // narrator and the follow button, from the plans the site lists (GET /api/plans), so it follows
@@ -10,7 +12,10 @@ import { fillFeaturePlans, fillGamePlans } from './pricing.ts';
 // on the home page: the race (hero.ts, the built-in matchups through the three looks), the Arena
 // Clash (arena.ts) and the Goal Rush (pitch.ts, with the kits everyone's videos have). Each runs
 // only while it is on screen, loads only after the page has, and
-// never under prefers-reduced-motion, where the still frames stay.
+// never under prefers-reduced-motion, where the still frames stay. The headings' balls and the bands
+// coming in after them are the home page's (ball.ts), the numbers roll up on their drums (roll.ts).
+startBalls();
+rollInView('.game-figures');
 void api<PlansResponse>('GET', '/api/plans')
   .then((data) => {
     fillGamePlans(data);

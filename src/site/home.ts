@@ -54,6 +54,19 @@ startHomeMotion();
 startPhone();
 startDie();
 
+// On a laptop the games are a scroll story (game-story.ts, with GSAP). Built as soon as this runs,
+// after the first paint: the band is under the hero then, so the story's height comes in below the
+// window, where it moves nothing a visitor sees. A window grown to a laptop's later builds it then.
+const storyFits = matchMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)');
+let storied = false;
+const story = () => {
+  if (storied || !storyFits.matches) return;
+  storied = true;
+  void import('./game-story.ts').then(({ startStory }) => startStory());
+};
+setTimeout(story);
+storyFits.addEventListener('change', story);
+
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const how = {
   phone: $('#how-phone').querySelector('canvas')!,

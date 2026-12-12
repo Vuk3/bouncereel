@@ -1,8 +1,10 @@
 import type { PlansResponse } from '../../shared/api.ts';
 import { api } from '../api.ts';
+import { startBalls } from './ball.ts';
 import './chrome.ts';
 import { gallery } from './gallery.ts';
 import { fillGamePlans } from './pricing.ts';
+import { rollInView } from './roll.ts';
 
 // A game's own page (games/ball-race.html, arena-clash.html, goal-rush.html; docs/website.md §4).
 // Which plans make the game comes from the plans the site lists (GET /api/plans), as on /games.
@@ -10,13 +12,17 @@ import { fillGamePlans } from './pricing.ts';
 // arena.ts, pitch.ts; the kits everyone's videos have), `data-first` the showcase it opens on, so
 // two phones on a page never play the same match; what it plays goes in its figure's caption.
 // Each runs only while it is on screen, loads only after the page has, and never under
-// prefers-reduced-motion, where the still frames stay. The recorded clips play as the home page's.
+// prefers-reduced-motion, where the still frames stay. The recorded clips play as the home page's,
+// and open large on a press (viewer.ts). The headings' balls and the bands coming in after them are
+// the home page's (ball.ts); the head's numbers roll up as its name lands (roll.ts).
 
 void api<PlansResponse>('GET', '/api/plans')
   .then(fillGamePlans)
   .catch(() => undefined);
 
 gallery();
+startBalls();
+rollInView('.game-figures', { opening: '.game-hero-words .game-figures' });
 
 async function play(): Promise<void> {
   // A canvas never loads a web font by itself: without this the games would draw in the fallback font.

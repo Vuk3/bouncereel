@@ -1,30 +1,26 @@
-// The home page's bouncing ball and how its bands come in (docs/website.md §3, "The ball"). Every
-// section's heading ends with a full stop (`.stop` in index.html), and the full stop is a ball: the
-// first time a heading comes into view it falls from the top of the window, bounces twice and
-// settles as the full stop. Where it hits, the heading's words hop, and the band's content comes in
-// after it, each part a little after the one before. On the end card it breaks the three coloured
-// layers on its way down, as a ball does in a Ball Race.
+import { DUR, EASE } from './timing.ts';
+
+// The bouncing ball in every heading and how the bands come in, on every public page (docs/website.md
+// §3, "The ball"). A section's heading ends with a full stop (`.stop` in its HTML), and the full stop
+// is a ball: the first time a heading comes into view it falls from the top of the window, bounces
+// twice and settles as the full stop. Where it hits, the heading's words hop, and the band's content
+// comes in after it, each part a little after the one before, dropping into place as the ball did. A
+// section with no full stop in its heading (a game's name) brings its content in as it comes into
+// view. On the home page's end card the ball breaks the three coloured layers on its way down, as a
+// ball does in a Ball Race, and the hero's falls on through the page as it scrolls.
 //
-// The ball sits inside its heading, sized and placed in the heading's own ems (home.css .stop-ball),
+// The ball sits inside its heading, sized and placed in the heading's own ems (site.css .stop-ball),
 // so no resize can misplace it; only its flight is measured, once, as it starts. Everything moves by
 // transform and opacity. What waits is hidden by this script alone, and only what is under the
 // window when the page opens: without a script, and under prefers-reduced-motion (where this does
 // nothing at all), every part is simply there, with the plain full stop.
 
-/** The videos' overshoot (easeOutBack, src/render/draw.ts): the headline's words land with it and the headings' hop with it. */
-const BACK = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
-/** Gravity as easing: a fall from rest and the rise it mirrors, exactly quadratic. */
-const FALL = 'cubic-bezier(0.333, 0, 0.667, 0.333)';
-const RISE = 'cubic-bezier(0.333, 0.667, 0.667, 1)';
 /** Milliseconds a ball falls a pixel's square root: one gravity for every height, 700 px in half a second. */
 const GRAVITY = 18;
-/** The ball in flight, in px; it shrinks to the full stop (an em's share, home.css --dot) as it lands. */
+/** The ball in flight, in px; it shrinks to the full stop (an em's share, site.css --dot) as it lands. */
 const FLIGHT = 28;
 /** The two bounces, in px. */
 const BOUNCES = [58, 20];
-/** Between a band's parts as they come in, and how long each takes. */
-const STAGGER = 60;
-const ENTER = 560;
 
 /** What comes in after a band's ball, in order; the rest of a band is there all along. */
 const CONTENT = [
@@ -44,16 +40,32 @@ const CONTENT = [
   '.plans > li',
   '.plans-terms',
   '.plans-more',
+  '.compare-wrap',
   '.faq-list > details',
   '.close-words > p',
+  '.close-card > p',
   '.close-actions',
   '.close-die',
+  // /games and the game pages.
+  '.games-jump > a',
+  '.game-band-show',
+  '.game-band-text > *',
+  '.facts > li',
+  '.moments > li',
+  '.rules-grid > li',
+  '.game-split .game-show',
+  '.gp-looks',
+  '.flag-wall',
+  '.gp-others > li',
+  // /contact.
+  '.contact-cards > li',
 ].join(', ');
 
 interface Band {
   el: HTMLElement;
   heading: HTMLElement;
-  stop: HTMLElement;
+  /** Its heading's full stop; null for a section whose heading has none, which brings its content in without a ball. */
+  stop: HTMLElement | null;
   /** Its ball has been sent (or was there from the start): never again. */
   sent: boolean;
   /** Its ball has hit: the content may come in. */
@@ -87,19 +99,24 @@ function begin(): void {
     stop.append(ball);
     bands.push({ el, heading, stop, sent: false, hit: false, seen: new Set() });
   }
-  const hero = bands.find((band) => band.heading.tagName === 'H1');
-  if (hero) throughTheLine(hero);
-  for (const { el, stop } of bands) aim(el, stop);
+  // A section whose heading has no full stop (a game's name on /games) brings its content in all the same.
+  for (const el of document.querySelectorAll<HTMLElement>('main section')) {
+    const heading = el.querySelector<HTMLElement>('h1, h2');
+    if (heading && !bands.some((band) => band.el === el) && el.querySelector(CONTENT)) bands.push({ el, heading, stop: null, sent: false, hit: false, seen: new Set() });
+  }
+  const hero = bands.find((band) => band.heading.tagName === 'H1' && band.stop);
+  if (hero?.el.matches('.home-hero')) throughTheLine(hero);
+  for (const { el, stop } of bands) if (stop) aim(el, stop);
   for (const band of bands) {
     const box = band.heading.getBoundingClientRect();
     // The first ball falls as the page opens, after the headline's words have landed; any other
     // heading the page opens on, or past, has its full stop already.
     if (band === hero && box.bottom > 0) {
       band.sent = true;
-      band.stop.dataset.ball = 'wait';
+      band.stop!.dataset.ball = 'wait';
       setTimeout(() => void drop(band), 520);
     } else if (box.top < innerHeight) settle(band);
-    else band.stop.dataset.ball = 'wait';
+    else if (band.stop) band.stop.dataset.ball = 'wait';
     gather(band);
     headings.observe(band.heading);
   }
@@ -115,7 +132,7 @@ function begin(): void {
 function settle(band: Band): void {
   band.sent = true;
   band.hit = true;
-  if (band.stop.dataset.ball !== 'fly') band.stop.dataset.ball = 'rest';
+  if (band.stop && band.stop.dataset.ball !== 'fly') band.stop.dataset.ball = 'rest';
   for (const part of waiting(band)) show(part);
 }
 
@@ -163,23 +180,29 @@ function bring(band: Band): void {
     const box = part.getBoundingClientRect();
     if (box.top > innerHeight - 24) continue;
     show(part);
-    if (box.bottom < 0) continue;
+    // Above the window, or off air under the one on air in the home page's scroll story: simply there.
+    if (box.bottom < 0 || part.hasAttribute('data-off')) continue;
+    // Dropped into place as the ball was: from a little over it, landing with the videos' pop.
     part.animate(
       [
-        { opacity: 0, translate: '0 24px' },
-        { opacity: 1, translate: '0 0' },
+        { opacity: 0, translate: '0 -26px', scale: '0.97' },
+        { opacity: 1, translate: '0 0', scale: '1' },
       ],
-      { duration: ENTER, delay: STAGGER * n++, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'backwards' },
+      { duration: DUR.enter, delay: DUR.stagger * n++, easing: EASE.pop, fill: 'backwards' },
     );
   }
 }
 
-/** A band's ball, if it is time: in view, never sent, and the page not on its way to an anchor. */
+/** A band's ball, if it is time: in view, never sent, and the page not on its way to an anchor. A band with no ball brings its content in then. */
 function meet(band: Band): void {
   if (jumping || band.hit) return;
   const box = band.heading.getBoundingClientRect();
   if (box.bottom < 0) return settle(band);
-  if (!band.sent && box.top < innerHeight * 0.88 && box.bottom <= innerHeight) void drop(band);
+  if (band.sent || box.top >= innerHeight * 0.88 || box.bottom > innerHeight) return;
+  if (band.stop) return void drop(band);
+  band.sent = true;
+  band.hit = true;
+  bring(band);
 }
 
 const headings = new IntersectionObserver(
@@ -218,15 +241,15 @@ interface Frame {
  * times it touches.
  */
 function flight(from: number, stops: number[], bounces: number[]): { frames: Frame[]; hits: number[]; end: number } {
-  const frames: Frame[] = [{ at: 0, y: -from, ease: FALL }];
+  const frames: Frame[] = [{ at: 0, y: -from, ease: EASE.fall }];
   const hits: number[] = [];
   let at = GRAVITY * Math.sqrt(from - stops[0]);
   stops.forEach((over, i) => {
-    frames.push({ at, y: -over, ease: RISE });
+    frames.push({ at, y: -over, ease: EASE.rise });
     hits.push(at);
     const rise = bounces[i] ?? 0;
     if (!rise) return;
-    frames.push({ at: at + GRAVITY * Math.sqrt(rise), y: -over - rise, ease: FALL });
+    frames.push({ at: at + GRAVITY * Math.sqrt(rise), y: -over - rise, ease: EASE.fall });
     at += GRAVITY * (Math.sqrt(rise) + Math.sqrt(rise + over - (stops[i + 1] ?? 0)));
   });
   return { frames, hits, end: at };
@@ -235,7 +258,8 @@ function flight(from: number, stops: number[], bounces: number[]): { frames: Fra
 /** The ball of a band falls, bounces and settles; the words hop and the content comes in where it hits. */
 async function drop(band: Band): Promise<void> {
   band.sent = true;
-  const { stop, heading } = band;
+  const { heading } = band;
+  const stop = band.stop!;
   const fly = stop.querySelector<HTMLElement>('.stop-fly')!;
   const skin = stop.querySelector<HTMLElement>('.stop-skin')!;
   const trail = stop.querySelector<HTMLElement>('.stop-trail')!;
@@ -285,6 +309,7 @@ async function drop(band: Band): Promise<void> {
   );
 
   over.forEach((_, i) => setTimeout(() => smash(layers!, i, stop), hits[i]));
+  if (over.length) setTimeout(() => confetti(layers!, stop), hits[over.length - 1]);
   setTimeout(() => {
     band.hit = true;
     hop(heading);
@@ -298,7 +323,7 @@ async function drop(band: Band): Promise<void> {
 function hop(heading: HTMLElement): void {
   const words = [...heading.querySelectorAll<HTMLElement>('.w')].reverse();
   words.forEach((word, i) =>
-    word.animate([{ translate: '0 0' }, { translate: '0 -0.2em', easing: BACK, offset: 0.3 }, { translate: '0 0' }], { duration: 520, delay: i * 34, easing: 'ease-out' }),
+    word.animate([{ translate: '0 0' }, { translate: '0 -0.2em', easing: EASE.pop, offset: 0.3 }, { translate: '0 0' }], { duration: DUR.land, delay: i * 34, easing: EASE.out }),
   );
 }
 
@@ -319,7 +344,8 @@ function splitWords(heading: HTMLElement): void {
  * back again as the page scrolls up). Here only how far, whenever the hero's size changes.
  */
 function throughTheLine(hero: Band): void {
-  const ball = hero.stop.querySelector<HTMLElement>('.stop-ball')!;
+  const stop = hero.stop!;
+  const ball = stop.querySelector<HTMLElement>('.stop-ball')!;
   const measure = () => {
     const foot = hero.el.getBoundingClientRect().bottom;
     // From the heading, not the ball: the ball may be on its way already.
@@ -328,6 +354,17 @@ function throughTheLine(hero: Band): void {
     ball.style.setProperty('--grow', String(FLIGHT / ball.querySelector<HTMLElement>('.stop-skin')!.offsetWidth));
   };
   new ResizeObserver(measure).observe(hero.el);
+  // A browser with no scroll timeline: the same fall, scrubbed by GSAP's ScrollTrigger (ball-scroll.ts),
+  // once the ball rests on the headline, as the CSS one waits for it.
+  if (CSS.supports('animation-timeline: scroll()')) return;
+  const fallback = () => void import('./ball-scroll.ts').then(({ fallThrough }) => fallThrough(ball, hero.el));
+  if (stop.dataset.ball === 'rest') return fallback();
+  const resting = new MutationObserver(() => {
+    if (stop.dataset.ball !== 'rest') return;
+    resting.disconnect();
+    fallback();
+  });
+  resting.observe(stop, { attributeFilter: ['data-ball'] });
 }
 
 // ── The end card's layers ────────────────────────────────────────────
@@ -368,8 +405,8 @@ function smash(layers: HTMLElement, i: number, stop: HTMLElement): void {
     const up = 20 + Math.random() * 60;
     shard.animate(
       [
-        { transform: 'none', opacity: 1, easing: RISE },
-        { transform: `translate(${dx * 0.45}px, ${-up}px) rotate(${side * 160}deg)`, opacity: 1, offset: 0.35, easing: FALL },
+        { transform: 'none', opacity: 1, easing: EASE.rise },
+        { transform: `translate(${dx * 0.45}px, ${-up}px) rotate(${side * 160}deg)`, opacity: 1, offset: 0.35, easing: EASE.fall },
         { transform: `translate(${dx}px, ${150 + Math.random() * 120}px) rotate(${side * (420 + Math.random() * 240)}deg)`, opacity: 0 },
       ],
       { duration: 900 + Math.random() * 300, fill: 'forwards' },
@@ -377,6 +414,35 @@ function smash(layers: HTMLElement, i: number, stop: HTMLElement): void {
   }
   layers.parentElement!.append(shower);
   setTimeout(() => shower.remove(), 1300);
+}
+
+/** The confetti of a video's winner card, in the games' colours and the yellow, bursting up out of the hole and falling past the words. */
+const CONFETTI = ['#8b63ff', '#22b3f5', '#24c45f', '#ffd23f', '#ffffff'];
+function confetti(layers: HTMLElement, stop: HTMLElement): void {
+  const bar = layers.lastElementChild as HTMLElement;
+  const burst = Object.assign(document.createElement('span'), { className: 'close-shards' });
+  burst.style.top = `${bar.offsetTop}px`;
+  burst.style.left = `${hitAt(bar, stop)}px`;
+  for (let k = 0; k < 36; k++) {
+    const bit = document.createElement('b');
+    bit.style.background = CONFETTI[k % CONFETTI.length];
+    burst.append(bit);
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
+    const speed = 120 + Math.random() * 220;
+    const dx = Math.cos(angle) * speed;
+    const up = Math.sin(angle) * speed;
+    const spin = (Math.random() - 0.5) * 1080;
+    bit.animate(
+      [
+        { transform: 'translate(0, 0) rotate(0deg) scale(0.4)', opacity: 1, easing: EASE.rise },
+        { transform: `translate(${dx * 0.6}px, ${up}px) rotate(${spin * 0.4}deg) scale(1)`, opacity: 1, offset: 0.32, easing: EASE.fall },
+        { transform: `translate(${dx}px, ${260 + Math.random() * 200}px) rotate(${spin}deg) scale(0.9)`, opacity: 0 },
+      ],
+      { duration: 1500 + Math.random() * 700, delay: Math.random() * 120, fill: 'both' },
+    );
+  }
+  layers.parentElement!.append(burst);
+  setTimeout(() => burst.remove(), 2500);
 }
 
 // ── Links within the page ────────────────────────────────────────────

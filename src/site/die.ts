@@ -1,3 +1,4 @@
+import { EASE } from './timing.ts';
 import { crawlMatchups, spin, textOf } from './reel.ts';
 
 // The end card's die (index.html .close-die, drawn in CSS: home.css): it rolls once as the visitor
@@ -51,8 +52,8 @@ export function startDie(): void {
     icon.src = games[game].icon;
     name.textContent = games[game].text;
     if (still) return;
-    die.animate([{ transform: from }, { transform: to }], { duration: ROLL, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
-    const [RISE, FALL] = ['cubic-bezier(0.333, 0.667, 0.667, 1)', 'cubic-bezier(0.333, 0, 0.667, 0.333)'];
+    die.animate([{ transform: from }, { transform: to }], { duration: ROLL, easing: EASE.out });
+    const { rise: RISE, fall: FALL } = EASE;
     hop.animate(
       [
         { transform: 'none', easing: RISE },

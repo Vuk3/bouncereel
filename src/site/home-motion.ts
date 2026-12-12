@@ -1,8 +1,9 @@
-import { drums } from './roll.ts';
+import { rollInView } from './roll.ts';
 
 // The home page's smaller moves (docs/website.md §3, "Motion"): the matchups' crawl looping and
 // resting while nobody can see it, the game cards' numbers rolling up the first time they come into
-// view, a light following a mouse over the deep cards, and the arrows over the row of recordings.
+// view (roll.ts), the hero's screen leaning towards a mouse, a light following a mouse over the deep
+// cards, and the arrows over the row of recordings.
 // The ball and how the bands come in are ball.ts's, the reels reel.ts's, the scenes feed.ts's; the
 // narrator's words are home.ts's (followWords), beside the voice they follow.
 //
@@ -13,7 +14,8 @@ export function startHomeMotion(): void {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!still) {
     loopCrawl();
-    rollFigures();
+    rollInView('.gcard-figures');
+    leanScreen();
   }
   followLight();
   galleryArrows();
@@ -68,42 +70,6 @@ function loopCrawl(): void {
 }
 
 /**
- * The game cards' numbers (15 sequences, 199 flags, 453 players…) roll up from zero on their drums,
- * once, as each card's row comes fully into view: a scoreboard settling as the game comes on. A row
- * already in view when the page opens (a reload halfway down) keeps its numbers as they are. The
- * real number stays in the text all along, for a screen reader (roll.ts).
- */
-function rollFigures(): void {
-  const waiting = new Map<Element, (() => Promise<void>)[]>();
-  const watch = new IntersectionObserver(
-    (entries) => {
-      for (const { target, isIntersecting, intersectionRatio } of entries) {
-        const rolls = waiting.get(target);
-        if (!rolls) {
-          // The first report: out of view, the numbers wait on zero; in view, they are left alone.
-          if (isIntersecting) {
-            watch.unobserve(target);
-            continue;
-          }
-          const figures = [...target.querySelectorAll<HTMLElement>('b')];
-          waiting.set(
-            target,
-            figures.flatMap((b, i) => drums(b, (b.textContent ?? '').replace(/\d/g, '0'), { trend: 1, duration: 1100, delay: 120 + i * 90, spin: true }) ?? []),
-          );
-          continue;
-        }
-        if (intersectionRatio < 0.9) continue;
-        watch.unobserve(target);
-        waiting.delete(target);
-        for (const roll of rolls) void roll();
-      }
-    },
-    { threshold: [0, 0.9] },
-  );
-  for (const list of document.querySelectorAll('.gcard-figures')) watch.observe(list);
-}
-
-/**
  * A soft light that follows a mouse over the deep cards (the games' cards, the end card), as a
  * spotlight follows a player: a round in a box cut to the card's corners (the card itself cuts
  * nothing: its shadow and the ball reach past it), moved by `translate` alone (site.css), its place
@@ -136,4 +102,36 @@ function followLight(): void {
       card.classList.remove('lit');
     });
   }
+}
+
+/**
+ * The hero's screen leans towards a mouse over the hero, a few degrees in perspective, as a phone
+ * held up to the viewer would (its transform, eased by home.css); it stands straight again when the
+ * mouse leaves. Set once a frame however fast the mouse moves, and only for a mouse.
+ */
+function leanScreen(): void {
+  const hero = document.querySelector<HTMLElement>('.home-hero');
+  const screen = document.querySelector<HTMLElement>('#hero-screen');
+  if (!hero || !screen) return;
+  let frame = 0;
+  let x = 0;
+  let y = 0;
+  const lean = () => {
+    frame = 0;
+    const box = screen.getBoundingClientRect();
+    const dx = Math.max(-1, Math.min(1, (x - (box.left + box.width / 2)) / (innerWidth / 2)));
+    const dy = Math.max(-1, Math.min(1, (y - (box.top + box.height / 2)) / (innerHeight / 2)));
+    screen.style.transform = `perspective(1400px) rotateY(${(dx * 7).toFixed(2)}deg) rotateX(${(-dy * 5).toFixed(2)}deg)`;
+  };
+  hero.addEventListener('pointermove', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    x = event.clientX;
+    y = event.clientY;
+    frame ||= requestAnimationFrame(lean);
+  });
+  hero.addEventListener('pointerleave', () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    screen.style.transform = '';
+  });
 }

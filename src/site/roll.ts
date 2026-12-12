@@ -1,7 +1,10 @@
+import { EASE } from './timing.ts';
+
 // Digits that turn to a new value as on a scoreboard's drums: each digit that changes rolls to its
-// new one (up for a bigger number, down for a smaller one), the rest stand. The home page's game
-// figures roll up from zero as they come into view; a plan's price rolls when Yearly / Monthly
-// changes (pricing.ts).
+// new one (up for a bigger number, down for a smaller one), the rest stand. The games' numbers roll
+// up from zero as they come into view (the home page's cards, /games, the game pages: rollInView),
+// and from one game's to the next in the home page's scroll story (game-story.ts); a plan's price
+// rolls when Yearly / Monthly changes (pricing.ts). They settle with the videos' pop (--ease-pop).
 //
 // The real digits stay in place, see-through while the drums turn: the width is the final text's
 // from the first frame, so nothing moves around it (no layout shift). A screen reader reads the
@@ -10,8 +13,6 @@
 // the compositor. When the drums stop, the plain text is put back. Under prefers-reduced-motion
 // nothing rolls: the new number is simply there.
 
-/** The videos' pops land with this overshoot (easeOutBack in src/render/draw.ts): a drum settles the same way. */
-const EASE = 'cubic-bezier(0.34, 1.4, 0.64, 1)';
 
 export interface RollOptions {
   /** 1 when the number grows (the drums turn up), -1 when it shrinks (down). */
@@ -66,8 +67,50 @@ export function drums(el: HTMLElement, from: string, { trend, duration = 620, de
   drawn.append(...parts);
   el.replaceChildren(span('visually-hidden', to), drawn);
   return async () => {
-    const runs = turns.map(({ col, start, end }, k) => col.animate([{ transform: start }, { transform: end }], { duration, delay: delay + k * 70, easing: EASE, fill: 'forwards' }).finished);
+    const runs = turns.map(({ col, start, end }, k) => col.animate([{ transform: start }, { transform: end }], { duration, delay: delay + k * 70, easing: EASE.pop, fill: 'forwards' }).finished);
     await Promise.all(runs).catch(() => {});
     el.textContent = to;
   };
+}
+
+/**
+ * Numbers that roll up from zero on their drums, once, as the list they are in (`lists`, a selector)
+ * comes fully into view: a scoreboard settling as the game comes on. A list already in view when the
+ * page opens (a reload halfway down) keeps its numbers as they are, unless `opening` says it is the
+ * page's first screen, whose numbers roll in with its headline. The real number stays in the text all
+ * along, for a screen reader.
+ */
+export function rollInView(lists: string, { opening = '' } = {}): void {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const rolls = (list: Element, delay: number) =>
+    [...list.querySelectorAll<HTMLElement>('b')].flatMap((b, i) => drums(b, (b.textContent ?? '').replace(/\d/g, '0'), { trend: 1, duration: 1100, delay: delay + i * 90, spin: true }) ?? []);
+  const waiting = new Map<Element, (() => Promise<void>)[]>();
+  const watch = new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting, intersectionRatio } of entries) {
+        const ready = waiting.get(target);
+        if (!ready) {
+          // The first report: out of view, the numbers wait on zero; in view, they are left alone.
+          if (isIntersecting) {
+            watch.unobserve(target);
+            continue;
+          }
+          waiting.set(target, rolls(target, 120));
+          continue;
+        }
+        if (intersectionRatio < 0.9) continue;
+        watch.unobserve(target);
+        waiting.delete(target);
+        for (const roll of ready) void roll();
+      }
+    },
+    { threshold: [0, 0.9] },
+  );
+  for (const list of document.querySelectorAll(lists)) {
+    if (opening && list.matches(opening) && scrollY < 40) {
+      for (const roll of rolls(list, 420)) void roll();
+      continue;
+    }
+    watch.observe(list);
+  }
 }

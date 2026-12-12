@@ -5,7 +5,8 @@ import { wholeFile } from './gallery.ts';
 // across its top fill as each plays, and the rule the moment shows lights up under it, its detail
 // open. A rule pressed goes to its moment.
 //
-// The three play together, each while its phone is in view; a clip is fetched whole when it is first
+// The three play together, each while its phone is in view (in the home page's scroll story, only
+// the one on air: game-story.ts marks the others `data-off`); a clip is fetched whole when it is first
 // wanted (wholeFile: seeking needs it, and Safari needs it to play at all), and until it plays the
 // phone shows its still. Nothing plays off screen or in a hidden tab. Under prefers-reduced-motion
 // no clip is fetched: a press on a rule shows that moment's still.
@@ -87,13 +88,15 @@ function startCard(card: HTMLElement, still: boolean): void {
     timer = window.setTimeout(follow, Math.max(60, (BEAT - into) * 1000));
   }
 
+  /** Off air in the home page's scroll story (game-story.ts marks it): its phone is under the one on air. */
+  const off = () => card.hasAttribute('data-off');
   function play(): Promise<void> {
     return load()
-      .then(() => (seen && !document.hidden ? clip.play() : undefined))
+      .then(() => (seen && !off() && !document.hidden ? clip.play() : undefined))
       .catch(() => {});
   }
   function settle(): void {
-    if (seen && !document.hidden) void play();
+    if (seen && !off() && !document.hidden) void play();
     else clip.pause();
   }
 
@@ -131,6 +134,7 @@ function startCard(card: HTMLElement, still: boolean): void {
     { threshold: [0, 0.3] },
   ).observe(phone);
   document.addEventListener('visibilitychange', settle);
+  new MutationObserver(settle).observe(card, { attributeFilter: ['data-off'] });
   show(0, 0, false);
   bars.forEach((bar) => bar.removeAttribute('data-state'));
 }

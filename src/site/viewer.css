@@ -1,0 +1,134 @@
+/*
+ * The recordings' viewer (viewer.ts): a modal dialog over the whole window, the night under it, the
+ * recording as large as the window allows (9:16), its title and game beside it on a laptop and under
+ * it on a phone, and Close in the corner. The page under it does not scroll while it is open (the
+ * gutter of its scrollbar kept, so nothing moves sideways). Imported by viewer.ts, so it comes with
+ * the viewer, never with the page.
+ */
+html:has(.viewer[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+.viewer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 16px;
+  border: 0;
+  background: none;
+  color: #ffffff;
+  overflow: hidden;
+}
+.viewer[open] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  gap: 14px;
+}
+.viewer::backdrop {
+  background: none;
+}
+.viewer-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(60% 60% at 50% 45%, rgb(43 22 128 / 0.6), transparent),
+    rgb(8 6 26 / 0.9);
+}
+.viewer-frame {
+  position: relative;
+  z-index: 1;
+}
+.viewer-frame video {
+  display: block;
+  width: min(calc((100svh - 140px) * 9 / 16), calc(100vw - 32px), 540px);
+  height: auto;
+  aspect-ratio: 9 / 16;
+  border-radius: 24px;
+  background: #000;
+  object-fit: cover;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.18),
+    0 40px 100px -30px rgb(0 0 0);
+}
+.viewer-side {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+}
+.viewer-side figcaption {
+  display: grid;
+  gap: 4px;
+}
+.viewer-side b {
+  color: #ffffff;
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-stretch: var(--wide);
+}
+.viewer-side span {
+  color: rgb(255 255 255 / 0.76);
+  font-size: var(--small);
+}
+.viewer-side a {
+  color: #ffffff;
+  text-underline-offset: 3px;
+}
+.viewer-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #000000;
+  cursor: pointer;
+  transition: scale var(--dur-press) var(--ease-out);
+}
+.viewer-close:active {
+  scale: 0.94;
+}
+.viewer-close svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.viewer :focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 3px;
+}
+@media (min-width: 900px) {
+  .viewer[open] {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    padding: 32px;
+  }
+  .viewer-frame {
+    grid-column: 2;
+  }
+  .viewer-frame video {
+    width: min(calc((100svh - 64px) * 9 / 16), 540px);
+  }
+  .viewer-side {
+    grid-column: 3;
+    justify-self: start;
+    align-self: end;
+    max-width: 18rem;
+    margin-left: 32px;
+    text-align: left;
+  }
+}

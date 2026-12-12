@@ -136,11 +136,27 @@
     0 32px 64px -24px rgb(0 0 0 / 0.38);
   --shadow-pop: 0 16px 40px -12px rgb(0 0 0 / 0.3);
 
-  /* Motion: what answers a press, and the cut from one game to the next. */
+  /*
+   * Motion: the site's one set of easings and durations. The public pages' scripts read these same
+   * values (src/site/timing.ts), for the Web Animations API and for GSAP alike, so a move in CSS and
+   * one in a script land the same way.
+   *   out:  what answers a press, and a part coming in (fast, then settling)
+   *   cut:  a move from one place to another: the hero's cut, a box growing into another
+   *   pop:  the videos' easeOutBack (src/render/draw.ts): a word landing, a heading hopping, a drum stopping
+   *   fall, rise: gravity, exactly quadratic: a ball falling from rest, and the bounce it mirrors
+   */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-cut: cubic-bezier(0.6, 0, 0.2, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-fall: cubic-bezier(0.333, 0, 0.667, 0.333);
+  --ease-rise: cubic-bezier(0.333, 0.667, 0.667, 1);
   --dur-press: 120ms;
   --dur-ui: 220ms;
+  /* A word landing, a heading's hop. */
+  --dur-land: 520ms;
+  /* A part of a band coming in; the next one --stagger after it. */
+  --dur-enter: 560ms;
+  --stagger: 60ms;
   --dur-cut: 640ms;
 }
 

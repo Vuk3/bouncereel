@@ -285,6 +285,9 @@ npx vite preview --port 4199 --strictPort   # in the background
 
 - The preview runs the Worker and the local database too: `/api` answers, the studio is
   http://localhost:4199/app and the Videos page http://localhost:4199/app/videos.
+- ⚠️ **After a new build, restart the preview**: a running one keeps the old build's list of files,
+  so the new hashed scripts and sheets answer 404 (a page with no script and no style); the browser
+  may then keep those 404s until a reload that skips its cache.
 - **Sign in first**: the studio, the account page and the admin area need a session. Sign up
   on http://localhost:4199/signup (the confirmation link is in the preview's output), or make
   a superadmin with `npm run admin -- you@example.com` and open the printed path on port 4199.
@@ -367,3 +370,4 @@ browser's Cache Storage. The videos themselves live in D1, locally in `.wrangler
 - 2026-12-06 - colour in the studio: the stage in the game's own night and the panel on its tint (the owner's colour pass); the sequence numbers in the matchup card in the muted grey (the faint one was under AA).
 - 2026-12-06 - the studio's toast as every page's: on the night, with a round mark for its kind.
 - 2026-12-11 - the panel's icons as named tiles under the name, each in its colour (five of them ran into the name).
+- 2026-12-12 - a running preview does not see a new build: restart it after building.

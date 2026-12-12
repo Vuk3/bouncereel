@@ -28,15 +28,35 @@ export function wholeFile(media: HTMLMediaElement, url: string): () => Promise<v
  * its button to pause it, after which the screen does not start it again. Without JS each keeps
  * the browser's own controls; under reduced motion nothing starts by itself, the button plays it.
  * Leaving the screen pauses a video either way. The button says what is wanted, so it answers
- * at once while the file is still on its way.
+ * at once while the file is still on its way. A press on the screen itself opens the recording
+ * large over the page (viewer.ts, fetched as the recordings come near, so the first press finds it).
  */
 export function gallery(): void {
-  for (const phone of document.querySelectorAll<HTMLElement>('.gallery-phone')) {
+  const phones = document.querySelectorAll<HTMLElement>('.gallery-phone');
+  if (!phones.length) return;
+  const viewer = () => import('./viewer.ts');
+  // The screens' buttons and the viewer's module come as the recordings come near (a screen away):
+  // a press finds them there, a visitor who never scrolls there never fetches the module, and the
+  // page's first task builds nothing it does not show.
+  const openers: (() => void)[] = [];
+  const near = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      near.disconnect();
+      for (const add of openers) add();
+      void viewer();
+    },
+    { rootMargin: '100% 0px' },
+  );
+  for (const phone of phones) near.observe(phone);
+
+  for (const phone of phones) {
     const video = phone.querySelector('video')!;
     const press = phone.querySelector<HTMLButtonElement>('.gallery-play')!;
     const load = wholeFile(video, video.src);
     video.controls = false;
     press.hidden = false;
+    const title = (press.getAttribute('aria-label') ?? '').replace(/^Play /, '');
     let wanted = false;
     let held = false;
     const want = (on: boolean) => {
@@ -51,6 +71,29 @@ export function gallery(): void {
     press.addEventListener('click', () => {
       held = wanted;
       want(!wanted);
+    });
+    // The screen as a button, under the play button: it opens the viewer.
+    openers.push(() => {
+      const opener = Object.assign(document.createElement('button'), { className: 'gallery-open', type: 'button' });
+      opener.setAttribute('aria-label', `Watch ${title} large`);
+      opener.setAttribute('aria-haspopup', 'dialog');
+      opener.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" /></svg>';
+      press.before(opener);
+      opener.addEventListener('click', () => {
+        void viewer().then(({ openViewer }) =>
+          openViewer({
+            phone,
+            video,
+            opener,
+            caption: phone.closest('figure')?.querySelector('figcaption') ?? null,
+            title,
+            play: () => {
+              held = false;
+              want(true);
+            },
+          }),
+        );
+      });
     });
     // A pause that is not the page's (the system's media controls) shows on the button too.
     video.addEventListener('pause', () => wanted && want(false));
