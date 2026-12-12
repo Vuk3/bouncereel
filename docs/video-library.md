@@ -113,6 +113,7 @@ does not exist (404 `video_not_found`), never 403, so nothing tells them apart. 
 | POST | `/api/admin/videos/:id/instagram/check` | `{ container }` → `{ state: 'processing' }`, `{ state: 'published', post, commented }` once ready (published, the post stored with its link, the pinned comment posted; `commented` null when there is none), or `{ state: 'failed', message }` |
 | POST | `/api/admin/videos/:id/youtube` | publishes the file as a Short with its YouTube title, description and tags → `{ post, privacy, commented, thumbnail }` (`privacy` `public`, as asked, unless YouTube held it back; `thumbnail`: its first frame is there to set) |
 | GET | `/api/admin/videos/:id/clip/cover` | the file's first frame, the preview in TikTok's posting window |
+| GET, HEAD | `/api/admin/videos/:id/clip/file` | the file itself as a download, under the name Record gave it (`Content-Disposition: attachment`), while its days last; `no_clip` (409) once it is gone; HEAD answers without the bytes, as the page looks first (section 7, Back down) |
 | POST | `/api/admin/videos/:id/tiktok` | `{ mode: 'post', title, privacy, comment, duet, stitch, yourBrand, brandedContent }` (the posting window's choices) or `{ mode: 'draft' }` → `{ publishId }`, the file sent to TikTok |
 | POST | `/api/admin/videos/:id/tiktok/check` | `{ publishId }` → `{ state: 'processing' }`, `{ state: 'inbox' }` (a draft delivered), `{ state: 'published', post, linked }`, or `{ state: 'failed', message }` |
 | GET | `/api/admin/tiktok` | the connected account (name, picture, what it may post now) → `{ account }`, null without one |
@@ -221,7 +222,8 @@ with the account page's top bar (Studio, Videos, Account, Admin for a superadmin
 address, redirects here. It shows the signed-in account's videos only.
 
 - **The head**: the title, a line on what the page is for, **Record a video** (to the studio),
-  and for a superadmin **Copy N without texts** and **Paste texts** (below).
+  and for a superadmin **Copy N without texts**, **Download** (the recordings on the server, those
+  checked saved again: section 7, Back down) and **Paste texts** (below).
 - **Totals**, three tiles: how many videos, with the plan's limits under the number when it has
   them ("4 more fit on your plan · 1 video left today", Upgrade for more; in the warning colour
   once the library is full or the day is used); how many are not posted anywhere; and a bar per
@@ -375,9 +377,21 @@ still there. The same page plans which of these goes out when, from a schedule o
 ([accounts-and-billing §9](./accounts-and-billing.md#the-publishing-page)), and, switched on,
 posts each at its turn by itself (Automatic publishing, below); Publish here goes on working beside
 it, for a clip now. Deleting a video
-deletes its file; deleting the account, all of them. The bucket is private: a file leaves only to
-be published, sent by the Worker to YouTube and TikTok, fetched by Instagram through a sealed link
-that lasts an hour (below).
+deletes its file; deleting the account, all of them. The bucket is private: a file leaves to be
+published, sent by the Worker to YouTube and TikTok, fetched by Instagram through a sealed link
+that lasts an hour (below), and back down to its own superadmin.
+
+**Back down** (`GET …/clip/file`, [worker/files.ts](../worker/files.ts) `downloadClip`;
+[src/clip.ts](../src/clip.ts) `downloadClip`, `downloadClips`): a take no longer in Downloads is
+saved again from the server, under the name Record gave it, while its days last. One at a time from
+the drawer's Details (Download beside the file's name) and from each row of the Publishing page's
+list (its download mark beside Delete); several from **Download** at the top of the Videos page and
+over the Publishing page's list, which asks which (`pickMany` in [src/ui/ask.ts](../src/ui/ask.ts):
+every recording on the server with its first frame, day, size and where it is posted, none checked
+at first, Select all) and saves them one after another, 0.9 s apart (Chrome asks once whether the
+site may save several files). The page looks first (HEAD), so a file gone past its days is said in
+words and the row brought in line, not left as an empty entry in the browser's downloads. The
+browser saves the file as it comes: it never passes through the page's memory.
 
 **Out of the Worker, no request may carry more than 100 MB either**: Cloudflare turns it down with
 413 (a whole 150 MB take sent to YouTube or Instagram did), and a take is 70 to 200 MB. So each
@@ -654,3 +668,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-08 - the TikTok posting window also opens with no video, from the Publishing page's TikTok switch, to set every clip's choices there.
 - 2026-12-08 - TikTok is out of automatic publishing until TikTok approves the app (`TIKTOK_AUTO` false): no turn goes there, and the posting window hides Schedule for its turn and Every clip like this.
 - 2026-12-08 - automatic publishing sends for real in production alone (`APP_ENVIRONMENT`); elsewhere a turn marks its clip posted, without a link, and sends nothing.
+- 2026-12-12 - a recording's file back down from the server (`GET …/clip/file`): Download in the drawer's Details and on each row of the Publishing page, and Download over each page's list, which asks which recordings to save (`pickMany`).

@@ -119,6 +119,30 @@ export async function serveClip(env: Env, request: Request, key: string): Promis
 }
 
 /**
+ * A recording's file as a download, under the name Record gave it, for its owner (a take no longer in
+ * Downloads). Whole, streamed from the bucket; HEAD answers without the
+ * bytes, so the page can see the file is there before it asks the browser to save it.
+ */
+export async function downloadClip(env: Env, request: Request, key: string, fileName: string): Promise<Response> {
+  const head = await env.FILES.head(key);
+  if (!head) throw new HttpError(409, 'no_clip', 'Its file is not on the server any more.');
+  // The name as given, and an ASCII one for an old browser: quotes and backslashes out, anything else as underscores.
+  const ascii = fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+  const headers = new Headers({
+    'Content-Type': 'video/mp4',
+    'Content-Length': String(head.size),
+    'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Robots-Tag': 'noindex, nofollow',
+  });
+  if (request.method === 'HEAD') return new Response(null, { headers });
+  const object = await env.FILES.get(key);
+  if (!object) throw new HttpError(409, 'no_clip', 'Its file is not on the server any more.');
+  return new Response(object.body, { headers });
+}
+
+/**
  * A first frame as the page draws it is a 1080×1920 JPEG of 0.2–0.6 MB. YouTube takes a thumbnail
  * of 2 MB at most (the limit its older documents give; the newer say 50): what passes here passes
  * there.

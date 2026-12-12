@@ -21,7 +21,7 @@ import {
 import { GAME_LABELS, gameAllowed, SOUNDS, soundAllowed, type Features, type Look, type Sound } from '../../shared/features.ts';
 import { parsePostLink } from '../../shared/links.ts';
 import { parseTexts } from '../../shared/texts.ts';
-import { CLIP_MAX_PARTS, CLIP_PART_BYTES, COVER_MAX_BYTES, clipKey, coverKey, deleteFile, finishClip, putClipPart, serveClip, serveFile, startClip, storeCover, sweepClips } from '../files.ts';
+import { CLIP_MAX_PARTS, CLIP_PART_BYTES, COVER_MAX_BYTES, clipKey, coverKey, deleteFile, downloadClip, finishClip, putClipPart, serveClip, serveFile, startClip, storeCover, sweepClips } from '../files.ts';
 import { clipLink, commentOn, instagramAccount, publishReel, readClipLink, reelState, startReel } from '../instagram.ts';
 import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
 import { errorFields, log } from '../lib/log.ts';
@@ -29,7 +29,7 @@ import { entitlements } from '../plans.ts';
 import { siteOrigin } from '../site.ts';
 import { clipPart, clipParts, containerValue, parseNewVideo, platformParam, publishIdValue, tiktokChoices, videoId } from '../validate.ts';
 import { releaseIfPublished } from '../publisher.ts';
-import { clearClip, deletePost, deleteVideo, forgetMissingClips, insertVideo, postOwner, selectClipDays, selectForPublish, setAutoOff, setTikTokChoices, selectVideo, selectVideos, updateClip, updateTexts, upsertPost, videoExists } from '../videos.ts';
+import { clearClip, deletePost, deleteVideo, forgetMissingClips, insertVideo, postOwner, selectClipDays, selectClipFile, selectForPublish, setAutoOff, setTikTokChoices, selectVideo, selectVideos, updateClip, updateTexts, upsertPost, videoExists } from '../videos.ts';
 import { postStatus, startPost } from '../tiktok.ts';
 import { publishShort, setThumbnail, shortState } from '../youtube.ts';
 import { signedIn, type RouteContext } from './context.ts';
@@ -336,6 +336,21 @@ export async function getClipCover(context: RouteContext): Promise<Response> {
   const video = await selectForPublish(env.DB, id, user.id, 'tiktok', now);
   if (!video?.clip) throw new HttpError(404, 'not_found', 'No first frame for this video.');
   return serveFile(env, coverKey(user.id, id));
+}
+
+/**
+ * GET (and HEAD) /api/admin/videos/:id/clip/file: the recording's file from the server, as a download
+ * under the name Record gave it, while its days last: a take no longer in the owner's Downloads. The
+ * account's own video only, as everywhere.
+ */
+export async function getClipFile(context: RouteContext): Promise<Response> {
+  const user = signedIn(context);
+  const { env, request, params, now } = context;
+  const id = videoId(params);
+  const video = await selectClipFile(env.DB, id, user.id, now);
+  if (!video) throw noVideo(id);
+  if (!video.clip) throw noClip();
+  return downloadClip(env, request, clipKey(user.id, id), video.fileName);
 }
 
 /**

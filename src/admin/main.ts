@@ -57,11 +57,12 @@ import {
   type Slot,
 } from '../../shared/schedule.ts';
 import { api } from '../api.ts';
+import { downloadClip, downloadClips } from '../clip.ts';
 import { onConnect, onLive } from '../live.ts';
 import { loadAccount } from '../session.ts';
 import { formatPrice, planEmblem, priceLines } from '../site/pricing.ts';
 import { avatar, displayName, type Person } from '../ui/avatar.ts';
-import { ask } from '../ui/ask.ts';
+import { ask, pickMany } from '../ui/ask.ts';
 import { paintPreview, startPreview } from '../ui/preview.ts';
 import { bindThemeToggle } from '../ui/theme.ts';
 
@@ -106,6 +107,7 @@ const ICONS = {
   archive: 'M3 4h18v4H3ZM5 8v12h14V8M10 12h4',
   restore: 'M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5M3.5 3.5v5h5',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  download: 'M12 4v11M7 10.5l5 5 5-5M5 19.5h14',
   mail: 'M3 6h18v12H3ZM3 7l9 6 9-6',
   pause: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM10 9v6M14 9v6',
   play: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM10 8.5l5 3.5-5 3.5Z',
@@ -2132,6 +2134,18 @@ async function publishing(): Promise<void> {
         }, `“${c.title}” is off the server: ${sizeText(c.bytes)} freed.`);
         if (ok) draw();
       });
+      // Its file back down from the server, under the name Record gave it.
+      const save =
+        ends > now
+          ? iconButton('download', `Download “${c.title}” from the server`, async () => {
+              try {
+                await downloadClip(c.id);
+                flash(`Downloading “${c.title}”.`, 'ok');
+              } catch (err) {
+                flash(`Not downloaded: ${errorText(err)}`, 'error');
+              }
+            })
+          : null;
       const where = c.posted.length ? `On ${listPlatforms(c.posted)}` : 'Not posted yet';
       const line = el(
         'li',
@@ -2147,15 +2161,44 @@ async function publishing(): Promise<void> {
         el('div', 'pub-clip-status', pill, action),
         el('div', 'pub-clip-ends', el('span', '', ends > now ? `Until ${momentFormat.format(new Date(ends))}` : 'Its days are over'), el('small', ends - now < 86_400_000 ? 'soon' : '', ends > now ? inTime(c.expiresAt, now) : 'Goes with your next recording, or Clean up now')),
         el('span', 'pub-clip-size', sizeText(c.bytes)),
-        remove,
+        el('span', 'pub-clip-tools', save, remove),
       );
       return openable(line, c.id, c.title, false);
     });
+    // The files here within their days, the ones wanted checked and saved one after another.
+    const held = listed.filter((c) => Date.parse(c.expiresAt) > now);
+    const saveAll = held.length
+      ? button([icon('download'), 'Download'], 'pub-ghost small-ghost', async () => {
+          const ids = await pickMany({
+            title: 'Download from the server',
+            text: 'Check the recordings to save. Each goes to your Downloads under the name Record gave it.',
+            items: held.map((c) => ({
+              id: c.id,
+              label: c.title,
+              detail: `${planDayFormat.format(new Date(c.recordedAt))}, ${sizeText(c.bytes)}, ${c.posted.length ? `on ${listPlatforms(c.posted)}` : 'not posted yet'}`,
+              image: `/api/admin/videos/${c.id}/clip/cover`,
+            })),
+            yes: (n) => (n ? `Download ${n}` : 'Download'),
+          });
+          if (!ids.length) return;
+          saveAll!.disabled = true;
+          const missed: string[] = [];
+          const saved = await downloadClips(ids, (done, all, failed) => {
+            saveAll!.lastChild!.textContent = `Downloading ${done} of ${all}…`;
+            if (failed !== null) missed.push(held.find((c) => c.id === failed)?.title ?? String(failed));
+          });
+          if (missed.length) flash(`${saved} downloaded; not on the server any more: ${missed.join(', ')}.`, 'error');
+          else flash(`${count(saved, 'file')} on the way to your Downloads${saved > 1 ? '. If Chrome asks about several downloads, allow it' : ''}.`, 'ok');
+          draw();
+        })
+      : null;
+    if (saveAll) saveAll.title = 'Choose which recordings here to save from the server';
     server.replaceChildren(
       el(
         'header',
         'pub-section-head',
         el('h2', '', 'On the server'),
+        saveAll,
         el('p', '', 'Every recording you save waits here to be posted. Once it is on Instagram, YouTube and TikTok its file is deleted from the server; the video stays in your library. Click one to open it.'),
       ),
       // One bar, three parts, each saying what it is for: what the server holds, then the two

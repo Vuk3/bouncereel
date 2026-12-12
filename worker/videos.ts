@@ -524,6 +524,15 @@ export async function selectForPublish(
   };
 }
 
+/** A video's file name and its file on the server (null past its days), for the file's download; null when the account has no such video. */
+export async function selectClipFile(db: D1Database, id: number, userId: number, now: Date): Promise<{ fileName: string; clip: VideoClip | null } | null> {
+  const [video, clipDays] = await Promise.all([
+    db.prepare('SELECT file_name, clip_at, clip_bytes FROM videos WHERE id = ?1 AND user_id = ?2').bind(id, userId).first<{ file_name: string; clip_at: string | null; clip_bytes: number | null }>(),
+    selectClipDays(db),
+  ]);
+  return video ? { fileName: video.file_name, clip: toClip(video.clip_at, video.clip_bytes, now, clipDays) } : null;
+}
+
 /** Replaces a video's texts for posting; false when the account has no such video. */
 export async function updateTexts(db: D1Database, id: number, userId: number, texts: VideoTexts): Promise<boolean> {
   const result = await db.prepare('UPDATE videos SET texts = ?1 WHERE id = ?2 AND user_id = ?3').bind(JSON.stringify(texts), id, userId).run();

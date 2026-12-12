@@ -679,8 +679,11 @@ on an `open-video` event; once it closes the page loads again what it may have c
   thing to do about it beside it**: **Skip** on one on its way (off automatic publishing, it waits for
   a post by hand), **Put back** on a skipped one, **Try again** on a failed one with why it failed
   (all `PUT /api/admin/videos/:id/auto`); until when it stays (in how long, in the warning's colour
-  on its last day), its size, and **Delete** (after the site's question,
+  on its last day), its size, its **download** mark (the file saved from the server under the name
+  Record gave it, `GET /api/admin/videos/:id/clip/file`) and **Delete** (after the site's question,
   `DELETE /api/admin/videos/:id/clip`: its file and first frame go now, the video stays in the library).
+  **Download**, over the list, asks which of the recordings within their days to save and saves those
+  checked one after another ([video-library §7](./video-library.md#7-publishing-to-instagram-youtube-and-tiktok), Back down).
 - **Last runs**, last on the page: a line a turn (or a start by hand), its time and day, the
   recording, and each platform as a mark, ✓ published (the mark links to the post), ✕ failed (why
   under it), … under way; a turn with nothing ready, or missed, says so. Four lines, the rest under
@@ -798,6 +801,7 @@ The video routes (signed in, each account its own) are in
 | GET | `/api/admin/publishing` | superadmin | the settings, the asking superadmin's recordings on the server and what the bucket holds → `{ clipDays, clipDaysChange, schedule: { windows }, scheduleChange, clips, held: { clips, bytes }, expired: { clips, bytes } }` (§9, The Publishing page) |
 | PUT | `/api/admin/publishing` | superadmin | `{ clipDays }`, a whole number from 1 to 30 → the same; deletes nothing; 400 `invalid_clipDays` |
 | DELETE | `/api/admin/videos/:id/clip` | superadmin | the video's file and first frame off the server now (the Publishing page's Delete); the video stays → 204; 404 `video_not_found` |
+| GET, HEAD | `/api/admin/videos/:id/clip/file` | superadmin | the asking superadmin's own video's file as a download under its file name, while its days last; 409 `no_clip` once it is gone, 404 `video_not_found` for another's |
 | PUT | `/api/admin/publishing/auto` | superadmin | `{ on }`: automatic publishing on or off, for the asking superadmin's recordings; on, it owes the turns from now; the publisher's alarm set or cleared → the page; 400 `invalid_on` |
 | POST | `/api/admin/publishing/now` | superadmin | the next recording waiting starts now, out of turn → the page; 409 `nothing_waiting` |
 | PUT | `/api/admin/publishing/schedule` | superadmin | `{ windows: [{ from, to }] }`, 1 to 6 windows of "HH:MM" on Belgrade's clock, in order and apart → the same; 400 `invalid_schedule` with the reason |
@@ -1233,3 +1237,4 @@ the same later; a message's own words are its body, kept with their line breaks.
 - 2026-12-09 - the catalog at Paddle written down: live and sandbox alike, $5/$48, $9/$84, $19/$180, tax included, with the sandbox price ids.
 - 2026-12-09 - payments audited end to end in Paddle's sandbox, and put right: the subscription row's provider side (migration 0024), Paddle's own word written by the webhook alone, guards deleting an account, a second checkout and the account page's Manage billing whatever a superadmin edits by hand; a second subscription on one account (two checkouts paid at once) is canceled at Paddle, the account told and the superadmins asked to refund it; a price no plan has keeps the plan of the account's own subscription, so its cancellation still applies; Paddle's event times compared in one form (two, three or six decimals); a refund or chargeback whose cancellation Paddle refuses (a renewal minutes away) is retried, not recorded as done; a full refund ends the plan only when it pays back the period in force from its start, never a prorated charge or a month gone by; the same plan moves between the month and the year (Switch to yearly), with the dialog saying the new period starts that day; Keep my plan takes back a cancellation (Paddle's portal cannot); the account page says the price, the period, the next payment, a failed payment, and Billing history once a subscription is over, and waits with its buttons off while Paddle's word is on its way; a plan's Paddle prices are checked on saving (period, amount, tax included) and at every checkout; a Billing problem notice, on until turned off; credit refreshed after the webhook's answer; an API key from the other environment keeps billing off.
 - 2026-12-11 - the default second window is 12:30–13:30 (was 15:30–16:30), Europe's midday, so the three stand about six hours apart.
+- 2026-12-12 - the Publishing page saves a recording's file back down: a download mark on each row, and Download over the list, which asks which (`GET /api/admin/videos/:id/clip/file`).

@@ -24,7 +24,7 @@ import { parsePostLink } from '../shared/links.ts';
 import { parseTexts, readPasted, textsTarget } from '../shared/texts.ts';
 import { api, ApiError } from './api.ts';
 import { COUNTRIES, flagName } from './battle/countries.ts';
-import { uploadClip } from './clip.ts';
+import { downloadClip, downloadClips, uploadClip } from './clip.ts';
 import { openTikTok, TIKTOK_RETURNS } from './tiktok.ts';
 import { flagSrc } from './battle/flags.ts';
 import { savedConfig } from './config.ts';
@@ -35,7 +35,7 @@ import { loadAccount, toLogin } from './session.ts';
 import { SEQUENCES, type SequenceId } from './sim/sequences.ts';
 import { bindAccountChrome, dayLine, upgradeLink } from './ui/plan.ts';
 import { superadminView } from './ui/preview.ts';
-import { ask } from './ui/ask.ts';
+import { ask, pickMany } from './ui/ask.ts';
 import { bindThemeToggle } from './ui/theme.ts';
 
 // The Videos page (/app/videos): every recording in the account's library and where each went up.
@@ -226,6 +226,7 @@ function renderSummary(): void {
   room.classList.toggle('full', full || dayUsed);
   $('#coverage').replaceChildren(...PLATFORMS.map((p) => meter(p, videos.filter((v) => postOn(v, p)).length, total)));
   paintCopyUntexted();
+  paintDownloadAll();
   renderBalls();
   renderClash();
   renderRush();
@@ -816,9 +817,37 @@ function factsSection(video: VideoSummary): HTMLElement {
     if (m.goals.length) pairs.push(['Goals', `${sideName(m.home)} ${minutes('home')}; ${sideName(m.away)} ${minutes('away')}`]);
   }
   pairs.push(['Seed', video.seed], ['File', video.fileName], ['Format', `${video.format}, BounceReel ${video.appVersion}`]);
-  for (const [term, value] of pairs) facts.append(el('dt', '', term), el('dd', '', value));
+  for (const [term, value] of pairs) {
+    const dd = el('dd', '', value);
+    // A superadmin's take on the server comes back down from there, should it be no longer in Downloads.
+    if (term === 'File' && admin && video.clip) dd.append(' ', downloadButton(video));
+    facts.append(el('dt', '', term), dd);
+  }
   section.append(el('h3', '', 'Details'), facts);
   return section;
+}
+
+/** The drawer's Download: the video's file saved from the server, under its name. */
+function downloadButton(video: VideoSummary): HTMLButtonElement {
+  const button = el('button', 'text-copy', 'Download');
+  button.type = 'button';
+  button.title = 'Save its file from the server, under the name Record gave it';
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      await downloadClip(video.id);
+      flash(`Downloading ${video.fileName}.`, 'ok');
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'no_clip') {
+        video.clip = null;
+        refresh(video);
+      }
+      report(`Not downloaded: ${errorText(err)}`);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  return button;
 }
 
 // ── Texts for posting (a superadmin's) ──────────────────────────────────
@@ -1281,6 +1310,66 @@ async function copyUntexted(): Promise<void> {
   }
 }
 
+// Download (beside Copy without texts): the recordings whose file is on the server, to check the
+// ones wanted and save them from there one after another (src/ui/ask.ts pickMany, src/clip.ts
+// downloadClips): the takes no longer in Downloads.
+
+/** The videos whose file is on the server, newest first, as the list shows them. */
+function onServer(): VideoSummary[] {
+  return videos.filter((v) => v.clip).sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
+}
+
+function paintDownloadAll(): void {
+  if (HOSTED) return;
+  const button = $<HTMLButtonElement>('#download-all');
+  const held = admin ? onServer().length : 0;
+  button.hidden = held === 0;
+  if (button.disabled) return;
+  $('#download-all-label').textContent = 'Download';
+  button.title = `Choose which of the ${held === 1 ? 'file' : `${held} files`} on the server to save`;
+}
+
+/** "5 Dec, 9 MB, on YouTube and Instagram": what tells one recording from another in the list. */
+function pickDetail(video: VideoSummary): string {
+  const on = PLATFORMS.filter((p) => postOn(video, p)).map((p) => PLATFORM_LABELS[p]);
+  const where = on.length ? `on ${on.length > 1 ? `${on.slice(0, -1).join(', ')} and ${on.at(-1)}` : on[0]}` : 'not posted yet';
+  return `${dayFormat.format(new Date(video.recordedAt))}, ${Math.max(1, Math.round((video.clip?.bytes ?? 0) / 1e6))} MB, ${where}`;
+}
+
+async function downloadAll(): Promise<void> {
+  const button = $<HTMLButtonElement>('#download-all');
+  const label = $('#download-all-label');
+  const list = onServer();
+  if (!list.length) return;
+  const ids = await pickMany({
+    title: 'Download from the server',
+    text: 'Check the recordings to save. Each goes to your Downloads under the name Record gave it.',
+    items: list.map((v) => ({ id: v.id, label: v.title, detail: pickDetail(v), image: `/api/admin/videos/${v.id}/clip/cover` })),
+    yes: (n) => (n ? `Download ${n}` : 'Download'),
+  });
+  if (!ids.length) return;
+  button.disabled = true;
+  const missed: string[] = [];
+  try {
+    const saved = await downloadClips(ids, (done, all, failed) => {
+      label.textContent = `Downloading ${done} of ${all}…`;
+      if (failed !== null) {
+        const video = list.find((v) => v.id === failed);
+        if (video) {
+          missed.push(video.title);
+          video.clip = null;
+          refresh(video);
+        }
+      }
+    });
+    if (missed.length) report(`${saved} downloaded; not on the server any more: ${missed.join(', ')}.`);
+    else flash(`${saved === 1 ? '1 file' : `${saved} files`} on the way to your Downloads${saved > 1 ? '. If Chrome asks about several downloads, allow it' : ''}.`, 'ok');
+  } finally {
+    button.disabled = false;
+    paintDownloadAll();
+  }
+}
+
 function pasteForm(video: VideoSummary | null, replacing: boolean): HTMLFormElement {
   const form = el('form', 'paste-form');
   form.noValidate = true;
@@ -1514,6 +1603,7 @@ if (HOSTED) {
   tiktokReturn();
   $('#paste-texts').addEventListener('click', () => void openVideo(null));
   $('#copy-untexted').addEventListener('click', () => void copyUntexted());
+  $('#download-all').addEventListener('click', () => void downloadAll());
   $('#search').addEventListener('input', renderList);
   $('#show').addEventListener('change', renderList);
   $('#sort').addEventListener('change', renderList);

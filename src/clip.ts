@@ -107,3 +107,47 @@ async function firstFrame(file: Blob): Promise<Blob> {
     URL.revokeObjectURL(url);
   }
 }
+
+// ── Back down: a recording's file from the server, saved by the browser ───────────────────────────
+//
+// A take no longer in Downloads, saved again from the server: the Videos page's drawer and its
+// Download N, the Publishing page's rows and its Download all. The server answers with the file as a download under the name Record gave it
+// (worker/files.ts downloadClip); the browser saves it as it comes, never through the page's memory.
+
+/** Milliseconds between the downloads of a batch, so the browser starts each one rather than dropping some. */
+const DOWNLOAD_GAP = 900;
+
+/**
+ * Saves a recording's file from the server. Looked at first (HEAD), so a file gone past its days is
+ * an error here, not an empty download in the browser's list. Rejects with the server's error.
+ */
+export async function downloadClip(videoId: number): Promise<void> {
+  const path = `/api/admin/videos/${videoId}/clip/file`;
+  const head = await fetch(path, { method: 'HEAD', credentials: 'same-origin' });
+  if (!head.ok) throw new ApiError(head.status, head.status === 409 ? 'no_clip' : 'http_error', head.status === 409 ? 'Its file is not on the server any more' : `The server answered ${head.status}`);
+  const link = Object.assign(document.createElement('a'), { href: path, download: '' });
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
+
+/**
+ * Saves several, one after another; `each` hears how far it is (done, of all) and of a file that
+ * could not be had, which is skipped. Chrome asks once, for the second, whether the site may save
+ * several files: allowed, the rest follow. Answers how many were saved.
+ */
+export async function downloadClips(videoIds: number[], each: (done: number, all: number, failed: number | null) => void): Promise<number> {
+  let saved = 0;
+  for (const [i, id] of videoIds.entries()) {
+    try {
+      await downloadClip(id);
+      saved++;
+      each(i + 1, videoIds.length, null);
+    } catch {
+      each(i + 1, videoIds.length, id);
+    }
+    if (i < videoIds.length - 1) await new Promise((resolve) => setTimeout(resolve, DOWNLOAD_GAP));
+  }
+  return saved;
+}
