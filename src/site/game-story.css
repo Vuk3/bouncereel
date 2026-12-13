@@ -1,8 +1,8 @@
 /*
  * The home page's games as a scroll story (game-story.ts, which imports this sheet, so it arrives with
  * the script and never weighs on the first paint; docs/website.md §4). Only under `#games[data-story]`,
- * which the script sets from 1024 px with motion: CSS sticky holds the stage while ScrollTrigger reads
- * the scroll.
+ * which the script sets from 1024 px with motion: CSS sticky holds the stage while the script reads the
+ * scroll.
  */
 #games[data-story] {
   --stage-h: calc(100svh - 64px);

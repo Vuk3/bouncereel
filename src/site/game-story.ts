@@ -1,5 +1,5 @@
 import './game-story.css';
-import { gsap, ScrollTrigger, wake } from './motion.ts';
+import { gsap } from './motion.ts';
 import { drums } from './roll.ts';
 import { curve, DUR, EASE } from './timing.ts';
 
@@ -10,9 +10,11 @@ import { curve, DUR, EASE } from './timing.ts';
 // it (the numbers rolling on the drums, roll.ts), the field behind takes the game's deep colour, and
 // the channels on the right fill a bar each as the scroll passes through their game.
 //
-// The stage holds by CSS `position: sticky` (home.css); ScrollTrigger only reads the scroll (scrub),
-// never pins: a pin wraps and transforms the band, and a transformed or clipping ancestor would cut the
-// heading's ball (ball.ts). Built only from 1024 px and with motion (gsap.matchMedia), and taken down
+// The stage holds by CSS `position: sticky` (game-story.css), never a pin, which would wrap and transform
+// the band, and a transformed or clipping ancestor would cut the heading's ball (ball.ts). The scroll is
+// read here, only while the story is within a window of the screen, and the bars and the drifting name
+// catch it up in a third of a second (a GSAP tween of the timeline's progress, as a scrub is); no
+// ScrollTrigger (motion.ts says why). Built only from 1024 px and with motion (gsap.matchMedia), and taken down
 // again when the window narrows or motion is reduced: the cards are then the row to swipe they are
 // without a script. Every card stays in the page and in the accessibility tree; the keyboard reaching
 // one that is not on air scrolls the story to it.
@@ -41,9 +43,12 @@ const figures = (card: HTMLElement) => [...card.querySelectorAll<HTMLElement>('.
  */
 const said = (b: HTMLElement) => b.querySelector('.visually-hidden')?.textContent ?? b.textContent ?? '';
 
+/** The header's height: the stage holds under it. */
+const HEADER = 64;
+/** Seconds the bars and the drifting name take to catch the scroll up. */
+const CATCH_UP = 0.35;
+
 function build(): () => void {
-  // ScrollTrigger sleeps while the page stands still (motion.ts): awake, so the trigger below works.
-  wake();
   const ease = { cut: curve(EASE.cut), out: curve(EASE.out) };
   // Each number as the page wrote it, before any drum turns it.
   for (const card of cards) for (const b of figures(card)) b.dataset.n ??= said(b);
@@ -148,26 +153,49 @@ function build(): () => void {
     });
   }
 
-  // The scroll: the bars and the drifting name follow it (scrubbed); the game on air is the third of
-  // the way the scroll is in. From the stage reaching the header to the band's foot reaching the window's.
-  const scrolled = gsap.timeline({
-    scrollTrigger: {
-      trigger: story,
-      start: 'top 64px',
-      end: 'bottom bottom',
-      scrub: 0.35,
-      invalidateOnRefresh: true,
-      onUpdate: (self) => pick(Math.min(cards.length - 1, Math.floor(self.progress * cards.length))),
-    },
-  });
+  // The scroll: the bars and the drifting name follow it; the game on air is the third of the way the
+  // scroll is in. From the stage reaching the header to the band's foot reaching the window's.
+  const scrolled = gsap.timeline({ paused: true });
   fills.forEach((fill, i) => scrolled.fromTo(fill, { scaleX: 0 }, { scaleX: 1, ease: 'none', duration: 1 }, i));
   scrolled.fromTo(ident, { x: () => innerWidth * 0.04 }, { x: () => -innerWidth * 0.32, ease: 'none', duration: cards.length }, 0);
-  const trigger = scrolled.scrollTrigger!;
+
+  /** Where the story's scroll starts and ends, in the page's scroll. */
+  const range = () => {
+    const box = story.getBoundingClientRect();
+    return { start: scrollY + box.top - HEADER, end: scrollY + box.bottom - innerHeight };
+  };
+  let following: gsap.core.Tween | null = null;
+  /** The scroll read: the game on air at once, the bars and the name caught up (or set, `now`). */
+  function read(now = false): void {
+    const { start, end } = range();
+    const progress = gsap.utils.clamp(0, 1, (scrollY - start) / Math.max(1, end - start));
+    pick(Math.min(cards.length - 1, Math.floor(progress * cards.length)));
+    following?.kill();
+    following = null;
+    if (now) scrolled.progress(progress);
+    else following = gsap.to(scrolled, { progress, duration: CATCH_UP, ease: 'power3' });
+  }
+  // Read once a frame while the page scrolls, and only with the story within a window of the screen;
+  // as it leaves, once more, so a fast scroll past it leaves it at its end or its start.
+  let near = false;
+  let frame = 0;
+  const scrolling = () => {
+    if (near && !frame) frame = requestAnimationFrame(() => ((frame = 0), read()));
+  };
+  const nearby = new IntersectionObserver(([entry]) => {
+    near = entry.isIntersecting;
+    read(!near);
+  }, { rootMargin: '100% 0px' });
+  // A window resized: the drift is as wide as the window, its values read again.
+  const resized = () => {
+    scrolled.invalidate();
+    read(true);
+  };
 
   /** The scroll to game `i`'s stretch: a channel pressed glides there, the keyboard jumps. */
   function jump(i: number, behavior: ScrollBehavior): void {
-    const top = trigger.start + ((i + 0.4) / cards.length) * (trigger.end - trigger.start);
-    scrollTo({ top, behavior });
+    const { start, end } = range();
+    scrollTo({ top: start + ((i + 0.4) / cards.length) * (end - start), behavior });
     if (behavior === 'instant') pick(i);
   }
   const focused = (event: FocusEvent) => {
@@ -175,14 +203,20 @@ function build(): () => void {
     if (i >= 0 && i !== on) jump(i, 'instant');
   };
   band.addEventListener('focusin', focused);
-
-  pick(Math.min(cards.length - 1, Math.max(0, Math.floor(trigger.progress * cards.length))));
-  ScrollTrigger.refresh();
+  addEventListener('scroll', scrolling, { passive: true });
+  addEventListener('resize', resized, { passive: true });
+  nearby.observe(story);
+  read(true);
 
   return () => {
     const tall = story.offsetHeight;
     const past = story.getBoundingClientRect().bottom <= 0;
     band.removeEventListener('focusin', focused);
+    removeEventListener('scroll', scrolling);
+    removeEventListener('resize', resized);
+    nearby.disconnect();
+    cancelAnimationFrame(frame);
+    following?.kill();
     cutting?.progress(1);
     fields.remove();
     rail.remove();

@@ -7,7 +7,8 @@ import { DUR, EASE } from './timing.ts';
 // comes in after it, each part a little after the one before, dropping into place as the ball did. A
 // section with no full stop in its heading (a game's name) brings its content in as it comes into
 // view. On the home page's end card the ball breaks the three coloured layers on its way down, as a
-// ball does in a Ball Race, and the hero's falls on through the page as it scrolls.
+// ball does in a Ball Race. The hero's stays its headline's full stop as the page scrolls on, as
+// every other does: one that fell on through the page and out under the hero landed nowhere.
 //
 // The ball sits inside its heading, sized and placed in the heading's own ems (site.css .stop-ball),
 // so no resize can misplace it; only its flight is measured, once, as it starts. Everything moves by
@@ -106,7 +107,6 @@ function begin(): void {
     if (heading && !bands.some((band) => band.el === el) && el.querySelector(CONTENT)) bands.push({ el, heading, stop: null, sent: false, hit: false, seen: new Set() });
   }
   const hero = bands.find((band) => band.heading.tagName === 'H1' && band.stop);
-  if (hero?.el.matches('.home-hero')) throughTheLine(hero);
   for (const { el, stop } of bands) if (stop) aim(el, stop);
   for (const band of bands) {
     const box = band.heading.getBoundingClientRect();
@@ -337,35 +337,6 @@ function splitWords(heading: HTMLElement): void {
     const pieces = text.data.split(/(\s+)/).filter(Boolean);
     text.replaceWith(...pieces.map((piece) => (/\S/.test(piece) ? Object.assign(document.createElement('span'), { className: 'w', textContent: piece }) : piece)));
   }
-}
-
-/**
- * The hero's ball, as the page scrolls on: it leaves the headline, falls past everything under it and
- * through the checkered line at the hero's foot (home.css, a scroll timeline: the compositor's, and
- * back again as the page scrolls up). Here only how far, whenever the hero's size changes.
- */
-function throughTheLine(hero: Band): void {
-  const stop = hero.stop!;
-  const ball = stop.querySelector<HTMLElement>('.stop-ball')!;
-  const measure = () => {
-    const foot = hero.el.getBoundingClientRect().bottom;
-    // From the heading, not the ball: the ball may be on its way already.
-    const from = hero.heading.getBoundingClientRect().bottom;
-    ball.style.setProperty('--through', `${Math.round(foot - from + 120)}px`);
-    ball.style.setProperty('--grow', String(FLIGHT / ball.querySelector<HTMLElement>('.stop-skin')!.offsetWidth));
-  };
-  new ResizeObserver(measure).observe(hero.el);
-  // A browser with no scroll timeline: the same fall, scrubbed by GSAP's ScrollTrigger (ball-scroll.ts),
-  // once the ball rests on the headline, as the CSS one waits for it.
-  if (CSS.supports('animation-timeline: scroll()')) return;
-  const fallback = () => void import('./ball-scroll.ts').then(({ fallThrough }) => fallThrough(ball, hero.el));
-  if (stop.dataset.ball === 'rest') return fallback();
-  const resting = new MutationObserver(() => {
-    if (stop.dataset.ball !== 'rest') return;
-    resting.disconnect();
-    fallback();
-  });
-  resting.observe(stop, { attributeFilter: ['data-ball'] });
 }
 
 // ── The end card's layers ────────────────────────────────────────────

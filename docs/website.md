@@ -15,9 +15,9 @@ the legal pages. Accounts, plans and the admin area are in
 | the live Arena Clash and Goal Rush in the hero, on /games, on the game pages and in How it works | [src/site/arena.ts](../src/site/arena.ts) `ArenaDemo`, [src/site/pitch.ts](../src/site/pitch.ts) `PitchDemo` (§4) |
 | a game's own page | [games/ball-race.html](../games/ball-race.html), [games/arena-clash.html](../games/arena-clash.html), [games/goal-rush.html](../games/goal-rush.html); its phones and clips [src/site/game-page.ts](../src/site/game-page.ts) (§4, The game pages) |
 | the recorded clips' player (home page, game pages) | [src/site/gallery.ts](../src/site/gallery.ts) `gallery`, `wholeFile`; the viewer a press opens: [src/site/viewer.ts](../src/site/viewer.ts), [viewer.css](../src/site/viewer.css) (§4) |
-| the ball in every heading, and how the bands come in | §3, The ball; [src/site/ball.ts](../src/site/ball.ts), `.stop` in each page's HTML, its CSS in [site.css](../src/site/site.css); the hero's fall where there is no scroll timeline: [ball-scroll.ts](../src/site/ball-scroll.ts) |
+| the ball in every heading, and how the bands come in | §3, The ball; [src/site/ball.ts](../src/site/ball.ts), `.stop` in each page's HTML, its CSS in [site.css](../src/site/site.css) |
 | the easings and durations every move uses | `--ease-*`, `--dur-*`, `--stagger` in [src/ui/tokens.css](../src/ui/tokens.css), read by scripts through [src/site/timing.ts](../src/site/timing.ts) (§3) |
-| GSAP: what it loads, when ScrollTrigger runs | [src/site/motion.ts](../src/site/motion.ts) (§3, §6) |
+| GSAP: what it loads, and why no ScrollTrigger | [src/site/motion.ts](../src/site/motion.ts) (§3, §6) |
 | the home page's games as a scroll story (laptops) | [src/site/game-story.ts](../src/site/game-story.ts), [game-story.css](../src/site/game-story.css) (§4) |
 | the home page's other motion: the headline landing, the crawl, the rolling numbers and prices, the reels of the dice, the light and the lift under a mouse, the reading along | §3; [src/site/home-motion.ts](../src/site/home-motion.ts), [src/site/roll.ts](../src/site/roll.ts), [src/site/reel.ts](../src/site/reel.ts), `followWords` in [home.ts](../src/site/home.ts), `.hero-title`, `.crawl`, `.roll` in [site.css](../src/site/site.css) |
 | the scenes of "Made for the first second" | §4; [src/site/feed.ts](../src/site/feed.ts), `.scene` in [home.css](../src/site/home.css) |
@@ -257,23 +257,22 @@ landing, a heading's hop, a drum stopping, a disc landing), `--ease-fall` and `-
 lands the same way.
 
 **GSAP** ([gsap](https://gsap.com) 3.15, GSAP's no-charge licence) is the site's one animation
-library, for what CSS does badly: the home page's games held while the scroll plays them through
-(ScrollTrigger, scrubbed; [game-story.ts](../src/site/game-story.ts)), a recording growing from its
-card into the viewer and back (Flip; [viewer.ts](../src/site/viewer.ts)), and the hero's ball falling
-through where a browser has no scroll timeline (ScrollTrigger; [ball-scroll.ts](../src/site/ball-scroll.ts)).
-It comes from the bundle (the pages are cross-origin isolated: no CDN), each piece as a dynamic import
-by a script that runs after the first paint (§6), registering only the plugin it uses
-([motion.ts](../src/site/motion.ts) ScrollTrigger, viewer.ts Flip); never by home-start.ts, the
-studio or `src/sim`. `gsap.matchMedia()` builds the scrubbed moves only with motion allowed and takes
-them down when the window or the preference changes. **Nothing of it runs while nothing moves**: its
-ticker is requestAnimationFrame and sleeps a second after the last move (`autoSleep`), and
-ScrollTrigger, which otherwise keeps a requestAnimationFrame going every frame and checks the page
-every 250 ms, is enabled only while the page scrolls or resizes and disabled 0.9 s after it stands
-still (`wake` in motion.ts; a trigger made while it is disabled never works, so whatever makes one
-wakes it first). Measured: no GSAP frame or timer in 4 s of a page standing still with the story built.
-⚠️ Never call `ScrollTrigger.config()`: in 3.15 it overwrites the id of that 250 ms interval, which
-then runs for good. **Never ScrollTrigger's `pin`**: it wraps and transforms the band, and the
-heading's ball needs no transformed or clipping ancestor (below); a band that holds is CSS `sticky`.
+library, for what CSS does badly: the home page's games played through by the scroll (the
+timeline of the channels' bars and the drifting name, caught up to the scroll by a tween of its
+progress; [game-story.ts](../src/site/game-story.ts)) and a recording growing from its card into the
+viewer and back (Flip; [viewer.ts](../src/site/viewer.ts)). It comes from the bundle (the pages are
+cross-origin isolated: no CDN), each piece as a dynamic import by a script that runs after the first
+paint (§6) ([motion.ts](../src/site/motion.ts) the core, viewer.ts Flip); never by home-start.ts, the
+studio or `src/sim`. `gsap.matchMedia()` builds the story only with motion allowed and takes it down
+when the window or the preference changes. **Nothing of it runs while nothing moves**: its ticker is
+requestAnimationFrame and sleeps a second after the last move (`autoSleep`), and the story reads the
+scroll itself, once a frame while the page scrolls and only with the story within a window of the
+screen. Measured: no frame asked for in 3 s of a page standing still on the story. **No
+ScrollTrigger**: enabled, it keeps a requestAnimationFrame going every frame and checks the page
+every 250 ms; disabled while the page stands still and enabled as it scrolls, it leaves a media query
+listener and three event listeners behind on every enable (3.15) and lays the whole page out at the
+start of every scroll. **No pin either**: it wraps and transforms the band, and the heading's ball
+needs no transformed or clipping ancestor (below); a band that holds is CSS `sticky`.
 
 The home page's, and where the other public pages share it:
 
@@ -285,7 +284,7 @@ The home page's, and where the other public pages share it:
 | the lean | the hero's screen | a mouse over the hero | the screen leans a few degrees towards it in perspective (its transform, set once a frame, eased by CSS; [home-motion.ts](../src/site/home-motion.ts) `leanScreen`); straight again when the mouse leaves; a mouse's alone |
 | the ball | every section's heading on the home page, /games, the game pages, /pricing and /contact | the heading coming into view, the first time | its full stop falls from the top of the window, bounces and settles; the words hop and the band's content drops in after it (below) |
 | the cut | the hero's screen | the game on air starting its next video, a channel pressed, or the dice's new matchup | slides up to the next game, or the new matchup, `--dur-cut`, `--ease-cut` (§4) |
-| the story | the home page's games, from 1024 px | the scroll, through the band | the stage holds under the header while the scroll walks through the three games: the phone cuts from one to the next as the hero's screen does (down when the scroll goes back), the game's words come in part after part, its numbers turn on the drums from the last game's, the disc of its colour lands under the phone, the field behind takes its deep colour (opacity), its name drifts huge and faint across the foot, and the channels' bars fill with the scroll (scrubbed). ScrollTrigger reads the scroll, CSS `sticky` holds (§4) |
+| the story | the home page's games, from 1024 px | the scroll, through the band | the stage holds under the header while the scroll walks through the three games: the phone cuts from one to the next as the hero's screen does (down when the scroll goes back), the game's words come in part after part, its numbers turn on the drums from the last game's, the disc of its colour lands under the phone, the field behind takes its deep colour (opacity), its name drifts huge and faint across the foot, and the channels' bars fill with the scroll, catching it up in a third of a second. The script reads the scroll, CSS `sticky` holds (§4) |
 | the roll | Roll a new matchup, Roll the dice, the end card's die | a press (the end card's also once, on arrival) | the die on the button hops and turns over twice; the matchup's names spin in on reels, past others the game plays (from the crawl), and come to rest a little over and back ([reel.ts](../src/site/reel.ts)) |
 | live | the hero | always | the red dot by "Playing live in your browser" breathes (2 s) |
 | the crawl | the hero's foot | always, while it is seen | matchups the three games really play run past as a channel's news crawl does (§4); a CSS animation over two copies of the list, the second made by the script; it rests under a mouse, on its Pause (a checkbox) and while off screen or the tab is hidden (`data-rest`) |
@@ -314,12 +313,8 @@ contact cards…) drops in, `--stagger` apart, from 26 px over its place with th
 is in view as the page opens, or passed on the way to a link's target, is simply there; a page's
 first heading drops its ball once its words have landed.
 
-- **The hero's is the first**: it falls once the headline has landed, and as the page scrolls on it
-  hops off, falls through everything under it and through the checkered line at the hero's foot,
-  towards the next heading, and comes back as the page scrolls up. A scroll timeline, the
-  compositor's; where a browser has none (`CSS.supports('animation-timeline: scroll()')` false) GSAP's
-  ScrollTrigger scrubs the same keyframes on the same range (ball-scroll.ts), the finish line lit as
-  an element of its own.
+- **The hero's is the first**: it falls once the headline has landed and stays its full stop as the
+  page scrolls, as every other does: a ball that fell on past the hero would land nowhere.
 - **The end card's breaks the three layers** along the card's top (`.close-bars`) on its way down, as
   a ball does in a Ball Race: a bounce on each, shards of its colour, two ragged ends left either
   side of the hole, and the confetti.
@@ -338,8 +333,8 @@ of digits, clipped to its line by a window of its own (`.roll-win`, out of flow,
 each side), with the same easeOutBack; the real digits stay in place,
 see-through, so the width is the final number's from the first frame, and a screen reader reads the
 number whole from a hidden copy. When they stop, the plain text is back. The dice's reels hold their
-place the same way. ⚠️ The window clips, not the digit: a `clip-path` on it left the column (up to
-twenty lines, waiting on zero below its number) in the scrollable area of whatever held it, and an
+place the same way. ⚠️ The window clips, not the digit: a `clip-path` on it leaves the column (up to
+twenty lines, waiting on zero below its number) in the scrollable area of whatever holds it, and an
 `overflow` on the inline-block moves its baseline in Safari.
 
 **A link within the page** glides, and stops with its band's edge under the sticky header
@@ -463,7 +458,7 @@ cuts to the next game as the hero's screen cuts (the clip slides up out of the f
 from under it; down when the scroll goes back), the words come in part after part, the numbers turn
 on the drums from the last game's, the disc lands, the field behind takes the game's deep colour (a
 layer a game, by opacity) and its name drifts huge and faint along the stage's foot. Only the clip on
-air plays (game-cards.ts reads `data-off`). ScrollTrigger reads the scroll (scrub; never `pin`, §3);
+air plays (game-cards.ts reads `data-off`). The script reads the scroll (never a pin, nor ScrollTrigger, §3);
 every card stays in the page and the accessibility tree, and the keyboard reaching one that is off
 air scrolls the story to it. A page opened past the band (a reload further down) keeps what it shows
 in place: the story's height comes in above the window and the scroll moves with it in the same
@@ -900,12 +895,11 @@ ball, the reels and the opening's word spans all made by the script, and every p
 lazy.
 
 **GSAP comes later still, and only where it is used** (brotli, as Cloudflare serves it): the home
-page's story on a laptop (game-story 1.5 kB and its sheet 1.4 kB, ScrollTrigger with motion.ts
-15.6 kB, GSAP's core 24.1 kB: imported by home.ts in a task of its own after the first paint, from
-1024 px with motion); the viewer (8.9 kB with Flip, its sheet 0.7 kB, and the core if it is not there
-yet) as the recordings come within a screen; ball-scroll.ts (0.4 kB with ScrollTrigger and the core)
-only where a browser has no scroll timeline. A page that never needs one never fetches it: a phone
-on the home page fetches none of it until its gallery is near; /pricing, /games and /contact none.
+page's story on a laptop (game-story 1.7 kB with motion.ts and its sheet 1.4 kB, GSAP's core
+24.1 kB: imported by home.ts in a task of its own after the first paint, from 1024 px with motion);
+the viewer (8.9 kB with Flip, its sheet 0.7 kB, and the core if it is not there yet) as the recordings
+come within a screen. A page that never needs one never fetches it: a phone on the home page fetches
+none of it until its gallery is near; /pricing, /games and /contact none.
 What each page loads up front, compressed, and how it changed with the ball and the drums on every
 page (December 2026): `/` 30.0 kB (27.5 before), `/pricing` 20.1 (15.4), `/games` 20.7 (16.7), a
 game page 21.6 (17.1), `/contact` 12.7 (8.3); the sign-in pages and 404 9.8 and 8.0, as they were.
@@ -1111,3 +1105,4 @@ used for.
 - 2026-12-12 - GSAP (`gsap` 3.15) added for the site's motion, at the owner's asking, and the rules it runs under (§3).
 - 2026-12-12 - the landing page made over and GSAP's pieces built, at the owner's asking: the hero's screen in the light of the game on air (a round of its colour and its arena's rings), landing as the page opens and leaning towards a mouse, the way in larger with a shine, a shorter line, and on a phone the computer block under the game so the whole game is on the first screen; colour in every band (the recordings on the arena's sky, the questions on the pitch's tint, the games' row on the race's tint, the end card the whole band on every page, with confetti and a finish line into the footer); the games as a scroll story on a laptop (CSS sticky, ScrollTrigger scrubbed: game-story.ts); the recordings' viewer (a dialog, Flip: viewer.ts); the hero's ball falling through by ScrollTrigger where there is no scroll timeline (ball-scroll.ts); the ball, the landing words, the drops and the drums on /games, the game pages, /pricing and /contact, with colour where they were white (game pages' rules on the yellow and questions on the night, the other games on their deep fields, /games' facts on the yellow, the comparison and the plans' questions on tints, the sign-in pages on the race's tint); one set of easings and durations in tokens.css, read by the scripts (timing.ts); ScrollTrigger enabled only while the page scrolls (motion.ts), no `ScrollTrigger.config()`; the stills unchanged (the first frame is the same).
 - 2026-12-13 - phones: the games' row no longer scrolls up and down under a finger (the drums' waiting columns reached past its foot, so the page stuck and the cards slid up over an empty field); every row to swipe scrolls sideways only and the drums clip in a window of their own; each game card fits one phone screen (890 px at 390 to about 515), the phone beside its rules, with the three games named over the row.
+- 2026-12-13 - the hero's ball stays its headline's full stop as the page scrolls, at the owner's word (falling on through the finish line, it landed nowhere); ball-scroll.ts gone. GSAP without ScrollTrigger: the games' story reads the scroll itself (game-story.ts), so no listeners pile up and no layout runs at each scroll's start (motion.ts); 15.6 kB less on a laptop, none of GSAP on a phone until the gallery is near.

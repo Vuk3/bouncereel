@@ -275,72 +275,6 @@
 }
 
 /*
- * The hero's goes on through the page: as it scrolls, the ball hops off the headline, falls past
- * everything under it and through the checkered line at the hero's foot (which lights as it goes),
- * towards the next heading. The scroll itself drives it, both ways; where a browser cannot, it stays.
- */
-.home .hero-title .stop {
-  z-index: 5;
-}
-@supports (animation-timeline: scroll()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .hero-title .stop[data-ball='rest'] .stop-ball {
-      animation: fall-through linear both;
-      animation-timeline: scroll(root block);
-      animation-range: 8px 78svh;
-    }
-    .home .home-hero::after {
-      animation: line-lights linear;
-      animation-timeline: scroll(root block);
-      animation-range: 8px 78svh;
-    }
-  }
-}
-@keyframes fall-through {
-  0% {
-    translate: 0 0;
-    scale: 1;
-    animation-timing-function: var(--ease-rise);
-  }
-  7% {
-    translate: 0 -16px;
-    scale: 1.5;
-    animation-timing-function: var(--ease-fall);
-  }
-  94% {
-    translate: 0 var(--through, 0);
-    scale: var(--grow, 1);
-    opacity: 1;
-  }
-  100% {
-    translate: 0 calc(var(--through, 0px) + 40px);
-    scale: var(--grow, 1);
-    opacity: 0;
-  }
-}
-@keyframes line-lights {
-  70%,
-  100% {
-    opacity: 0.16;
-  }
-  86% {
-    opacity: 0.7;
-  }
-}
-/* Where there is no scroll timeline, GSAP scrubs the same fall (ball-scroll.ts) and lights the line as an element of its own. */
-.home-hero[data-finish]::after {
-  display: none;
-}
-.hero-finish {
-  position: absolute;
-  inset: auto 0 0;
-  height: 12px;
-  background: repeating-conic-gradient(rgb(255 255 255 / 0.85) 0 25%, transparent 0 50%) 0 0 / 12px 12px;
-  opacity: 0.16;
-  pointer-events: none;
-}
-
-/*
  * A name spinning in on a reel (reel.ts): the new name holds the place, unseen, and the column of
  * names runs past it, each as tall as the place, cut at its top and bottom and fading there.
  */
@@ -370,8 +304,8 @@
  * On the race's tint, the three deep cards in a row to swipe (a phone, a tablet, and wherever the
  * story does not run). From 1024 px, with a script and motion, the band is the scroll story
  * (game-story.ts sets `data-story` and `.deep` on it): the stage holds under the header, CSS sticky
- * (never ScrollTrigger's pin, which wraps and transforms the band, and a transformed or clipping
- * ancestor would cut the heading's ball), while the scroll walks through the three games. The three
+ * (never a pin, which wraps and transforms the band, and a transformed or clipping ancestor would
+ * cut the heading's ball), while the scroll walks through the three games. The three
  * cards stand in one place, the one on air shown: its words on the left, its phone on a disc of its
  * colour, the channels on the right with a bar each that fills with the scroll; the field behind is
  * the game's deep colour, its name huge and faint across it. Nothing in the stage changes its size
