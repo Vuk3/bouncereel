@@ -60,7 +60,7 @@ function soundOf(video: NewVideo): Sound {
  * The studio never sends one that breaks them (it disables what the plan does not include); this
  * is for a hand-made request or a stale page.
  */
-function checkPlan(video: NewVideo, features: Features): void {
+function checkPlan(video: NewVideo, features: Features, superadmin: boolean): void {
   const config = video.config as {
     timing?: { video?: unknown };
     look?: { skin?: unknown; follow?: unknown };
@@ -70,7 +70,8 @@ function checkPlan(video: NewVideo, features: Features): void {
     match?: { winner?: unknown };
     voice?: { script?: unknown };
   };
-  if (!gameAllowed(features, video.game)) throw notInPlan(`Your plan does not include ${GAME_LABELS[video.game]}.`);
+  // A game still being made (DRAFT_GAMES) is a superadmin's alone, whatever the plan says.
+  if (!gameAllowed(features, video.game, superadmin)) throw notInPlan(`Your plan does not include ${GAME_LABELS[video.game]}.`);
   const length = config.timing?.video;
   if (video.videoLength > features.maxSeconds || (typeof length === 'number' && length > features.maxSeconds)) {
     throw notInPlan(`Your plan makes videos up to ${features.maxSeconds} s.`);
@@ -108,7 +109,7 @@ export async function createVideo(context: RouteContext): Promise<Response> {
   const { env, request, now } = context;
   const video = parseNewVideo(await readJsonObject(request));
   const { features } = await entitlements(env.DB, user, now);
-  checkPlan(video, features);
+  checkPlan(video, features, user.role === 'superadmin');
   // The day's video was taken when Record started (POST /api/account/day); a save only fills the
   // library, which has its own limit.
   const id = await insertVideo(env.DB, video, user.id, features.library);

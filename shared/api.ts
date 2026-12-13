@@ -74,6 +74,18 @@ export interface MatchSummary {
   goals: { side: 'home' | 'away'; minute: number }[];
 }
 
+/** What a Mega Merge came to (src/sim/merge.ts). */
+export interface MergeSummary {
+  /** The set of forms, by id (src/merge/sets.ts): "animals". */
+  set: string;
+  /** How many forms were dropped in before the end. */
+  drops: number;
+  /** The score on screen at the end: every merge's points added up (src/sim/merge.ts formPoints). */
+  score: number;
+  /** Whether the final form was made (always, in a balanced merge). */
+  reached: boolean;
+}
+
 /**
  * GET /api/admin/sides: the superadmin's real pictures for Goal Rush (worker/routes/sides.ts), by
  * club or player id: the file (GET /api/admin/sides/:file) and whether it is a crest or a photo.
@@ -111,6 +123,8 @@ export interface VideoSummary {
   battle: BattleSummary | null;
   /** null for a game that is not a Goal Rush. */
   match: MatchSummary | null;
+  /** null for a game that is not a Mega Merge. */
+  merge: MergeSummary | null;
   /** The two balls' colours from its config, top then bottom, for the Videos page's thumbnail; null when the config has none. */
   colors: { a: string; b: string } | null;
   posts: Post[];
@@ -315,7 +329,12 @@ export interface VideoResponse {
 
 /** POST /api/videos: what Record sends once a file is saved, with what its game came to. */
 export type NewVideo = NewVideoBase &
-  ({ game: 'ball-race'; race: RaceSummary } | { game: 'arena-clash'; battle: BattleSummary } | { game: 'goal-rush'; match: MatchSummary });
+  (
+    | { game: 'ball-race'; race: RaceSummary }
+    | { game: 'arena-clash'; battle: BattleSummary }
+    | { game: 'goal-rush'; match: MatchSummary }
+    | { game: 'mega-merge'; merge: MergeSummary }
+  );
 
 interface NewVideoBase {
   recordedAt: string;

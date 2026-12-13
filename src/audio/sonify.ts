@@ -2,6 +2,7 @@ import type { Config } from '../config.ts';
 import { W } from '../layout.ts';
 import { HEARTBEAT, STRINGS, inDanger, type BattleEvent, type BattleWorld } from '../sim/battle.ts';
 import type { MatchEvent, MatchWorld } from '../sim/match.ts';
+import { MERGE_HEARTBEAT, mergesAway, type MergeEvent, type MergeWorld } from '../sim/merge.ts';
 import type { SimEvent } from '../sim/types.ts';
 import type { Outcome, World } from '../sim/world.ts';
 import type { AudioEngine } from './engine.ts';
@@ -105,6 +106,17 @@ export class Sonifier {
     sonifyMatch(this.audio, this.music, events, cfg, world);
   }
 
+  /**
+   * A Mega Merge frame's events (sonifyMerge), and once the final form is near (mergesAway) a
+   * heart, on the whole MERGE_HEARTBEATs of its clock, as a battle's flag in danger.
+   */
+  merge(events: MergeEvent[], cfg: Config, world: MergeWorld): void {
+    sonifyMerge(this.audio, events, cfg);
+    const beat = Math.floor(world.time / MERGE_HEARTBEAT);
+    if (beat > this.beat && mergesAway(world).steps > 0) this.audio.heartbeat();
+    this.beat = beat;
+  }
+
   battle(events: BattleEvent[], cfg: Config, world: BattleWorld): void {
     let notes = 0;
     let ticks = 0;
@@ -183,6 +195,33 @@ function sonifyMatch(audio: AudioEngine, music: Music, events: MatchEvent[], cfg
         break;
       case 'golden':
         audio.sting();
+        break;
+    }
+  }
+}
+
+/**
+ * A Mega Merge frame's events: a merge is a note, high for the small forms and lower a step with
+ * each form up (the voice goes from squeaky to deep the same way), in the creator's instrument; a
+ * form made for the first time adds the sting, the final form the fanfare, and everything else
+ * popping at the end a crack. Drops make no sound: six a second would be a buzz under everything.
+ * At most three notes a frame.
+ */
+function sonifyMerge(audio: AudioEngine, events: MergeEvent[], cfg: Config): void {
+  let notes = 0;
+  const pan = (x: number) => ((x - W / 2) / (W / 2)) * 0.5;
+  for (const e of events) {
+    switch (e.type) {
+      case 'merge':
+        // Form 1 at B5, each form a fourth lower, the final form at F3, two and a half octaves down.
+        if (notes++ < 3) audio.note(88 - 5 * e.form, 0.85, cfg.sound.timbre, pan(e.x));
+        if (e.first && e.form < 7) audio.sting();
+        break;
+      case 'clear':
+        audio.crack(1, true, 0);
+        break;
+      case 'win':
+        audio.fanfare();
         break;
     }
   }

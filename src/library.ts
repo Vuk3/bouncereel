@@ -1,10 +1,11 @@
-import type { AccountResponse, BattleSummary, CreatedResponse, MatchSummary, NewVideo, RaceSide, RaceSummary, VideoSummary } from '../shared/api.ts';
+import type { AccountResponse, BattleSummary, CreatedResponse, MatchSummary, MergeSummary, NewVideo, RaceSide, RaceSummary, VideoSummary } from '../shared/api.ts';
 import { LOOK_LABELS, SOUND_LABELS } from '../shared/features.ts';
 import { api, ApiError } from './api.ts';
 import { openingQuestion } from './audio/opening.ts';
 import { flagName, sharedRegion } from './battle/countries.ts';
 import { FOLLOW_LINE, type Config, type Contestant } from './config.ts';
 import { derby, groupLabel, nationName, side, sideName } from './football/teams.ts';
+import { mergeSet } from './merge/sets.ts';
 import { SEQUENCES, formatBig, type SequenceId } from './sim/sequences.ts';
 
 // Every finished recording goes into the account's video library (the Worker's D1). A save that
@@ -32,11 +33,18 @@ const POWERS: Record<string, string> = { faster: 'speeds up', slower: 'slows dow
  * the writer, who keeps it out of what viewers see first.
  */
 export function postPrompt(
-  video: Pick<VideoSummary, 'title' | 'fileName' | 'videoLength' | 'seed'> & { race?: RaceSummary | null; battle?: BattleSummary | null; match?: MatchSummary | null; id?: number | null },
+  video: Pick<VideoSummary, 'title' | 'fileName' | 'videoLength' | 'seed'> & {
+    race?: RaceSummary | null;
+    battle?: BattleSummary | null;
+    match?: MatchSummary | null;
+    merge?: MergeSummary | null;
+    id?: number | null;
+  },
   cfg?: Config,
 ): string {
   if (video.battle) return battlePrompt(video, video.battle, cfg);
   if (video.match) return matchPrompt(video, video.match, cfg);
+  if (video.merge) return mergePrompt(video, video.merge, cfg);
   const lines = [`BounceReel ball race: ${video.title}`];
   const race = video.race;
   if (race) {
@@ -110,6 +118,31 @@ function matchPrompt(video: Pick<VideoSummary, 'title' | 'fileName' | 'videoLeng
     lines.push(`On screen all through: ${named ? `"${named.replace(/^the /, '').toUpperCase()}" over ` : ''}the title "${openingQuestion(cfg).toUpperCase().replace(/\.$/, '')}", a scoreboard with both sides and the clock, and a timeline of the goals under the pitch`);
     if (cfg.look.cta.trim()) lines.push(`Last line on the winner card: "${cfg.look.cta.trim()}"`);
     if (cfg.look.follow) lines.push(`Asks viewers to follow: a follow button once in the match and under the winner card, and the narrator's "${FOLLOW_LINE}"`);
+  } else lines.push(`Video: ${video.videoLength} s`);
+  lines.push(`Seed: ${video.seed}`, `File: ${video.fileName}`);
+  if (video.id) lines.push(`Library id: ${video.id}`);
+  return lines.join('\n');
+}
+
+/**
+ * The same for a Mega Merge: the set, its eight forms smallest first (the last is the final form
+ * the video waits for), how many drops it took, the length and sound, and what is on screen.
+ */
+function mergePrompt(video: Pick<VideoSummary, 'title' | 'fileName' | 'videoLength' | 'seed'> & { id?: number | null }, merge: MergeSummary, cfg?: Config): string {
+  const set = mergeSet(merge.set);
+  const forms = set.forms.map((f) => f.name);
+  const lines = [`BounceReel mega merge: ${video.title}`, `Set: ${set.label}, eight forms smallest first: ${forms.join(', ')}`];
+  lines.push(merge.reached ? `Final form: ${forms[forms.length - 1]}, made after ${merge.drops} drops` : `Time ran out before the final form, after ${merge.drops} drops`);
+  if (typeof merge.score === 'number') lines.push(`Score at the end: ${merge.score.toLocaleString('en-US')}`);
+  if (cfg) {
+    lines.push(`Video: ${video.videoLength} s, a round jar with a rainbow outline on a black stage; two of a form that touch become the next; ${SOUND_LABELS[cfg.sound.track].toLowerCase()}`);
+    if (cfg.sound.track === 'narrator') lines.push('Sound: a voice says each form as it first appears, squeaky for the smallest and deeper with each one, the final form deepest');
+    lines.push(
+      `On screen all through: "${set.label.toUpperCase()} · 8 FORMS" over the title "${openingQuestion(cfg).toUpperCase().replace(/\.$/, '')}", a SCORE board and the BIGGEST form so far either side of the jar's neck, and under the jar the eight forms on a ladder, those not yet made as "?"`,
+    );
+    lines.push('In the jar: each new form is a NEW FORM banner with its name; quick runs of merges say COMBO; as the final form nears, TWO MERGES AWAY, then ONE MERGE AWAY, and a heartbeat; the end says FINAL FORM!');
+    if (cfg.look.cta.trim()) lines.push(`Last line on the winner card: "${cfg.look.cta.trim()}"`);
+    if (cfg.look.follow) lines.push(`Asks viewers to follow: a follow button once in the merge and under the winner card, and the narrator's "${FOLLOW_LINE}"`);
   } else lines.push(`Video: ${video.videoLength} s`);
   lines.push(`Seed: ${video.seed}`, `File: ${video.fileName}`);
   if (video.id) lines.push(`Library id: ${video.id}`);

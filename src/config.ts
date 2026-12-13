@@ -1,5 +1,6 @@
 import { GAMES, LOOKS, type Game, type Look, type Sound } from '../shared/features.ts';
-import { BATTLE_QUESTIONS, MATCH_QUESTIONS, QUESTIONS, firstQuestion } from './audio/opening.ts';
+import { BATTLE_QUESTIONS, MATCH_QUESTIONS, MERGE_QUESTIONS, QUESTIONS, firstQuestion } from './audio/opening.ts';
+import { MERGE_SETS } from './merge/sets.ts';
 import { SEQUENCES, type SequenceId } from './sim/sequences.ts';
 
 // Everything a video is made of. A Config fully determines the run, so a
@@ -88,8 +89,21 @@ export interface Match {
   seconds: number;
 }
 
+/** Mega Merge's own settings (src/sim/merge.ts); the other games ignore them. */
+export interface Merge {
+  /** What merges into what, by id (src/merge/sets.ts): eight forms, smallest first. */
+  set: string;
+  /** Steps between two drops (MERGE_STEP each): balancing sets it from the video's length. */
+  every: number;
+  /**
+   * How many times real time the physics runs: a step lasts MERGE_STEP over this. Balancing sets
+   * it, so the final form comes on the video's length exactly; a merge is the same at any pace.
+   */
+  pace: number;
+}
+
 export interface Config {
-  /** Which game this is: everything below is shared but `a`, `b`, `layers` and `physics` (the race's), `battle` and `match`. */
+  /** Which game this is: everything below is shared but `a`, `b`, `layers` and `physics` (the race's), `battle`, `match` and `merge`. */
   game: Game;
   seed: string;
   /** Top box. */
@@ -100,6 +114,7 @@ export interface Config {
   layers: string;
   battle: Battle;
   match: Match;
+  merge: Merge;
   physics: {
     /** px/s². 0 is the format: balls fly straight and keep their speed. */
     gravity: number;
@@ -274,6 +289,29 @@ export const MATCH_LAST_LINES = [
   'Was that your pick?',
 ];
 
+/**
+ * Mega Merge's winner lines, said by the narrator once the voice has said the final form's name
+ * in its deepest: so none says the name again, and none says a time.
+ */
+export const MERGE_WINNER_LINES = [
+  'Final form reached!',
+  'That is the final form!',
+  'It made it all the way!',
+  'The final form is here!',
+  'All the way to the top!',
+  'Merged all the way!',
+];
+
+/** Mega Merge's last lines on the winner card, answering its questions. */
+export const MERGE_LAST_LINES = [
+  'Did you guess the final form?',
+  'Did you call it?',
+  'What should merge next?',
+  'Which set next? Comment below!',
+  'Want another one?',
+  'Was that your guess?',
+];
+
 const BASE: Config = {
   game: 'ball-race',
   seed: '1',
@@ -287,6 +325,8 @@ const BASE: Config = {
   battle: { flags: ['rs', 'hr', 'si'], winner: '', speed: 340 },
   // El Clásico: the most watched match in the format, and the studio's first Goal Rush.
   match: { mode: 'clubs', home: 'real-madrid', away: 'barcelona', winner: '', margin: 'random', seconds: 30 },
+  // Ant to blue whale: the set every viewer ranks without thinking.
+  merge: { set: 'animals', every: 24, pace: 1 },
   physics: { gravity: 0, maxSpeed: 5000 },
   sound: { melody: 'ode', timbre: 'marimba', volume: 0.8, track: 'narrator' },
   voice: { voice: 'af_heart', script: '', outro: WINNER_LINES[0] },
@@ -434,6 +474,7 @@ export function savedConfig(saved: unknown): Config {
   if (!MODES.includes(cfg.match.mode)) cfg.match.mode = 'clubs';
   // Saved before the goal difference was chosen, or with one this version does not know: Random.
   if (!MARGINS.includes(cfg.match.margin)) cfg.match.margin = 'random';
+  if (!MERGE_SETS.some((set) => set.id === cfg.merge.set)) cfg.merge.set = MERGE_SETS[0].id;
   // A game this version does not make (a config from a newer one): the race it can make.
   if (!GAMES.includes(cfg.game)) cfg.game = 'ball-race';
   return cfg;
@@ -463,6 +504,7 @@ const WORDS: Record<Game, { outro: readonly string[]; cta: readonly string[] }> 
   'ball-race': { outro: WINNER_LINES, cta: LAST_LINES },
   'arena-clash': { outro: BATTLE_WINNER_LINES, cta: BATTLE_LAST_LINES },
   'goal-rush': { outro: MATCH_WINNER_LINES, cta: MATCH_LAST_LINES },
+  'mega-merge': { outro: MERGE_WINNER_LINES, cta: MERGE_LAST_LINES },
 };
 
 /**
@@ -484,7 +526,7 @@ export function switchGame(cfg: Config, game: Game): Config {
   };
   out.voice.outro = swap(out.voice.outro, from.outro, to.outro);
   out.look.cta = swap(out.look.cta, from.cta, to.cta);
-  if ([QUESTIONS, BATTLE_QUESTIONS, MATCH_QUESTIONS].some((list) => list.includes(out.look.question))) out.look.question = '';
+  if ([QUESTIONS, BATTLE_QUESTIONS, MATCH_QUESTIONS, MERGE_QUESTIONS].some((list) => list.includes(out.look.question))) out.look.question = '';
   out.voice.script = '';
   return out;
 }

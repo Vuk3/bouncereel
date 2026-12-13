@@ -89,11 +89,15 @@
         </section>
 
         <fieldset id="controls">
-          <!-- Which game (app.ts buildBattleBlock): Ball Race in every plan, Arena Clash and Goal Rush with the plan's "Every game". Each with its icon (public/games/). -->
+          <!--
+            Which game (app.ts buildBattleBlock): Ball Race in every plan, Arena Clash and Goal Rush with the plan's "Every game".
+            Mega Merge is still being made (DRAFT_GAMES in shared/features.ts): shown to a superadmin alone (app.ts applyPlan). Each with its icon (public/games/).
+          -->
           <div class="games" role="radiogroup" aria-label="Game">
             <label><input type="radio" name="game" value="ball-race" autocomplete="off" /><span><!-- game:icon ball-race --><b>Ball Race</b></span></label>
             <label><input type="radio" name="game" value="arena-clash" autocomplete="off" /><span><!-- game:icon arena-clash --><b>Arena Clash</b></span></label>
             <label><input type="radio" name="game" value="goal-rush" autocomplete="off" /><span><!-- game:icon goal-rush --><b>Goal Rush</b></span></label>
+            <label hidden><input type="radio" name="game" value="mega-merge" autocomplete="off" /><span><!-- game:icon mega-merge --><b>Mega Merge</b></span></label>
           </div>
 
           <!--
@@ -215,6 +219,21 @@
             <p id="match-note" class="balance-note" role="status" hidden></p>
           </section>
 
+          <!--
+            Mega Merge's card (app.ts buildMergeBlock, syncMerge): the set, its eight forms smallest first
+            (the last the final form), and when the final form comes.
+          -->
+          <section class="battle merge-card merge-only" aria-label="This merge">
+            <div class="field">
+              <label for="merge-set"><span>What merges</span></label>
+              <select id="merge-set" name="merge-set"></select>
+            </div>
+            <ol id="merge-forms" class="merge-forms" aria-label="The forms, smallest first"></ol>
+            <p id="merge-record" class="merge-record"></p>
+            <div id="merge-verdict" class="verdict" aria-live="polite"><p id="merge-prediction"></p></div>
+            <p id="merge-note" class="balance-note" role="status" hidden></p>
+          </section>
+
           <div class="deal">
             <!-- Ink while nothing is ready to record, an outline once Record is (app.ts syncPrimary). -->
             <button id="dice" type="button" class="button dice" title="A brand-new matchup, balanced to the video length">
@@ -224,7 +243,7 @@
                 <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
                 <circle cx="15.5" cy="15.5" r="1.5" fill="currentColor" stroke="none" />
               </svg>
-              <span id="dice-label" class="race-only">Random matchup</span><span class="battle-only">Random flags</span><span class="match-only">Random match</span>
+              <span id="dice-label" class="race-only">Random matchup</span><span class="battle-only">Random flags</span><span class="match-only">Random match</span><span class="merge-only">Random set</span>
             </button>
             <div class="row">
               <!-- What Play and Restart do about the narrator (app.ts voiceOn); Record follows Sound alone. -->
@@ -238,7 +257,7 @@
                   <path d="M3 17h3c1.5 0 2.5-.4 3.4-1.4M14.6 8.4C15.5 7.4 16.5 7 18 7h3" />
                   <path d="m18 4 3 3-3 3M18 14l3 3-3 3" />
                 </svg>
-                <span class="race-only">New race</span><span class="battle-only">New battle</span><span class="match-only">New match</span>
+                <span class="race-only">New race</span><span class="battle-only">New battle</span><span class="match-only">New match</span><span class="merge-only">New merge</span>
               </button>
             </div>
             <div class="deal-options race-only">

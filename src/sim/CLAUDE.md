@@ -19,6 +19,8 @@ determinism) · [matchups and balancing](../../docs/matchups-and-balancing.md).
 | fitting an Arena Clash to the video length (the seed, then the starting speed, exactly), the spread of its outs, its comebacks, a chosen winner, its dice | [battle-balance.ts](./battle-balance.ts) |
 | Goal Rush: the pitch, the spinning goal, goals and posts, the kick-off, half time, full time and golden goal; its events and `predictMatch` | [match.ts](./match.ts) ([goal-rush](../../docs/goal-rush.md)) |
 | fitting a Goal Rush to the video (each side's length, then the seed), its goals, its stories, a chosen winner, its dice | [match-balance.ts](./match-balance.ts) |
+| Mega Merge: the jar, drops, the forms' physics and merging, the pull between twins, the score, how many merges away the end is (`mergesAway`), the end; its events and `predictMerge` | [merge.ts](./merge.ts) ([mega-merge](../../docs/mega-merge.md)) |
+| fitting a Mega Merge to the video (the drops' rate, the seed, then the pace, exactly), its dice | [merge-balance.ts](./merge-balance.ts) |
 
 ## Rules
 
@@ -49,6 +51,9 @@ determinism) · [matchups and balancing](../../docs/matchups-and-balancing.md).
 - **A Goal Rush steps by time and its length is its clock's** (`match.seconds`): balancing chooses
   the seed alone. Its world may depend on the length (half time turns the goal back), which is why
   a seed is run at each side's own length.
+- **A Mega Merge steps by its own clock** (`MERGE_STEP` of physics a step, `nextStep` seconds of
+  video at its pace), as an Arena Clash steps by distance: nothing in its world may depend on the
+  pace or on seconds, so balancing can set the pace for the length exactly.
 - **After a change here, run `npm run tune`.** It must still balance every preset at
   30, 40 and 60 s and keep the random generator at 0 off-length matchups, and balance every
   Arena Clash it tries, within 0.1 s of its length and with the chosen winner.

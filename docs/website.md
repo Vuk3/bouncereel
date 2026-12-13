@@ -388,7 +388,10 @@ In order, eight bands (about eleven phone screens at 390 px):
    block that says videos are recorded on a computer comes under the screen and the channels, so the
    whole game is on the first screen (below).
 2. **The games** (`#games`, "Three games, a new matchup every roll."): a card a game (below), its
-   numbers rolling up as they come into view; on a laptop, **the scroll story** (below).
+   numbers rolling up as they come into view; on a laptop, **the scroll story** (below). Under them,
+   one dimmed line for the game still being made: its icon, "Mega Merge" and "A fourth game, coming
+   soon to Champion" (`.game-soon`, home.css): no card, phone or page until it is released
+   ([mega-merge](./mega-merge.md#8-releasing-it)).
 3. **How it works** (`#how`, "Roll it. Set it. Record it."): a small working studio (below).
 4. **The gallery** (`#gallery`, "Straight from the studio."), on the arena's sky: nine recordings in
    a row, each opening large on a press (**the viewer**, below), and where BounceReel posts its own.
@@ -1159,3 +1162,4 @@ used for.
 - 2026-12-13 - the mobile pass, every public page on a phone (to 760 px; laptop and tablet unchanged): 44 px targets 8 px apart in the header, the footer, the hero's channels, the crawl's Pause and the text links standing alone; the footer in one screen (columns as rows); the last band running into the footer with no white between; the plan cards fitted to one screen (price and deal on one line, specs two by two, what a plan adds as tags, no drawing) and the comparison one group at a time under tabs; /games' bands and the game pages' heads with the screen beside the numbers, the facts as rows to swipe, How it plays with its second screen rising out of the band's foot, ledes without the sentence the band under them repeats (`.phone-cut`); the contact cards with their mark beside the heading; the sign-in pages with a game's frame under the form; 404 with the ball falling through broken layers; the checkout's steps a dot over each word; the legal pages' title on the race's deep violet and their contents folded; the privacy tables scrolling sideways only.
 - 2026-12-13 - the privacy policy says how an account was made is kept (with an email address and a password, or with Google; `users.signup_via`), last updated 13 December 2026.
 - 2026-12-13 - the newsletter on the site: its form in the footer, the unticked box on /signup (over both ways in), `/newsletter` for its mails' links (noindex); the privacy policy's newsletter row (consent, withdrawn any time), Resend's part, how long it is kept, and the right to withdraw consent.
+- 2026-12-13 - under the home page's three games, one dimmed line: Mega Merge, a fourth game, coming soon to Champion (`.game-soon`); the pricing page and the plans leave a game still being made out.

@@ -1,5 +1,6 @@
 import { flagName } from './battle/countries.ts';
 import { asksToFollow, spokenOutro, type Config } from './config.ts';
+import { FORMS, finalName, formRate, mergeSet, saidName } from './merge/sets.ts';
 
 // How a video is paced around the race, in one place: the page plays it this
 // way, and the balancer subtracts it from the requested video length to know
@@ -80,7 +81,8 @@ export function spokenSeconds(line: string): number {
  * said at the win, over the slow motion of its last strings falling (SLOWMO_TAIL), as a
  * commentator calls it, and a Goal Rush's at the final whistle: so their card holds only the end of
  * the line: a card that waits out a whole line once the game is over is where viewers scroll away,
- * and its seconds are the game's. A race's line comes with its card.
+ * and its seconds are the game's. A Mega Merge's comes as its final form is made, after the voice
+ * has said the form's name (finalSaidSeconds). A race's line comes with its card.
  */
 export function lineLead(cfg: Config): number {
   return cfg.game === 'ball-race' ? 0 : SLOWMO_TAIL;
@@ -99,6 +101,15 @@ export function leadSlow(cfg: Config): number {
 export function scoreSaid(score: [number, number] | null, winner: 0 | 1 | null): string {
   if (!score || winner === null) return '3 to 2';
   return `${score[winner]} to ${score[winner === 0 ? 1 : 0]}`;
+}
+
+/**
+ * A Mega Merge's final form, said by the voice at its deepest before the winner line: the clip of
+ * its name played at its rate (formRate), so as long as the name over the rate.
+ */
+export function finalSaidSeconds(cfg: Config): number {
+  if (cfg.game !== 'mega-merge') return 0;
+  return spokenSeconds(saidName(mergeSet(cfg.merge.set).forms[FORMS - 1])) / formRate(FORMS - 1);
 }
 
 /** The shortest the winner card stays: the hold, or FOLLOW_CARD with the follow button. */
@@ -126,8 +137,11 @@ export function cardSeconds(cfg: Config, winner?: string): number {
         : cfg.game === 'goal-rush'
           ? // The ids as words ("real madrid"), about as long to say as the names, which live in a list the home page does not load.
             [cfg.match.home, cfg.match.away].map((id) => id.replace(/-/g, ' '))
-          : [cfg.a.name, cfg.b.name];
-  const longest = Math.max(...names.map((name) => spokenSeconds(spokenOutro(cfg, { winner: name, time: '00.0', score: scoreSaid(null, null) }))));
+          : cfg.game === 'mega-merge'
+            ? [finalName(cfg.merge.set)]
+            : [cfg.a.name, cfg.b.name];
+  // A Mega Merge's winner line comes after the final form's name, said deep (finalSaidSeconds).
+  const longest = finalSaidSeconds(cfg) + Math.max(...names.map((name) => spokenSeconds(spokenOutro(cfg, { winner: name, time: '00.0', score: scoreSaid(null, null) }))));
   return Math.max(hold, longest + AFTER_OUTRO - lineLead(cfg));
 }
 

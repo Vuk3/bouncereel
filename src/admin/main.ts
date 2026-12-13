@@ -44,7 +44,7 @@ import {
   type UserSort,
   type UserStatus,
 } from '../../shared/api.ts';
-import { GAME_LABELS, GAMES, LOOK_LABELS, LOOKS, MAX_VIDEO_SECONDS, MIN_VIDEO_SECONDS, SOUND_LABELS, SOUNDS, describeFeatures, type Features, type Game } from '../../shared/features.ts';
+import { GAME_LABELS, LOOK_LABELS, LOOKS, MAX_VIDEO_SECONDS, MIN_VIDEO_SECONDS, RELEASED_GAMES, SOUND_LABELS, SOUNDS, describeFeatures, type Features, type Game } from '../../shared/features.ts';
 import {
   addDays,
   assignClips,
@@ -1300,7 +1300,8 @@ function planForm(plan: AdminPlan | null): { form: HTMLFormElement; read: () => 
         'div',
         'field',
         el('span', '', 'Games besides Ball Race, without Every game'),
-        el('div', 'choices', ...GAMES.filter((g) => g !== 'ball-race').map((g) => choice(`game-${g}`, GAME_LABELS[g], f.games.includes(g)))),
+        // A game still being made (DRAFT_GAMES) is not offered: no plan makes it until it is released.
+        el('div', 'choices', ...RELEASED_GAMES.filter((g) => g !== 'ball-race').map((g) => choice(`game-${g}`, GAME_LABELS[g], f.games.includes(g)))),
       ),
     ),
   );
@@ -1336,7 +1337,7 @@ function planForm(plan: AdminPlan | null): { form: HTMLFormElement; read: () => 
         watermark: data.has('watermark'),
         follow: data.has('follow'),
         allGames: data.has('allGames'),
-        games: GAMES.filter((g) => g !== 'ball-race' && data.has(`game-${g}`)),
+        games: RELEASED_GAMES.filter((g) => g !== 'ball-race' && data.has(`game-${g}`)),
         chooseWinner: data.has('chooseWinner'),
         customText: data.has('customText'),
       },

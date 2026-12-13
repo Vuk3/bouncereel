@@ -3,7 +3,8 @@
 // finish gaps the panel offers, and rolls that keep one ball or both; then Arena
 // Clashes of 2 to 12 flags, on their own and with a chosen winner; then Goal Rush
 // matches of clubs and of players, from every pool, with and without a chosen
-// winner. Run after changing the physics, the presets or the generator.
+// winner; then a Mega Merge of every set. Run after changing the physics, the
+// presets or the generator.
 //
 //   npm run tune
 //   npm run tune -- 45      one video length
@@ -17,6 +18,9 @@ import { MATCH_POOLS } from '../src/football/teams.ts';
 import { predictMatch } from '../src/sim/match.ts';
 import { balanceMatch, goalsWanted, isMatchComeback, marginBand, quietest, randomMatch } from '../src/sim/match-balance.ts';
 import { finishTimes, predict } from '../src/sim/world.ts';
+import { MERGE_SETS, FORMS } from '../src/merge/sets.ts';
+import { predictMerge } from '../src/sim/merge.ts';
+import { balanceMerge } from '../src/sim/merge-balance.ts';
 
 // The one Node global used here; declared instead of pulling in @types/node.
 declare const process: { argv: string[] };
@@ -211,4 +215,43 @@ for (const video of lengths) {
       }
     }
   }
+}
+
+/** Seeds per set and length: each set is the same physics, so a few show a failure. */
+const MERGES = 3;
+for (const video of lengths) {
+  console.log(`\n── ${video} s Mega Merges`);
+  const started = performance.now();
+  let worst = 0;
+  let failed = 0;
+  let off = 0;
+  let jammed = 0;
+  const paces: number[] = [];
+  const sevenths: number[] = [];
+  const drops: number[] = [];
+  for (const set of MERGE_SETS) {
+    for (let i = 1; i <= MERGES; i++) {
+      const dealt = mergeConfig(switchGame(DEFAULT_CONFIG, 'mega-merge'), { seed: String(i * 7919), merge: { set: set.id }, timing: { video } });
+      const t = performance.now();
+      const cfg = balanceMerge(dealt);
+      worst = Math.max(worst, performance.now() - t);
+      if (!cfg) {
+        failed++;
+        console.log(`  ${set.label}, seed ${dealt.seed}: not balanced`);
+        continue;
+      }
+      const o = predictMerge(cfg);
+      // The final form lands on the length by the pace, exactly: more than a tenth of a second off is a fault.
+      if (Math.abs(videoSeconds(cfg, o.time, o.winnerName) - video) > 0.1 || o.timedOut) off++;
+      if (o.jammed) jammed++;
+      paces.push(cfg.merge.pace);
+      sevenths.push(o.reveals[FORMS - 2] / o.time);
+      drops.push(o.drops);
+    }
+  }
+  const n = MERGE_SETS.length * MERGES;
+  const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / Math.max(1, list.length);
+  console.log(
+    `  ${n} merges, ${((performance.now() - started) / n).toFixed(0)} ms each (worst ${worst.toFixed(0)}), ${failed} not balanced, ${off} off length, ${jammed} jammed, pace ${Math.min(...paces).toFixed(2)}–${Math.max(...paces).toFixed(2)} (${mean(paces).toFixed(2)} on average), drops ${Math.min(...drops)}–${Math.max(...drops)}, seventh form at ${Math.round(Math.min(...sevenths) * 100)}–${Math.round(Math.max(...sevenths) * 100)} % of the run`,
+  );
 }

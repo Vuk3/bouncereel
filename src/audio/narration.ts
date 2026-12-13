@@ -3,8 +3,10 @@ import type { Config, Contestant } from '../config.ts';
 import { fillTemplate, spokenName, spokenOutro } from '../config.ts';
 import type { BattleOutcome } from '../sim/battle.ts';
 import { derby, nationName, side, sideName, type Side } from '../football/teams.ts';
+import { FORMS, mergeSet, saidName } from '../merge/sets.ts';
 import { scoreSaid } from '../pacing.ts';
 import type { MatchOutcome } from '../sim/match.ts';
+import type { MergeOutcome } from '../sim/merge.ts';
 import { SEQUENCES, strengthSaid } from '../sim/sequences.ts';
 import type { Outcome } from '../sim/world.ts';
 import { configQuestion, openingDraws } from './opening.ts';
@@ -89,7 +91,8 @@ export function autoScript(cfg: Config): string {
 }
 
 export function introLine(cfg: Config): string {
-  return cfg.voice.script.trim() || (cfg.game === 'arena-clash' ? battleScript(cfg) : cfg.game === 'goal-rush' ? matchScript(cfg) : autoScript(cfg));
+  if (cfg.voice.script.trim()) return cfg.voice.script.trim();
+  return cfg.game === 'arena-clash' ? battleScript(cfg) : cfg.game === 'goal-rush' ? matchScript(cfg) : cfg.game === 'mega-merge' ? mergeScript(cfg) : autoScript(cfg);
 }
 
 // ── Arena Clash ────────────────────────────────────────────────────────────
@@ -206,6 +209,45 @@ export function matchScript(cfg: Config): string {
   return [starts[Math.floor(draws.start * starts.length)], MATCH_RULES[Math.floor(draws.ball * MATCH_RULES.length)], fact, configQuestion(cfg)].filter(Boolean).join(' ');
 }
 
+// ── Mega Merge ─────────────────────────────────────────────────────────────
+
+/**
+ * How a merge's opening starts: how many forms of what, and the jar. The rule (two the same make
+ * the next) is left to the picture: the first merge flashes within a second, under the opening.
+ */
+const MERGE_STARTS = ['Eight {noun}, one jar!', 'Eight {noun}, smallest to biggest!', 'It starts with {first}.', 'Eight {noun}. Only one is the final form!'];
+
+/**
+ * A merge's opening, short: how it starts and the question, about three seconds read aloud, so
+ * the names the voice says as each form first appears (mergeName) are not kept waiting long. The
+ * owner asked for a narrator "a little at the start", and the names are the sound of this game.
+ */
+export function mergeScript(cfg: Config): string {
+  const draws = openingDraws(cfg.seed);
+  const set = mergeSet(cfg.merge.set);
+  const start = fillTemplate(MERGE_STARTS[Math.floor(draws.start * MERGE_STARTS.length)], { noun: set.noun, first: saidName(set.forms[0]) });
+  return [start, configQuestion(cfg)].join(' ');
+}
+
+/**
+ * The voice the forms' names are said in: the narrator's own when it is a man's, else Michael. The
+ * owner asked for a man's voice, squeaky for the smallest and deep for the final form (formRate).
+ */
+export function nameVoice(cfg: Config): string {
+  const own = voiceOf(cfg);
+  return /^[ab]m_/.test(own) ? own : 'am_michael';
+}
+
+/** Every form's name as the voice says it, smallest first: generated before a run, as the narrator's lines are. */
+export function formLines(cfg: Config): string[] {
+  return mergeSet(cfg.merge.set).forms.map(saidName);
+}
+
+/** A form's name as the voice says it. */
+export function formLine(cfg: Config, form: number): string {
+  return saidName(mergeSet(cfg.merge.set).forms[Math.max(0, Math.min(FORMS - 1, form))]);
+}
+
 /**
  * The winner line, and "Follow for more!" after it when the video asks viewers to follow
  * (spokenOutro); '' when the Winner line field is empty and it does not, and then the narrator
@@ -216,13 +258,13 @@ export function outroLine(cfg: Config, winner: string, time: number, score?: str
 }
 
 /** The winner line of the predicted run: the winner's name, its time, and a match's score. */
-export function winnerLine(cfg: Config, outcome: Outcome | BattleOutcome | MatchOutcome): string {
+export function winnerLine(cfg: Config, outcome: Outcome | BattleOutcome | MatchOutcome | MergeOutcome): string {
   if (outcome.winner === null) return '';
   return outroLine(cfg, outcome.winnerName, outcome.time, 'goals' in outcome ? scoreSaid(outcome.score, outcome.winner) : undefined);
 }
 
 /** Every line a run will say, in order: the opening, then the winner. */
-export function plannedLines(cfg: Config, outcome: Outcome | BattleOutcome | MatchOutcome): string[] {
+export function plannedLines(cfg: Config, outcome: Outcome | BattleOutcome | MatchOutcome | MergeOutcome): string[] {
   const outro = winnerLine(cfg, outcome);
   return [introLine(cfg), ...(outro ? [outro] : [])];
 }
@@ -234,6 +276,10 @@ export function previewLine(cfg: Config): string {
     return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}! Who survives?`;
   }
   if (cfg.game === 'goal-rush') return `${sideName(cfg.match.home)} versus ${sideName(cfg.match.away)}! Who wins this match?`;
+  if (cfg.game === 'mega-merge') {
+    const forms = mergeSet(cfg.merge.set).forms.slice(0, 3).map(saidName);
+    return `${forms.join(', ')}… What is the final form?`;
+  }
   return `${spokenName(cfg.a.name)} versus ${spokenName(cfg.b.name)}! Who do you think wins?`;
 }
 

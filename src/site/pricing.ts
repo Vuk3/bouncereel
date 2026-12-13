@@ -1,5 +1,5 @@
 import { paddleInForce, type AccountResponse, type BillingRedirect, type OpenCheckout, type PaddleStanding, type PlanTone, type PlansResponse, type Price, type PublicPlan, type SwitchPreview } from '../../shared/api.ts';
-import { GAME_LABELS, GAMES, LOOK_LABELS, LOOKS, gameAllowed, gamePlans, soundAllowed, type Features, type Game } from '../../shared/features.ts';
+import { GAME_LABELS, GAMES, LOOK_LABELS, LOOKS, RELEASED_GAMES, gameAllowed, gamePlans, soundAllowed, type Features, type Game } from '../../shared/features.ts';
 import { SIGNUPS_OPEN } from '../../shared/site.ts';
 import { api } from '../api.ts';
 import { memberAccount } from '../session.ts';
@@ -167,7 +167,7 @@ function newGamesTile(): HTMLSpanElement {
  */
 function planSpecs(f: Features): HTMLDListElement {
   const games = el('span', 'plan-games');
-  games.append(...GAMES.filter((g) => gameAllowed(f, g)).map((g) => gameIcon(g, 24, GAME_LABELS[g])));
+  games.append(...RELEASED_GAMES.filter((g) => gameAllowed(f, g)).map((g) => gameIcon(g, 24, GAME_LABELS[g])));
   if (f.allGames) games.append(newGamesTile(), el('span', 'visually-hidden', 'and every new game'));
   const rows: [string, string | HTMLElement][] = [
     ['Videos a day', f.perDay === null ? 'No limit' : String(f.perDay)],
@@ -198,7 +198,7 @@ type PlanLine = { text: string; kind: 'gain' | 'limit' | 'new' } | { text: strin
 function planAdds(f: Features, prev: Features | null): PlanLine[] {
   const lines: PlanLine[] = [];
   const add = (text: string) => lines.push({ text, kind: 'gain' });
-  for (const game of GAMES.filter((g) => gameAllowed(f, g) && !(prev && gameAllowed(prev, g)))) lines.push({ text: GAME_LABELS[game], kind: 'game', game });
+  for (const game of RELEASED_GAMES.filter((g) => gameAllowed(f, g) && !(prev && gameAllowed(prev, g)))) lines.push({ text: GAME_LABELS[game], kind: 'game', game });
   if (f.allGames && !prev?.allGames) lines.push({ text: 'Every new game, first', kind: 'new' });
   const looks = f.looks.filter((l) => !prev?.looks.includes(l));
   if (looks.length) add(`${joinWords(looks.map((l, i) => (i ? LOOK_LABELS[l].toLowerCase() : LOOK_LABELS[l])))} look${looks.length > 1 ? 's' : ''}`);
@@ -741,7 +741,8 @@ const COMPARE: { title: string; rows: CompareRow[] }[] = [
   {
     title: 'Games',
     rows: [
-      ...GAMES.map((game): CompareRow => ({ label: GAME_LABELS[game], game, value: (f) => gameAllowed(f, game) })),
+      // A game still being made is on no plan yet: no row for it (DRAFT_GAMES).
+      ...RELEASED_GAMES.map((game): CompareRow => ({ label: GAME_LABELS[game], game, value: (f) => gameAllowed(f, game) })),
       { label: 'Every new game, first', hint: 'The day it is out', game: 'new', value: (f) => f.allGames },
     ],
   },

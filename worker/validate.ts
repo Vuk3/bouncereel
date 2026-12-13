@@ -1,5 +1,5 @@
 import { scheduleProblem, type Schedule } from '../shared/schedule.ts';
-import { CLIP_DAYS_MAX, CLIP_DAYS_MIN, EXTRA_MAX, FLAG_CODE, MAIL_KINDS, PLATFORMS, SIDE_ID, type Extras, type MailKind, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type RaceSide, type RaceSummary } from '../shared/api.ts';
+import { CLIP_DAYS_MAX, CLIP_DAYS_MIN, EXTRA_MAX, FLAG_CODE, MAIL_KINDS, PLATFORMS, SIDE_ID, type Extras, type MailKind, type BattleSummary, type MatchSummary, type MergeSummary, type NewVideo, type Platform, type RaceSide, type RaceSummary } from '../shared/api.ts';
 import { HttpError } from './lib/http.ts';
 
 // Request bodies and path parameters, checked before anything touches D1. Each failure is a
@@ -96,9 +96,19 @@ function match(value: unknown): MatchSummary {
   return { mode: o.mode, home, away, score, winner: o.winner, goals };
 }
 
+/** A Mega Merge's set by id (src/merge/sets.ts), how many drops, and whether the final form came. */
+function merge(value: unknown): MergeSummary {
+  const o = object(value, 'merge');
+  if (typeof o.set !== 'string' || o.set.length > 40 || !SIDE_ID.test(o.set)) throw invalid('merge.set', 'must be a set id');
+  if (typeof o.reached !== 'boolean') throw invalid('merge.reached', 'must be true or false');
+  return { set: o.set, drops: integer(o.drops, 'merge.drops', 0, 100_000), score: integer(o.score, 'merge.score', 0, 1_000_000_000), reached: o.reached };
+}
+
 /** POST /api/videos */
 export function parseNewVideo(body: Record<string, unknown>): NewVideo {
-  if (body.game !== 'ball-race' && body.game !== 'arena-clash' && body.game !== 'goal-rush') throw invalid('game', "must be 'ball-race', 'arena-clash' or 'goal-rush'");
+  if (body.game !== 'ball-race' && body.game !== 'arena-clash' && body.game !== 'goal-rush' && body.game !== 'mega-merge') {
+    throw invalid('game', "must be 'ball-race', 'arena-clash', 'goal-rush' or 'mega-merge'");
+  }
   const recordedAt = text(body.recordedAt, 'recordedAt', 40);
   if (Number.isNaN(Date.parse(recordedAt))) throw invalid('recordedAt', 'must be an ISO 8601 time');
   if (typeof body.stoppedEarly !== 'boolean') throw invalid('stoppedEarly', 'must be true or false');
@@ -117,6 +127,7 @@ export function parseNewVideo(body: Record<string, unknown>): NewVideo {
     config,
   };
   if (body.game === 'goal-rush') return { ...common, game: 'goal-rush', match: match(body.match) };
+  if (body.game === 'mega-merge') return { ...common, game: 'mega-merge', merge: merge(body.merge) };
   return body.game === 'arena-clash' ? { ...common, game: 'arena-clash', battle: battle(body.battle) } : { ...common, game: 'ball-race', race: race(body.race) };
 }
 

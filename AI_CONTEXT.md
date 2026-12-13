@@ -54,7 +54,16 @@ balancing picks only the seed: no draw, goals spread over it, a comeback or a la
 ([goal-rush](docs/goal-rush.md)). A superadmin's balls are the clubs' real crests and the
 players' photos, from the private bucket; everyone else's are kits drawn from colours.
 
-The three are games of their own: each has its world, prediction, balancing, renderer and look.
+Its fourth is **Mega Merge** (`game: 'mega-merge'`), **still being made**: a superadmin's alone
+until the owner releases it (`DRAFT_GAMES`), then Champion's. A round jar with a neck on the black
+stage: the smallest of eight **forms** drops in through the neck, two of a form that touch become
+the next one up, and the eighth, the **final form**, ends the video. A **set** says what merges
+(animals, Italian brainrot, football snacks, countries… seventeen, in Noto 3D emoji, flags or
+clubs); a voice says each form's name as it first appears, squeaky for the smallest and deep for
+the final one. It steps by its own clock, so balancing picks a seed and then the pace that puts the
+final form on the length exactly ([mega-merge](docs/mega-merge.md)).
+
+The four are games of their own: each has its world, prediction, balancing, renderer and look.
 They share the studio around them (phases, the narrator, recording, the library, the plans) and,
 in the drawing, only [draw.ts](src/render/draw.ts) and [follow.ts](src/render/follow.ts).
 
@@ -77,6 +86,7 @@ enough to read whole before the real work starts.
 | the public site: pages, shared parts, its look, the home page and hero, images, speed, SEO, legal pages | [docs/website.md](docs/website.md) |
 | Arena Clash: its rules, balancing, the flags and their figures, its look, sound and calls, its card in the studio, what the library keeps | [docs/arena-clash.md](docs/arena-clash.md) |
 | Goal Rush: its rules, balancing, the clubs, players and classics, the real pictures (`npm run pictures`), its look, sound and narrator, its card, what the library keeps | [docs/goal-rush.md](docs/goal-rush.md) |
+| Mega Merge: its rules, balancing, the sets and their pictures (public/emoji/), its look, the voice that names the forms, its card, what the library keeps, releasing it | [docs/mega-merge.md](docs/mega-merge.md) |
 | a rule that cuts across areas | **here**, under [Conventions and gotchas](#conventions-and-gotchas) |
 
 **Describe only the present.** History lives in git and on each deep-dive's changelog.
@@ -104,12 +114,13 @@ enough to read whole before the real work starts.
 | [src/config.ts](src/config.ts) | the `Config` type, defaults, the seven built-in matchups, `mergeConfig` |
 | [src/pacing.ts](src/pacing.ts) | the frame around the race (hold, slow motion, winner card) and the race length it leaves |
 | [src/layout.ts](src/layout.ts) | frame geometry: the two cards, built from one template |
-| [src/sim/](src/sim/) | the deterministic simulation, prediction, balancing, random matchups, sequences; Arena Clash's world and balancing (`battle.ts`, `battle-balance.ts`); Goal Rush's (`match.ts`, `match-balance.ts`) |
+| [src/sim/](src/sim/) | the deterministic simulation, prediction, balancing, random matchups, sequences; Arena Clash's world and balancing (`battle.ts`, `battle-balance.ts`); Goal Rush's (`match.ts`, `match-balance.ts`); Mega Merge's (`merge.ts`, `merge-balance.ts`) |
 | [public/games/](public/games/) | each game's icon (`<id>.svg`), the frame its card on the site shows (`<id>.webp`) and its page's moments (`<id>/`); [games.html](games.html) is the page about the games, [games/](games/) a page each game ([website](docs/website.md#4-the-home-page)) |
 | [src/battle/](src/battle/) | Arena Clash's countries (names, figures, regions, the search's other names) and the flags' pictures and strings' colours; the SVGs are [public/flags/](public/flags/) |
+| [src/merge/](src/merge/), [public/emoji/](public/emoji/) | Mega Merge's sets (`sets.ts`: each set's eight forms, their names, pictures and how the voice says them, how high) and drawing their pictures (`pictures.ts`); the emoji are Google's Noto 3D (Apache 2.0, LICENSE.txt there), 384 px WebP |
 | [src/football/](src/football/) | Goal Rush's clubs and players (`teams.ts`), its classic matches, how a kit is drawn, the superadmin's real crests and photos (`pictures.ts`) |
 | [scripts/pictures.ts](scripts/pictures.ts), [scripts/faces.swift](scripts/faces.swift) | `npm run pictures`: the crests and the players' best photos from Wikipedia into `pictures/` (never in git), and into the private bucket |
-| [src/render/](src/render/) | Canvas drawing: the race's three looks and effects (`renderer.ts`, `effects.ts`), Arena Clash's black stage (`battle.ts`), Goal Rush's pitch (`match.ts`), and what all draw with (`draw.ts`, the follow button in `follow.ts`) |
+| [src/render/](src/render/) | Canvas drawing: the race's three looks and effects (`renderer.ts`, `effects.ts`), Arena Clash's black stage (`battle.ts`), Goal Rush's pitch (`match.ts`), Mega Merge's jar (`merge.ts`), and what all draw with (`draw.ts`, the follow button in `follow.ts`) |
 | [src/audio/](src/audio/) | synth, melodies, the narrator's opening and winner line, Kokoro and its voices |
 | [src/record/recorder.ts](src/record/recorder.ts) | `MediaRecorder`: format choice, start, stop, download |
 | [src/ui/](src/ui/) | the panel's tabs, generated from [fields.ts](src/ui/fields.ts); the theme toggle every page shares; the plan's notes and the account's banner ([plan.ts](src/ui/plan.ts)); the select you type into ([picker.ts](src/ui/picker.ts)); every question asked before doing something ([ask.ts](src/ui/ask.ts)) |
@@ -167,9 +178,11 @@ enough to read whole before the real work starts.
 | **day** | the daily allowance's window: the UTC calendar day, so it comes back at midnight UTC; what it has used is kept on the account ([accounts-and-billing](docs/accounts-and-billing.md#6-plans-and-features)) |
 | **subscription** | an account's one row naming its plan, status (`active`, `canceled`), source (`manual` or a provider), optional end date; in force or not is worked out on every request, and an ended one falls back to the default plan |
 | **change log** | the append-only record of every subscription, plan and account-standing change: who, when, before, after |
-| **game** | `game` in the config and the library: `ball-race`, `arena-clash` or `goal-rush`; the panel's switch picks it, and the plan's `games` or `allGames` allows the other two (`gameAllowed`) |
+| **game** | `game` in the config and the library: `ball-race`, `arena-clash`, `goal-rush` or `mega-merge`; the panel's switch picks it, and the plan's `games` or `allGames` allows the others (`gameAllowed`) |
+| **draft game** | a game still being made (`DRAFT_GAMES` in [shared/features.ts](shared/features.ts)): a superadmin's alone in the studio and the Worker, left out of the plans, the admin's plan form and pricing, named dimmed on the home page as coming to Champion. Mega Merge, until the owner releases it |
 | **flag**, **arena**, **string**, **cut** | Arena Clash's ball (a country, by code: `rs`, `gb-eng`), its round field, a tie from the ring to a ball (a hundred in a fan at the start, a bundle of ten from every bounce, no most), and a ball touching a rival's strings, which removes every one it touches: the only way strings go ([arena-clash](docs/arena-clash.md)) |
 | **pace** | how many times its starting speed (`battle.speed`) every ball flies at, up to twice by the end, so long duels play faster |
+| **set**, **form**, **final form**, **drop** | Mega Merge's list of what merges (`merge.set`, an id: `animals`), one of its eight steps smallest first, the eighth that ends the video, and the smallest form falling in through the neck ([mega-merge](docs/mega-merge.md)) |
 | **side**, **match**, **goal**, **classic** | Goal Rush's ball (a club or a player, by id: `real-madrid`, `messi`), its ninety minutes (`match.seconds` of video), a ball through the spinning goal's mouth, and a pair the studio offers whole (El Clásico, Messi–Ronaldo) ([goal-rush](docs/goal-rush.md)) |
 
 ## Architecture
@@ -366,6 +379,10 @@ takes effect when it passes, with nothing scheduled.
   [draw.ts](src/render/draw.ts), which draws it on canvases (the watermark, the share
   image). Change all three together, then make the PNG icons again from favicon.svg on the
   stills page ([website](docs/website.md#5-the-images)).
+- **A game still being made is the superadmin's alone** (`DRAFT_GAMES`): `gameAllowed` says no to
+  every plan for it, the studio hides its switch from everyone else, the Worker refuses its save from
+  anyone but a superadmin, and the admin area's plan form and the pricing page leave it out. Taking
+  it off the list releases it ([mega-merge](docs/mega-merge.md#8-releasing-it)).
 - **Real crests and photos are the superadmin's alone**: Goal Rush's pictures live in the private
   bucket under `sides/`, served only under `/api/admin`; nothing in `public/` or in git holds them
   (`pictures/` is ignored). Everyone else's balls are kits drawn from colours. Do not ship them to

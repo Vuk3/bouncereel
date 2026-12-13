@@ -85,3 +85,17 @@ export const ARENA = { x: W / 2, y: 915, r: 485 };
 
 /** The pitch in the simulation: centre and radius of the ring's inner edge, where balls bounce and the goal turns. Moving it changes every match. */
 export const PITCH = { x: W / 2, y: 915, r: 485 };
+
+// ── Mega Merge ──────────────────────────────────────────────────────────────
+//
+// A round jar with a neck on top, drawn as the simulation has it (no scale): the ring from y 578 to
+// 1422 and 118 px from the frame's sides, where an Arena Clash's is drawn, so the row of forms, the
+// follow button's line and the watermark sit under it where the other games put theirs. The neck
+// rises from the ring's top to NECK_TOP, under the title; every form drops in through it.
+
+/** The jar in the simulation: centre and radius of the ring's inner edge, where the forms bounce. Moving it changes every merge. */
+export const JAR = { x: W / 2, y: 1000, r: 422 };
+/** Half the neck's inner width: a drop (22 px of radius) and room to wobble. */
+export const NECK_HALF = 36;
+/** Where the neck's walls end at the top, and the drops start, just under the title. */
+export const NECK_TOP = 470;

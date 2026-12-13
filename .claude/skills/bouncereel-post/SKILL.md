@@ -1,12 +1,13 @@
 ---
 name: bouncereel-post
-description: Writes the posts for one BounceReel video, or several at once, on YouTube Shorts, TikTok and Instagram Reels (title, description, tags, captions, pinned comments) as one JSON block to paste on the Videos page (a list of them for several), and saves each video's thumbnail (its first frame) next to the clip, from the "BounceReel ball race:", "BounceReel arena clash:" or "BounceReel goal rush:" text the studio gives a superadmin after a recording (Copy on the sheet after a take, "Copy what it is about" in the video's drawer on the Videos page, or "Copy N without texts" at the top of the Videos page for several, separated by lines of dashes). Use when the user pastes that text, asks for titles, captions, tags or a thumbnail for a BounceReel video, or asks to redo or change them.
+description: Writes the posts for one BounceReel video, or several at once, on YouTube Shorts, TikTok and Instagram Reels (title, description, tags, captions, pinned comments) as one JSON block to paste on the Videos page (a list of them for several), and saves each video's thumbnail (its first frame) next to the clip, from the "BounceReel ball race:", "BounceReel arena clash:", "BounceReel goal rush:" or "BounceReel mega merge:" text the studio gives a superadmin after a recording (Copy on the sheet after a take, "Copy what it is about" in the video's drawer on the Videos page, or "Copy N without texts" at the top of the Videos page for several, separated by lines of dashes). Use when the user pastes that text, asks for titles, captions, tags or a thumbnail for a BounceReel video, or asks to redo or change them.
 ---
 
 # Posts for a BounceReel video
 
 The user pastes a block that starts with `BounceReel ball race:` (or `BounceReel arena clash:`,
-read as *An Arena Clash* below says, or `BounceReel goal rush:`, read as *A Goal Rush* says). Write the three posts from it,
+read as *An Arena Clash* below says, `BounceReel goal rush:`, read as *A Goal Rush* says, or
+`BounceReel mega merge:`, read as *A Mega Merge* says). Write the three posts from it,
 save the video's thumbnail next to the clip (*The thumbnail* below), and answer with **one JSON
 block in a ```json fence, then the thumbnail's path on a line of its own, and nothing else**: no
 greeting, no notes, no alternatives. The user copies the answer whole and pastes it on the Videos
@@ -101,6 +102,31 @@ lines and changes:
   side where it is plain (🇵🇹 for Ronaldo); no club emoji is invented.
 - **No real results**: the match is a game, not a fixture; no "last season's final", no table, no
   injuries or transfers, nothing a reader could take for news.
+
+### A Mega Merge
+
+A block that starts `BounceReel mega merge:` is the fourth game: a round jar with a rainbow outline
+on a black stage; the smallest of eight forms drops in through its neck, two of the same form that
+touch become the next one up, and the eighth, the final form, ends the video. A voice says each form
+as it first appears, squeaky for the smallest and deeper each time. Everything above applies, with
+these lines and changes:
+
+| Line | What it is for |
+| --- | --- |
+| `BounceReel mega merge: Set: First to Last` | the set, and its first and final forms |
+| `Set: …` | the eight forms, smallest first. **The last is the final form: for you only**; the posts name the first and ask for the last |
+| `Final form: …`, `Score at the end: …` | **for you only**: what it ends on, after how many drops, and the score. None is told |
+| `On screen all through: …`, `In the jar: …` | the title (the video's question), the boards, the ladder of "?", the banners and FINAL FORM!: the posts ask the same question |
+| `Video`, `Last line…`, `Asks viewers to follow…`, `Seed`, `File`, `Library id` | as for a race |
+
+- **The hook is the guess**: "What's the final form?", "Guess what the ant becomes", "Ant ➜ ❓".
+  The first forms may be named (they are on screen in the first seconds); the final form never is,
+  in no title, tag, caption or comment, nor hinted ("the biggest animal", a whale emoji).
+- **What it is**, in words people search: "merge", "merge game", "satisfying", "evolution", "final
+  form", the set's own words (animals, Italian brainrot and its characters' names, football,
+  countries); the voice going "from squeaky to deep" is a hook of its own.
+- **Football Snacks** puns ("Mohamed Salad") are jokes on the players' names: write them as jokes,
+  never as a claim about the player.
 
 ## Rules
 

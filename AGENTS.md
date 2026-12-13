@@ -14,7 +14,9 @@ on a black stage: 2 to 12 flags in a round arena, each tied to the ring by a fan
 cut each other's strings, and the last flag standing wins
 ([docs/arena-clash.md](./docs/arena-clash.md)). Its third is Goal Rush: a football match of
 ninety minutes, two clubs or two players, one goal spinning round a round pitch
-([docs/goal-rush.md](./docs/goal-rush.md)).
+([docs/goal-rush.md](./docs/goal-rush.md)). Its fourth, still being made and the owner's alone
+until he releases it, is Mega Merge: two of a form merge into the next in a jar, up to the final
+form, each named in a voice from squeaky to deep ([docs/mega-merge.md](./docs/mega-merge.md)).
 
 > **`CLAUDE.md` is a symlink to this file**, so the two names can never drift and there
 > is only ever one file to edit. Do not replace the symlink with a copy.
@@ -33,7 +35,7 @@ Documentation is layered, so you only pay for what the task needs:
    [src/render](./src/render/CLAUDE.md) (the video's look) ·
    [worker](./worker/CLAUDE.md) (the API, the sign-in) ·
    [migrations](./migrations/CLAUDE.md) (the database schema).
-4. **[docs/](./docs/)** - the detail. Twelve deep-dives, each written to be self-sufficient:
+4. **[docs/](./docs/)** - the detail. Thirteen deep-dives, each written to be self-sufficient:
    paste one link into a prompt and start working. [docs/README.md](./docs/README.md)
    indexes them. Accounts, plans and the admin area are
    [accounts-and-billing](./docs/accounts-and-billing.md); the public site is

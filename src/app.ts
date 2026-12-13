@@ -1,9 +1,9 @@
 import type { AccountResponse, DayResponse, MatchSummary, NewVideo, PublicPlan, VideoResponse, VideosResponse } from '../shared/api.ts';
-import { GAME_LABELS, gameAllowed, joinWords, LOOK_LABELS, soundAllowed, SOUND_LABELS, type Features, type Game, type Sound } from '../shared/features.ts';
+import { DRAFT_GAMES, GAME_LABELS, gameAllowed, joinWords, LOOK_LABELS, soundAllowed, SOUND_LABELS, type Features, type Game, type Sound } from '../shared/features.ts';
 import { api, ApiError } from './api.ts';
 import { AudioEngine, MATCH_SOUNDS } from './audio/engine.ts';
 import { Music } from './audio/music.ts';
-import { VOICES, VoiceCache, introLine, plannedLines, previewLine, voiceOf, winnerLine } from './audio/narration.ts';
+import { VOICES, VoiceCache, formLine, formLines, introLine, nameVoice, plannedLines, previewLine, voiceOf, winnerLine } from './audio/narration.ts';
 import { Sonifier } from './audio/sonify.ts';
 import { ALSO_CALLED, COUNTRIES, DICE_REGIONS, flagName, type DiceRegion } from './battle/countries.ts';
 import { flagSrc, lineColors, loadFlags } from './battle/flags.ts';
@@ -15,6 +15,8 @@ import {
   MATCH_LAST_LINES,
   MATCH_WINNER_LINES,
   MARGINS,
+  MERGE_LAST_LINES,
+  MERGE_WINNER_LINES,
   MODES,
   PRESETS,
   SKINS,
@@ -31,7 +33,7 @@ import {
   type Skin,
   type Special,
 } from './config.ts';
-import { BATTLE_QUESTIONS, MATCH_QUESTIONS, QUESTIONS } from './audio/opening.ts';
+import { BATTLE_QUESTIONS, MATCH_QUESTIONS, MERGE_QUESTIONS, QUESTIONS } from './audio/opening.ts';
 import { classicsOf, pairKey } from './football/classics.ts';
 import { kitIcon, sideColors } from './football/kits.ts';
 import { loadSideIndex, loadSidePictures, sideKind, sideSrc } from './football/pictures.ts';
@@ -43,12 +45,17 @@ import { download, describeType, EMPTY_TAKE_BYTES, pickType, Recorder, testedBro
 import { BattleRenderer, battleFollowAt, type BattleOverlay } from './render/battle.ts';
 import type { Overlay } from './render/draw.ts';
 import { MatchRenderer, matchFollowAt } from './render/match.ts';
+import { MergeRenderer, mergeFollowAt } from './render/merge.ts';
 import { Renderer, followAt, type RaceOverlay } from './render/renderer.ts';
-import { AFTER_OUTRO, END_PAD, SLOWMO, SLOWMO_TAIL, cardHold, leadSlow, lineLead, narrated, openingShown, spokenSeconds, videoSeconds } from './pacing.ts';
+import { AFTER_OUTRO, END_PAD, SLOWMO, SLOWMO_TAIL, cardHold, finalSaidSeconds, leadSlow, lineLead, narrated, openingShown, spokenSeconds, videoSeconds } from './pacing.ts';
 import { BattleWorld, MAX_FLAGS, MIN_FLAGS, STRIDE, predictBattle, type BattleOutcome } from './sim/battle.ts';
 import { balanceBattle, randomBattle, searchBattle, slowExtra } from './sim/battle-balance.ts';
 import { MATCH_STEP, MatchWorld, predictMatch, type MatchOutcome } from './sim/match.ts';
 import { balanceMatch, randomMatch, searchMatch } from './sim/match-balance.ts';
+import { MergeWorld, predictMerge, type MergeOutcome } from './sim/merge.ts';
+import { balanceMerge, randomMerge, searchMerge } from './sim/merge-balance.ts';
+import { emojiSrc, loadForms } from './merge/pictures.ts';
+import { FORMS, MERGE_SETS, formRate, mergeSet } from './merge/sets.ts';
 import { KEEP_ALL, balance, balanceProblem, diceName, keptWhole, plainName, randomMatchup, relayer, sizeFor, type Keep } from './sim/balance.ts';
 import { SEQUENCES, formatBig } from './sim/sequences.ts';
 import { STEP } from './sim/types.ts';
@@ -61,13 +68,13 @@ import { superadminView } from './ui/preview.ts';
 import { bindThemeToggle } from './ui/theme.ts';
 
 // The page: one run at a time, driven by requestAnimationFrame. A run is a ball race, an Arena
-// Clash or a Goal Rush (`cfg.game`): each has its world, prediction and renderer, and everything
-// around them (phases, narration, recording, the library, the plan) is the same for all three.
+// Clash, a Goal Rush or a Mega Merge (`cfg.game`): each has its world, prediction and renderer, and
+// everything around them (phases, narration, recording, the library, the plan) is the same for all.
 //
 //   intro ─▶ race ─▶ slowmo ─▶ winner ─▶ done
 //
 // The simulation advances in fixed steps whatever the frame rate (the race's STEP of time, the
-// battle's of distance, `BattleWorld.nextStep` seconds each, the match's MATCH_STEP); a phase only changes how much simulated
+// battle's of distance, `BattleWorld.nextStep` seconds each, the match's MATCH_STEP, the merge's `MergeWorld.nextStep`); a phase only changes how much simulated
 // time a frame gets (slow motion is fewer steps per frame, never a different step), so slowing
 // down cannot change the outcome.
 // The same determinism lets the page know the whole run in advance: when the
@@ -158,6 +165,9 @@ const DEALT = new Set<string>([
   ...BATTLE_LAST_LINES,
   ...MATCH_WINNER_LINES,
   ...MATCH_LAST_LINES,
+  ...MERGE_QUESTIONS,
+  ...MERGE_WINNER_LINES,
+  ...MERGE_LAST_LINES,
 ]);
 
 /** Whether a config has words of its own (`customText`): a typed opening, or a question or a last line the dice never deals. An empty line is none, not words. */
@@ -171,8 +181,8 @@ export class App {
   /** What the account's plan includes; anything else stays visible but disabled (applyPlan). */
   private readonly features: Features;
   private cfg: Config;
-  private world: World | BattleWorld | MatchWorld;
-  private outcome: Outcome | BattleOutcome | MatchOutcome;
+  private world: World | BattleWorld | MatchWorld | MergeWorld;
+  private outcome: Outcome | BattleOutcome | MatchOutcome | MergeOutcome;
   private readonly canvas = $<HTMLCanvasElement>('#canvas');
   private readonly renderer: Renderer;
   /** Draws an Arena Clash, on the same canvas: one game at a time has it. */
@@ -184,6 +194,14 @@ export class App {
   /** Draws a Goal Rush, on the same canvas. */
   private readonly pitch: MatchRenderer;
   private readonly stillPitch = new MatchRenderer(this.still.canvas);
+  /** Draws a Mega Merge, on the same canvas. */
+  private readonly jar: MergeRenderer;
+  private readonly stillJar = new MergeRenderer(this.still.canvas);
+  /**
+   * A Mega Merge's forms made for the first time and not yet named: the voice says each in turn,
+   * from squeaky to deep (formRate), once the narrator is free; the winner line waits for them.
+   */
+  private names: number[] = [];
   /** Where the dice picks flags from: the dice's own setting, kept with `powers` (loadDice). */
   private region: DiceRegion = 'world';
   /** Where the dice picks a Goal Rush's clubs and players from (MATCH_POOLS), kept with the region. */
@@ -194,6 +212,8 @@ export class App {
    * saved; empty until the list has loaded.
    */
   private played = new Map<string, { count: number; wins: Map<string, number> }>();
+  /** Every Mega Merge this account has made, by set: how many times, and the best score; from the library as the match counts are. */
+  private merged = new Map<string, { count: number; best: number }>();
   /** The battle card's flag pickers and the match card's two, home first (src/ui/picker.ts). */
   private flagPickers: Picker[] = [];
   private sidePickers: Picker[] = [];
@@ -327,14 +347,17 @@ export class App {
     this.renderer = new Renderer(this.canvas);
     this.arena = new BattleRenderer(this.canvas);
     this.pitch = new MatchRenderer(this.canvas);
+    this.jar = new MergeRenderer(this.canvas);
     this.renderer.reset(this.cfg);
     this.arena.reset(this.cfg);
     this.pitch.reset(this.cfg);
+    this.jar.reset(this.cfg);
     this.panel = new Panel($('#sections'), () => this.cfg, (field) => this.changed(field));
     this.panel.body('files').append($('#files'));
     this.buildPresetBlock();
     this.buildBattleBlock();
     this.buildMatchBlock();
+    this.buildMergeBlock();
     this.buildLookBlock();
     this.buildSoundBlock();
     this.buildFollowSwitch();
@@ -374,6 +397,7 @@ export class App {
     // thumbnails drawn before it are drawn again in Rubik.
     void Promise.all([600, 700, 800, 900].map((w) => document.fonts.load(`${w} 40px Rubik`))).then(() => this.drawStills());
     if (this.cfg.game === 'arena-clash') this.loadBattleFlags();
+    if (this.cfg.game === 'mega-merge') this.loadMergeForms();
     // A superadmin's real crests and photos (src/football/pictures.ts): the list, then this match's two.
     // Not in a plan preview, which shows the kits every other account gets.
     if (superadminView(account)) {
@@ -401,6 +425,7 @@ export class App {
     if (!this.paused) {
       if (this.phase === 'intro' && !this.introPlayed) this.playIntro();
       this.advance(dt);
+      this.sayNameWhenFree();
       this.sayOutroWhenFree();
     }
     this.drawFrame(this.paused ? 0 : dt);
@@ -435,6 +460,10 @@ export class App {
     }
     if (this.world instanceof MatchWorld) {
       this.pitch.draw(this.world, this.cfg, dt, { ...overlay, ahead: this.acc });
+      return;
+    }
+    if (this.world instanceof MergeWorld) {
+      this.jar.draw(this.world, this.cfg, dt, { ...overlay, slow: (this.phase === 'race' && this.slowed()) || this.phase === 'slowmo' });
       return;
     }
     const race: RaceOverlay = {
@@ -510,6 +539,27 @@ export class App {
       if (this.cfg.sound.track !== 'silent') this.sonifier?.battle(events, this.cfg, world);
       return;
     }
+    if (world instanceof MergeWorld) {
+      // A merge's step is MERGE_STEP of physics at its pace: about two a frame.
+      let steps = 0;
+      while (this.acc >= world.nextStep && steps < 600) {
+        this.acc -= world.nextStep;
+        world.step();
+        steps++;
+      }
+      if (steps === 600) this.acc = 0;
+      const events = world.drain();
+      // Every frame, events or not: the heart beats on the merge's clock (Sonifier.merge).
+      if (this.cfg.sound.track !== 'silent') this.sonifier?.merge(events, this.cfg, world);
+      if (!events.length) return;
+      this.jar.handle(events);
+      // The forms made for the first time, to be named (sayNameWhenFree); the first drop is the first form.
+      for (const e of events) {
+        if (e.type === 'merge' && e.first) this.names.push(e.form);
+        else if (e.type === 'drop' && world.drops === 1) this.names.push(0);
+      }
+      return;
+    }
     if (world instanceof MatchWorld) {
       let steps = 0;
       while (this.acc >= MATCH_STEP && steps < 480) {
@@ -547,6 +597,7 @@ export class App {
       this.winnerAge = 0;
       if (this.world instanceof BattleWorld) this.arena.celebrate(this.world, this.cfg);
       else if (this.world instanceof MatchWorld) this.pitch.celebrate(this.world, this.cfg);
+      else if (this.world instanceof MergeWorld) this.jar.celebrate();
       else this.renderer.celebrate(this.world);
     }
     // A battle's line at the win, over the slow motion; a race's, and a battle's that ran out of time (no slow motion), with the card.
@@ -568,6 +619,8 @@ export class App {
     this.renderer.reset(this.cfg);
     this.arena.reset(this.cfg);
     this.pitch.reset(this.cfg);
+    this.jar.reset(this.cfg);
+    this.names = [];
     this.sonifier?.reset(this.cfg, 'leads' in this.outcome ? this.outcome.leads : []);
     this.acc = 0;
     this.elapsed = 0;
@@ -603,7 +656,7 @@ export class App {
     this.timelineEnd = card + shown + END_PAD;
     const phases: [string, string, number][] = [
       ['hold', 'Hold', t.startDelay],
-      ['race', this.cfg.game === 'arena-clash' ? 'Battle' : this.cfg.game === 'goal-rush' ? 'Match' : 'Race', race],
+      ['race', this.cfg.game === 'arena-clash' ? 'Battle' : this.cfg.game === 'goal-rush' ? 'Match' : this.cfg.game === 'mega-merge' ? 'Merge' : 'Race', race],
       ['slow', this.cfg.game === 'goal-rush' ? 'Full time' : 'Slow motion', slow],
       ['card', 'Winner', shown],
       ['end', this.cfg.look.loop ? 'Loop' : 'End', END_PAD],
@@ -642,17 +695,20 @@ export class App {
   }
 
   /** This config's world: the race's two boxes, the battle's arena, or the match's pitch. */
-  private createWorld(cfg = this.cfg): World | BattleWorld | MatchWorld {
+  private createWorld(cfg = this.cfg): World | BattleWorld | MatchWorld | MergeWorld {
+    if (cfg.game === 'mega-merge') return new MergeWorld(cfg);
     return cfg.game === 'arena-clash' ? new BattleWorld(cfg) : cfg.game === 'goal-rush' ? new MatchWorld(cfg) : createWorld(cfg);
   }
 
-  private predictRun(): Outcome | BattleOutcome | MatchOutcome {
+  private predictRun(): Outcome | BattleOutcome | MatchOutcome | MergeOutcome {
+    if (this.cfg.game === 'mega-merge') return predictMerge(this.cfg);
     return this.cfg.game === 'arena-clash' ? predictBattle(this.cfg) : this.cfg.game === 'goal-rush' ? predictMatch(this.cfg) : predict(this.cfg);
   }
 
-  /** When in the race, the battle or the match the follow button pops up (followAt, battleFollowAt, matchFollowAt); null for no room. */
+  /** When in the race, the battle, the match or the merge the follow button pops up (followAt, battleFollowAt, matchFollowAt, mergeFollowAt); null for no room. */
   private planFollow(): number | null {
     const o = this.outcome;
+    if ('reveals' in o) return mergeFollowAt(o);
     return 'leads' in o ? followAt(o.time, o.leads) : 'goals' in o ? matchFollowAt(o) : battleFollowAt(o);
   }
 
@@ -700,6 +756,8 @@ export class App {
       if (this.cfg.game === 'arena-clash') await loadFlags(this.cfg.battle.flags);
       // And its referee and stadium: recorded sounds, loaded once (AudioEngine.loadSounds).
       if (this.cfg.game === 'goal-rush') await Promise.all([loadSidePictures([this.cfg.match.home, this.cfg.match.away]), this.audio!.loadSounds(MATCH_SOUNDS)]);
+      // A merge with every form's picture: none may drop in blank.
+      if (this.cfg.game === 'mega-merge') await loadForms(this.cfg.merge.set);
       if (this.narrating()) await this.prepareVoice();
       if (ready && !(await ready())) return false;
       this.paused = false;
@@ -716,7 +774,7 @@ export class App {
     }
     if (this.starting || this.recovering) return;
     if (this.pending) {
-      this.flash(`The ${this.pending.game === 'goal-rush' ? 'match' : 'battle'} is still being balanced: Record once it says who wins.`);
+      this.flash(`The ${this.pending.game === 'goal-rush' ? 'match' : this.pending.game === 'mega-merge' ? 'merge' : 'battle'} is still being balanced: Record once it says ${this.pending.game === 'mega-merge' ? 'when the final form comes' : 'who wins'}.`);
       return;
     }
     const day = this.account.day;
@@ -906,6 +964,10 @@ export class App {
     if (saved.added && entry.game === 'goal-rush') {
       this.count(entry.match);
       this.syncMatch();
+    }
+    if (saved.added && entry.game === 'mega-merge') {
+      this.countMerge(entry.merge.set, entry.merge.score);
+      this.syncMerge();
     }
     // A batch's take: no sheet, the board goes on to the next; up to the server as Record's own.
     if (take) {
@@ -1098,7 +1160,7 @@ export class App {
       }
       return relayer(cfg, String(1 + Math.floor(Math.random() * 999_999)));
     }
-    const search = cfg.game === 'goal-rush' ? searchMatch(cfg) : searchBattle(cfg);
+    const search = cfg.game === 'goal-rush' ? searchMatch(cfg) : cfg.game === 'mega-merge' ? searchMerge(cfg) : searchBattle(cfg);
     for (;;) {
       const until = performance.now() + 12;
       let step = search.next();
@@ -1281,6 +1343,10 @@ export class App {
     const c = this.cfg;
     if (c.game === 'arena-clash') return c.battle.flags.map(flagName).join(' vs ');
     if (c.game === 'goal-rush') return `${sideName(c.match.home)} vs ${sideName(c.match.away)}`;
+    if (c.game === 'mega-merge') {
+      const set = mergeSet(c.merge.set);
+      return `${set.label}: ${set.forms[0].name} to ${set.forms[FORMS - 1].name}`;
+    }
     return `${c.a.name} vs ${c.b.name}`;
   }
 
@@ -1300,6 +1366,9 @@ export class App {
       config: structuredClone(this.cfg) as unknown as Record<string, unknown>,
     };
     const o = this.outcome;
+    if ('reveals' in o) {
+      return { ...common, game: 'mega-merge', merge: { set: this.cfg.merge.set, drops: o.drops, score: o.score, reached: !o.timedOut } };
+    }
     if ('goals' in o) {
       const m = this.cfg.match;
       const at = (s: 0 | 1) => (s === 0 ? 'home' : 'away');
@@ -1373,10 +1442,16 @@ export class App {
   private async prepareVoice(): Promise<void> {
     const audio = this.audio;
     if (!audio) return;
-    const missing = () => (this.narrating() ? this.voices.missing(voiceOf(this.cfg), plannedLines(this.cfg, this.outcome)) : []);
+    // A merge's forms' names too, in their own voice (nameVoice): each said as it is first made.
+    const names = () => (this.cfg.game === 'mega-merge' ? formLines(this.cfg) : []);
+    const missing = () =>
+      this.narrating() ? [...this.voices.missing(voiceOf(this.cfg), plannedLines(this.cfg, this.outcome)), ...this.voices.missing(nameVoice(this.cfg), names())] : [];
     if (!missing().length) return;
     try {
-      while (missing().length) await this.voices.prepare(audio.ctx, voiceOf(this.cfg), plannedLines(this.cfg, this.outcome), (s) => this.setVoiceStatus(s));
+      while (missing().length) {
+        await this.voices.prepare(audio.ctx, voiceOf(this.cfg), plannedLines(this.cfg, this.outcome), (s) => this.setVoiceStatus(s));
+        await this.voices.prepare(audio.ctx, nameVoice(this.cfg), names(), (s) => this.setVoiceStatus(s));
+      }
       this.setVoiceStatus('Voice ready');
       // The timeline's winner card was the guess at the line; it is the line's own clip now.
       this.buildTimeline();
@@ -1424,9 +1499,25 @@ export class App {
     return !this.voiceless && narrated(this.cfg) && this.features.narrator;
   }
 
-  /** The winner line, as soon as the narrator is free: it never talks over (or cuts) the line before it. */
+  /**
+   * A Mega Merge's next form to name, as soon as the narrator is free: its name in the names' voice
+   * at its form's rate, squeaky for the smallest and deep for the final one (formRate). A run
+   * without the narrator names none.
+   */
+  private sayNameWhenFree(): void {
+    if (!this.names.length || this.busy()) return;
+    const form = this.names.shift()!;
+    if (!this.narrating() || this.cfg.game !== 'mega-merge') {
+      this.names = [];
+      return;
+    }
+    const clip = this.audio && this.voices.get(nameVoice(this.cfg), formLine(this.cfg, form));
+    if (clip) this.audio!.speak(clip, formRate(form));
+  }
+
+  /** The winner line, as soon as the narrator is free: it never talks over (or cuts) the line before it, nor a form's name still to be said. */
   private sayOutroWhenFree(): void {
-    if (!this.outroPending || this.busy()) return;
+    if (!this.outroPending || this.busy() || this.names.length) return;
     this.outroPending = false;
     this.outroEnds = this.cardAge() + this.say(winnerLine(this.cfg, this.outcome));
   }
@@ -1444,7 +1535,14 @@ export class App {
     const text = narrated(this.cfg) ? winnerLine(this.cfg, this.outcome) : '';
     if (!text) return 0;
     const clip = this.narrating() ? this.voices.get(voiceOf(this.cfg), text) : undefined;
-    return clip?.duration ?? spokenSeconds(text);
+    return (clip?.duration ?? spokenSeconds(text)) + this.finalNameSeconds();
+  }
+
+  /** A Mega Merge's final form's name, said before the winner line: its clip at its rate once generated, else pacing.ts's guess. */
+  private finalNameSeconds(): number {
+    if (this.cfg.game !== 'mega-merge' || !narrated(this.cfg)) return 0;
+    const clip = this.narrating() ? this.voices.get(nameVoice(this.cfg), formLine(this.cfg, FORMS - 1)) : undefined;
+    return clip ? clip.duration / formRate(FORMS - 1) : finalSaidSeconds(this.cfg);
   }
 
   private setVoiceStatus(text: string): void {
@@ -1519,8 +1617,10 @@ export class App {
     $('#balance-note').hidden = true;
     $('#battle-note').hidden = true;
     $('#match-note').hidden = true;
+    $('#merge-note').hidden = true;
     if (cfg.game === 'arena-clash') this.loadBattleFlags();
     if (cfg.game === 'goal-rush') this.loadMatchPictures(cfg);
+    if (cfg.game === 'mega-merge') this.loadMergeForms(cfg);
     this.save();
     this.panel.refresh();
     this.syncTopBlock();
@@ -1545,7 +1645,15 @@ export class App {
     // A race's dice says what a roll will do with its locks (syncDice, from syncMatchup).
     if (this.cfg.game === 'arena-clash') $('#dice').title = 'New flags from where the dice picks, balanced to the video length';
     if (this.cfg.game === 'goal-rush') $('#dice').title = 'Two new sides from where the dice picks, a match balanced to the video length';
-    $('#reroll').title = this.cfg.game === 'arena-clash' ? 'The same flags, a new battle' : this.cfg.game === 'goal-rush' ? 'The same two sides, a new match' : 'Same matchup, a new race';
+    if (this.cfg.game === 'mega-merge') $('#dice').title = 'Another set of forms, a merge balanced to the video length';
+    $('#reroll').title =
+      this.cfg.game === 'arena-clash'
+        ? 'The same flags, a new battle'
+        : this.cfg.game === 'goal-rush'
+          ? 'The same two sides, a new match'
+          : this.cfg.game === 'mega-merge'
+            ? 'The same set, a new merge'
+            : 'Same matchup, a new race';
     $<HTMLInputElement>('#seed').value = this.cfg.seed;
     $<HTMLInputElement>('#video').value = String(this.cfg.timing.video);
     $('#video-out').textContent = `${this.cfg.timing.video} s`;
@@ -1570,7 +1678,7 @@ export class App {
     const f = this.features;
     let retime = false;
     // A battle saved on a plan that had Arena Clash opens as a race on one that has not.
-    if (!gameAllowed(f, cfg.game)) {
+    if (!gameAllowed(f, cfg.game, superadminView(this.account))) {
       cfg = switchGame(cfg, 'ball-race');
       retime = true;
     }
@@ -1598,7 +1706,14 @@ export class App {
     }
     if (!f.customText && ownWords(cfg)) {
       // The automatic opening and question, and the dice's first lines in place of words typed.
-      const [last, win] = cfg.game === 'arena-clash' ? [BATTLE_LAST_LINES, BATTLE_WINNER_LINES] : cfg.game === 'goal-rush' ? [MATCH_LAST_LINES, MATCH_WINNER_LINES] : [LAST_LINES, WINNER_LINES];
+      const [last, win] =
+        cfg.game === 'arena-clash'
+          ? [BATTLE_LAST_LINES, BATTLE_WINNER_LINES]
+          : cfg.game === 'goal-rush'
+            ? [MATCH_LAST_LINES, MATCH_WINNER_LINES]
+            : cfg.game === 'mega-merge'
+              ? [MERGE_LAST_LINES, MERGE_WINNER_LINES]
+              : [LAST_LINES, WINNER_LINES];
       cfg.voice.script = '';
       if (!DEALT.has(cfg.look.question)) cfg.look.question = '';
       if (cfg.look.cta.trim() && !DEALT.has(cfg.look.cta)) cfg.look.cta = last[0];
@@ -1606,14 +1721,16 @@ export class App {
       // The winner line's length sets the winner card's (pacing.ts).
       retime = true;
     }
-    return retime ? ((cfg.game === 'arena-clash' ? balanceBattle(cfg) : cfg.game === 'goal-rush' ? balanceMatch(cfg) : balance(cfg)) ?? cfg) : cfg;
+    if (!retime) return cfg;
+    const balanced = cfg.game === 'arena-clash' ? balanceBattle(cfg) : cfg.game === 'goal-rush' ? balanceMatch(cfg) : cfg.game === 'mega-merge' ? balanceMerge(cfg) : balance(cfg);
+    return balanced ?? cfg;
   }
 
   /** Why the plan does not let this config be recorded, or null when it does. */
   private planProblem(): string | null {
     const f = this.features;
     const c = this.cfg;
-    if (!gameAllowed(f, c.game)) return `${c.game === 'goal-rush' ? 'Goal Rush' : 'Arena Clash'} is not in your plan: switch back to Ball race at the top.`;
+    if (!gameAllowed(f, c.game, superadminView(this.account))) return `${GAME_LABELS[c.game]} is not in your plan: switch back to Ball race at the top.`;
     if (c.timing.video > f.maxSeconds) return `Your plan makes videos up to ${f.maxSeconds} s: set a shorter length under Video.`;
     if (!f.looks.includes(c.look.skin)) return 'That look is not in your plan: pick another under Video.';
     if (!soundAllowed(f, c.sound.track)) return `${SOUND_LABELS[c.sound.track]} is not in your plan: pick another sound under Video.`;
@@ -1659,6 +1776,11 @@ export class App {
       return { groups, all: groups.every((g) => g.all) };
     };
 
+    // A game still being made (DRAFT_GAMES) is a superadmin's alone, and not offered to anyone else at all: no tag, no line.
+    for (const game of DRAFT_GAMES) {
+      const label = document.querySelector<HTMLInputElement>(`.games input[value="${game}"]`)?.closest('label');
+      if (label) label.hidden = !superadminView(this.account);
+    }
     const lockedGames = (['arena-clash', 'goal-rush'] as Game[]).filter((game) => !gameAllowed(f, game));
     for (const game of lockedGames) {
       const input = $<HTMLInputElement>(`.games input[value="${game}"]`);
@@ -1848,6 +1970,10 @@ export class App {
       this.syncMatch();
       return;
     }
+    if (game === 'mega-merge') {
+      this.syncMerge();
+      return;
+    }
     const slower = Math.max(1, Math.min(this.cfg.a.speed, this.cfg.b.speed));
     for (const key of ['a', 'b'] as const) {
       const ball = this.cfg[key];
@@ -1885,6 +2011,11 @@ export class App {
     if (this.cfg.game === 'goal-rush') {
       this.stillPitch.reset(this.cfg);
       this.stillPitch.draw(new MatchWorld(this.cfg), this.cfg, 0, { winner: 0, age: 0 });
+      return;
+    }
+    if (this.cfg.game === 'mega-merge') {
+      this.stillJar.reset(this.cfg);
+      this.stillJar.draw(new MergeWorld(this.cfg), this.cfg, 0, { winner: 0, age: 0 });
       return;
     }
     const first = (cfg: Config, overlay: RaceOverlay) => {
@@ -2103,6 +2234,10 @@ export class App {
       this.loadMatchup(randomBattle(String(1 + Math.floor(Math.random() * 999_999)), current, current.battle.flags.length, this.region));
       return;
     }
+    if (current.game === 'mega-merge') {
+      this.loadMatchup(randomMerge(String(1 + Math.floor(Math.random() * 999_999)), current));
+      return;
+    }
     if (current.game === 'goal-rush') {
       const mode = current.match.mode;
       this.loadMatchup(randomMatch(String(1 + Math.floor(Math.random() * 999_999)), current, mode, this.pools[mode]));
@@ -2150,6 +2285,10 @@ export class App {
     }
     if ('goals' in o) {
       this.showMatchPrediction(o);
+      return;
+    }
+    if ('reveals' in o) {
+      this.showMergePrediction(o);
       return;
     }
     const video = videoSeconds(this.cfg, o.time, o.winnerName);
@@ -2265,9 +2404,11 @@ export class App {
     document.body.dataset.game = cfg.game;
     $('#battle-note').hidden = true;
     $('#match-note').hidden = true;
+    $('#merge-note').hidden = true;
     this.syncMatchup();
     if (cfg.game === 'arena-clash') this.loadBattleFlags(cfg);
-    const search = cfg.game === 'goal-rush' ? searchMatch(cfg) : searchBattle(cfg);
+    if (cfg.game === 'mega-merge') this.loadMergeForms(cfg);
+    const search = cfg.game === 'goal-rush' ? searchMatch(cfg) : cfg.game === 'mega-merge' ? searchMerge(cfg) : searchBattle(cfg);
     const slice = () => {
       if (job !== this.searchJob) return;
       // A dozen milliseconds a slice: the preview keeps its frames while a hard one takes a second.
@@ -2281,6 +2422,7 @@ export class App {
       this.setConfig(step.value ?? cfg);
       if (!step.value) {
         if (cfg.game === 'goal-rush') this.explainMatch(cfg);
+        else if (cfg.game === 'mega-merge') this.explainMerge(cfg);
         else this.explainBattle(cfg);
       }
     };
@@ -2371,8 +2513,13 @@ export class App {
     try {
       const { videos } = await api<VideosResponse>('GET', '/api/videos');
       this.played = new Map();
-      for (const v of videos) if (v.match) this.count(v.match);
+      this.merged = new Map();
+      for (const v of videos) {
+        if (v.match) this.count(v.match);
+        if (v.merge) this.countMerge(v.merge.set, v.merge.score ?? 0);
+      }
       this.syncMatch();
+      this.syncMerge();
     } catch {
       // The library did not answer: the card shows no counts, as for an account with no matches.
     }
@@ -2569,6 +2716,104 @@ export class App {
       ? `No match of these two ended with ${winner} winning in a ${cfg.timing.video} s video. Try another length, or Random as the winner.`
       : `These two did not make a match for a ${cfg.timing.video} s video. Try another length, or New match.`;
     const note = $('#match-note');
+    note.textContent = text;
+    note.hidden = false;
+    this.flash(text);
+  }
+
+  // ── Mega Merge ───────────────────────────────────────────────────────────
+
+  /** The merge card's set picker: every set, in its group, each with its first and final form's names. */
+  private buildMergeBlock(): void {
+    const select = $<HTMLSelectElement>('#merge-set');
+    const groups = [...new Set(MERGE_SETS.map((set) => set.group))];
+    select.replaceChildren(
+      ...groups.map((group) => {
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = group;
+        optgroup.append(...MERGE_SETS.filter((set) => set.group === group).map((set) => new Option(set.label, set.id)));
+        return optgroup;
+      }),
+    );
+    select.addEventListener('change', () => {
+      const next = structuredClone(this.pending ?? this.cfg);
+      if (select.value === next.merge.set) return;
+      next.merge.set = select.value;
+      next.seed = String(1 + Math.floor(Math.random() * 999_999));
+      next.voice.script = '';
+      this.loadMatchup(next);
+    });
+  }
+
+  /** Loads the set's pictures, then shows them: in the card's row of forms and the first frames. */
+  private loadMergeForms(cfg = this.cfg): void {
+    void loadForms(cfg.merge.set).then(() => {
+      if (this.cfg.game !== 'mega-merge') return;
+      this.syncMerge();
+      this.drawStills();
+    });
+  }
+
+  /** A form's picture for the card: its emoji, its flag, or a club's crest (a superadmin's) or kit. */
+  private formIcon(setId: string, form: number): string {
+    const picture = mergeSet(setId).forms[form].picture;
+    if (picture.kind === 'emoji') return emojiSrc(picture.code);
+    if (picture.kind === 'flag') return flagSrc(picture.code);
+    return sideSrc(picture.id) ?? kitIcon(side(picture.id));
+  }
+
+  /** One more merge of `set`, and its score. */
+  private countMerge(set: string, score: number): void {
+    const was = this.merged.get(set) ?? { count: 0, best: 0 };
+    this.merged.set(set, { count: was.count + 1, best: Math.max(was.best, score) });
+  }
+
+  /** The merge card: the set, and its eight forms in a row, smallest first, the final one ringed. */
+  private syncMerge(): void {
+    const m = (this.pending ?? this.cfg).merge;
+    const set = mergeSet(m.set);
+    $<HTMLSelectElement>('#merge-set').value = set.id;
+    const list = $('#merge-forms');
+    if (list.dataset.set !== set.id || list.children.length !== FORMS) {
+      list.dataset.set = set.id;
+      list.replaceChildren(
+        ...set.forms.map((form, i) => {
+          const item = document.createElement('li');
+          item.className = i === FORMS - 1 ? 'final' : '';
+          const img = Object.assign(document.createElement('img'), { src: this.formIcon(set.id, i), alt: '', width: 40, height: 40 });
+          if (form.picture.kind !== 'emoji') img.className = 'disc';
+          item.append(img, Object.assign(document.createElement('span'), { textContent: form.name }));
+          item.title = `${i + 1}. ${form.name}`;
+          return item;
+        }),
+      );
+    }
+    // How often this account has made the set, and its best score, as the match card counts a pair.
+    const made = this.merged.get(set.id);
+    setText($('#merge-record'), made ? `Made ${made.count}× · best score ${formatBig(BigInt(made.best), this.cfg.look.separator)}` : 'First time');
+    if (this.pending?.game === 'mega-merge') {
+      $('#merge-verdict').classList.remove('warn');
+      $('#merge-prediction').textContent = 'Balancing the merge…';
+    }
+  }
+
+  /** When the final form comes and how long the video runs; warned when it no longer lands on the length. */
+  private showMergePrediction(o: MergeOutcome): void {
+    const video = videoSeconds(this.cfg, o.time, o.winnerName);
+    this.uneven = o.timedOut || o.jammed || Math.abs(video - this.cfg.timing.video) > 1.5;
+    $('#merge-verdict').classList.toggle('warn', this.uneven);
+    const final = Object.assign(document.createElement('strong'), { textContent: o.winnerName });
+    const detail = Object.assign(document.createElement('span'), {
+      textContent: o.timedOut ? 'Time runs out before the final form' : `The video runs ${Math.round(video)} s · ${o.drops} drops`,
+    });
+    $('#merge-prediction').replaceChildren(final, o.timedOut ? ' is the biggest made' : ` arrives at ${o.time.toFixed(1)} s`, detail);
+    this.syncPrimary();
+  }
+
+  /** Why a merge did not balance, under its card until it changes, and in a message. */
+  private explainMerge(cfg: Config): void {
+    const text = `No merge of ${mergeSet(cfg.merge.set).label} reached its final form in time for a ${cfg.timing.video} s video. Try New merge, or another length.`;
+    const note = $('#merge-note');
     note.textContent = text;
     note.hidden = false;
     this.flash(text);
@@ -2868,7 +3113,7 @@ export class App {
         ? `REC ${((performance.now() - this.recorder.startedAt) / 1000).toFixed(1)} s`
         : this.paused
           ? `Paused · ${time} s`
-          : `${this.phase === 'race' ? (this.cfg.game === 'arena-clash' ? 'Fighting' : this.cfg.game === 'goal-rush' ? 'Playing' : 'Racing') : this.phase === 'intro' ? 'Starting' : this.phase === 'slowmo' ? (this.cfg.game === 'goal-rush' ? 'Full time' : 'Slow motion') : 'Finished'}${this.cfg.sound.track === 'silent' ? ' · silent' : this.narrating() ? '' : ' · no voice'} · ${time} s`;
+          : `${this.phase === 'race' ? (this.cfg.game === 'arena-clash' ? 'Fighting' : this.cfg.game === 'goal-rush' ? 'Playing' : this.cfg.game === 'mega-merge' ? 'Merging' : 'Racing') : this.phase === 'intro' ? 'Starting' : this.phase === 'slowmo' ? (this.cfg.game === 'goal-rush' ? 'Full time' : 'Slow motion') : 'Finished'}${this.cfg.sound.track === 'silent' ? ' · silent' : this.narrating() ? '' : ' · no voice'} · ${time} s`;
     setText($('#status'), status);
   }
 

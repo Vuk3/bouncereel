@@ -21,11 +21,27 @@ export type Look = (typeof LOOKS)[number];
  * plan; another game needs the plan's `games` to list it, or `allGames` (every game, each new one
  * included as it comes out).
  */
-export const GAMES = ['ball-race', 'arena-clash', 'goal-rush'] as const;
+export const GAMES = ['ball-race', 'arena-clash', 'goal-rush', 'mega-merge'] as const;
 export type Game = (typeof GAMES)[number];
 
 /** Each game's name, as the studio, the site and the library write it; its icon is public/games/<id>.svg. */
-export const GAME_LABELS: Record<Game, string> = { 'ball-race': 'Ball Race', 'arena-clash': 'Arena Clash', 'goal-rush': 'Goal Rush' };
+export const GAME_LABELS: Record<Game, string> = { 'ball-race': 'Ball Race', 'arena-clash': 'Arena Clash', 'goal-rush': 'Goal Rush', 'mega-merge': 'Mega Merge' };
+
+/**
+ * Games still being made: a superadmin makes them in the studio, and no plan does, whatever its
+ * `games` or `allGames` say, until the owner takes one off this list. The site names one as coming
+ * to the plans with every game (Champion), dimmed. Mega Merge is the owner's alone until he says
+ * it is ready (2026-12-13).
+ */
+export const DRAFT_GAMES: readonly Game[] = ['mega-merge'];
+
+/** Whether `game` is one still being made (DRAFT_GAMES). */
+export function isDraft(game: Game): boolean {
+  return DRAFT_GAMES.includes(game);
+}
+
+/** The games a plan can be given in the admin area, and the ones it lists: all but those being made. */
+export const RELEASED_GAMES: readonly Game[] = GAMES.filter((g) => !isDraft(g));
 
 /**
  * Which plans make `game`, in words, from the plans the site lists: "Every plan", or the names of
@@ -38,8 +54,12 @@ export function gamePlans(game: Game, plans: { name: string; features: Features 
   return having.length === 1 ? having[0] : `${having.slice(0, -1).join(', ')} and ${having[having.length - 1]}`;
 }
 
-/** Whether the plan makes `game`: ball races always, another when the plan lists it or has every game. */
-export function gameAllowed(features: Features, game: Game): boolean {
+/**
+ * Whether the plan makes `game`: ball races always, another when the plan lists it or has every
+ * game. A game still being made (DRAFT_GAMES) no plan makes: only a superadmin, who says so.
+ */
+export function gameAllowed(features: Features, game: Game, superadmin = false): boolean {
+  if (isDraft(game)) return superadmin;
   return game === 'ball-race' || features.allGames || features.games.includes(game);
 }
 

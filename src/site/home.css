@@ -316,6 +316,36 @@
   position: relative;
   background: var(--race-tint);
 }
+/*
+ * Under the games, the one still being made: its icon, its name and when it comes, dimmed, one
+ * line in the middle; a promise, not a card (index.html, docs/mega-merge.md). In the scroll story
+ * it sits under the stage, on the band's deep colour, in the band's own text colour.
+ */
+.game-soon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  margin: 0;
+  padding: 20px 0 8px;
+  color: inherit;
+  opacity: 0.6;
+  font: 600 var(--small) / 1.3 var(--font);
+  text-align: center;
+}
+#games[data-story] .game-soon {
+  padding-bottom: clamp(32px, 4vw, 56px);
+}
+.game-soon .game-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  filter: grayscale(0.35);
+}
+.game-soon b {
+  font-weight: 800;
+}
 
 /* ── The recordings: one row across the window, to swipe or scroll ───── */
 

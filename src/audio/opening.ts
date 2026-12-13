@@ -3,7 +3,7 @@ import { createRng } from '../sim/rng.ts';
 
 // The opening's question, in a file of its own: the narrator ends the opening on it
 // (narration.ts) and the video shows it over its first frame (src/render, `drawOpening`), an
-// Arena Clash and a Goal Rush as its title all through.
+// Arena Clash, a Goal Rush and a Mega Merge as its title all through.
 // The renderer is on the home page too, which must not load narration.ts: it would bring the
 // Kokoro loader, and the build would tie the home page's scripts to the 2 MB voice chunk.
 
@@ -77,6 +77,21 @@ export const MATCH_QUESTIONS = [
 ];
 
 /**
+ * Mega Merge's questions: what the final form is, which a viewer can answer before it comes. Each
+ * is also its title over the jar (src/render/merge.ts), one line of big type: "CAN IT REACH THE
+ * FINAL FORM?" is the longest, and fits at 70 px. None tells viewers to comment.
+ */
+export const MERGE_QUESTIONS = [
+  'Guess the final form?',
+  'What is the final form?',
+  'Can it reach the final form?',
+  'Guess the last one?',
+  'What comes last?',
+  'Can you guess the end?',
+  'Will it make it to the top?',
+];
+
+/**
  * How many questions there were before a config kept its own (`look.question`): a config saved
  * then asked its seed's pick among these, and keeps it (`firstQuestion`, savedConfig).
  */
@@ -99,7 +114,7 @@ export function firstQuestion(seed: string): string {
 
 /** The config's question: the creator's (`look.question`), else the seed's pick from its game's questions. */
 export function configQuestion(cfg: Config): string {
-  const pool = cfg.game === 'arena-clash' ? BATTLE_QUESTIONS : cfg.game === 'goal-rush' ? MATCH_QUESTIONS : QUESTIONS;
+  const pool = cfg.game === 'arena-clash' ? BATTLE_QUESTIONS : cfg.game === 'goal-rush' ? MATCH_QUESTIONS : cfg.game === 'mega-merge' ? MERGE_QUESTIONS : QUESTIONS;
   return cfg.look.question.trim() || pool[Math.floor(openingDraws(cfg.seed).question * pool.length)];
 }
 

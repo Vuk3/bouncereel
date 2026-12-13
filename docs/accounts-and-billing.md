@@ -340,6 +340,12 @@ again on every request, which is what protects the data.
 | `follow` | the follow button: the studio's Ask viewers to follow switch (`look.follow`), a follow button once in the race and under the winner card, and "Follow for more!" after the winner line ([look and layout](./look-and-layout.md#14-the-follow-button)) | the studio (the switch is locked; a config made with it, from the library or a file, loads with it off); the server on save (`look.follow`) |
 | `allGames` | every game BounceReel makes, each new one the day it comes out. Ball races are in every plan (`gameAllowed`) | the studio's game switch (off, with a tag, without it; a saved battle or match opens as a race); Record; the server on save (`game`) |
 | `games` | the games besides ball races a plan without `allGames` makes, by name (`arena-clash`, `goal-rush`): a new game reaches such a plan when the owner adds it here | as `allGames` |
+
+A game still being made (`DRAFT_GAMES` in [shared/features.ts](../shared/features.ts): Mega Merge)
+is in no plan, whatever `allGames` or `games` say: `gameAllowed` answers yes for it only to a
+superadmin (the studio passes `superadminView`, the Worker the role on save), the admin area's form
+offers it to no plan (`RELEASED_GAMES`), the pricing page and the plans' words leave it out. Released,
+it reaches Champion the day it is taken off the list ([mega-merge](./mega-merge.md#8-releasing-it)).
 | `chooseWinner` | picking the side that wins: an Arena Clash's flag (`battle.winner`), a Goal Rush's side (`match.winner`) | the studio (the Winner selects are locked at Random, tagged with the plans that have it; a saved config loads with none, balanced again); Record; the server on save (the played game's winner) |
 | `customText` | words of your own: the question on the first frame (`look.question`), the narrator's opening (`voice.script`) and winner line (`voice.outro`), the winner card's last line (`look.cta`). Without it each is the automatic one or one the dice deals (`DEALT` in [src/app.ts](../src/app.ts)) | the studio (the four fields are locked; a saved config loads with the automatic question and opening and the dice's first lines in place of words typed, `ownWords`); Record; the server on save checks the opening alone, the dice's lists living in the studio |
 
@@ -1344,3 +1350,4 @@ one-click unsubscribe. Send a test to yourself first.
 - 2026-12-13 - how an account signed up everywhere it is shown: the users list (a column and a filter, `via`), the overview (accounts made with Google, and the newest accounts' column), its page, and the member's own account page ("You signed up with Google…"); the privacy policy says it is kept.
 - 2026-12-13 - the newsletter (§13, migrations/0029 `subscribers`): the footer's form on every public page (on the list at once with a welcome that says how to leave, or a confirmation mail while the admin's switch asks), the sign-up page's unticked box (Google's way in too), the account page's switch; unsubscribe and confirm links (`/newsletter`) and one-click headers; Resend Broadcasts as the sender, the list synced to a segment; the admin's Subscribers page; an account deleted takes its row.
 - 2026-12-13 - the newsletter's words say what it brings (new games, features and more) and not how often, at the owner's word: it may carry articles too.
+- 2026-12-13 - games still being made (`DRAFT_GAMES`, `RELEASED_GAMES`, `isDraft`): Mega Merge is a superadmin's alone in the studio and on save, and no plan's, the admin form and the pricing page leaving it out.

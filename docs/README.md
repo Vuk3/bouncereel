@@ -62,6 +62,12 @@ anything else.
   the classics, the superadmin's real crests and photos, its pitch, scoreboard and goal's moment,
   its sound and narrator, its card in the studio, and what the library keeps.
 
+- **[Mega Merge](./mega-merge.md)** - the fourth game, still being made (the superadmin's alone):
+  a jar where two of a form merge into the next, up to the final form; its physics and how it is
+  fitted to the video by seed and pace, the seventeen sets and their emoji, its boards, banners and
+  ladder, the voice that names each form squeaky to deep, its card, what the library keeps, and
+  what to do to release it.
+
 - **[Website](./website.md)** - the public site: its pages and addresses, the parts they
   share, its look, the home page and its live hero, the images drawn by the renderer, speed
   and Lighthouse, search engines, the words, the legal pages.

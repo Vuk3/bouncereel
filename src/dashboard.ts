@@ -29,6 +29,8 @@ import { openTikTok, TIKTOK_RETURNS } from './tiktok.ts';
 import { flagSrc } from './battle/flags.ts';
 import { savedConfig } from './config.ts';
 import { kitIcon } from './football/kits.ts';
+import { emojiSrc } from './merge/pictures.ts';
+import { FORMS, finalName, mergeSet } from './merge/sets.ts';
 import { loadSideIndex, sideKind, sideSrc } from './football/pictures.ts';
 import { side, sideName } from './football/teams.ts';
 import { postPrompt, retryPending } from './library.ts';
@@ -134,6 +136,7 @@ function sequenceLabel(id: string): string {
 function matchupLine(video: VideoSummary): string {
   if (video.battle) return `Arena Clash, ${video.battle.flags.length} flags`;
   if (video.match) return `Goal Rush, ${video.match.mode}`;
+  if (video.merge) return `Mega Merge, ${mergeSet(video.merge.set).label.toLowerCase()}`;
   const race = video.race;
   if (!race) return video.game;
   const side = (s: { sequence: string; special: string }) => sequenceLabel(s.sequence) + (SPECIALS[s.special] ? ` (${SPECIALS[s.special]})` : '');
@@ -146,9 +149,10 @@ function scoreLine(m: NonNullable<VideoSummary['match']>): string {
   return m.winner === 'away' ? `${a}–${h}` : `${h}–${a}`;
 }
 
-/** "Fibonacci Ball by 0.3 s", "Serbia survives", "Real Madrid wins 3–2", or null for a game that is none of them. */
+/** "Fibonacci Ball by 0.3 s", "Serbia survives", "Real Madrid wins 3–2", "Blue Whale in 204 drops", or null for a game that is none of them. */
 function finishLine(video: VideoSummary): string | null {
   if (video.battle?.winner) return `${flagName(video.battle.winner)} survives`;
+  if (video.merge) return video.merge.reached ? `${finalName(video.merge.set)} in ${video.merge.drops} drops` : 'No final form';
   const m = video.match;
   if (m?.winner) return `${sideName(m.winner === 'home' ? m.home : m.away)} wins ${scoreLine(m)}`;
   const race = video.race;
@@ -187,14 +191,24 @@ function paintThumb(thumb: HTMLElement, video: VideoSummary): void {
     }
   }
   const kit = m && !real ? kitIcon(side(m.winner === 'away' ? m.away : m.home), 96) : null;
-  thumb.classList.toggle('clash', !!flag || !!kit);
-  thumb.style.setProperty('--flag', flag ? `url("${flagSrc(flag)}")` : kit ? `url("${kit}")` : 'none');
+  // A Mega Merge's final form, in the arena as a flag would be.
+  const final = video.merge ? finalIcon(video.merge.set) : null;
+  thumb.classList.toggle('clash', !!flag || !!kit || !!final);
+  thumb.style.setProperty('--flag', flag ? `url("${flagSrc(flag)}")` : kit ? `url("${kit}")` : final ? `url("${final}")` : 'none');
   thumb.style.setProperty('--a', color(video.colors?.a, 'var(--team-a)'));
   thumb.style.setProperty('--b', color(video.colors?.b, 'var(--team-b)'));
   // The game's icon in a corner, so a list of both games reads at a glance (public/games/).
   let icon = thumb.querySelector<HTMLImageElement>('.thumb-game');
   if (!icon) thumb.append((icon = Object.assign(document.createElement('img'), { className: 'thumb-game', alt: '', width: 24, height: 24 })));
   icon.src = `/games/${GAMES.includes(video.game as Game) ? video.game : 'ball-race'}.svg`;
+}
+
+/** A set's final form as a picture's address: its emoji, flag, or club's kit. */
+function finalIcon(setId: string): string {
+  const picture = mergeSet(setId).forms[FORMS - 1].picture;
+  if (picture.kind === 'emoji') return emojiSrc(picture.code);
+  if (picture.kind === 'flag') return flagSrc(picture.code);
+  return kitIcon(side(picture.id), 96);
 }
 
 function thumb(video: VideoSummary): HTMLElement {

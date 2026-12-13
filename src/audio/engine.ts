@@ -495,13 +495,17 @@ export class AudioEngine {
 
   /**
    * Plays a narration clip over everything, ducking the effects under it to 30 %, and fading out a
-   * stadium's roar still sounding: the words must be heard. Returns its length in seconds.
+   * stadium's roar still sounding: the words must be heard. Returns its length in seconds. `rate`
+   * plays it faster and higher, or slower and deeper, as a sped-up recording: a Mega Merge's
+   * forms say their names so, squeaky for the smallest and deep for the final one.
    */
-  speak(buffer: AudioBuffer): number {
+  speak(buffer: AudioBuffer, rate = 1): number {
     this.silence();
     const ctx = this.ctx;
     const src = ctx.createBufferSource();
     src.buffer = buffer;
+    src.playbackRate.value = rate;
+    const length = buffer.duration / rate;
     src.connect(this.voice);
     const now = ctx.currentTime;
     src.start(now + 0.02);
@@ -511,12 +515,12 @@ export class AudioEngine {
     }
     this.roars.clear();
     this.sfx.gain.setTargetAtTime(0.3, now, 0.05);
-    this.sfx.gain.setTargetAtTime(1, now + buffer.duration, 0.25);
+    this.sfx.gain.setTargetAtTime(1, now + length, 0.25);
     src.onended = () => {
       if (this.narration === src) this.narration = null;
     };
     this.narration = src;
-    return buffer.duration;
+    return length;
   }
 
   /** Whether a narration clip is still playing: the winner line waits for it rather than talk over it. */

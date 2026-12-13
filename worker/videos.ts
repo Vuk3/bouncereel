@@ -1,4 +1,4 @@
-import { CLIP_DAYS_DEFAULT, CLIP_DAYS_MAX, CLIP_DAYS_MIN, PLATFORMS, type PublishJob, type SettingChange, type TikTokChoices, type TikTokEvery, type BattleSummary, type MatchSummary, type NewVideo, type Platform, type Post, type VideoClip, type VideoDetail, type VideoSummary, type VideoTexts } from '../shared/api.ts';
+import { CLIP_DAYS_DEFAULT, CLIP_DAYS_MAX, CLIP_DAYS_MIN, PLATFORMS, type PublishJob, type SettingChange, type TikTokChoices, type TikTokEvery, type BattleSummary, type MatchSummary, type MergeSummary, type NewVideo, type Platform, type Post, type VideoClip, type VideoDetail, type VideoSummary, type VideoTexts } from '../shared/api.ts';
 import { cleanSchedule, DEFAULT_SCHEDULE, scheduleProblem, type Schedule } from '../shared/schedule.ts';
 import type { PostLink } from '../shared/links.ts';
 
@@ -35,6 +35,8 @@ interface VideoRow {
   battle: string | null;
   /** A Goal Rush's MatchSummary as JSON; NULL for the other games (not `match`, an SQLite operator). */
   match_result: string | null;
+  /** A Mega Merge's MergeSummary as JSON; NULL for the other games. */
+  merge_result: string | null;
   has_texts: number;
   a_color: unknown;
   b_color: unknown;
@@ -58,7 +60,7 @@ interface PostRow {
  */
 const SUMMARY_COLUMNS = `id, game, recorded_at, title, file_name, format, seconds, stopped_early, video_length, seed,
   app_version, a_name, a_sequence, a_special, b_name, b_sequence, b_special, winner, margin, lead_changes, battle, match_result,
-  texts IS NOT NULL AS has_texts, json_extract(config, '$.a.color') AS a_color, json_extract(config, '$.b.color') AS b_color, clip_at, clip_bytes`;
+  merge_result, texts IS NOT NULL AS has_texts, json_extract(config, '$.a.color') AS a_color, json_extract(config, '$.b.color') AS b_color, clip_at, clip_bytes`;
 const POST_COLUMNS = 'video_id, platform, url, external_id, added_at';
 
 function toPost(row: PostRow): Post {
@@ -91,6 +93,7 @@ function toSummary(row: VideoRow, posts: Post[], now: Date, clipDays: number): V
     // A hundred bytes of JSON a row, unlike the config: parsing it for the whole list costs nothing.
     battle: row.game === 'arena-clash' && row.battle ? (JSON.parse(row.battle) as BattleSummary) : null,
     match: row.game === 'goal-rush' && row.match_result ? (JSON.parse(row.match_result) as MatchSummary) : null,
+    merge: row.game === 'mega-merge' && row.merge_result ? (JSON.parse(row.merge_result) as MergeSummary) : null,
     colors: row.game === 'ball-race' && typeof row.a_color === 'string' && typeof row.b_color === 'string' ? { a: row.a_color, b: row.b_color } : null,
     posts,
     hasTexts: row.has_texts === 1,
@@ -568,15 +571,16 @@ export async function countVideos(db: D1Database, userId: number): Promise<numbe
  * The count is checked inside the INSERT, so two saves at once cannot both take the last place.
  */
 export async function insertVideo(db: D1Database, video: NewVideo, userId: number, limit: number | null): Promise<number | null> {
-  // A race fills the race's columns, a battle and a match their one each: the other games' stay NULL.
+  // A race fills the race's columns, a battle, a match and a merge their one each: the other games' stay NULL.
   const race = video.game === 'ball-race' ? video.race : null;
   const battle = video.game === 'arena-clash' ? JSON.stringify(video.battle) : null;
   const match = video.game === 'goal-rush' ? JSON.stringify(video.match) : null;
+  const merge = video.game === 'mega-merge' ? JSON.stringify(video.merge) : null;
   const row = await db
     .prepare(
       `INSERT INTO videos (user_id, game, recorded_at, title, file_name, format, seconds, stopped_early, video_length, seed, config,
-        app_version, a_name, a_sequence, a_special, b_name, b_sequence, b_special, winner, margin, lead_changes, battle, match_result)
-       SELECT ?21, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?23, ?24
+        app_version, a_name, a_sequence, a_special, b_name, b_sequence, b_special, winner, margin, lead_changes, battle, match_result, merge_result)
+       SELECT ?21, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?23, ?24, ?25
         WHERE ?22 IS NULL OR (SELECT COUNT(*) FROM videos WHERE user_id = ?21) < ?22
        RETURNING id`,
     )
@@ -605,6 +609,7 @@ export async function insertVideo(db: D1Database, video: NewVideo, userId: numbe
       limit,
       battle,
       match,
+      merge,
     )
     .first<{ id: number }>();
   return row?.id ?? null;
