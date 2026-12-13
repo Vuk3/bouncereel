@@ -54,7 +54,7 @@ startHomeMotion();
 startPhone();
 startDie();
 
-// On a laptop the games are a scroll story (game-story.ts, with GSAP). Built as soon as this runs,
+// On a laptop the games are a scroll story (game-story.ts). Built as soon as this runs,
 // after the first paint: the band is under the hero then, so the story's height comes in below the
 // window, where it moves nothing a visitor sees. A window grown to a laptop's later builds it then.
 const storyFits = matchMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)');

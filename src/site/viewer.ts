@@ -1,6 +1,4 @@
-import { gsap } from 'gsap';
-import { Flip } from 'gsap/Flip';
-import { curve, DUR, EASE } from './timing.ts';
+import { DUR, EASE } from './timing.ts';
 import './viewer.css';
 
 // The recordings' viewer (docs/website.md §4, The gallery): a recording pressed in a gallery (the
@@ -10,13 +8,11 @@ import './viewer.css';
 // was, from the same file. A real dialog (`<dialog>`, modal): the focus moves in and back to the card,
 // the page under it is inert, and it does not scroll while the viewer is open (site.css).
 //
-// GSAP's Flip makes the grow: the video's place in its card is read, it moves into the dialog (the
-// top layer, which nothing clips), and it is transformed from the old place to the new; closing fits
-// it back onto its card the same way before it goes home. Transform and opacity only. Under
-// prefers-reduced-motion it opens and closes in place. Loaded on idle by gallery.ts, so a press finds
-// it there.
-
-gsap.registerPlugin(Flip);
+// The grow is a FLIP, by the Web Animations API: the video's place in its card is read, it moves into
+// the dialog (the top layer, which nothing clips), and it is transformed from the old place to the
+// new; closing fits it back onto its card the same way before it goes home. Transform and opacity
+// only. Under prefers-reduced-motion it opens and closes in place. Loaded on idle by gallery.ts, so a
+// press finds it there.
 
 export interface Opening {
   /** The card's screen, where the video lives and goes back to. */
@@ -36,6 +32,19 @@ let open: (Opening & { home: Node; next: Node | null }) | null = null;
 let busy = false;
 
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * The transform that lays a box at `from` over the place `to`, about the box's centre (the transform's
+ * own origin): moved centre to centre, and scaled to its size.
+ */
+function between(from: DOMRect, to: DOMRect): string {
+  const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+  const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+  return `translate(${dx}px, ${dy}px) scale(${to.width / from.width}, ${to.height / from.height})`;
+}
+
+/** What the close leaves held (the faded side and shade, the fitted video), let go once it is home. */
+let held: Animation[] = [];
 
 function make(): NonNullable<typeof parts> {
   const dialog = Object.assign(document.createElement('dialog'), { className: 'viewer' });
@@ -64,7 +73,7 @@ export function openViewer(o: Opening): void {
   if (open || busy) return;
   parts ??= make();
   const { dialog, shade, frame, side, close } = parts;
-  const from = Flip.getState(o.video);
+  const first = o.video.getBoundingClientRect();
   open = { ...o, home: o.video.parentNode!, next: o.video.nextSibling };
   side.replaceChildren(...(o.caption ? [o.caption.cloneNode(true)] : []));
   dialog.setAttribute('aria-label', o.title);
@@ -79,14 +88,22 @@ export function openViewer(o: Opening): void {
   close.focus();
   if (still()) return;
   busy = true;
-  const seconds = DUR.cut / 1000;
-  gsap.fromTo(shade, { opacity: 0 }, { opacity: 1, duration: seconds, ease: curve(EASE.out) });
-  gsap.fromTo(
-    [side, close],
-    { opacity: 0, y: 16 },
-    { opacity: 1, y: 0, duration: DUR.enter / 1000, delay: seconds * 0.55, stagger: DUR.stagger / 1000, ease: curve(EASE.out), clearProps: 'transform,opacity' },
+  shade.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR.cut, easing: EASE.out });
+  // The title and Close come up as the player arrives, one after the other; hidden until then.
+  [side, close].forEach((part, i) =>
+    part.animate([{ opacity: 0, translate: '0 16px' }, { opacity: 1, translate: '0 0' }], {
+      duration: DUR.enter,
+      delay: DUR.cut * 0.55 + i * DUR.stagger,
+      easing: EASE.out,
+      fill: 'backwards',
+    }),
   );
-  Flip.from(from, { duration: seconds, ease: curve(EASE.cut), scale: true, onComplete: () => void (busy = false) });
+  // From the card's place to its own: the video starts where it was and grows into the player.
+  const grow = o.video.animate([{ transform: between(o.video.getBoundingClientRect(), first) }, { transform: 'none' }], {
+    duration: DUR.cut,
+    easing: EASE.cut,
+  });
+  grow.finished.then(() => void (busy = false), () => void (busy = false));
 }
 
 function shut(): void {
@@ -95,12 +112,12 @@ function shut(): void {
   const { dialog, shade, side, close } = parts;
   const home = () => {
     o.home.insertBefore(o.video, o.next);
-    gsap.set(o.video, { clearProps: 'transform' });
     o.video.controls = false;
     o.video.muted = true;
     delete o.phone.dataset.away;
     o.phone.style.backgroundImage = '';
-    gsap.set([shade, side, close], { clearProps: 'opacity,transform' });
+    for (const animation of held) animation.cancel();
+    held = [];
     dialog.close();
     open = null;
     busy = false;
@@ -108,9 +125,14 @@ function shut(): void {
   };
   if (still()) return home();
   busy = true;
-  const seconds = DUR.cut / 1000;
-  gsap.to([side, close], { opacity: 0, duration: seconds * 0.35, ease: curve(EASE.out) });
-  gsap.to(shade, { opacity: 0, duration: seconds, ease: curve(EASE.out) });
+  const fade = (part: HTMLElement, duration: number) =>
+    part.animate([{ opacity: 1 }, { opacity: 0 }], { duration, easing: EASE.out, fill: 'forwards' });
   // Fitted onto the card from the top layer, so no row or card clips it on its way, then home.
-  Flip.fit(o.video, o.phone, { scale: true, duration: seconds, ease: curve(EASE.cut), onComplete: home });
+  const fit = o.video.animate([{ transform: 'none' }, { transform: between(o.video.getBoundingClientRect(), o.phone.getBoundingClientRect()) }], {
+    duration: DUR.cut,
+    easing: EASE.cut,
+    fill: 'forwards',
+  });
+  held = [fade(side, DUR.cut * 0.35), fade(close, DUR.cut * 0.35), fade(shade, DUR.cut), fit];
+  fit.finished.then(home, home);
 }

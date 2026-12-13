@@ -138,8 +138,8 @@
 
   /*
    * Motion: the site's one set of easings and durations. The public pages' scripts read these same
-   * values (src/site/timing.ts), for the Web Animations API and for GSAP alike, so a move in CSS and
-   * one in a script land the same way.
+   * values (src/site/timing.ts), for the Web Animations API, so a move in CSS and one in a script
+   * land the same way.
    *   out:  what answers a press, and a part coming in (fast, then settling)
    *   cut:  a move from one place to another: the hero's cut, a box growing into another
    *   pop:  the videos' easeOutBack (src/render/draw.ts): a word landing, a heading hopping, a drum stopping

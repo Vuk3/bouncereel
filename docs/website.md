@@ -17,7 +17,6 @@ the legal pages. Accounts, plans and the admin area are in
 | the recorded clips' player (home page, game pages) | [src/site/gallery.ts](../src/site/gallery.ts) `gallery`, `wholeFile`; the viewer a press opens: [src/site/viewer.ts](../src/site/viewer.ts), [viewer.css](../src/site/viewer.css) (§4) |
 | the ball in every heading, and how the bands come in | §3, The ball; [src/site/ball.ts](../src/site/ball.ts), `.stop` in each page's HTML, its CSS in [site.css](../src/site/site.css) |
 | the easings and durations every move uses | `--ease-*`, `--dur-*`, `--stagger` in [src/ui/tokens.css](../src/ui/tokens.css), read by scripts through [src/site/timing.ts](../src/site/timing.ts) (§3) |
-| GSAP: what it loads, and why no ScrollTrigger | [src/site/motion.ts](../src/site/motion.ts) (§3, §6) |
 | the home page's games as a scroll story (laptops) | [src/site/game-story.ts](../src/site/game-story.ts), [game-story.css](../src/site/game-story.css) (§4) |
 | the home page's other motion: the headline landing, the crawl, the rolling numbers and prices, the reels of the dice, the light and the lift under a mouse, the reading along | §3; [src/site/home-motion.ts](../src/site/home-motion.ts), [src/site/roll.ts](../src/site/roll.ts), [src/site/reel.ts](../src/site/reel.ts), `followWords` in [home.ts](../src/site/home.ts), `.hero-title`, `.crawl`, `.roll` in [site.css](../src/site/site.css) |
 | the scenes of "Made for the first second" | §4; [src/site/feed.ts](../src/site/feed.ts), `.scene` in [home.css](../src/site/home.css) |
@@ -252,27 +251,24 @@ viewer's grow), `--ease-pop` (the videos' easeOutBack, `cubic-bezier(0.34, 1.56,
 landing, a heading's hop, a drum stopping, a disc landing), `--ease-fall` and `--ease-rise`
 (gravity, exactly quadratic), and `--dur-press` 120 ms, `--dur-ui` 220, `--dur-land` 520,
 `--dur-enter` 560 with `--stagger` 60 between parts, `--dur-cut` 640. The scripts read the same values
-([timing.ts](../src/site/timing.ts): `EASE`, `DUR`, and `curve()`, which turns a CSS
-`cubic-bezier` into the function GSAP takes), so a move made by CSS, the Web Animations API or GSAP
+([timing.ts](../src/site/timing.ts): `EASE`, `DUR`), so a move made by CSS or the Web Animations API
 lands the same way.
 
-**GSAP** ([gsap](https://gsap.com) 3.15, GSAP's no-charge licence) is the site's one animation
-library, for what CSS does badly: the home page's games played through by the scroll (the
-timeline of the channels' bars and the drifting name, caught up to the scroll by a tween of its
-progress; [game-story.ts](../src/site/game-story.ts)) and a recording growing from its card into the
-viewer and back (Flip; [viewer.ts](../src/site/viewer.ts)). It comes from the bundle (the pages are
-cross-origin isolated: no CDN), each piece as a dynamic import by a script that runs after the first
-paint (§6) ([motion.ts](../src/site/motion.ts) the core, viewer.ts Flip); never by home-start.ts, the
-studio or `src/sim`. `gsap.matchMedia()` builds the story only with motion allowed and takes it down
-when the window or the preference changes. **Nothing of it runs while nothing moves**: its ticker is
-requestAnimationFrame and sleeps a second after the last move (`autoSleep`), and the story reads the
-scroll itself, once a frame while the page scrolls and only with the story within a window of the
-screen. Measured: no frame asked for in 3 s of a page standing still on the story. **No
-ScrollTrigger**: enabled, it keeps a requestAnimationFrame going every frame and checks the page
-every 250 ms; disabled while the page stands still and enabled as it scrolls, it leaves a media query
-listener and three event listeners behind on every enable (3.15) and lays the whole page out at the
-start of every scroll. **No pin either**: it wraps and transforms the band, and the heading's ball
-needs no transformed or clipping ancestor (below); a band that holds is CSS `sticky`.
+**No animation library**: CSS, and the browser's Web Animations API where a script must say what
+moves, do it all, the two moves CSS alone does badly included. The home page's games played through
+by the scroll ([game-story.ts](../src/site/game-story.ts)): the story reads the scroll itself, once a
+frame while the page scrolls and only with the story within a window of the screen, sets the
+channels' bars and the drifting name from it, caught up in a third of a second and eased out (a
+cubic), and cuts from game to game with `element.animate`. A recording growing from its card into
+the viewer and back ([viewer.ts](../src/site/viewer.ts)): a FLIP, its place read before and after it
+moves, and a transform between the two animated away (or, to close, towards the card). Both run on
+the tokens' easings and durations, so they land as the CSS moves do. **Nothing runs while nothing
+moves**: measured, no frame asked for in 3 s of a page standing still on the story. **No pin**: a
+band that holds is CSS `sticky`, since a wrapped or transformed band would cut the heading's ball
+(below). Why no library: what the site asks of one the browser does itself, and GSAP's ScrollTrigger
+(3.15), enabled, keeps a requestAnimationFrame going every frame and checks the page every 250 ms,
+and turned off and on again leaves listeners behind on every enable and lays the whole page out at
+the start of every scroll.
 
 The home page's, and where the other public pages share it:
 
@@ -291,7 +287,7 @@ The home page's, and where the other public pages share it:
 | the stories | the game cards | their phones coming into view | the three play together (in the story, the one on air): nine seconds of a recording each, its bars and the lit rule following the clip (§4) |
 | the scoreboard | the game cards' numbers; /games' and the game pages' numbers | a list's numbers coming fully into view, the first time (a game page's head: as its name lands) | they roll up from zero on drums, digit by digit, the last digit a whole round more, 1.1 s; a list already in view when the page opens keeps its numbers ([roll.ts](../src/site/roll.ts) `rollInView`) |
 | the scenes | "Made for the first second" | the stage coming into view | a short scene of the line on it, looping, the six lines in turn (§4) |
-| the viewer | the recordings (home page, game pages) | a press on one, then Close, Escape or a press outside | the recording grows from its card into a large player over the page with its controls, and shrinks back into its card (Flip: transform only, from the top layer, which nothing clips); the night fades in under it (§4) |
+| the viewer | the recordings (home page, game pages) | a press on one, then Close, Escape or a press outside | the recording grows from its card into a large player over the page with its controls, and shrinks back into its card (a FLIP: transform only, from the top layer, which nothing clips); the night fades in under it (§4) |
 | the light | the game cards, the end card | a mouse moving over one | a soft round of white follows the pointer (`.light`, a box cut to the card's corners, its round moved by `translate`, set once a frame); a mouse's alone |
 | the lift | the game cards, the plan cards, the recordings, the follow cards, /games' channels, the other games' cards, the contact cards, the primary buttons, on every public page | a mouse over one; a finger on one | under a mouse a card rises 6 px, a deeper shadow fading in under it (its own layer's opacity), a button rises 2 px with a small bounce and still gives under the press; under a finger a card gives (scale 0.98) while pressed |
 | reading along | the narrator's opening | its voice playing, or its turn on the stage | the words still to come dim and each lights as it is said (opacity; `OPENING_AT` in home.ts, measured on the file, §5), in silence until its sound is pressed; stopped, the quote is whole |
@@ -464,7 +460,7 @@ air scrolls the story to it. A page opened past the band (a reload further down)
 in place: the story's height comes in above the window and the scroll moves with it in the same
 frame; the story is never a scroll anchor (`overflow-anchor: none`). Under 1024 px, without a script
 and under reduced motion, the wrappers are plain boxes round the row of cards; a window that narrows
-or widens takes the story down or builds it (`gsap.matchMedia`).
+or widens takes the story down or builds it (a media query, watched).
 
 **/games** ([games.html](../games.html), [src/site/games-page.ts](../src/site/games-page.ts)) opens
 on "Three games, one studio." and the three games as channels (`.games-jump`, a link each with its
@@ -508,11 +504,11 @@ laptop and under it on a phone, Close in the corner: a modal `<dialog>`, so the 
 the page under it is inert, and it goes back to the card on closing; the page does not scroll while it
 is open (`html:has(.viewer[open])`, the scrollbar's gutter kept). Close, Escape or a press outside
 shrink it back into its card. The video element itself moves into the dialog and back, so it plays on
-from where it was, from the file already fetched, with its controls and unmuted. GSAP's Flip makes the
-grow and the shrink (transform only; the shrink is fitted onto the card from the top layer, so neither
-the row nor the card clips it on its way); under reduced motion it opens and closes in place. The
-module (with GSAP and Flip, 33 kB compressed) is fetched as the recordings come within a screen of
-the window. ⚠️ The recordings have no sound track (made silent, §5), so the viewer plays them without
+from where it was, from the file already fetched, with its controls and unmuted. A FLIP makes the
+grow and the shrink (transform only, by the Web Animations API; the shrink is fitted onto the card
+from the top layer, so neither the row nor the card clips it on its way); under reduced motion it
+opens and closes in place. The module (1.0 kB compressed, its sheet 0.7 kB) is fetched as the
+recordings come within a screen of the window. ⚠️ The recordings have no sound track (made silent, §5), so the viewer plays them without
 sound until they are recorded again with theirs.
 
 **Under it, where the videos are posted** (`.follow`): "Watch more", a
@@ -894,12 +890,11 @@ several runs. What keeps it there: the scripts after the paint (above), the craw
 ball, the reels and the opening's word spans all made by the script, and every picture but the still
 lazy.
 
-**GSAP comes later still, and only where it is used** (brotli, as Cloudflare serves it): the home
-page's story on a laptop (game-story 1.7 kB with motion.ts and its sheet 1.4 kB, GSAP's core
-24.1 kB: imported by home.ts in a task of its own after the first paint, from 1024 px with motion);
-the viewer (8.9 kB with Flip, its sheet 0.7 kB, and the core if it is not there yet) as the recordings
-come within a screen. A page that never needs one never fetches it: a phone on the home page fetches
-none of it until its gallery is near; /pricing, /games and /contact none.
+**The story and the viewer come later still, and only where they are used** (brotli, as Cloudflare
+serves it): the home page's story on a laptop (game-story 1.8 kB and its sheet 1.4 kB: imported by
+home.ts in a task of its own after the first paint, from 1024 px with motion); the viewer (1.0 kB,
+its sheet 0.7 kB) as the recordings come within a screen. A page that never needs one never fetches
+it: a phone never fetches the story; /pricing, /games and /contact neither.
 What each page loads up front, compressed, and how it changed with the ball and the drums on every
 page (December 2026): `/` 30.0 kB (27.5 before), `/pricing` 20.1 (15.4), `/games` 20.7 (16.7), a
 game page 21.6 (17.1), `/contact` 12.7 (8.3); the sign-in pages and 404 9.8 and 8.0, as they were.
@@ -1106,3 +1101,4 @@ used for.
 - 2026-12-12 - the landing page made over and GSAP's pieces built, at the owner's asking: the hero's screen in the light of the game on air (a round of its colour and its arena's rings), landing as the page opens and leaning towards a mouse, the way in larger with a shine, a shorter line, and on a phone the computer block under the game so the whole game is on the first screen; colour in every band (the recordings on the arena's sky, the questions on the pitch's tint, the games' row on the race's tint, the end card the whole band on every page, with confetti and a finish line into the footer); the games as a scroll story on a laptop (CSS sticky, ScrollTrigger scrubbed: game-story.ts); the recordings' viewer (a dialog, Flip: viewer.ts); the hero's ball falling through by ScrollTrigger where there is no scroll timeline (ball-scroll.ts); the ball, the landing words, the drops and the drums on /games, the game pages, /pricing and /contact, with colour where they were white (game pages' rules on the yellow and questions on the night, the other games on their deep fields, /games' facts on the yellow, the comparison and the plans' questions on tints, the sign-in pages on the race's tint); one set of easings and durations in tokens.css, read by the scripts (timing.ts); ScrollTrigger enabled only while the page scrolls (motion.ts), no `ScrollTrigger.config()`; the stills unchanged (the first frame is the same).
 - 2026-12-13 - phones: the games' row no longer scrolls up and down under a finger (the drums' waiting columns reached past its foot, so the page stuck and the cards slid up over an empty field); every row to swipe scrolls sideways only and the drums clip in a window of their own; each game card fits one phone screen (890 px at 390 to about 515), the phone beside its rules, with the three games named over the row.
 - 2026-12-13 - the hero's ball stays its headline's full stop as the page scrolls, at the owner's word (falling on through the finish line, it landed nowhere); ball-scroll.ts gone. GSAP without ScrollTrigger: the games' story reads the scroll itself (game-story.ts), so no listeners pile up and no layout runs at each scroll's start (motion.ts); 15.6 kB less on a laptop, none of GSAP on a phone until the gallery is near.
+- 2026-12-13 - GSAP out, at the owner's word, with nothing on the page moving otherwise: the games' story and its cut, and the viewer's grow and shrink (a FLIP), by the browser's Web Animations API on the same easings and durations (game-story.ts, viewer.ts); motion.ts and `curve()` gone; the viewer 1.0 kB from 8.9 (and GSAP's core, 24.1 kB, no longer fetched).

@@ -1,7 +1,6 @@
 import './game-story.css';
-import { gsap } from './motion.ts';
 import { drums } from './roll.ts';
-import { curve, DUR, EASE } from './timing.ts';
+import { DUR, EASE } from './timing.ts';
 
 // The home page's games as a scroll story, on a laptop (docs/website.md §4, The games): the stage
 // holds under the header while the scroll walks through Ball Race, Arena Clash and Goal Rush. One
@@ -13,9 +12,10 @@ import { curve, DUR, EASE } from './timing.ts';
 // The stage holds by CSS `position: sticky` (game-story.css), never a pin, which would wrap and transform
 // the band, and a transformed or clipping ancestor would cut the heading's ball (ball.ts). The scroll is
 // read here, only while the story is within a window of the screen, and the bars and the drifting name
-// catch it up in a third of a second (a GSAP tween of the timeline's progress, as a scrub is); no
-// ScrollTrigger (motion.ts says why). Built only from 1024 px and with motion (gsap.matchMedia), and taken down
-// again when the window narrows or motion is reduced: the cards are then the row to swipe they are
+// catch it up in a third of a second, eased out, as a scrub does; the cut is the Web Animations API's,
+// on the tokens' easings and durations (timing.ts). Built only from 1024 px and with motion (a media
+// query, watched), and taken down again when the window narrows or motion is reduced: the cards are
+// then the row to swipe they are
 // without a script. Every card stays in the page and in the accessibility tree; the keyboard reaching
 // one that is not on air scrolls the story to it.
 
@@ -26,7 +26,17 @@ const inner = stage.querySelector<HTMLElement>('.band-inner')!;
 const cards = [...band.querySelectorAll<HTMLElement>('.gcard')];
 
 export function startStory(): void {
-  gsap.matchMedia().add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', build);
+  const fits = matchMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)');
+  let takeDown: (() => void) | null = null;
+  const fit = () => {
+    if (fits.matches && !takeDown) takeDown = build();
+    else if (!fits.matches && takeDown) {
+      takeDown();
+      takeDown = null;
+    }
+  };
+  fits.addEventListener('change', fit);
+  fit();
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
@@ -45,11 +55,10 @@ const said = (b: HTMLElement) => b.querySelector('.visually-hidden')?.textConten
 
 /** The header's height: the stage holds under it. */
 const HEADER = 64;
-/** Seconds the bars and the drifting name take to catch the scroll up. */
-const CATCH_UP = 0.35;
+/** Milliseconds the bars and the drifting name take to catch the scroll up. */
+const CATCH_UP = 350;
 
 function build(): () => void {
-  const ease = { cut: curve(EASE.cut), out: curve(EASE.out) };
   // Each number as the page wrote it, before any drum turns it.
   for (const card of cards) for (const b of figures(card)) b.dataset.n ??= said(b);
 
@@ -94,7 +103,8 @@ function build(): () => void {
   inner.append(rail);
 
   let on = -1;
-  let cutting: gsap.core.Timeline | null = null;
+  /** The cut under way: `finish` ends it at once, as the next one starts or the story is taken down. */
+  let cutting: { finish: () => void } | null = null;
 
   /** Game `i` on air: its field, its channel, its clip (game-cards.ts plays only the card not marked off). */
   function pick(i: number): void {
@@ -114,36 +124,54 @@ function build(): () => void {
 
   /** The cut from card `a` to card `b`, as the hero's screen cuts: the next one in from under (or over, going back). */
   function cut(a: number, b: number): void {
-    cutting?.progress(1);
+    cutting?.finish();
     const dir = b > a ? 1 : -1;
     const out = cards[a];
     const next = cards[b];
     delete out.dataset.on;
     out.dataset.leaving = '';
     next.dataset.on = '';
-    const media = (card: HTMLElement) => card.querySelectorAll('.gcard-phone > img, .gcard-phone > video');
+    const media = (card: HTMLElement) => [...card.querySelectorAll<HTMLElement>('.gcard-phone > img, .gcard-phone > video')];
     const body = (card: HTMLElement) => card.querySelector<HTMLElement>('.gcard-body')!;
     const bars = (card: HTMLElement) => card.querySelector<HTMLElement>('.gcard-bars')!;
-    const seconds = DUR.cut / 1000;
-    cutting = gsap
-      .timeline({
-        defaults: { duration: seconds, ease: ease.cut },
-        onComplete: () => {
-          delete out.dataset.leaving;
-          gsap.set([...media(out), body(out), bars(out)], { clearProps: 'transform,opacity' });
-          cutting = null;
-        },
-      })
-      .fromTo(media(out), { yPercent: 0 }, { yPercent: -100 * dir }, 0)
-      .fromTo(media(next), { yPercent: 100 * dir }, { yPercent: 0 }, 0)
-      .to([body(out), bars(out)], { opacity: 0, y: -24 * dir, duration: seconds * 0.5, ease: ease.out }, 0)
-      .fromTo(bars(next), { opacity: 0 }, { opacity: 1, duration: seconds * 0.5, ease: ease.out }, seconds * 0.5)
-      .fromTo(
-        body(next).children,
-        { opacity: 0, y: 28 * dir },
-        { opacity: 1, y: 0, duration: DUR.enter / 1000, ease: ease.out, stagger: DUR.stagger / 1000, clearProps: 'transform,opacity' },
-        seconds * 0.2,
-      );
+    const slide = (y: number) => ({ transform: `translateY(${y}%)` });
+    const lift = (y: number, opacity: number) => ({ transform: `translateY(${y}px)`, opacity });
+    // What leaves holds where it ends until the whole cut is over (its card is hidden then); what
+    // comes in waits unseen for its turn, and ends as it is in the page.
+    const leaving = [
+      ...media(out).map((m) => m.animate([slide(0), slide(-100 * dir)], { duration: DUR.cut, easing: EASE.cut, fill: 'forwards' })),
+      ...[body(out), bars(out)].map((part) =>
+        part.animate([lift(0, 1), lift(-24 * dir, 0)], { duration: DUR.cut * 0.5, easing: EASE.out, fill: 'forwards' }),
+      ),
+    ];
+    const coming = [
+      ...media(next).map((m) => m.animate([slide(100 * dir), slide(0)], { duration: DUR.cut, easing: EASE.cut })),
+      bars(next).animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR.cut * 0.5, delay: DUR.cut * 0.5, easing: EASE.out, fill: 'backwards' }),
+      ...[...body(next).children].map((part, k) =>
+        part.animate([lift(28 * dir, 0), lift(0, 1)], {
+          duration: DUR.enter,
+          delay: DUR.cut * 0.2 + k * DUR.stagger,
+          easing: EASE.out,
+          fill: 'backwards',
+        }),
+      ),
+    ];
+    let over = false;
+    const done = () => {
+      if (over) return;
+      over = true;
+      delete out.dataset.leaving;
+      for (const animation of leaving) animation.cancel();
+      if (cutting === run) cutting = null;
+    };
+    const run = {
+      finish: () => {
+        for (const animation of [...leaving, ...coming]) animation.finish();
+        done();
+      },
+    };
+    cutting = run;
+    Promise.all([...leaving, ...coming].map((animation) => animation.finished)).then(done, () => {});
     // The scoreboard turns from the last game's numbers to this one's.
     const was = figures(out).map((f) => f.dataset.n!);
     figures(next).forEach((f, k) => {
@@ -155,25 +183,41 @@ function build(): () => void {
 
   // The scroll: the bars and the drifting name follow it; the game on air is the third of the way the
   // scroll is in. From the stage reaching the header to the band's foot reaching the window's.
-  const scrolled = gsap.timeline({ paused: true });
-  fills.forEach((fill, i) => scrolled.fromTo(fill, { scaleX: 0 }, { scaleX: 1, ease: 'none', duration: 1 }, i));
-  scrolled.fromTo(ident, { x: () => innerWidth * 0.04 }, { x: () => -innerWidth * 0.32, ease: 'none', duration: cards.length }, 0);
+  /** The bars and the name at a point of the story, 0 to 1: a bar a third, the name across a third of the window. */
+  function show(progress: number): void {
+    fills.forEach((fill, i) => (fill.style.transform = `scaleX(${Math.min(1, Math.max(0, progress * cards.length - i))})`));
+    ident.style.transform = `translateX(${innerWidth * (0.04 - 0.36 * progress)}px)`;
+  }
+  let shown = 0;
+  let follow = 0;
+  /** The bars and the name caught up to `progress`, from where they are, eased out (a cubic) as a scrub catches up. */
+  function catchUp(progress: number): void {
+    cancelAnimationFrame(follow);
+    const from = shown;
+    const begun = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - begun) / CATCH_UP));
+      shown = from + (progress - from) * (1 - (1 - t) ** 3);
+      show(shown);
+      follow = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    follow = requestAnimationFrame(step);
+  }
 
   /** Where the story's scroll starts and ends, in the page's scroll. */
   const range = () => {
     const box = story.getBoundingClientRect();
     return { start: scrollY + box.top - HEADER, end: scrollY + box.bottom - innerHeight };
   };
-  let following: gsap.core.Tween | null = null;
   /** The scroll read: the game on air at once, the bars and the name caught up (or set, `now`). */
   function read(now = false): void {
     const { start, end } = range();
-    const progress = gsap.utils.clamp(0, 1, (scrollY - start) / Math.max(1, end - start));
+    const progress = Math.min(1, Math.max(0, (scrollY - start) / Math.max(1, end - start)));
     pick(Math.min(cards.length - 1, Math.floor(progress * cards.length)));
-    following?.kill();
-    following = null;
-    if (now) scrolled.progress(progress);
-    else following = gsap.to(scrolled, { progress, duration: CATCH_UP, ease: 'power3' });
+    if (!now) return catchUp(progress);
+    cancelAnimationFrame(follow);
+    shown = progress;
+    show(progress);
   }
   // Read once a frame while the page scrolls, and only with the story within a window of the screen;
   // as it leaves, once more, so a fast scroll past it leaves it at its end or its start.
@@ -186,11 +230,8 @@ function build(): () => void {
     near = entry.isIntersecting;
     read(!near);
   }, { rootMargin: '100% 0px' });
-  // A window resized: the drift is as wide as the window, its values read again.
-  const resized = () => {
-    scrolled.invalidate();
-    read(true);
-  };
+  // A window resized: the drift is as wide as the window.
+  const resized = () => read(true);
 
   /** The scroll to game `i`'s stretch: a channel pressed glides there, the keyboard jumps. */
   function jump(i: number, behavior: ScrollBehavior): void {
@@ -216,8 +257,8 @@ function build(): () => void {
     removeEventListener('resize', resized);
     nearby.disconnect();
     cancelAnimationFrame(frame);
-    following?.kill();
-    cutting?.progress(1);
+    cancelAnimationFrame(follow);
+    cutting?.finish();
     fields.remove();
     rail.remove();
     delete band.dataset.story;
@@ -226,7 +267,6 @@ function build(): () => void {
       delete card.dataset.on;
       delete card.dataset.leaving;
       card.removeAttribute('data-off');
-      gsap.set(card.querySelectorAll('.gcard-phone > img, .gcard-phone > video, .gcard-body, .gcard-body > *, .gcard-bars'), { clearProps: 'transform,opacity' });
     }
     if (past) scrollBy({ top: story.offsetHeight - tall, behavior: 'instant' });
   };

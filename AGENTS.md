@@ -101,10 +101,9 @@ Documentation is layered, so you only pay for what the task needs:
 ### Abstractions and dependencies
 
 - **Do not add a dependency or a new abstraction without asking.** The app runs on
-  TypeScript, Vite and the DOM; the runtime dependencies are `kokoro-js` (the free
-  voice), loaded lazily, and `gsap` (the public site's motion), imported only by the site's
-  scripts that run after the first paint, never by the studio or `src/sim`
-  ([website](./docs/website.md#3-the-look)). The Worker has none (WebCrypto, `fetch`, D1, R2); `wrangler` and
+  TypeScript, Vite and the DOM; the one runtime dependency is `kokoro-js` (the free
+  voice), loaded lazily. The public site's motion is CSS and the Web Animations API, with no
+  animation library ([website](./docs/website.md#3-the-look)). The Worker has none (WebCrypto, `fetch`, D1, R2); `wrangler` and
   `@cloudflare/vite-plugin` are dev dependencies.
 - Keep it concrete and local. Two similar blocks are not duplication worth abstracting.
 - Match the shape of the surrounding code rather than importing a pattern from elsewhere.
