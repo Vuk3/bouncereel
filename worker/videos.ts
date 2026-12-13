@@ -270,8 +270,10 @@ export function setSchedule(db: D1Database, schedule: Schedule, userId: number, 
 }
 
 /**
- * An account's videos with a file on their row, oldest take first, with the platforms each is
- * marked posted on: the Publishing page keeps those whose file the bucket still has. Two queries.
+ * An account's videos with a file on their row, in the order automatic publishing takes them (the
+ * places the owner set on the Publishing page first, then oldest take first: migrations/0027), with
+ * the platforms each is marked posted on: the Publishing page keeps those whose file the bucket
+ * still has. Two queries.
  */
 export interface ClipRow {
   id: number;
@@ -285,6 +287,8 @@ export interface ClipRow {
   auto: boolean;
   autoFailedAt: string | null;
   tiktokReady: boolean;
+  /** Whether the owner gave it a place in the order (queue_rank); false while it goes by its take's time. */
+  ranked: boolean;
 }
 
 export async function selectClipRows(db: D1Database, userId: number): Promise<ClipRow[]> {
@@ -292,8 +296,8 @@ export async function selectClipRows(db: D1Database, userId: number): Promise<Cl
     db
       .prepare(
         `SELECT id, title, game, recorded_at, clip_at, clip_bytes, texts IS NOT NULL AS has_texts,
-                auto_off, auto_failed_at, tiktok_choices IS NOT NULL AS tiktok_ready
-           FROM videos WHERE user_id = ?1 AND clip_at IS NOT NULL ORDER BY recorded_at, id`,
+                auto_off, auto_failed_at, tiktok_choices IS NOT NULL AS tiktok_ready, queue_rank IS NOT NULL AS ranked
+           FROM videos WHERE user_id = ?1 AND clip_at IS NOT NULL ORDER BY queue_rank IS NULL, queue_rank, recorded_at, id`,
       )
       .bind(userId)
       .all<{
@@ -307,6 +311,7 @@ export async function selectClipRows(db: D1Database, userId: number): Promise<Cl
         auto_off: number;
         auto_failed_at: string | null;
         tiktok_ready: number;
+        ranked: number;
       }>(),
     db
       .prepare('SELECT video_id, platform FROM posts WHERE user_id = ?1 AND video_id IN (SELECT id FROM videos WHERE user_id = ?1 AND clip_at IS NOT NULL)')
@@ -327,7 +332,18 @@ export async function selectClipRows(db: D1Database, userId: number): Promise<Cl
     auto: v.auto_off === 0,
     autoFailedAt: v.auto_failed_at,
     tiktokReady: v.tiktok_ready === 1,
+    ranked: v.ranked === 1,
   }));
+}
+
+/**
+ * The order automatic publishing takes an account's recordings in: `ids` get places 0, 1, 2… in
+ * that order (the others keep theirs, and those with none go after, oldest take first); null clears
+ * every place, back to the order of the takes. Only the account's own videos with a file change.
+ */
+export function setQueueOrder(db: D1Database, userId: number, ids: number[] | null): D1PreparedStatement[] {
+  if (ids === null) return [db.prepare('UPDATE videos SET queue_rank = NULL WHERE user_id = ?1').bind(userId)];
+  return ids.map((id, i) => db.prepare('UPDATE videos SET queue_rank = ?1 WHERE id = ?2 AND user_id = ?3 AND clip_at IS NOT NULL').bind(i, id, userId));
 }
 
 // ── Automatic publishing (migrations/0021_auto_publishing.sql, worker/publisher.ts) ─

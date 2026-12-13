@@ -67,6 +67,7 @@ or with the browser's voice, opens as Music only (`savedConfig`,
 | `winner`, `margin`, `lead_changes` | `'a'`/`'b'` (NULL only if nobody finished), seconds between the two at the line, how often the lead changed: from the prediction, which is the race |
 | `texts` | a superadmin's texts for posting it (`VideoTexts` as JSON: YouTube's title, description, tags and pinned comment, the TikTok and Instagram captions and pinned comments, when they were saved); NULL until pasted (section 6). Read and replaced whole, never queried by field |
 | `auto_off`, `auto_failed_at`, `tiktok_choices` | automatic publishing (section 7, Automatic publishing): 1 keeps it out (the Publishing page's Skip, until Put back); when its last automatic publish failed, which sets it aside until Try again; its TikTok post confirmed ahead in the posting window (Schedule), the creator's choices as JSON. 0, NULL, NULL until set |
+| `queue_rank` | its place in the order automatic publishing takes the owner's recordings in, set by dragging it on the Publishing page (0, 1, 2…, first to go first); NULL goes after them, oldest take first, which is every recording until he moves one, and each new take (migrations/0027) |
 | `clip_at`, `clip_bytes` | when its file went up to the server (`clips/<account id>/<video id>.mp4` in the R2 bucket) and how big it is; NULL without one (section 7). Back to NULL the moment the video is posted on all three platforms (its file deleted then), or with the Publishing page's Delete. Past the days the Publishing page sets (`site_settings`, 30 until set) the file counts as gone whatever these say; a sweep (the next upload, or the Publishing page's Clean up now) deletes it from the bucket and sets these back to NULL |
 
 **`publish_jobs`**, what automatic publishing did ([0021](../migrations/0021_auto_publishing.sql)): a row
@@ -565,7 +566,8 @@ up to fifteen minutes, and the 50 requests out a Worker may make per wake.
 
 **At a turn** (shared/schedule.ts, the minutes the page shows): the first recording waiting
 (`waitingClips`: on the server within its days, with its texts, not skipped (`auto_off`), not set aside by a
-failure, with somewhere left to go, oldest take first, and not already under way) starts on every
+failure, with somewhere left to go, in the order the owner set on the Publishing page (`queue_rank`;
+oldest take first until he moves one, and a new take at the end), and not already under way) starts on every
 platform it goes to (`goesTo`), a `publish_jobs` row each. A turn with none is noted `empty`. Each
 turn is dealt with once (`publisher_last_turn` in `site_settings`); one the publisher wakes more than
 half an hour late for is noted `missed`, not posted, so a long sleep never posts a burst. Switched
@@ -706,3 +708,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-12 - a recording's file back down from the server (`GET …/clip/file`): Download in the drawer's Details and on each row of the Publishing page, and Download over each page's list, which asks which recordings to save (`pickMany`).
 - 2026-12-13 - the Videos page's rows made over, at the owner's asking: one line of columns under a head naming the platforms, each platform a tile (green and ticked when posted, with the way to the post; dashed when not), what stands between a video and its posts as words with marks (texts, the file's days left with a bar, the warning's colour on its last day, no file), a superadmin's Publish in one outline with its tick and Publish all beside All, the head with the platforms' marks staying under the top bar and each tile carrying its mark, a page up to 1,440 px wide, a larger thumbnail with a superadmin's real crests and photos for Goal Rush, and Open in studio as its mark.
 - 2026-12-13 - the Videos page on a phone: 44 px controls throughout (the title, the tiles, the tick and Publish, the sorting heads, the folds), the top bar scrolling away with its pages in a row of four, Record a video the widest of the head's buttons, the list before the statistics, which start folded on a phone, and a platform's Publish under its tick to 400 px.
+- 2026-12-13 - the order automatic publishing takes the recordings in, set by hand: `queue_rank` on `videos` (migrations/0027), the places the owner drags on the Publishing page first, then oldest take first; `PUT /api/admin/publishing/order`.

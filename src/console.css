@@ -567,7 +567,8 @@
 /* ── Tables ────────────────────────────────────────────────────────────── */
 
 .table-scroll {
-  overflow-x: auto;
+  /* Sideways only: overflow-x alone makes overflow-y auto, and a finger on the box could scroll it instead of the page. */
+  overflow: auto hidden;
 }
 .data {
   width: 100%;
@@ -1603,6 +1604,17 @@ a.pub-mark:hover {
   color: var(--muted);
   font-size: 14.5px;
 }
+/* Beside the plan's heading: whether the schedule is saved, and the way back to the order of the takes. */
+.pub-head-tools {
+  display: flex;
+  grid-column: 2;
+  grid-row: 1;
+  align-items: center;
+  gap: 12px;
+}
+.pub-head-tools .button[hidden] {
+  display: none;
+}
 .pub-save {
   grid-column: 2;
   grid-row: 1;
@@ -1718,6 +1730,7 @@ a.pub-mark:hover {
   font-size: 12.5px;
 }
 .turn-cell {
+  position: relative;
   display: grid;
   grid-template-columns: 54px minmax(0, 1fr);
   gap: 12px;
@@ -1779,8 +1792,10 @@ a.pub-mark:hover {
   color: var(--ink);
   opacity: 0.6;
 }
-.turn-title {
+.turn-title,
+.turn-cell .pub-clip-title.turn-title {
   display: -webkit-box;
+  white-space: normal;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1978,7 +1993,7 @@ a.pub-mark:hover {
 }
 .pub-clip {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1.7fr) minmax(0, 1.3fr) minmax(0, 1fr) 64px auto;
+  grid-template-columns: 28px 44px minmax(0, 1.7fr) minmax(0, 1.3fr) minmax(0, 1fr) 64px auto;
   align-items: center;
   gap: 16px;
   padding: 12px 16px 12px 12px;
@@ -2068,18 +2083,19 @@ a.pub-mark:hover {
     justify-content: flex-start;
   }
   .pub-clip {
-    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-columns: 28px 44px minmax(0, 1fr) auto;
     gap: 8px 14px;
   }
+  .pub-clip > :is(.queue-grip, .queue-grip-none),
   .pub-clip .clip-thumb {
     grid-row: span 3;
   }
   .pub-clip > .pub-clip-status,
   .pub-clip > .pub-clip-ends {
-    grid-column: 2 / -1;
+    grid-column: 3 / -1;
   }
   .pub-clip > .pub-clip-tools {
-    grid-column: 3;
+    grid-column: 4;
     grid-row: 1;
   }
   .pub-clip-size {
@@ -4816,4 +4832,78 @@ a.pub-mark:hover {
   .post-tile {
     font-size: 12px;
   }
+}
+
+/*
+ * ── The order the clips go in, by hand (admin/main.ts publishing: grip, reorder) ──
+ *
+ * A handle on each clip waiting to go, in the plan's cells and the list's rows: dragged onto another
+ * clip of the same part, it takes that one's place (the clip it would go to is marked), or moved one
+ * place by the arrow keys. The dragged one lifts and follows the pointer, a transform only.
+ */
+.queue-grip {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+.queue-grip:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+.queue-grip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.queue-grip svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+}
+/* In a plan cell the handle sits in its top corner, the words kept clear of it. */
+.turn-cell .queue-grip {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  height: 32px;
+}
+.turn-cell.filled .turn-copy {
+  padding-right: 26px;
+}
+.dragging {
+  position: relative;
+  z-index: 20;
+  box-shadow:
+    0 0 0 1.5px var(--pub-ring, var(--focus)),
+    0 22px 44px -12px rgb(0 0 0 / 0.45);
+  cursor: grabbing;
+  opacity: 0.96;
+}
+.dragging .queue-grip {
+  cursor: grabbing;
+}
+/* A plan cell lifted stays solid, so the cells it passes over do not show through it. */
+.turn-cell.dragging {
+  background: color-mix(in srgb, var(--slot) 16%, var(--pub-mix));
+}
+.pub-clip.dragging {
+  background: var(--pub-mix);
+}
+/* Where it goes: ringed in the focus violet, on a wash of it. */
+.drop-target,
+.turn-cell.drop-target {
+  background: color-mix(in srgb, var(--focus) 10%, var(--pub-mix));
+  box-shadow:
+    inset 0 0 0 2px var(--focus),
+    0 0 0 4px color-mix(in srgb, var(--focus) 22%, transparent);
 }

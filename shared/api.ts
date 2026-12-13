@@ -956,8 +956,10 @@ export interface PublishingResponse {
   /** Clips a day and their windows (shared/schedule.ts); DEFAULT_SCHEDULE until set. */
   schedule: Schedule;
   scheduleChange: SettingChange;
-  /** Oldest take first, the order the plan takes them in. */
+  /** In the order the plan takes them in: the places the owner set first, then oldest take first. */
   clips: ServerClip[];
+  /** Whether the owner set an order (PUT /api/admin/publishing/order); false while every clip goes by its take's time. */
+  ordered: boolean;
   held: ClipTally;
   expired: ClipTally;
   auto: AutoPublishing;

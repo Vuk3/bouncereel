@@ -35,6 +35,7 @@ throttling, plans, subscriptions and the change log in
 | [0024_paddle_standing.sql](./0024_paddle_standing.sql) | the provider side of `subscriptions` (`provider_status`, `provider_change`, `provider_change_at`, `provider_price_id`, `provider_interval`, `provider_amount`, `provider_currency`, `provider_next_billed_at`, `provider_event_at`): Paddle's own word, written by its webhook alone, apart from the plan a superadmin edits; existing Paddle rows filled from what they say; an index on `provider_customer_id` |
 | [0025_checkout_lock.sql](./0025_checkout_lock.sql) | `checkout_txn`, `checkout_price_id`, `checkout_at` on `subscriptions`: the account's one open checkout (or `opening`), so it cannot pay twice |
 | [0026_checkout_paid.sql](./0026_checkout_paid.sql) | `checkout_paid_at` on `subscriptions`: when the open checkout was seen paid, for the payment dock until Paddle confirms it |
+| [0027_queue_order.sql](./0027_queue_order.sql) | `queue_rank` on `videos`: a recording's place in the order automatic publishing takes them in, as the owner drags it on the Publishing page; NULL (every row until then) goes after the placed ones, oldest take first |
 
 ## Rules
 

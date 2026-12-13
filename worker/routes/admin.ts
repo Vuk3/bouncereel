@@ -48,8 +48,8 @@ import {
 import { sendTestNotice } from '../mail/notices.ts';
 import { paddleReady, pricesProblem } from '../paddle.ts';
 import { chargedAgain, settleCheckout } from './billing.ts';
-import { clipDaysValue, idParam, mailKindParam, scheduleValue } from '../validate.ts';
-import { forgetMissingClips, selectClipAccounts, selectClipRows, selectPublishingSettings, selectRecentJobs, selectVideos, setAutoPublishing, setClipDays, setLastTurn, setSchedule } from '../videos.ts';
+import { clipDaysValue, idParam, mailKindParam, queueOrderValue, scheduleValue } from '../validate.ts';
+import { forgetMissingClips, selectClipAccounts, selectClipRows, selectPublishingSettings, selectRecentJobs, selectVideos, setAutoPublishing, setClipDays, setLastTurn, setQueueOrder, setSchedule } from '../videos.ts';
 import { publisher, publishNextNow } from '../publisher.ts';
 import { countUnread, deliver, insertNotice, planNotice, selectAdminThreads } from '../inbox.ts';
 import { appEnvironment } from '../site.ts';
@@ -506,13 +506,14 @@ async function publishing(env: Env, now: Date, userId: number): Promise<Publishi
   ]);
   const clips: ServerClip[] = rows
     .filter((row) => present.has(clipKey(userId, row.id)))
-    .map((row) => ({ ...row, tiktokReady: row.tiktokReady || settings.tiktokEvery !== null, expiresAt: new Date(Date.parse(row.uploadedAt) + settings.clipDays * 86_400_000).toISOString() }));
+    .map(({ ranked: _ranked, ...row }) => ({ ...row, tiktokReady: row.tiktokReady || settings.tiktokEvery !== null, expiresAt: new Date(Date.parse(row.uploadedAt) + settings.clipDays * 86_400_000).toISOString() }));
   return {
     clipDays: settings.clipDays,
     clipDaysChange: settings.clipDaysChange,
     schedule: settings.schedule,
     scheduleChange: settings.scheduleChange,
     clips,
+    ordered: rows.some((row) => row.ranked),
     held,
     expired,
     auto: { on: settings.auto.on, change: settings.auto.change, alarmAt },
@@ -544,6 +545,18 @@ export async function putSchedule(context: RouteContext): Promise<Response> {
   const me = signedIn(context).id;
   await setSchedule(context.env.DB, scheduleValue(await readJsonObject(context.request)), me, context.now.toISOString()).run();
   await publisher(context.env).rearm();
+  return json(await publishing(context.env, context.now, me));
+}
+
+/**
+ * PUT /api/admin/publishing/order { ids }: the order automatic publishing takes the asking
+ * superadmin's recordings in, first to go first (the Publishing page's drag); `ids: null` puts them
+ * back in the order of their takes. The turns' times do not change, so the publisher's alarm stays.
+ */
+export async function putQueueOrder(context: RouteContext): Promise<Response> {
+  const { ids } = await readJsonObject(context.request);
+  const me = signedIn(context).id;
+  await context.env.DB.batch(setQueueOrder(context.env.DB, me, queueOrderValue(ids)));
   return json(await publishing(context.env, context.now, me));
 }
 

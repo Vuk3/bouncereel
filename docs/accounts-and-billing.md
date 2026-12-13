@@ -661,8 +661,15 @@ on an `open-video` event; once it closes the page loads again what it may have c
   already past today, or with no clip, says so. The next turn to go is lit in its colour, "Up next, in 7 minutes". The page moves with the clock: each
   minute, turns gone by and the countdowns follow. **Which clip goes when**: the asking superadmin's
   recordings on the server within their days, with their texts, not skipped, not set aside by a
-  failure and not under way, the oldest take first into the next turn (`waitingClips`,
-  `assignClips`). Under it, one whose days end before its turn, and those waiting for their texts.
+  failure and not under way, in their order into the next turns (`waitingClips`, `assignClips`).
+  **The order is the recording order until the owner changes it**: a handle on each clip waiting to
+  go, in a plan cell's corner and at a list row's left, drags it onto another clip of the same part,
+  whose place it takes (the ones between move one along; the clip it would go to is ringed in
+  violet, the page scrolls on near its edges), or moves it one place with the arrow keys. It is saved
+  at once (`PUT /api/admin/publishing/order`, the page redrawn before the answer, "The new order is
+  saved"), and the publisher takes them in it; a new take joins the end. **Back to recording order**,
+  beside the plan's heading while an order is set, clears it. Under it, one whose days end before its
+  turn, and those waiting for their texts.
 - **On the server**, under a line saying what it is (every recording saved waits here until it is
   on all three, then its file goes and the video stays in the library): **one bar in three parts,
   each with its name, its control and a line on what it does**, ruled apart rather than boxed (one
@@ -673,8 +680,10 @@ on an `open-video` event; once it closes the page loads again what it may have c
   /api/admin/publishing`, which deletes nothing: a file past the new days stays until a sweep).
   **Clips past their days**: how many wait to be deleted (in the warning's colour) or none, and
   **Clean up now** (`POST /api/admin/publishing/sweep`: reads the time again, deletes every file past
-  its days, says what it freed). Then **every recording of the asking superadmin whose file is in the bucket**, the first to
-  run out first: its first frame, title, game and where it is posted, its status (its turn, Needs its
+  its days, says what it freed). Then **every recording of the asking superadmin whose file is in the bucket**, **in the order
+  they go out**: those with a turn by its time (so the list reads as the plan does, and its handles
+  move them the same way), then those waiting that run out before their turn, then the rest, the
+  first to run out first: its first frame, title, game and where it is posted, its status (its turn, Needs its
   texts, Runs out before its turn, Waits for TikTok, Skipped, Failed, Past its days) with **the one
   thing to do about it beside it**: **Skip** on one on its way (off automatic publishing, it waits for
   a post by hand), **Put back** on a skipped one, **Try again** on a failed one with why it failed
@@ -803,6 +812,7 @@ The video routes (signed in, each account its own) are in
 | PUT | `/api/admin/publishing` | superadmin | `{ clipDays }`, a whole number from 1 to 30 → the same; deletes nothing; 400 `invalid_clipDays` |
 | DELETE | `/api/admin/videos/:id/clip` | superadmin | the video's file and first frame off the server now (the Publishing page's Delete); the video stays → 204; 404 `video_not_found` |
 | GET, HEAD | `/api/admin/videos/:id/clip/file` | superadmin | the asking superadmin's own video's file as a download under its file name, while its days last; 409 `no_clip` once it is gone, 404 `video_not_found` for another's |
+| PUT | `/api/admin/publishing/order` | superadmin | `{ ids }`: the order automatic publishing takes the asking superadmin's recordings in, first to go first (places 0, 1, 2… on `queue_rank`; the others keep theirs, those with none go after, oldest take first); `ids: null` clears every place → the page; 400 `invalid_ids` |
 | PUT | `/api/admin/publishing/auto` | superadmin | `{ on }`: automatic publishing on or off, for the asking superadmin's recordings; on, it owes the turns from now; the publisher's alarm set or cleared → the page; 400 `invalid_on` |
 | POST | `/api/admin/publishing/now` | superadmin | the next recording waiting starts now, out of turn → the page; 409 `nothing_waiting` |
 | PUT | `/api/admin/publishing/schedule` | superadmin | `{ windows: [{ from, to }] }`, 1 to 6 windows of "HH:MM" on Belgrade's clock, in order and apart → the same; 400 `invalid_schedule` with the reason |
@@ -1255,3 +1265,4 @@ the same later; a message's own words are its body, kept with their line breaks.
 - 2026-12-12 - the Publishing page saves a recording's file back down: a download mark on each row, and Download over the list, which asks which (`GET /api/admin/videos/:id/clip/file`).
 - 2026-12-13 - the checkout's settings at Paddle written down: payment methods on (cards, PayPal, Apple Pay, Google Pay, Bancontact) and bouncereel.com approved for the checkout and for Apple Pay.
 - 2026-12-13 - phones: the checkout's three steps a dot over each word, a third of the row each; the plan preview's tab with 44 px buttons clear of the home bar; the account page's bar (in console.css) scrolls away with the page, its pages a row of four, every control 44 px.
+- 2026-12-13 - the Publishing page's order set by hand: a handle on each waiting clip in the plan and the list, dragged onto another to take its place (or moved by the arrow keys), saved at once (`PUT /api/admin/publishing/order`, `queue_rank` in migrations/0027); the list in the order the clips go out; Back to recording order.

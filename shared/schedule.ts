@@ -204,7 +204,8 @@ export function goesTo(c: Pick<Candidate, 'posted' | 'tiktokReady'>): Platform[]
 }
 
 /**
- * The recordings waiting for a turn, oldest take first (the order the list comes in): on the server
+ * The recordings waiting for a turn, in the order the list comes in (the owner's order from the
+ * Publishing page, else oldest take first: worker/videos.ts selectClipRows): on the server
  * within their days, with their texts, left on for automatic publishing, not set aside by a failure,
  * and with somewhere left to go. The page's plan and the publisher take them from here alike.
  */
@@ -219,8 +220,8 @@ export interface QueuedClip {
 }
 
 /**
- * The plan: the waiting clips into the turns, first come first served (the oldest take first, which
- * is also the first to run out). A clip whose days end before the next free turn cannot make it,
+ * The plan: the waiting clips into the turns, in the order they wait (the owner's, else the oldest
+ * take first, which is also the first to run out). A clip whose days end before the next free turn cannot make it,
  * and is set aside as `late`, so the turn goes to the one after it, as it will when it comes.
  */
 export function assignClips(slots: Slot[], queue: QueuedClip[]): { plan: (Slot & { clipId: number | null })[]; late: number[] } {

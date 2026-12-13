@@ -117,6 +117,7 @@ const ICONS = {
   layers: 'M12 3 2 8l10 5 10-5ZM2 13l10 5 10-5',
   alert: 'M12 3 2 20h20ZM12 10v4M12 17h.01',
   user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
 } as const;
 
 function icon(name: keyof typeof ICONS): SVGSVGElement {
@@ -1658,7 +1659,8 @@ type ClipStatus = { kind: 'planned'; slot: Planned } | { kind: 'late' | 'texts' 
 
 /**
  * The plan from the schedule (the draft while it is being edited) and the recordings: those with
- * their texts and not yet on Instagram or YouTube, oldest take first, into the turns from now on.
+ * their texts and not yet on Instagram or YouTube, in their order (the owner's, else the oldest take
+ * first), into the turns from now on.
  */
 function makePlan(windows: ScheduleWindow[], clips: ServerClip[], clipDays: number, now: Date, running: Set<number>) {
   const live = clips.filter((c) => Date.parse(c.expiresAt) > now.getTime());
@@ -1760,6 +1762,120 @@ async function publishing(): Promise<void> {
     });
     return node;
   };
+  /**
+   * The order the clips go in, changed by hand: a clip dragged by its handle onto another (in the plan
+   * or the list) takes that one's place, the ones between move one along; the arrow keys move it one
+   * place. Saved at once (PUT /api/admin/publishing/order), the page redrawn before the answer.
+   */
+  const queue = () => plan().waiting.map((c) => c.id);
+  /** After a keyboard move the redrawn page gives the focus back to the moved clip's handle, in the part it was moved in. */
+  let refocus: { id: number; view: string } | null = null;
+  const saveOrder = async (ids: number[] | null) => {
+    if (ids) {
+      const byId = new Map(data.clips.map((c) => [c.id, c]));
+      const set = new Set(ids);
+      data = { ...data, ordered: true, clips: [...ids.map((id) => byId.get(id)).filter((c): c is ServerClip => c !== undefined), ...data.clips.filter((c) => !set.has(c.id))] };
+      draw();
+    }
+    const ok = await act(async () => {
+      data = await api<PublishingResponse>('PUT', '/api/admin/publishing/order', { ids });
+    }, ids ? 'The new order is saved: the plan follows it.' : 'Back to the order of your takes.');
+    if (!ok) await reload().catch(() => undefined);
+    draw();
+    refocus = null;
+  };
+  const reorder = (moved: number, target: number) => {
+    const ids = queue();
+    const from = ids.indexOf(moved);
+    const to = ids.indexOf(target);
+    if (from < 0 || to < 0 || from === to) return;
+    ids.splice(from, 1);
+    ids.splice(to, 0, moved);
+    void saveOrder(ids);
+  };
+  /** A clip's handle, in `view` (the plan or the list): dragged onto another clip of the same part, or moved by the arrow keys. */
+  const grip = (item: HTMLElement, clip: ServerClip, view: 'turns' | 'pub-clips'): HTMLButtonElement => {
+    item.dataset.queueId = String(clip.id);
+    const handle = el('button', 'queue-grip', icon('grip'));
+    handle.type = 'button';
+    handle.setAttribute('aria-label', `Move “${clip.title}”: drag it onto another clip, or use the arrow keys`);
+    handle.title = 'Drag onto another clip to swap places in the order';
+    handle.addEventListener('pointerdown', (down) => {
+      if (down.button !== 0) return;
+      down.preventDefault();
+      handle.setPointerCapture(down.pointerId);
+      const scope = item.closest(`.${view}`);
+      const startY = scrollY;
+      let at = { x: down.clientX, y: down.clientY };
+      let dragging = false;
+      let target: HTMLElement | null = null;
+      let frame = 0;
+      // The item under the finger follows it; the clip it is over is marked as where it goes.
+      const follow = () => {
+        item.style.translate = `${at.x - down.clientX}px ${at.y - down.clientY + scrollY - startY}px`;
+        const over =
+          document
+            .elementsFromPoint(at.x, at.y)
+            .map((node) => node.closest<HTMLElement>('[data-queue-id]'))
+            .find((node) => node && node !== item && scope?.contains(node)) ?? null;
+        if (over !== target) {
+          target?.classList.remove('drop-target');
+          target = over;
+          target?.classList.add('drop-target');
+        }
+      };
+      // Near the window's top or foot the page scrolls on, so a clip can go further than the screen.
+      const edge = () => {
+        const speed = at.y < 80 ? -(80 - at.y) / 5 : at.y > innerHeight - 80 ? (at.y - innerHeight + 80) / 5 : 0;
+        if (speed) {
+          scrollBy(0, speed);
+          follow();
+        }
+        frame = requestAnimationFrame(edge);
+      };
+      const move = (event: PointerEvent) => {
+        at = { x: event.clientX, y: event.clientY };
+        if (!dragging && Math.hypot(at.x - down.clientX, at.y - down.clientY) < 5) return;
+        if (!dragging) {
+          dragging = true;
+          item.classList.add('dragging');
+          frame = requestAnimationFrame(edge);
+        }
+        follow();
+      };
+      const end = () => {
+        handle.removeEventListener('pointermove', move);
+        handle.removeEventListener('pointerup', end);
+        handle.removeEventListener('pointercancel', end);
+        cancelAnimationFrame(frame);
+        item.classList.remove('dragging');
+        item.style.translate = '';
+        target?.classList.remove('drop-target');
+        if (dragging && target) reorder(clip.id, Number(target.dataset.queueId));
+      };
+      handle.addEventListener('pointermove', move);
+      handle.addEventListener('pointerup', end);
+      handle.addEventListener('pointercancel', end);
+    });
+    handle.addEventListener('keydown', (event) => {
+      const step = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : 0;
+      if (!step) return;
+      event.preventDefault();
+      const ids = queue();
+      const next = ids[ids.indexOf(clip.id) + step];
+      if (next === undefined) return;
+      refocus = { id: clip.id, view };
+      reorder(clip.id, next);
+    });
+    return handle;
+  };
+  // Each redraw while the move is saved (at once, then with the answer) gives it back.
+  const restoreFocus = () => {
+    if (refocus) document.querySelector<HTMLElement>(`.${refocus.view} [data-queue-id="${refocus.id}"] .queue-grip`)?.focus();
+  };
+  const backToTakes = button([icon('restore'), 'Back to recording order'], 'pub-ghost small-ghost', () => void saveOrder(null));
+  backToTakes.title = 'Put the clips back in the order you recorded them';
+
   // What the drawer changed (a post, texts, a file deleted) shows once it closes.
   document.addEventListener('video-drawer-closed', () => {
     void reload()
@@ -2017,23 +2133,26 @@ async function publishing(): Promise<void> {
         else {
           const clip = turn.clipId === null ? undefined : byId.get(turn.clipId);
           const time = slotClock.format(new Date(turn.at));
-          td.append(
-            clip
-              ? openable(el(
-                  'div',
-                  turn === upNext ? 'turn-cell filled next' : 'turn-cell filled',
-                  clipThumb(clip, now),
-                  el(
-                    'div',
-                    'turn-copy',
-                    turn === upNext ? el('span', 'turn-next', `Up next, ${inTime(turn.at, now)}`) : null,
-                    el('strong', 'turn-time', time),
-                    el('span', 'turn-title', clip.title),
-                    el('small', '', `On the server until ${momentFormat.format(new Date(clip.expiresAt))}`),
-                  ),
-                ), clip.id, clip.title)
-              : el('div', 'turn-cell empty', el('strong', 'turn-time', time), el('span', '', 'No clip ready')),
-          );
+          let cell: HTMLElement;
+          if (clip) {
+            // The title opens the clip, the handle moves it: the cell itself is no button, so neither sits in the other.
+            cell = el(
+              'div',
+              turn === upNext ? 'turn-cell filled next' : 'turn-cell filled',
+              clipThumb(clip, now),
+              el(
+                'div',
+                'turn-copy',
+                turn === upNext ? el('span', 'turn-next', `Up next, ${inTime(turn.at, now)}`) : null,
+                el('strong', 'turn-time', time),
+                Object.assign(el('button', 'pub-clip-title turn-title', clip.title), { type: 'button', title: `Open “${clip.title}”` }),
+                el('small', '', `On the server until ${momentFormat.format(new Date(clip.expiresAt))}`),
+              ),
+            );
+            cell.append(grip(cell, clip, 'turns'));
+            openable(cell, clip.id, clip.title, false);
+          } else cell = el('div', 'turn-cell empty', el('strong', 'turn-time', time), el('span', '', 'No clip ready'));
+          td.append(cell);
         }
         return td;
       });
@@ -2052,7 +2171,13 @@ async function publishing(): Promise<void> {
   };
   board.append(
     control,
-    el('header', 'pub-section-head', el('h2', '', 'Plan'), el('p', '', 'Each column is one clip a day, Belgrade time. Set its window in its head; the exact minute changes every day.'), saveState),
+    el(
+      'header',
+      'pub-section-head',
+      el('h2', '', 'Plan'),
+      el('p', '', 'Each column is one clip a day, Belgrade time. Set its window in its head; the exact minute changes every day. Drag a clip by its handle onto another to swap their places.'),
+      el('div', 'pub-head-tools', saveState, backToTakes),
+    ),
     el('div', 'table-scroll pub-grid', el('table', 'data turns', thead, tbody)),
     notes,
   );
@@ -2098,7 +2223,21 @@ async function publishing(): Promise<void> {
       off: ['pill', 'Skipped'],
       failed: ['pill suspended', 'Failed'],
     };
-    const listed = [...data.clips].sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt));
+    // In the order they go out: those with a turn by its time, then those waiting that run out first
+    // (in the order they wait), then the rest, the first to run out first.
+    const { waiting } = plan();
+    const place = (c: ServerClip) => {
+      const s = status.get(c.id);
+      if (s?.kind === 'planned') return [0, Date.parse(s.slot.at)];
+      const i = waiting.findIndex((w) => w.id === c.id);
+      return i >= 0 ? [1, i] : [2, Date.parse(c.expiresAt)];
+    };
+    const listed = [...data.clips].sort((a, b) => {
+      const [pa, ka] = place(a);
+      const [pb, kb] = place(b);
+      return pa - pb || ka - kb;
+    });
+    const queued = new Set(waiting.map((c) => c.id));
     const rows = listed.map((c) => {
       const s = status.get(c.id);
       const ends = Date.parse(c.expiresAt);
@@ -2147,9 +2286,9 @@ async function publishing(): Promise<void> {
             })
           : null;
       const where = c.posted.length ? `On ${listPlatforms(c.posted)}` : 'Not posted yet';
-      const line = el(
-        'li',
-        c.auto ? 'pub-clip' : 'pub-clip off',
+      const line = el('li', c.auto ? 'pub-clip' : 'pub-clip off');
+      line.append(
+        queued.has(c.id) ? grip(line, c, 'pub-clips') : el('span', 'queue-grip-none'),
         clipThumb(c, now),
         el(
           'div',
@@ -2199,7 +2338,7 @@ async function publishing(): Promise<void> {
         'pub-section-head',
         el('h2', '', 'On the server'),
         saveAll,
-        el('p', '', 'Every recording you save waits here to be posted. Once it is on Instagram, YouTube and TikTok its file is deleted from the server; the video stays in your library. Click one to open it.'),
+        el('p', '', 'Every recording you save waits here to be posted, in the order it goes out. Drag one by its handle onto another to swap their places. Once it is on Instagram, YouTube and TikTok its file is deleted from the server; the video stays in your library. Click one to open it.'),
       ),
       // One bar, three parts, each saying what it is for: what the server holds, then the two
       // that decide when a file leaves, each with its control and a line on it.
@@ -2258,6 +2397,8 @@ async function publishing(): Promise<void> {
     drawBody();
     drawServer();
     follow();
+    backToTakes.hidden = !data.ordered;
+    restoreFocus();
   };
   drawHead();
   draw();

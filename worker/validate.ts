@@ -261,6 +261,17 @@ export function clipDaysValue(value: unknown): number {
   return integer(value, 'clipDays', CLIP_DAYS_MIN, CLIP_DAYS_MAX);
 }
 
+/** The most places one order may set: far more recordings than a superadmin's server holds at once. */
+const QUEUE_MAX = 500;
+
+/** The Publishing page's order of the recordings waiting to go: distinct video ids, first to go first; null is back to the order of the takes. */
+export function queueOrderValue(value: unknown): number[] | null {
+  if (value === null) return null;
+  if (!Array.isArray(value) || value.length > QUEUE_MAX || !value.every((id) => Number.isSafeInteger(id) && id > 0) || new Set(value).size !== value.length)
+    throw invalid('ids', `must be up to ${QUEUE_MAX} different video ids, or null`);
+  return value as number[];
+}
+
 /** The Publishing page's clips a day and their windows, by the page's own check (shared/schedule.ts). */
 export function scheduleValue(value: unknown): Schedule {
   const problem = scheduleProblem(value);
