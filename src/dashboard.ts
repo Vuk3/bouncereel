@@ -561,10 +561,12 @@ function row(video: VideoSummary): HTMLLIElement {
   posted.append(...PLATFORMS.map((p) => platformCell(video, p)), allCell(video));
 
   const actions = el('div', 'video-actions');
-  const open = el('a', 'button small ghost', 'Studio');
+  // Open in studio as its mark, so the platforms keep their room: a pencil on a screen, to change and record again.
+  const open = el('a', 'icon-button small studio-link');
   open.href = `/app?video=${video.id}`;
-  open.title = 'Loads this video’s config into the studio: the same race, ready to record again or change';
+  open.title = 'Open in studio: this video’s config, the same race, ready to record again or change';
   open.setAttribute('aria-label', `Open “${video.title}” in the studio`);
+  open.append(icon('<rect x="3" y="4" width="18" height="13" rx="2.5" /><path d="M8 21h8M12 17v4" /><path d="m13.5 7.5 2 2L11 14H9v-2Z" />'));
   const more = el('button', 'icon-button small');
   more.type = 'button';
   more.title = 'Links, details and more';
@@ -603,7 +605,7 @@ function statusLine(video: VideoSummary): HTMLElement | null {
       const days = Math.ceil(left / 86_400_000);
       const lastDay = left < 86_400_000;
       const today = ends.toDateString() === new Date().toDateString();
-      const text = lastDay ? `File leaves ${today ? 'today' : 'tomorrow'}, ${timeFormat.format(ends)}` : `File on the server · ${days} days left`;
+      const text = lastDay ? `File leaves ${today ? 'today' : 'tomorrow'}, ${timeFormat.format(ends)}` : `File · ${days} ${days === 1 ? 'day' : 'days'} left`;
       const part = say(lastDay ? 'warn file' : 'file', text, `On the server until ${dateFormat.format(ends)}, ${timeFormat.format(ends)}, to publish it; after that Publish asks for the file.`);
       const whole = ends.getTime() - new Date(clip.uploadedAt).getTime();
       part.style.setProperty('--left', String(whole > 0 ? Math.max(0.04, Math.min(1, left / whole)) : 1));
@@ -613,12 +615,12 @@ function statusLine(video: VideoSummary): HTMLElement | null {
 }
 
 /**
- * A platform's cell in a row: a tile that says whether the video is posted there, green with a tick
- * (and the way to the post, once it has a link) or a dashed outline, and ticks or unticks it when
- * pressed. A superadmin's, where the video can go up there now (its texts are in), is the tick's
- * box alone with Publish beside it, on the same line, so his rows are no taller than anyone's. A
- * wide list names the platforms once over their column (`#video-head`), so the tile says Posted or
- * Not posted; a narrower one names the platform in the tile itself, or shows its mark beside Publish.
+ * A platform's cell in a row: a tile, the platform's mark always in it, that says whether the video
+ * is posted there, green with a tick (and the way to the post, once it has a link) or a dashed
+ * outline, and ticks or unticks it when pressed. A superadmin's, where the video can go up there now
+ * (its texts are in), holds the tick's box and mark and Publish in one outline, so his rows are no
+ * taller than anyone's. Wide, the tile says Posted or Not posted under its column's name in the head
+ * (`#video-head`, which stays in view); narrower, it names the platform itself.
  */
 function platformCell(video: VideoSummary, platform: Platform): HTMLElement {
   const post = postOn(video, platform);
@@ -651,12 +653,12 @@ function platformCell(video: VideoSummary, platform: Platform): HTMLElement {
 
 /**
  * The row's last cell: All, ticking the three at once, with how many are posted; for a superadmin,
- * where the video can go up somewhere now, Publish all in its place (his ticks are each platform's).
+ * where the video can go up somewhere now, with Publish all beside it in one outline.
  */
 function allCell(video: VideoSummary): HTMLElement {
   const can = admin && PUBLISHES.some((p) => !postOn(video, p) && notPublishable(video, p) === null);
   const cell = el('div', can ? 'post-cell all-cell can-publish' : 'post-cell all-cell');
-  cell.append(can ? publishButton(video, 'all', 'Publish all', 'publish-button publish-all') : allCheck(video));
+  cell.append(allCheck(video), ...(can ? [publishButton(video, 'all', 'Publish all', 'publish-button publish-all')] : []));
   return cell;
 }
 
@@ -1596,9 +1598,16 @@ async function load(account: AccountResponse): Promise<void> {
   if (admin) void loadSideIndex().then(() => renderList());
 }
 
-/** Over a wide list, the platforms named once over their columns (console.css hides it narrower, where each tile names its own). */
+/**
+ * Over a wide list, the platforms named once over their columns (console.css hides it narrower, where
+ * each tile names its own). It sticks under the top bar while the list scrolls: the bar's height is
+ * kept on the page as --head-top. A superadmin's list has a wider All, for Publish all.
+ */
 function renderHead(): void {
   const head = $('#video-head');
+  head.closest('.video-card')?.classList.toggle('admin', admin);
+  const bar = document.querySelector<HTMLElement>('.console-top');
+  if (bar) new ResizeObserver(() => document.documentElement.style.setProperty('--head-top', `${bar.offsetHeight}px`)).observe(bar);
   const name = (text: string, paths?: string) => {
     const cell = el('span', 'video-head-cell');
     if (paths) cell.append(icon(paths));

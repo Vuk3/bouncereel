@@ -2252,6 +2252,10 @@ a.pub-mark:hover {
 .console-main.narrow {
   max-width: 880px;
 }
+/* The Videos page: a row's columns of platforms want the room a wide window has. */
+.console-main.wide {
+  max-width: 1440px;
+}
 .plan-summary {
   display: grid;
   gap: 18px;
@@ -2667,29 +2671,38 @@ a.pub-mark:hover {
  * platforms once (`--posts`, `--actions`: the head and every row share them); narrower, the tiles go
  * under the title and name their platform themselves.
  */
-.video-list,
-.video-head {
-  --posts: 124px 124px 124px 112px;
-  --actions: 112px;
+.card.video-card {
+  --posts: 138px 138px 138px 104px;
+  --actions: 76px;
+  /* Clips its corners without being a scroll box (a flush card's hidden would be one), so the head can stick under the top bar. */
+  overflow: clip;
+}
+.card.video-card.admin {
+  --posts: 138px 138px 138px 178px;
 }
 .video-row {
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr) auto var(--actions);
   align-items: center;
-  gap: 14px 22px;
+  gap: 14px 20px;
   padding: 16px 24px;
   border-bottom: 1px solid var(--line);
   transition: background-color 0.15s var(--ease);
 }
+/* The head stays under the top bar while the list scrolls (--head-top, the bar's height: dashboard.ts renderHead). */
 .video-head {
+  position: sticky;
+  top: var(--head-top, 0px);
+  z-index: 2;
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr) auto var(--actions);
-  gap: 0 22px;
+  gap: 0 20px;
   padding: 12px 24px;
   border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 600;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
 }
 .video-head[hidden] {
   display: none;
@@ -2700,7 +2713,7 @@ a.pub-mark:hover {
 .video-head-posts {
   display: grid;
   grid-template-columns: var(--posts);
-  gap: 10px;
+  gap: 8px;
 }
 .video-head-cell {
   display: inline-flex;
@@ -2864,14 +2877,14 @@ a.pub-mark:hover {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-/* A dot between the facts. */
-.video-sub > span + span::before,
-.video-meta > span + span::before {
+/* A dot between the facts, ending the fact before it: a fact that wraps starts its line clean. */
+.video-sub > span:not(:last-child)::after,
+.video-meta > span:not(:last-child)::after {
   content: '';
   display: inline-block;
   width: 3px;
   height: 3px;
-  margin: 0 10px 0 0;
+  margin: 0 0 0 10px;
   border-radius: 50%;
   background: var(--faint);
   vertical-align: middle;
@@ -2933,32 +2946,33 @@ a.pub-mark:hover {
 }
 
 /*
- * A row's platforms (dashboard.ts platformCell, allCell): a cell a platform, a tile in it that is a
- * real checkbox for the keyboard and a screen reader. Posted, the tile is green with a tick (and the
- * way to the post once it has a link); not yet, a dashed outline with an empty box, so the eye finds
- * the gaps down a column. A superadmin's, where the video can go up now, is the box alone with Publish
- * beside it on the same line (`.can-publish`), and his All cell is Publish all.
+ * A row's platforms (dashboard.ts platformCell, allCell): a cell a platform and one for All, each
+ * a tile that is a real checkbox for the keyboard and a screen reader, the platform's mark always
+ * in it, so a column says what it is however far the list has scrolled. Posted, the tile is green
+ * with a tick (and the way to the post once it has a link); not yet, a dashed outline with an empty
+ * box, so the eye finds the gaps down a column. A superadmin's, where the video can go up now, is
+ * one outline holding the tick and Publish (`.can-publish`), All's the same with Publish all.
  */
 .posted {
   display: grid;
   grid-template-columns: var(--posts);
   align-items: start;
-  gap: 10px;
+  gap: 8px;
 }
 .post-cell {
   display: grid;
   /* A track that never grows to the tile's words: a narrow tile cuts its name with an ellipsis instead. */
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
   min-width: 0;
 }
 .post-tile {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
+  min-width: 0;
   height: 36px;
-  padding: 0 10px;
+  padding: 0 9px;
   border: 1.5px dashed var(--line-strong);
   border-radius: 10px;
   color: var(--muted);
@@ -3007,9 +3021,8 @@ a.pub-mark:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Wide, the head names the platform over its column, its mark and all: the tile says where it stands. */
-.post-cell .post-platform,
-.post-cell .post-icon {
+/* Wide, the head names the platform over its column: the tile says where it stands, beside its mark. */
+.post-cell .post-platform {
   display: none;
 }
 .all-tile .post-platform {
@@ -3050,23 +3063,45 @@ a.pub-mark:hover {
 .post-tile:has(input:disabled) {
   opacity: 0.6;
 }
-/* Publish beside the tick's box: the tile keeps the box (and, narrower, the platform's mark) and no words. */
-.post-cell.can-publish {
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-}
-.all-cell.can-publish {
-  grid-template-columns: minmax(0, 1fr);
+/*
+ * One outline for the tick and Publish: the tick's box and the platform's mark on its left, Publish
+ * filling the rest in the race's violet, the site's way forward on this page. All's holds its name
+ * beside the box, and Publish all.
+ */
+.can-publish {
+  display: flex;
+  align-items: stretch;
+  height: 36px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 10px;
 }
 .can-publish .post-tile {
-  padding: 0 9px;
+  flex: none;
+  height: auto;
+  padding: 0 7px 0 8px;
+  border: 0;
+  border-radius: 8px 0 0 8px;
+}
+.can-publish .post-tile:hover {
+  background: var(--sunken);
+}
+.can-publish .post-tile:has(input:focus-visible) {
+  outline-offset: -2px;
 }
 .post-cell.can-publish .post-platform,
-.post-cell.can-publish .post-state {
+.post-cell.can-publish .post-state,
+.can-publish .post-count {
   display: none;
 }
+.all-cell.can-publish .post-platform {
+  display: inline;
+}
 .can-publish .publish-button {
-  height: 36px;
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  margin: 3px 3px 3px 0;
+  border-radius: 7px;
 }
 /* The way to the post, over the tile's checkbox at its right end. */
 .post-go {
@@ -3193,8 +3228,8 @@ a.pub-mark:hover {
   padding: 0 8px;
   border: 0;
   border-radius: 8px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  background: light-dark(#ece6ff, rgb(155 123 255 / 0.2));
+  color: light-dark(#4a23d1, #cdbfff);
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
@@ -3215,7 +3250,7 @@ a.pub-mark:hover {
   display: none;
 }
 .publish-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  background: light-dark(#ddd3ff, rgb(155 123 255 / 0.32));
 }
 .publish-button:focus-visible {
   outline: 2px solid var(--focus);
@@ -3277,9 +3312,12 @@ a.pub-mark:hover {
   .video-head[hidden] {
     display: none;
   }
-  .video-list {
+  .card.video-card {
     --posts: repeat(3, minmax(0, 1fr)) minmax(0, 0.8fr);
     --actions: auto;
+  }
+  .card.video-card.admin {
+    --posts: repeat(4, minmax(0, 1fr));
   }
   .video-row {
     grid-template-columns: 52px minmax(0, 1fr) auto;
@@ -3299,9 +3337,6 @@ a.pub-mark:hover {
   }
   .post-cell .post-platform {
     display: inline;
-  }
-  .post-cell .post-icon {
-    display: block;
   }
   .post-cell .post-state {
     display: none;
@@ -3346,7 +3381,8 @@ a.pub-mark:hover {
 }
 /*
  * A phone: the thumbnail beside what the video is, then the three platforms a third of the line
- * each, then All with Publish all beside it and the way to the studio and the drawer.
+ * each, named (a mark beside the name would not fit at 360 px), then All, a superadmin's with
+ * Publish all, on a line of its own; Open in studio is in the drawer.
  */
 @media (max-width: 560px) {
   .video-row {
@@ -3363,7 +3399,7 @@ a.pub-mark:hover {
     grid-column: 3;
     grid-row: 1;
   }
-  .video-actions .button {
+  .video-actions .studio-link {
     display: none;
   }
   .posted {
@@ -3395,10 +3431,10 @@ a.pub-mark:hover {
     display: none;
   }
   /* Beside Publish a phone's tile is the platform's mark alone, the dashed outline its empty box. */
-  .post-cell.can-publish .post-icon {
+  .post-cell.can-publish:not(.all-cell) .post-icon {
     display: block;
   }
-  .post-cell.can-publish .post-box {
+  .post-cell.can-publish:not(.all-cell) .post-box {
     display: none;
   }
   .can-publish .post-tile {
@@ -3412,22 +3448,21 @@ a.pub-mark:hover {
   }
   .all-cell {
     grid-column: 1 / -1;
+  }
+  .all-cell:not(.can-publish) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   }
   /* Posted on all three, the tiles above say it all: no line for All. */
   .all-cell:has(.all-tile.is-posted) {
     display: none;
   }
-  .all-cell .publish-all {
-    height: 36px;
-  }
   /* A dot would start the line its fact wraps to: spacing alone separates them here. */
   .video-sub,
   .video-meta {
     gap: 2px 12px;
   }
-  .video-sub > span + span::before,
-  .video-meta > span + span::before {
+  .video-sub > span:not(:last-child)::after,
+  .video-meta > span:not(:last-child)::after {
     content: none;
   }
   .library-count {
