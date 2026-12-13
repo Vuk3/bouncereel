@@ -1596,3 +1596,10 @@
     display: none;
   }
 }
+
+@media (max-width: 760px) {
+  /* "Made for the first second": a line's whole box is its button's, less 4 px above and below, so two lines' presses are 8 px apart. */
+  .feed-line button::after {
+    inset: 4px 0;
+  }
+}

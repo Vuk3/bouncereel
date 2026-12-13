@@ -164,7 +164,10 @@ above, always one line: the status and the format give way with an ellipsis, the
 The screen is `calc(100vh - 76px)` tall from 1200 px and `calc(100vh - 128px)` below (the row),
 464×824 at 1440×900 and 362×644 at 1280×720, and the page does not scroll (in a browser that
 writes WebM the format warning above the screen adds its height, and then it does); on a phone
-(900 px and less) the stage comes first and the width sets the size. ⚠️ The light behind the
+(900 px and less) the stage comes first and the width sets the size, and to 760 px every control in
+the panel and the toolbar is a finger's 44 px, 8 px from the next (the tabs, the switches, the
+ranges, the selects, the locks, the colour swatches with their 26 px dot in a 44 px target, six to
+a line: the "Phones" block at the end of style.css). ⚠️ The light behind the
 preview spreads sideways only, and the stage clips its sides alone (`overflow-x`): light above or
 below made the page taller than the screen, and a clip on all sides would hide whatever ran past
 the bottom. A message (`#toast`, on the night with a mark for its kind, style.css) shows over the video's foot, above the timeline. The column is
@@ -371,3 +374,4 @@ browser's Cache Storage. The videos themselves live in D1, locally in `.wrangler
 - 2026-12-06 - the studio's toast as every page's: on the night, with a round mark for its kind.
 - 2026-12-11 - the panel's icons as named tiles under the name, each in its colour (five of them ran into the name).
 - 2026-12-12 - a running preview does not see a new build: restart it after building.
+- 2026-12-13 - the studio on a phone: every control in the panel and the toolbar 44 px, 8 px apart, the colour swatches six to a line.

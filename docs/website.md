@@ -114,7 +114,13 @@ signed in, and a menu button at its right (two bars that cross into a close mark
 links under the header on the race's deep violet: Games, How it works, Pricing and Sign in, a line
 each in big white words, then Start free (or Open studio) yellow and full width (`#site-nav` in
 [partials/header.html](../src/site/partials/header.html), opened by [chrome.ts](../src/site/chrome.ts)).
-A link followed, Escape, a tap outside it or a window grown past a phone's closes it.
+A link followed, Escape, a tap outside it or a window grown past a phone's closes it. On a phone the
+header's name, theme, picture and menu are each a 44 px target, 8 px apart.
+
+**The footer on a phone** (to 760 px) is one screen: the name with the three accounts across from
+it, what BounceReel makes under them, then each column as a row (its name on the left, its links
+wrapping on the right, each link a 44 px line 8 px from the next). The page's last band runs into
+it with no gap of plain page between them.
 
 **Two home-screen apps.** Every public page's head names
 [public/site.webmanifest](../public/site.webmanifest) ("BounceReel", opening on the home page),
@@ -220,9 +226,9 @@ colour while the header is over it, then the page's. ⚠️ It repeats those tok
 **The sign-in pages** (signup, login, forgot, reset, verify) are one band each, on the race's tint,
 the headline's words landing: the form in a
 narrow column (the system's fields and one wide primary button), the other ways (sign in, start
-free, forgot) as text links, an error or a confirmation as a line on its state's colour, and on a
-laptop a frame of a game beside it (a lazy image, so a phone, where it is hidden, never fetches
-it). Both sides of each switch are drawn: /signup closed is a "Sign-ups closed" tag, "Coming soon"
+free, forgot) as text links, an error or a confirmation as a line on its state's colour, and a frame
+of a game: beside the form on a laptop, and on a phone under it, its top rising out of a card of the
+game's deep colour (`.auth-show`, 200 px tall; a lazy image, as it is under the form). Both sides of each switch are drawn: /signup closed is a "Sign-ups closed" tag, "Coming soon"
 and See how it works; Google's button ("Continue with Google", its own mark on a neutral button)
 and the "or with your email" line come only with `GOOGLE_LOGIN`.
 
@@ -235,6 +241,17 @@ scroll up and down under a finger, so a phone moves the row, not the page, and t
 over an empty field (the game cards did, under their waiting drums). A plain
 band just before a coloured one keeps the section's space at its foot, so its last thing does not
 sit on the colour's edge.
+
+**Phones** (to 760 px; the rules are in the "Phones" blocks at the end of site.css, console.css
+and style.css, so nothing wider changes). What a phone page holds to, checked at 360×780,
+375×667, 390×844, 393×659, 412×915 and 430×932 in both themes and in Chrome's and Safari's engines:
+every target a finger presses is 44 × 44 px at least and 8 px from the next (the parts of one
+segmented control or tab list touch, as one control does), no text under 12 px, nothing past the
+screen's edge, no box that scrolls up and down inside the page, nothing under a sticky bar at the
+page's end or a link's target, and no layout shift. A key unit (a game, a plan, a form) fits one
+screen of 390 × 659 less the header and the bar; no section takes three. Where a page repeats on a
+phone what the band under it says, the sentence is marked `.phone-cut` and a phone leaves it out
+(the game pages' and /games' ledes).
 Focus is a visible 2 px ring in `--focus` (white or ink on the ink cards). Under
 `prefers-reduced-motion`, nothing moves by itself, and every control still works.
 
@@ -483,6 +500,13 @@ when every plan but the free one makes it), so it follows what the admin area se
 a card on the home page, a band on /games, a channel in the hero, its icon, its frames (§5) and its
 line in `GAMES`.
 
+**On a phone** (to 760 px) each game's band on /games, and a game page's head, put the screen and
+the numbers side by side: the name, which plans make it and the line across the top, then the screen
+playing the game on the left with its disc no wider than it, and the numbers down the right as a
+scoreboard column (the words' column steps aside, `display: contents`, and its parts take the band's
+grid in order), then how it plays, what you choose and the link. "In every game" is a row to swipe,
+a card a fact on the yellow. /games went from ten phone screens to eight.
+
 **The gallery** (`gallery` in [gallery.ts](../src/site/gallery.ts)) shows nine recordings, three of
 each game, made smaller and silent (section 5), each a screen with its title and
 its game (a link to the game's page) and length under it: **one row across the window**, from the
@@ -652,6 +676,12 @@ Every screen marked `data-play` (`race`, `battle`, `match`) is the studio's engi
 runs only while it is on screen, loads after the page has, never under reduced motion (the stills
 stay); `data-first` the showcase it opens on, so no two on a page play the same.
 
+**A game page on a phone**: the head as /games' bands are (the screen beside the numbers, the lede's
+second sentence left to How it plays: `.phone-cut`), the moments a row to swipe out to the screen's
+edges, How it plays its rules with the second screen rising out of the band's foot (its top 230 px),
+and What you choose a row to swipe, a card a fact on the tint. Each page went from ten phone
+screens to eight.
+
 **The contact page** ([contact.html](../contact.html), [src/site/contact.ts](../src/site/contact.ts)),
 linked from the footer's Contact column: the address (`CONTACT_EMAIL`) as large as the page allows
 on the race's deep field, Write an email and Copy the address; then what people write about, a card
@@ -661,7 +691,12 @@ subject filled in and linking to the page that may answer first; then BounceReel
 headings carry the ball. **There is no form**: the links are `mailto:`, so the message leaves from
 the visitor's own address, one that can be answered, and the site neither receives nor stores it.
 Copy is for whoever has no mail app; where the browser refuses the clipboard it selects the address
-instead.
+instead. On a phone each card's mark stands beside its heading, and its two links are full targets.
+
+**404** ([404.html](../404.html)) is the display line, why and the ways on, on the race's deep field;
+on a phone the field under them holds the page's story as a Ball Race draws it (`.lost-art`): three
+layers in the games' colours broken through in the middle, and the ball falling through the hole and
+out of the bottom every 2.4 s (translate only; resting under the layers under reduced motion).
 
 **How it works is a working studio, not pictures of one** ([src/site/home.ts](../src/site/home.ts),
 the engine's side in [src/site/hero.ts](../src/site/hero.ts), arena.ts and pitch.ts). A choice of
@@ -772,7 +807,9 @@ key under the table ("Only on Champion", from the data); a no is a faint dash. *
 stacked, not scrolled**: the heads one bar across the top in the plans' colours, under the header
 while the table is in view, and each row its name on a line of its own over a value a plan, under
 that plan's head (`--plans`, the count, set by `compareTable`), the recommended plan's on the lane's
-tint.
+tint. **On a phone** (to 760 px) one group shows at a time, picked by tabs over the table (Games,
+Limits, Look and sound, Make it yours; `.compare-tabs`, kept while the table is drawn again), the
+heads on the band's own tint: the fourteen stacked rows were three screens.
 
 **The way in**: the free plan's button is Start free (or Open studio); another
 plan's is "Choose <plan>" once billing is on, each filled in its plan's colours and an outline only
@@ -792,7 +829,10 @@ time, each as tall as it needs (the row takes the height of the card in view, so
 no field under it, and hides the rest, so a finger moving up the page moves the page); the plans'
 names over it mark the one in view, between a back and a next arrow (`planNav`; no arrows under
 480 px), and stay under the header while the cards are in view; two by two from 700 px; the four
-abreast from 1180 px. Until the plans
+abreast from 1180 px. Under 700 px a card is laid out to fit one phone screen (about 500–530 px at
+390): the price on one line with the deal across from it, the plan's drawing left to the wider
+cards, the spec sheet two by two, and what the plan adds as tags that wrap, two to a line; the names
+over the row are 44 px tall. Until the plans
 arrive the list keeps 80 % of a screen, so what follows starts below the fold and does not jump
 (layout shift). Without JavaScript they never arrive: under `@media (scripting: none)` that space
 goes, and a `<noscript>` line under the list says the plans need it (here and on /pricing).
@@ -984,6 +1024,13 @@ his: who runs the site (`OPERATOR_NAME`, `OPERATOR_PLACE` in [shared/site.ts](..
 the controller and the party to the terms), the governing law and court (Serbia, Niš proposed),
 and a lawyer's reading before taking payments.
 
+On a phone the title and its date stand on the race's deep violet, edge to edge (a `border-image`
+that paints past the box, so nothing moves), and the contents of the terms and the privacy policy
+are a fold, "Contents, 18 sections" (`.toc-fold`, a `<details>`), each link a 44 px line once open.
+Wider, its summary is hidden and the list stands open as before (`::details-content`; a browser
+without it shows the fold everywhere). The privacy policy's tables scroll sideways inside their box,
+sideways only.
+
 - **Terms**: who may use it (16 and over), the account, the plans and the UTC day, **payments
   through Paddle.com Market Limited, the reseller and merchant of record** (Paddle's buyer terms
   linked; renewing, cancelling in Manage billing, switching plans at once with the difference
@@ -1102,3 +1149,4 @@ used for.
 - 2026-12-13 - phones: the games' row no longer scrolls up and down under a finger (the drums' waiting columns reached past its foot, so the page stuck and the cards slid up over an empty field); every row to swipe scrolls sideways only and the drums clip in a window of their own; each game card fits one phone screen (890 px at 390 to about 515), the phone beside its rules, with the three games named over the row.
 - 2026-12-13 - the hero's ball stays its headline's full stop as the page scrolls, at the owner's word (falling on through the finish line, it landed nowhere); ball-scroll.ts gone. GSAP without ScrollTrigger: the games' story reads the scroll itself (game-story.ts), so no listeners pile up and no layout runs at each scroll's start (motion.ts); 15.6 kB less on a laptop, none of GSAP on a phone until the gallery is near.
 - 2026-12-13 - GSAP out, at the owner's word, with nothing on the page moving otherwise: the games' story and its cut, and the viewer's grow and shrink (a FLIP), by the browser's Web Animations API on the same easings and durations (game-story.ts, viewer.ts); motion.ts and `curve()` gone; the viewer 1.0 kB from 8.9 (and GSAP's core, 24.1 kB, no longer fetched).
+- 2026-12-13 - the mobile pass, every public page on a phone (to 760 px; laptop and tablet unchanged): 44 px targets 8 px apart in the header, the footer, the hero's channels, the crawl's Pause and the text links standing alone; the footer in one screen (columns as rows); the last band running into the footer with no white between; the plan cards fitted to one screen (price and deal on one line, specs two by two, what a plan adds as tags, no drawing) and the comparison one group at a time under tabs; /games' bands and the game pages' heads with the screen beside the numbers, the facts as rows to swipe, How it plays with its second screen rising out of the band's foot, ledes without the sentence the band under them repeats (`.phone-cut`); the contact cards with their mark beside the heading; the sign-in pages with a game's frame under the form; 404 with the ball falling through broken layers; the checkout's steps a dot over each word; the legal pages' title on the race's deep violet and their contents folded; the privacy tables scrolling sideways only.

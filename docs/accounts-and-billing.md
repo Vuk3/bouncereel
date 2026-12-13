@@ -710,7 +710,8 @@ While a preview lasts:
 - **A frame round the window** in the colour of the plan's card tone ([src/ui/preview.css](../src/ui/preview.css)):
   green for plain (Free), sky blue for soft (Rookie), the site's violet for bold (Pro), orange for dark (Champion). Its tab,
   "Previewing Pro", switches to another plan or exits. On a phone, and on the public site, whose
-  header's links run across the top, the tab hangs from the bottom edge instead. Every page has
+  header's links run across the top, the tab hangs from the bottom edge instead (on a phone its
+  buttons 44 px tall, clear of the home bar). Every page has
   them, the public ones too; the heads draw the frame from the cookie before first paint, so no
   page shows without it first.
 - **The server gives the plan's features**, everywhere a plan is checked (`entitlements` in
@@ -931,7 +932,8 @@ next event fills it. `Subscription.paddle` in the API (`PaddleStanding`) carries
   back to the plans) and goes there.
 - **The checkout page** ([checkout.html](../checkout.html), [src/site/checkout.ts](../src/site/checkout.ts)):
   the payment's own page, under Paddle's overlay. It says where the purchase stands in three steps
-  (Plan chosen → Payment → Plan on), a mark, the plan ("Pro · monthly · $9 a month") and the way on,
+  (Plan chosen → Payment → Plan on; on a phone a dot over each word, a third of the row each), a
+  mark, the plan ("Pro · monthly · $9 a month") and the way on,
   on a field in the state's colour: the race's deep violet while it opens and is open, the pitch's
   deep green once paid, the night when closed. Signed in, it first asks
   `GET /api/billing/checkout/:txn` whether the account's own checkout is still open (read at
@@ -1252,3 +1254,4 @@ the same later; a message's own words are its body, kept with their line breaks.
 - 2026-12-11 - the default second window is 12:30–13:30 (was 15:30–16:30), Europe's midday, so the three stand about six hours apart.
 - 2026-12-12 - the Publishing page saves a recording's file back down: a download mark on each row, and Download over the list, which asks which (`GET /api/admin/videos/:id/clip/file`).
 - 2026-12-13 - the checkout's settings at Paddle written down: payment methods on (cards, PayPal, Apple Pay, Google Pay, Bancontact) and bouncereel.com approved for the checkout and for Apple Pay.
+- 2026-12-13 - phones: the checkout's three steps a dot over each word, a third of the row each; the plan preview's tab with 44 px buttons clear of the home bar; the account page's bar (in console.css) scrolls away with the page, its pages a row of four, every control 44 px.

@@ -285,6 +285,17 @@ address, redirects here. It shows the signed-in account's videos only.
   Narrower than 1,200 px the head goes and the tiles go under the title, four abreast; on a phone
   the three platforms share a line, named (a mark beside the name would not fit at 360 px), All the
   next, and Open in studio is in the drawer (the arrow stays). Nothing overflows a tile at 360 px.
+- **On a phone** (to 760 px, the "Phones" block at the end of console.css): every control is a
+  finger's 44 px, 8 px apart: the bar's links and icons, the buttons, the fields and selects, the
+  platforms' tiles, the leaderboard's sorting heads, a game's fold, and the title, which opens the
+  drawer (its padding out and its margin back in, so its lines keep their place). The top bar
+  scrolls away with the page, its pages a row of four under the name. Record a video is the head's
+  widest button, over Paste texts. The search takes the line, Show and the sort share the next.
+  **The list comes before the statistics**: each game's board follows it, and starts folded on a
+  phone until the account opens or folds one in that browser (`bindFolds`, the same
+  `bouncereel:stats-folded:v1`). A superadmin's Publish shares its outline with the tick, both
+  full targets; on the narrowest phones (to 400 px) a platform's Publish goes under its tick in
+  that outline.
 - **Publish**, a superadmin's, in the same outline as the tick (section 7): where the video can go
   up there now (its texts are in, not posted there yet) the cell is one dashed outline holding the
   tick's box and the platform's mark on the left and Publish, in the race's violet, filling the rest
@@ -694,3 +705,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-08 - automatic publishing sends for real in production alone (`APP_ENVIRONMENT`); elsewhere a turn marks its clip posted, without a link, and sends nothing.
 - 2026-12-12 - a recording's file back down from the server (`GET …/clip/file`): Download in the drawer's Details and on each row of the Publishing page, and Download over each page's list, which asks which recordings to save (`pickMany`).
 - 2026-12-13 - the Videos page's rows made over, at the owner's asking: one line of columns under a head naming the platforms, each platform a tile (green and ticked when posted, with the way to the post; dashed when not), what stands between a video and its posts as words with marks (texts, the file's days left with a bar, the warning's colour on its last day, no file), a superadmin's Publish in one outline with its tick and Publish all beside All, the head with the platforms' marks staying under the top bar and each tile carrying its mark, a page up to 1,440 px wide, a larger thumbnail with a superadmin's real crests and photos for Goal Rush, and Open in studio as its mark.
+- 2026-12-13 - the Videos page on a phone: 44 px controls throughout (the title, the tiles, the tick and Publish, the sorting heads, the folds), the top bar scrolling away with its pages in a row of four, Record a video the widest of the head's buttons, the list before the statistics, which start folded on a phone, and a platform's Publish under its tick to 400 px.

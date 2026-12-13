@@ -5339,7 +5339,8 @@ main {
 }
 .table-scroll {
   margin-top: 18px;
-  overflow-x: auto;
+  /* Sideways only: with overflow-x alone its overflow-y computes to auto, and a finger on it could trap the page's scroll. */
+  overflow: auto hidden;
   border: 1px solid var(--line);
   border-radius: var(--r-control);
 }
@@ -5697,5 +5698,737 @@ main:has(> .band-close:last-child) + .site-footer {
   }
   to {
     clip-path: circle(var(--flip-r) at var(--flip-x) var(--flip-y));
+  }
+}
+
+/*
+ * ── Phones (to 760 px): the mobile pass ─────────────────────────────────
+ *
+ * Everything here is a phone's alone, so a tablet and a laptop keep their layout exactly. What it
+ * holds to (docs/website.md §3, Phones): a finger's targets 44 px square at least and 8 px apart,
+ * 16 px gutters, the page's colour running into the footer's night with no white between them, a
+ * key unit (a game, a plan, a form) within one screen of 390 × 659 less the header and the bar.
+ */
+@media (max-width: 760px) {
+  /* The header: the name, the theme, the picture and the menu, each a full target, 8 px apart. */
+  .header-inner {
+    gap: 8px;
+  }
+  .wordmark {
+    min-height: 44px;
+  }
+  .site-header .theme-toggle {
+    width: 44px;
+    height: 44px;
+    margin-left: 0;
+  }
+  .account-button {
+    margin-left: 0;
+  }
+  .nav-toggle {
+    margin-right: -6px;
+  }
+
+  /* The last band's colour meets the footer: a plain gap there read as a stray white band. */
+  .site-footer {
+    margin-top: 0;
+  }
+  main > .band:last-child:not(.band-tint, .band-deep, .band-night, .band-sun, .band-sky, .band-close, .plans-band, .lost) {
+    padding-bottom: var(--section-space);
+  }
+
+  /*
+   * The footer in one screen: the name and the accounts on one line, what it makes under them,
+   * then each group as a row (its name on the left, its links wrapping on the right), every link a
+   * 44 px line, 8 px from the next. It was a screen and a half of short columns.
+   */
+  .footer-inner {
+    gap: 28px;
+    padding: 36px var(--page-pad) calc(40px + env(safe-area-inset-bottom));
+  }
+  .footer-brand {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 16px;
+  }
+  .footer-brand .social {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+  }
+  .footer-brand p {
+    grid-column: 1 / -1;
+    margin-top: 12px;
+  }
+  .social-link {
+    width: 44px;
+    height: 44px;
+  }
+  .footer-links {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .footer-links > div {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: start;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .footer-links h2 {
+    margin: 0;
+    padding-top: 13px;
+  }
+  .footer-links ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+  }
+  .footer-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
+  }
+}
+
+/*
+ * 404 on a phone: what fills the field under the ways on is the page's story, as a Ball Race
+ * draws it: three layers in the games' colours, broken through in the middle, and the ball falling
+ * through the hole and out of the bottom, again every 2.4 s (gravity: --ease-fall), translate only.
+ * Under reduced motion it rests under the layers. Hidden from a laptop, whose field is short.
+ */
+.lost-art {
+  display: none;
+}
+@media (max-width: 760px) {
+  .lost {
+    display: flex;
+    flex-direction: column;
+  }
+  .lost > .band-inner {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+  .lost-art {
+    position: relative;
+    display: grid;
+    flex: 1;
+    align-content: center;
+    gap: 6px;
+    min-height: 180px;
+    margin: 32px calc(var(--page-pad) * -1) 0;
+    overflow: hidden;
+  }
+  .lost-art i {
+    position: relative;
+    height: 16px;
+    color: #8b63ff;
+  }
+  /* Its two ends, ragged where the ball went through, as the end card's layers are. */
+  .lost-art i::before,
+  .lost-art i::after {
+    content: '';
+    position: absolute;
+    inset: 0 calc(50% + 18px) 0 0;
+    background: currentColor;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 45%, calc(100% + 4px) 60%, calc(100% - 10px) 100%, 0 100%);
+  }
+  .lost-art i::after {
+    inset: 0 0 0 calc(50% + 18px);
+    clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%, 14px 55%, -2px 40%);
+  }
+  .lost-art i:nth-child(2) {
+    color: #22b3f5;
+  }
+  .lost-art i:nth-child(3) {
+    color: #24c45f;
+  }
+  .lost-art b {
+    position: absolute;
+    top: 0;
+    left: calc(50% - 14px);
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 32%, #ffffff 0 12%, #b49bff 30%, #7c4dff 70%);
+    box-shadow: 0 0 22px rgb(124 77 255 / 0.65);
+    translate: 0 calc(100% + 140px);
+  }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .lost-art b {
+    animation: lost-fall 2.4s var(--ease-fall) infinite;
+  }
+}
+@keyframes lost-fall {
+  0% {
+    translate: 0 -40px;
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  80% {
+    translate: 0 220px;
+    opacity: 1;
+  }
+  100% {
+    translate: 0 220px;
+    opacity: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  /*
+   * The sign-in pages: under the form, the game's frame rising out of a card of its deep colour,
+   * its opening title and the top of the game showing, so the field under a short form is the
+   * product rather than empty tint. Lazy as on a laptop: it is under the form.
+   */
+  .auth {
+    gap: 32px;
+  }
+  .auth-show {
+    display: grid;
+    justify-items: center;
+    height: 200px;
+    padding: 20px 20px 0;
+    overflow: hidden;
+  }
+  .auth-show img {
+    width: 200px;
+    aspect-ratio: 9 / 16;
+    border-radius: 20px 20px 0 0;
+    background: #000;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12), 0 24px 48px rgb(0 0 0 / 0.45);
+  }
+
+  /* A link standing on its own (not in a sentence) is a full target. */
+  .form-links a,
+  :is(div, nav, section, article, aside) > .text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .form-links {
+    margin-top: -8px;
+  }
+  /* "New here? Start free": a full target. The terms' line under the form keeps its links in the sentence. */
+  .auth-alt:not(.auth-terms) a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .footer-links a {
+    min-width: 44px;
+  }
+}
+
+/*
+ * The plan cards on a phone (the row to swipe, under 700 px), each within one screen: the price on
+ * one line with the deal across from it, the plan's drawing left to the wider cards (it repeats the
+ * tile's colour), the spec sheet two by two, and what a plan adds as tags that wrap. The names over
+ * the row are full targets, and the switch and the names sit closer over the cards.
+ */
+@media (max-width: 699px) {
+  .plans-top {
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+  .plans-nav {
+    margin-top: -4px;
+  }
+  .plans-name {
+    min-height: 44px;
+  }
+  /* A card the row's width less 36 px of the next one's edge: what a plan adds fits two tags a line. */
+  .plans {
+    grid-auto-columns: calc(100% - 36px);
+  }
+  .plan-face {
+    padding: 16px;
+  }
+  .plan-desc {
+    padding-top: 6px;
+  }
+  .plan-cost {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    column-gap: 12px;
+    padding-top: 14px;
+  }
+  .plan-price {
+    min-height: 0;
+  }
+  .plan-deal {
+    grid-area: 1 / 2;
+    justify-self: end;
+    align-self: center;
+    margin-top: 0;
+    text-align: right;
+  }
+  .plan-art {
+    display: none;
+  }
+  .plan-billed {
+    grid-area: 2 / 1 / auto / -1;
+    min-height: 0;
+    margin-top: 6px;
+  }
+  .plan-billed:empty {
+    display: none;
+  }
+  .plan-way {
+    padding-top: 14px;
+  }
+  .plan-specs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+    padding: 6px 16px 0;
+  }
+  .plan-specs > div {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    min-height: 52px;
+  }
+  .plan-specs dt {
+    font-size: var(--small);
+  }
+  /* The tags' grounds line up with the tile's edge, their words with its words. */
+  .plan-body {
+    gap: 10px;
+    padding: 14px 6px 8px;
+  }
+  .plan-plus {
+    padding-inline: 10px;
+  }
+  .plan-adds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .plan-adds li {
+    gap: 5px;
+    min-height: 32px;
+    padding: 0 10px 0 7px;
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    font-size: 0.8125rem;
+  }
+  .plan-adds li::before,
+  .plan-adds :is(.game-tile, .new-tile) {
+    width: 16px;
+    height: 16px;
+  }
+  .plan-adds :is(.gain, .limit)::before {
+    -webkit-mask-size: 16px;
+    mask-size: 16px;
+  }
+}
+
+/*
+ * The comparison on a phone: one group at a time under tabs (pricing.ts compareTable), the group's
+ * own title row left to the tab that names it. Wider, the tabs go and every group stands.
+ */
+.compare-tabs {
+  display: none;
+}
+@media (max-width: 760px) {
+  .compare-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    margin-bottom: 12px;
+    background: var(--bg);
+  }
+  .compare-tabs label {
+    justify-content: center;
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: var(--small);
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+  }
+  .compare-tabs label:has(input:checked) {
+    background: var(--race-deep);
+    box-shadow: none;
+    color: #ffffff;
+  }
+  .compare tbody:not([data-on]) {
+    display: none;
+  }
+  .compare .compare-group,
+  .compare tbody:first-of-type .compare-group {
+    display: none;
+  }
+  .compare tbody tr {
+    padding: 12px 0 10px;
+  }
+  /* The plans' heads on the band's own tint, not a white strip across it. */
+  .compare thead {
+    background: var(--game-tint, var(--bg));
+  }
+}
+
+/*
+ * /games and the game pages on a phone.
+ *
+ * A sentence marked .phone-cut says again what the band under it says (a game page's rules, /games'
+ * "In every game"): a phone leaves it out of the lede, so the head is a few lines, not a paragraph.
+ *
+ * The head of a game page and each game's band on /games: the screen playing the game and its
+ * numbers side by side, a scoreboard column beside the phone, under the name and the line, so the
+ * game and what it counts share one screen (the words' column steps aside, display: contents, and
+ * its parts take the band's grid, in order).
+ */
+@media (max-width: 760px) {
+  .phone-cut {
+    display: none;
+  }
+  :is(.game-hero, .game-band) {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr);
+    grid-auto-flow: row dense;
+    gap: 0 20px;
+    align-items: start;
+  }
+  :is(.game-hero-words, .game-band-text) {
+    display: contents;
+  }
+  /* The line, rules, figures and note carry the home cards' area names: none here. */
+  :is(.game-hero-words, .game-band-text) > * {
+    grid-area: auto;
+    grid-column: 1 / -1;
+    order: 2;
+  }
+  :is(.game-hero-words, .game-band-text) > :is(.crumb, h1, h2, .game-hero-lede, .game-line, .game-plans) {
+    order: 0;
+    justify-self: start;
+  }
+  :is(.game-hero, .game-band) > :is(.game-show, .game-band-show) {
+    grid-column: 1;
+    order: 1;
+    margin-top: 24px;
+  }
+  :is(.game-hero-words, .game-band-text) > .game-figures {
+    grid-area: auto;
+    grid-column: 2;
+    order: 1;
+    align-self: center;
+    flex-direction: column;
+    gap: 18px;
+    margin-top: 24px;
+  }
+  :is(.game-hero-words, .game-band-text) > .game-figures li {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    line-height: 1.25;
+  }
+  :is(.game-hero-words, .game-band-text) > .game-figures b {
+    font-size: 2rem;
+  }
+  :is(.game-hero, .game-band) .game-live {
+    width: 100%;
+  }
+  /* The disc behind the screen as wide as its column, its rings inside the gap: the numbers beside it stay on the band's ground. */
+  :is(.game-band-show, .game-hero .game-show)::before {
+    top: calc(50% - 10px);
+    left: 50%;
+    width: 100%;
+    box-shadow:
+      0 0 0 8px color-mix(in srgb, var(--game) 16%, transparent),
+      0 0 0 16px color-mix(in srgb, var(--game) 8%, transparent);
+  }
+  .game-hero-words > .hero-actions {
+    margin-top: 28px;
+  }
+  .crumb {
+    min-height: 44px;
+    margin-block: -11px;
+  }
+  .game-hero-words > .game-plans {
+    margin-top: 16px;
+  }
+  .game-hero-lede {
+    margin-top: 14px;
+  }
+  .game-band-text > .game-plans {
+    margin-top: 12px;
+  }
+  .game-band-text > .game-line {
+    margin-top: 14px;
+  }
+  .game-band-text > h3 {
+    margin-top: 32px;
+  }
+  .game-band-more {
+    margin-top: 20px;
+  }
+
+  /*
+   * What you choose (a game page) and In every game (/games): a row to swipe, a card a fact on the
+   * band's own ground, out to the screen's edges, sideways only. Six facts under one another were two
+   * screens of hairlines.
+   */
+  .facts {
+    grid-auto-flow: column;
+    grid-auto-columns: min(78%, 300px);
+    gap: 12px;
+    margin: 0 calc(var(--page-pad) * -1);
+    padding: 0 var(--page-pad) 4px;
+    overflow: auto hidden;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--page-pad);
+    scrollbar-width: none;
+  }
+  .facts li {
+    scroll-snap-align: start;
+    padding: 20px 18px 22px;
+    border-top: 0;
+    border-radius: var(--r-panel);
+    background: var(--bg);
+  }
+  .band-sun .facts li {
+    background: rgb(255 255 255 / 0.62);
+  }
+  :root[data-theme='dark'] .band-sun .facts li {
+    background: rgb(0 0 0 / 0.32);
+  }
+
+  /* A video moment by moment: the row out to the screen's edges, as every row to swipe. */
+  .moments {
+    margin: 0 calc(var(--page-pad) * -1);
+    padding: 0 var(--page-pad) 12px;
+    scroll-padding-inline: var(--page-pad);
+    scrollbar-width: none;
+  }
+
+  /* How it plays: the rules, then the second screen as a frame rising out of the band's foot. */
+  .game-split {
+    gap: 28px;
+  }
+  .game-split .game-show {
+    justify-items: center;
+    height: 230px;
+    overflow: hidden;
+    margin-bottom: calc(var(--section-space) * -1);
+  }
+  .game-split .game-show .game-live {
+    width: 220px;
+    border-radius: 20px 20px 0 0;
+  }
+  .game-split .game-demo-note {
+    display: none;
+  }
+}
+
+/* The home page's hero and its parts on a phone: the channels, the crawl's Pause and the follow tiles' handles, full targets and readable. */
+@media (max-width: 639px) {
+  .channels {
+    gap: 8px;
+  }
+  .channel {
+    min-height: 44px;
+  }
+  .channel-note {
+    margin: -6px 0 2px;
+  }
+  .hero-channels .dice {
+    min-height: 44px;
+  }
+  .crawl-pause {
+    width: 44px;
+    height: 44px;
+  }
+  .follow-name span {
+    font-size: 0.75rem;
+  }
+}
+
+/*
+ * The legal pages' contents (terms, privacy): a fold. Where the page has room the summary is hidden
+ * and the list stands open as it always has; a phone sees one line, "Contents, 18 sections", and
+ * opens the list of links, each a full target. Without ::details-content the fold is a fold everywhere.
+ */
+.toc-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  color: var(--ink);
+  font-weight: 720;
+  list-style: none;
+  cursor: pointer;
+}
+.toc-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.toc-fold > summary span {
+  color: var(--muted);
+  font-size: var(--small);
+  font-weight: 520;
+}
+.toc-fold > summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin: -4px 6px 0 auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  rotate: 45deg;
+  transition: rotate var(--dur-ui) var(--ease-out), translate var(--dur-ui) var(--ease-out);
+}
+.toc-fold[open] > summary::after {
+  rotate: 225deg;
+  translate: 0 4px;
+}
+@supports selector(::details-content) {
+  @media (min-width: 761px) {
+    .toc-fold > summary {
+      display: none;
+    }
+    .toc-fold::details-content {
+      content-visibility: visible;
+      display: block;
+    }
+  }
+}
+@media (max-width: 760px) {
+  .toc {
+    padding-top: 0;
+  }
+  .toc ol {
+    columns: 1;
+    padding-bottom: 8px;
+  }
+  .prose .toc li + li {
+    margin-top: 0;
+  }
+  .toc a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /*
+   * The legal pages' title on the race's deep violet, edge to edge (border-image paints past the
+   * box without moving anything), so the page opens on colour before its long read.
+   */
+  .prose > h1 {
+    padding-top: 4px;
+    border-image: linear-gradient(var(--race-deep) 0 0) fill 0 / / clamp(32px, 5vw, 72px) 100vmax 0;
+    color: #ffffff;
+  }
+  .prose > .updated {
+    margin-top: 0;
+    padding: 12px 0 28px;
+    border-image: linear-gradient(var(--race-deep) 0 0) fill 0 / / 0 100vmax;
+    color: rgb(255 255 255 / 0.78);
+  }
+  .prose > .updated + * {
+    margin-top: 28px;
+  }
+}
+
+@media (max-width: 760px) {
+  /*
+   * The contact cards: the mark beside the heading rather than over it, and the two ways out as
+   * full targets, so the three cards are a screen and a half, not two.
+   */
+  .contact-card {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px 14px;
+    padding: 20px;
+  }
+  .contact-card > svg {
+    width: 36px;
+    height: 36px;
+    margin: 0;
+  }
+  .contact-card > :not(svg) {
+    grid-column: 1 / -1;
+  }
+  .contact-card > h3 {
+    grid-column: 2;
+  }
+  .contact-links {
+    gap: 8px 24px;
+    padding-top: 0;
+  }
+  .contact-links a,
+  .contact-address a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* The checkout's three steps: a dot over each word, a third of the row each, the line between the dots. */
+  .checkout-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    font-size: 0.8125rem;
+  }
+  .checkout-steps li {
+    position: relative;
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+  }
+  .checkout-steps li + li::before {
+    position: absolute;
+    top: 10px;
+    left: calc(-50% + 17px);
+    right: calc(50% + 17px);
+    width: auto;
+    margin: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  /*
+   * The questions: each row as tall as before (64 px), its question a target 8 px from the next
+   * (4 px of the row's own above and below it, outside the press).
+   */
+  .faq-list details {
+    padding-block: 4px;
+  }
+  .faq-list summary {
+    min-height: 56px;
+    padding-block: 12px;
+  }
+  /* The games named over their row: full targets, one control. */
+  .games-name {
+    min-height: 44px;
+  }
+  /* The game cards' three rules: each a full target, 8 px apart, the lit one with its detail. */
+  .gcard-beats {
+    gap: 8px;
+  }
+  .gcard-beats button {
+    align-content: center;
+    min-height: 44px;
+  }
+  /* What the rules' targets added, taken back from the card's air: it stays one phone screen. */
+  .gcard-figures {
+    margin-top: 8px;
+  }
+  .gcard-foot {
+    padding-top: 10px;
+  }
+  .button-small {
+    min-height: 44px;
+  }
+  .plans-more .text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }

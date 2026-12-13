@@ -2709,3 +2709,92 @@ body[data-game='goal-rush'] .stage {
     clip-path: circle(var(--flip-r) at var(--flip-x) var(--flip-y));
   }
 }
+
+/*
+ * ── Phones (to 760 px): every control a finger's size ──────────────────
+ *
+ * The studio on a phone is played more than recorded, and every control in the panel is pressed by a
+ * thumb: each is 44 px at least and 8 px from the next (a segmented control's or the tabs' parts are
+ * one control). The colour swatches keep their 26 px dot inside a 44 px target, six to a line.
+ */
+@media (max-width: 760px) {
+  :root {
+    --control: 44px;
+  }
+  .brand .logo {
+    width: 44px;
+    height: 44px;
+    margin: -6px;
+    background-size: 32px;
+  }
+  .quick {
+    gap: 8px;
+  }
+  .tab {
+    height: 44px;
+  }
+  .track label > span,
+  .games label > span,
+  .modes label > span {
+    min-height: 44px;
+  }
+  .switch {
+    min-height: 44px;
+  }
+  .deal-options select {
+    height: 44px;
+  }
+  input[type='range'] {
+    height: 44px;
+    margin: 0;
+  }
+  /* The lock's target is 44 px, its place in the row still 30 (the margin takes the rest back). */
+  .contender-lock {
+    width: 44px;
+    height: 44px;
+    margin: -7px;
+  }
+  /* A ball's whole name, on two lines where it must, rather than cut. */
+  .contender-text strong {
+    white-space: normal;
+    text-wrap: balance;
+  }
+  /* A fieldset is as wide as its widest line by default; Safari then pushed the whole panel past the screen. */
+  #controls {
+    min-inline-size: 0;
+  }
+  #controls,
+  .deal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .deal-options .switch {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .swatches {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .swatch {
+    width: 44px;
+    height: 44px;
+    background: radial-gradient(circle, var(--swatch) 0 12.5px, rgb(0 0 0 / 0.14) 13px 13.5px, transparent 14px);
+    box-shadow: none;
+  }
+  .swatch[aria-pressed='true'] {
+    background: radial-gradient(circle, var(--swatch) 0 12.5px, var(--surface) 13px 15px, var(--ink) 15.5px 17.5px, transparent 18px);
+    box-shadow: none;
+  }
+  input[type='color'].swatch-any {
+    width: 44px;
+    height: 44px;
+    padding: 9px;
+    border: 0;
+    background: transparent;
+  }
+  input[type='color'].swatch-any::-webkit-color-swatch {
+    box-shadow:
+      0 0 0 2px var(--surface),
+      0 0 0 3.5px var(--muted);
+  }
+}

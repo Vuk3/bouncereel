@@ -322,6 +322,18 @@
   transform: none;
 }
 
+/* A phone's tab: its buttons a finger's size, clear of the home bar. */
+@media (max-width: 760px) {
+  :root .preview-tab.at-bottom {
+    padding: 4px 4px env(safe-area-inset-bottom);
+    gap: 8px;
+  }
+  :root .preview-tab.at-bottom button {
+    height: 44px;
+    padding: 0 14px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root[data-preview]::after,
   :root .preview-tab,

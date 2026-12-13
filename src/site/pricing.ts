@@ -773,6 +773,9 @@ const COMPARE: { title: string; rows: CompareRow[] }[] = [
   },
 ];
 
+/** The group a phone shows (its tabs over the table), kept while the table is drawn again. */
+let compareGroup = 0;
+
 /**
  * Every plan side by side (on /pricing, under the cards): the cards say what each adds, this says all
  * of it, in groups (COMPARE). Each column's head is its card's face again, small: the name, the price
@@ -819,8 +822,11 @@ function compareTable(period: Period, visitor: Visitor): HTMLElement[] {
 
   // The plans that alone have something, for the key.
   const alone = new Set<string>();
+  const bodies: HTMLElement[] = [];
   for (const group of COMPARE) {
     const body = el('tbody');
+    bodies.push(body);
+    if (bodies.length - 1 === compareGroup) body.dataset.on = '';
     const title = el('tr', 'compare-group');
     const th = el('th', '', group.title);
     th.scope = 'rowgroup';
@@ -853,10 +859,24 @@ function compareTable(period: Period, visitor: Visitor): HTMLElement[] {
     }
     table.append(body);
   }
-  if (!alone.size) return [table];
+  // A phone shows one group at a time, picked by these tabs (site.css hides them wider, where the
+  // whole table stands): fourteen stacked rows were three screens.
+  const tabs = el('fieldset', 'segmented compare-tabs');
+  tabs.append(el('legend', 'visually-hidden', 'Compare'));
+  COMPARE.forEach((group, i) => {
+    const label = el('label');
+    const radio = Object.assign(el('input'), { type: 'radio', name: 'compare-group', value: String(i), checked: i === compareGroup });
+    radio.addEventListener('change', () => {
+      compareGroup = i;
+      bodies.forEach((body, j) => (j === i ? (body.dataset.on = '') : delete body.dataset.on));
+    });
+    label.append(radio, el('span', '', group.title));
+    tabs.append(label);
+  });
+  if (!alone.size) return [tabs, table];
   const key = el('p', 'compare-key');
   const mark = el('span', 'compare-yes only');
   mark.setAttribute('aria-hidden', 'true');
   key.append(mark, alone.size === 1 ? `Only on ${[...alone][0]}` : 'On one plan only');
-  return [table, key];
+  return [tabs, table, key];
 }

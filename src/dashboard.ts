@@ -1628,12 +1628,15 @@ const FOLDED_KEY = 'bouncereel:stats-folded:v1';
  * section, which the renderers show or hide by whether the game has videos, so a redraw keeps it.
  */
 function bindFolds(): void {
-  let folded: string[] = [];
+  // Until the account folds or opens one in this browser, a phone starts with every game folded: its
+  // list comes first, and three boards of rows under it would be screens of scrolling to get past.
+  let folded: string[] = matchMedia('(max-width: 760px)').matches ? ['race-stats', 'clash-stats', 'rush-stats'] : [];
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]');
+    const stored = localStorage.getItem(FOLDED_KEY);
+    const saved: unknown = stored === null ? folded : JSON.parse(stored);
     if (Array.isArray(saved)) folded = saved.filter((id): id is string => typeof id === 'string');
   } catch {
-    // Storage unavailable: every game starts open.
+    // Storage unavailable: every game starts as the screen's width has it.
   }
   for (const button of document.querySelectorAll<HTMLButtonElement>('.game-stats-toggle')) {
     const section = button.closest<HTMLElement>('.game-stats');

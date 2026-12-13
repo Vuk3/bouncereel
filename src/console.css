@@ -4668,3 +4668,152 @@ a.pub-mark:hover {
     min-height: 480px;
   }
 }
+
+/*
+ * ── Phones (to 760 px): the account page and Videos ────────────────────
+ *
+ * A finger's targets: every control 44 px (the console's --control), the bar's links and icons, the
+ * leaderboard's sorting heads, the platforms' tiles. The bar scrolls away with the page, its pages
+ * a row of four under the name, so it never takes a fifth of the screen. On Videos, what a phone
+ * comes for first: the list, right under the totals and the search, and each game's statistics
+ * after it, folded until opened (dashboard.ts bindFolds).
+ */
+@media (max-width: 760px) {
+  .console {
+    --control: 44px;
+  }
+  .console-top {
+    position: static;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 16px 12px;
+    backdrop-filter: none;
+  }
+  .console-top .side-brand {
+    min-height: 44px;
+  }
+  .console .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+  .top-nav {
+    order: 3;
+    display: grid;
+    flex: 1 1 100%;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 8px;
+  }
+  .top-nav a {
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 8px;
+  }
+  .console .button,
+  .console .button.small {
+    height: 44px;
+  }
+  /* The title opens the drawer: a finger's height however many lines it takes, the lines round it kept (padding out, margin back in). */
+  .video-title {
+    display: block;
+    padding-block: 10.5px;
+    margin-block: -10.5px;
+  }
+  /* The tick and Publish in one outline: both full targets, 8 px apart. */
+  .can-publish {
+    gap: 8px;
+    height: 52px;
+  }
+  .can-publish .post-tile {
+    justify-content: center;
+    min-width: 44px;
+  }
+  .can-publish .publish-button {
+    margin: 2px 2px 2px 0;
+  }
+  .posted {
+    gap: 8px;
+  }
+  .console-main {
+    gap: 16px;
+    padding: 24px 16px calc(88px + env(safe-area-inset-bottom));
+  }
+
+  /* Videos: the head's ways as wide buttons, Record a video the widest. */
+  .view-head .row-actions {
+    width: 100%;
+  }
+  .view-head .row-actions > * {
+    flex: 1 1 auto;
+  }
+  .view-head .row-actions > a.button {
+    flex-basis: 100%;
+    order: -1;
+  }
+  .library-summary {
+    gap: 8px;
+  }
+  .library-summary .kpi {
+    gap: 6px;
+    padding: 14px 16px;
+  }
+  .library-summary .kpi strong {
+    font-size: 28px;
+  }
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .search {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+  .console .filters select {
+    min-width: 0;
+  }
+  .library-count {
+    grid-column: 1 / -1;
+  }
+  .console-main:has(> .video-card) > .game-stats {
+    order: 2;
+  }
+  .console-main:has(> .video-card) > .game-stats:not([hidden]) ~ .game-stats:not([hidden]),
+  .console-main:has(> .video-card) > .game-stats:first-of-type {
+    margin-top: 4px;
+  }
+  .game-stats-toggle {
+    min-height: 44px;
+  }
+  .board-table th button {
+    min-height: 44px;
+  }
+  .post-tile {
+    height: 44px;
+  }
+}
+/*
+ * The narrowest phones: a third of the row is too little for the tick and Publish side by side,
+ * both full targets, so a platform's Publish goes under its tick in the same outline. The platforms'
+ * names stay at 12 px.
+ */
+@media (max-width: 400px) {
+  .post-cell.can-publish:not(.all-cell) {
+    flex-direction: column;
+    height: auto;
+  }
+  .post-cell.can-publish:not(.all-cell) .post-tile {
+    height: 44px;
+    border-radius: 8px 8px 0 0;
+  }
+  .post-cell.can-publish:not(.all-cell) .publish-button {
+    flex: none;
+    height: 44px;
+    margin: 0 2px 2px;
+  }
+}
+@media (max-width: 380px) {
+  .post-tile {
+    font-size: 12px;
+  }
+}
