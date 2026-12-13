@@ -862,6 +862,19 @@ The live ids are in the production admin's plan editor only; the local database 
 any, and the sandbox ones go in through the same editor to try payments locally. A price changed
 at Paddle is changed on the plan too (§6), or the checks below refuse it.
 
+**The checkout's settings at Paddle, live** (the owner, 2026-12-13). The site's
+`Paddle.Checkout.open` names no payment methods ([src/site/checkout.ts](../src/site/checkout.ts)),
+so what a buyer is offered is this list in Paddle's dashboard alone:
+
+- **Payment methods** (Checkout → Checkout settings → Payment methods): cards, **PayPal**,
+  **Apple Pay**, **Google Pay** (buyers on Android: creators work from their phones) and
+  **Bancontact** are on. iDEAL, Pix, UPI, BLIK, MB WAY, WeChat Pay, Korean local cards, Naver Pay,
+  KakaoPay, Samsung Pay and Payco are off: each is tied to one country and mostly to its own
+  currency, and the site charges US dollars.
+- **Website approval** (Checkout → Website approval): `bouncereel.com` is **Checkout approved**
+  and **Apple Pay approved**, so Apple Pay opens on the site itself, not through a popup from a
+  paddle.com page. Another domain or subdomain that opens the checkout is approved separately.
+
 **The prices live at Paddle and are checked against the site's twice**:
 
 - **On saving a plan** whose ids or price changed (payments on): Paddle's preview of a transaction
@@ -1238,3 +1251,4 @@ the same later; a message's own words are its body, kept with their line breaks.
 - 2026-12-09 - payments audited end to end in Paddle's sandbox, and put right: the subscription row's provider side (migration 0024), Paddle's own word written by the webhook alone, guards deleting an account, a second checkout and the account page's Manage billing whatever a superadmin edits by hand; a second subscription on one account (two checkouts paid at once) is canceled at Paddle, the account told and the superadmins asked to refund it; a price no plan has keeps the plan of the account's own subscription, so its cancellation still applies; Paddle's event times compared in one form (two, three or six decimals); a refund or chargeback whose cancellation Paddle refuses (a renewal minutes away) is retried, not recorded as done; a full refund ends the plan only when it pays back the period in force from its start, never a prorated charge or a month gone by; the same plan moves between the month and the year (Switch to yearly), with the dialog saying the new period starts that day; Keep my plan takes back a cancellation (Paddle's portal cannot); the account page says the price, the period, the next payment, a failed payment, and Billing history once a subscription is over, and waits with its buttons off while Paddle's word is on its way; a plan's Paddle prices are checked on saving (period, amount, tax included) and at every checkout; a Billing problem notice, on until turned off; credit refreshed after the webhook's answer; an API key from the other environment keeps billing off.
 - 2026-12-11 - the default second window is 12:30–13:30 (was 15:30–16:30), Europe's midday, so the three stand about six hours apart.
 - 2026-12-12 - the Publishing page saves a recording's file back down: a download mark on each row, and Download over the list, which asks which (`GET /api/admin/videos/:id/clip/file`).
+- 2026-12-13 - the checkout's settings at Paddle written down: payment methods on (cards, PayPal, Apple Pay, Google Pay, Bancontact) and bouncereel.com approved for the checkout and for Apple Pay.
