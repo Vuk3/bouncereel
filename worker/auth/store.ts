@@ -65,8 +65,8 @@ export function insertGoogleUser(
 ): D1PreparedStatement {
   return db
     .prepare(
-      `INSERT INTO users (email, password_hash, role, created_at, email_verified_at, first_name, last_name, google_sub)
-       VALUES (?1, '', 'user', ?2, ?2, ?3, ?4, ?5) RETURNING ${USER_COLUMNS}`,
+      `INSERT INTO users (email, password_hash, role, created_at, email_verified_at, first_name, last_name, google_sub, signup_via)
+       VALUES (?1, '', 'user', ?2, ?2, ?3, ?4, ?5, 'google') RETURNING ${USER_COLUMNS}`,
     )
     .bind(user.email, now, user.firstName, user.lastName, user.sub);
 }
@@ -100,7 +100,7 @@ export function setAvatarKey(db: D1Database, id: number, key: string | null): D1
  */
 export function insertUser(db: D1Database, user: { email: string; passwordHash: string; firstName: string; lastName: string | null }, now: string): D1PreparedStatement {
   return db
-    .prepare(`INSERT INTO users (email, password_hash, role, created_at, first_name, last_name) VALUES (?1, ?2, 'user', ?3, ?4, ?5) RETURNING ${USER_COLUMNS}`)
+    .prepare(`INSERT INTO users (email, password_hash, role, created_at, first_name, last_name, signup_via) VALUES (?1, ?2, 'user', ?3, ?4, ?5, 'email') RETURNING ${USER_COLUMNS}`)
     .bind(user.email, user.passwordHash, now, user.firstName, user.lastName);
 }
 
@@ -113,7 +113,7 @@ export function insertUser(db: D1Database, user: { email: string; passwordHash: 
 export function upsertSuperadmin(db: D1Database, email: string, passwordHash: string, now: string): D1PreparedStatement {
   return db
     .prepare(
-      `INSERT INTO users (email, password_hash, role, created_at, email_verified_at) VALUES (?1, ?2, 'superadmin', ?3, ?3)
+      `INSERT INTO users (email, password_hash, role, created_at, email_verified_at, signup_via) VALUES (?1, ?2, 'superadmin', ?3, ?3, 'terminal')
        ON CONFLICT (email) DO UPDATE SET
          password_hash = excluded.password_hash,
          role = 'superadmin',

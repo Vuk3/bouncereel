@@ -600,10 +600,17 @@ export interface AdminOverview {
 export const USER_SORTS = ['email', 'joined', 'lastLogin', 'videos', 'plan', 'endsAt'] as const;
 export type UserSort = (typeof USER_SORTS)[number];
 
+/** How an account was made: the sign-up form, Continue with Google, or `npm run admin` in the terminal (migrations/0028). */
+export type SignupVia = 'email' | 'google' | 'terminal';
+
 export interface AdminUser {
   id: number;
   email: string;
   role: Role;
+  signupVia: SignupVia;
+  /** How it can sign in now: with Google (tied to a Google account), with a password (one is set). */
+  google: boolean;
+  hasPassword: boolean;
   planId: number | null;
   planName: string | null;
   status: UserStatus;

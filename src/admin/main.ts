@@ -14,6 +14,7 @@ import {
   type AdminThreadResponse,
   type AdminThreadsResponse,
   type AdminUser,
+  type SignupVia,
   type AdminUserResponse,
   type AdminUsersResponse,
   type LogEntry,
@@ -182,6 +183,15 @@ const day = (iso: string | null) => (iso ? dayFormat.format(new Date(iso)) : 'â€
 const date = (iso: string | null) => (iso ? dateFormat.format(new Date(iso)) : 'â€”');
 const when = (iso: string | null) => (iso ? timeFormat.format(new Date(iso)) : 'never');
 const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+
+/** How an account was made (migrations/0028), on its page in the admin area. */
+const SIGNUP_VIA: Record<SignupVia, string> = {
+  email: 'With an email address and a password',
+  google: 'With Google',
+  terminal: 'In the terminal (npm run admin)',
+};
+/** How it can sign in now, which can differ from how it was made: a form account tied to Google since, a Google one that set a password. */
+const signsInWith = (u: AdminUser) => (u.google && u.hasPassword ? 'Google or its password' : u.google ? 'Google only' : u.hasPassword ? 'Its password' : 'Nothing yet: it needs a password reset');
 
 const STATUS_LABELS: Record<UserStatus, string> = { active: 'Active', canceled: 'Canceled', expired: 'Ended', suspended: 'Suspended' };
 
@@ -532,6 +542,10 @@ async function user(): Promise<void> {
       'facts',
       el('dt', '', 'Joined'),
       el('dd', '', when(u.createdAt)),
+      el('dt', '', 'Signed up'),
+      el('dd', '', SIGNUP_VIA[u.signupVia]),
+      el('dt', '', 'Signs in with'),
+      el('dd', '', signsInWith(u)),
       el('dt', '', 'Last sign-in'),
       el('dd', '', when(u.lastLoginAt)),
       el('dt', '', 'Email'),

@@ -1,4 +1,4 @@
-import { MAIL_KINDS, MAIL_ON_BY_DEFAULT, type AdminOverview, type AdminUser, type MailKind, type MailSetting, type Role, type UserSort, type UserStatus } from '../shared/api.ts';
+import { MAIL_KINDS, MAIL_ON_BY_DEFAULT, type AdminOverview, type AdminUser, type MailKind, type MailSetting, type Role, type SignupVia, type UserSort, type UserStatus } from '../shared/api.ts';
 import { avatarUrl } from './files.ts';
 import { IN_FORCE } from './plans.ts';
 
@@ -22,6 +22,9 @@ interface AdminUserRow {
   first_name: string | null;
   last_name: string | null;
   avatar_key: string | null;
+  signup_via: string;
+  google: number;
+  has_password: number;
 }
 
 export type AdminUserDetail = AdminUser & { suspendedAt: string | null };
@@ -31,6 +34,10 @@ function toAdminUser(row: AdminUserRow): AdminUserDetail {
     id: row.id,
     email: row.email,
     role: row.role,
+    // A value a later way of signing up writes reads as the form until this code knows it.
+    signupVia: (['email', 'google', 'terminal'] as const).find((v) => v === row.signup_via) ?? ('email' satisfies SignupVia),
+    google: row.google === 1,
+    hasPassword: row.has_password === 1,
     planId: row.plan_id,
     planName: row.plan_name,
     status: row.status,
@@ -53,7 +60,7 @@ function toAdminUser(row: AdminUserRow): AdminUserDetail {
  * listed as on the default plan, the owner would read as a Rookie and turn up under its filter.
  */
 const ACCOUNTS = `SELECT u.id, u.email, u.role, u.created_at, u.last_login_at, u.email_verified_at, u.suspended_at,
-    u.first_name, u.last_name, u.avatar_key,
+    u.first_name, u.last_name, u.avatar_key, u.signup_via, u.google_sub IS NOT NULL AS google, u.password_hash <> '' AS has_password,
     CASE WHEN u.role = 'superadmin' THEN NULL ELSE s.plan_id END AS plan_id,
     CASE WHEN u.role = 'superadmin' THEN NULL ELSE p.name END AS plan_name,
     CASE WHEN u.role = 'superadmin' THEN NULL ELSE s.ends_at END AS ends_at,
