@@ -475,9 +475,9 @@ export function newsletterMail(kind: 'welcome' | 'confirm', links: { confirm: st
     kind === 'welcome'
       ? {
           subject: 'You are on the BounceReel list',
-          preview: 'News of new games and features, about once a month.',
+          preview: 'News of new games, features and more.',
           heading: 'You are on the list',
-          body: ['We will email you when there is something new in BounceReel: a new game, a new look, a feature worth trying. About once a month, never more.'],
+          body: ['We will email you when there is something new in BounceReel: a new game, a new look, a feature worth trying, something worth reading.'],
           button: 'See the games',
           link: links.games,
           after: 'Not you, or changed your mind?',
@@ -486,7 +486,7 @@ export function newsletterMail(kind: 'welcome' | 'confirm', links: { confirm: st
           subject: 'Confirm your BounceReel subscription',
           preview: 'One click and you get the news.',
           heading: 'Confirm your subscription',
-          body: ['Someone, we hope you, asked for BounceReel’s news at this address: new games and features, about once a month. Press the button to start getting it.'],
+          body: ['Someone, we hope you, asked for BounceReel’s news at this address: new games, features and more. Press the button to start getting it.'],
           button: 'Confirm my subscription',
           link: links.confirm,
           after: 'Did not ask for it? Ignore this mail and nothing more comes, or',

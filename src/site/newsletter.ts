@@ -43,7 +43,7 @@ if (unsubscribeToken) {
   void api('POST', '/api/newsletter/confirm', { token: confirmToken }).then(
     () => {
       title.textContent = 'You are on the list';
-      text.textContent = 'We will email you about new games and features, about once a month. Every mail has a link to unsubscribe.';
+      text.textContent = 'We will email you about new games, features and more. Every mail has a link to unsubscribe.';
       okBox.hidden = true;
     },
     (err: unknown) => {

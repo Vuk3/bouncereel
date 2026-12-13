@@ -120,7 +120,7 @@ A link followed, Escape, a tap outside it or a window grown past a phone's close
 header's name, theme, picture and menu are each a 44 px target, 8 px apart.
 
 **The newsletter's form** sits under the accounts in the footer, on every public page: what it is (news
-of new games and features, about once a month), the address and Subscribe on one line, and under them
+of new games, features and more, with no promise of how often), the address and Subscribe on one line, and under them
 what happened or "Unsubscribe anytime" with the privacy policy's line on it
 ([accounts-and-billing §13](./accounts-and-billing.md#13-the-newsletter)).
 
