@@ -313,6 +313,28 @@ const STAGE = 640;
 /** Refused before decoding: a phone's photo is 3 to 12 MB, and decoding a huge one stalls the tab. */
 const MAX_FILE_BYTES = 25_000_000;
 
+/** The newsletter's switch: the account's address on the list or off it, saved as it is flipped. */
+function renderNews(a: AccountResponse): void {
+  const box = $<HTMLInputElement>('#news-switch');
+  const note = $('#news-note');
+  box.checked = a.news;
+  const waiting = () => (box.checked && !a.account.verified ? 'You get it once you confirm your address: the link is in your welcome mail.' : 'Every mail has a link to unsubscribe, too.');
+  note.textContent = waiting();
+  box.onchange = async () => {
+    box.disabled = true;
+    try {
+      await api('PUT', '/api/account/news', { on: box.checked });
+      note.textContent = waiting();
+      flash(box.checked ? 'You are on the list.' : 'You are off the list: no more news by email.', 'ok');
+    } catch (err) {
+      box.checked = !box.checked;
+      flash(err instanceof Error ? err.message : String(err), 'error');
+    } finally {
+      box.disabled = false;
+    }
+  };
+}
+
 function renderProfile(a: AccountResponse): void {
   const picture = avatar(a.account, 'xl');
   picture.id = 'profile-avatar';
@@ -471,6 +493,7 @@ function cropPhoto(image: ImageBitmap): Promise<Blob | null> {
 
 function bindProfile(a: AccountResponse): void {
   renderProfile(a);
+  renderNews(a);
   const form = $<HTMLFormElement>('#profile-form');
   ($<HTMLInputElement>('#profile-form [name="firstName"]')).value = a.account.firstName ?? '';
   ($<HTMLInputElement>('#profile-form [name="lastName"]')).value = a.account.lastName ?? '';

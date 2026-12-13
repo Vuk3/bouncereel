@@ -92,6 +92,13 @@
         </form>
       </section>
 
+      <!-- The newsletter: the account's address on the list or off it (src/account.ts, PUT /api/account/news). -->
+      <section class="card" aria-labelledby="news-title">
+        <div class="card-head"><h2 id="news-title">Newsletter</h2></div>
+        <label class="switch news-switch"><input type="checkbox" role="switch" id="news-switch" /><span>Email me news from BounceReel: new games and features, about once a month.</span></label>
+        <p class="card-text" id="news-note">Every mail has a link to unsubscribe, too.</p>
+      </section>
+
       <section class="card" aria-labelledby="sessions-title">
         <div class="card-head"><h2 id="sessions-title">Signing out</h2></div>
         <p class="card-text">Signing out here also clears this browser's saved studio settings for your account.</p>
@@ -103,7 +110,7 @@
 
       <section class="card danger-zone" aria-labelledby="delete-title">
         <div class="card-head"><h2 id="delete-title">Delete the account</h2></div>
-        <p class="card-text">Your account, every video in your library and their links are deleted at once. The MP4 files on your computer stay. This cannot be undone.</p>
+        <p class="card-text">Your account, every video in your library and their links, and your newsletter subscription if you have one, are deleted at once. The MP4 files on your computer stay. This cannot be undone.</p>
         <form id="delete-form" class="danger-inline" novalidate>
           <label class="field"><span>Your password, to confirm</span><input type="password" name="password" autocomplete="current-password" required /></label>
           <button type="submit" class="button danger">Delete my account</button>

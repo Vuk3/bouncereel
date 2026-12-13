@@ -462,3 +462,53 @@ export function noticeMail(f: NoticeFacts, accountId: number | null, links: { ac
   ].join('\n');
   return { subject, html, text };
 }
+
+/**
+ * The newsletter's own mails, from the footer's form (worker/newsletter.ts): the welcome, on the list
+ * at once, with "Not you? Unsubscribe" for an address someone else typed in; or, while the admin
+ * asks for it, the confirmation, which puts it on the list. Each says how to leave, in words and in
+ * its one-click unsubscribe headers.
+ */
+export function newsletterMail(kind: 'welcome' | 'confirm', links: { confirm: string; unsubscribe: string; games: string }) {
+  const host = SITE_URL.replace('https://', '');
+  const copy =
+    kind === 'welcome'
+      ? {
+          subject: 'You are on the BounceReel list',
+          preview: 'News of new games and features, about once a month.',
+          heading: 'You are on the list',
+          body: ['We will email you when there is something new in BounceReel: a new game, a new look, a feature worth trying. About once a month, never more.'],
+          button: 'See the games',
+          link: links.games,
+          after: 'Not you, or changed your mind?',
+        }
+      : {
+          subject: 'Confirm your BounceReel subscription',
+          preview: 'One click and you get the news.',
+          heading: 'Confirm your subscription',
+          body: ['Someone, we hope you, asked for BounceReel’s news at this address: new games and features, about once a month. Press the button to start getting it.'],
+          button: 'Confirm my subscription',
+          link: links.confirm,
+          after: 'Did not ask for it? Ignore this mail and nothing more comes, or',
+        };
+  const body = `<h1 style="margin:0 0 14px;font-family:${FONT};font-size:26px;font-weight:700;line-height:1.25;color:${INK};">${esc(copy.heading)}</h1>
+                  ${copy.body.map((p) => `<p style="margin:0 0 14px;">${esc(p)}</p>`).join('')}
+                  <div style="margin:22px 0 22px;">${button(copy.link, copy.button)}</div>
+                  <p style="margin:18px 0 0;padding-top:18px;border-top:1px solid ${LINE};font-size:14px;color:${MUTED};">${esc(copy.after)} <a href="${esc(links.unsubscribe)}" style="color:${MUTED};">unsubscribe</a>.</p>`;
+  const footer = `You get this because this address asked for BounceReel’s news. <a href="${esc(links.unsubscribe)}" style="color:${MUTED};">Unsubscribe</a><br>
+            Questions: <a href="mailto:${CONTACT_EMAIL}" style="color:${MUTED};">${CONTACT_EMAIL}</a> · <a href="${SITE_URL}" style="color:${MUTED};text-decoration:none;">${host}</a>`;
+  const html = layout({ title: copy.subject, preview: copy.preview, accent: ACCENT, body, footer });
+  const text = [
+    copy.heading,
+    '',
+    ...copy.body.flatMap((p) => [p, '']),
+    `${copy.button}: ${copy.link}`,
+    '',
+    `${copy.after} unsubscribe: ${links.unsubscribe}`,
+    '',
+    '--',
+    `Questions: ${CONTACT_EMAIL}`,
+    host,
+  ].join('\n');
+  return { subject: copy.subject, html, text };
+}

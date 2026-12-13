@@ -7,6 +7,7 @@ import { billingOn, chargedAgain, settleCheckout } from './billing.ts';
 import { HttpError, json, noContent, readJsonObject } from '../lib/http.ts';
 import { claimDay, entitlements, logChange, selectDay } from '../plans.ts';
 import { countVideos } from '../videos.ts';
+import { deleteContactLater, onList } from '../newsletter.ts';
 import { nameValue, passwordValue } from '../validate.ts';
 import { accountRow, sendVerification } from './auth.ts';
 import { signedIn, type RouteContext } from './context.ts';
@@ -24,9 +25,10 @@ const AVATAR_PER_HOUR = 20;
 export async function getAccount(context: RouteContext): Promise<Response> {
   const user = signedIn(context);
   const { env, now } = context;
-  const [plan, count] = await Promise.all([entitlements(env.DB, user, now), countVideos(env.DB, user.id)]);
+  const [plan, count, news] = await Promise.all([entitlements(env.DB, user, now), countVideos(env.DB, user.id), onList(env.DB, user.email)]);
   const day = await selectDay(env.DB, user.id, plan.features.perDay, now);
   const body: AccountResponse = {
+    news,
     account: {
       id: user.id,
       email: user.email,
@@ -188,10 +190,13 @@ export async function deleteAccount(context: RouteContext): Promise<Response> {
   }
   // A checkout left open is closed at Paddle, so it cannot be paid for an account that is gone.
   await settleCheckout(env, user.id, now);
+  // The newsletter's row goes with the account (an account deleted asks for its data to go), at Resend too.
   await env.DB.batch([
     logChange(env.DB, { at: now.toISOString(), actorId: user.id, subject: 'account', userId: user.id, action: 'deleted by its owner' }),
     deleteUser(env.DB, user.id),
+    env.DB.prepare('DELETE FROM subscribers WHERE email = ?1').bind(user.email),
   ]);
+  deleteContactLater(context.ctx, env, user.email);
   await deleteFile(env, user.avatarKey);
   // A superadmin's recordings kept for Instagram (files.ts) go with the account.
   if (user.role === 'superadmin') await deleteClips(env, user.id);

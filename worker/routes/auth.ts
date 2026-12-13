@@ -38,6 +38,7 @@ import { defaultPlan, insertSubscription, logChange } from '../plans.ts';
 import { isLocal, siteOrigin } from '../site.ts';
 import { emailValue, linkInvalid, nameValue, passwordValue, tokenValue } from '../validate.ts';
 import type { RouteContext } from './context.ts';
+import { activateWaiting, putSubscriber, syncLater } from '../newsletter.ts';
 
 // Everything that happens before there is a session: signing up, in and out, a forgotten
 // password, and the links in mails. The public part of the API (router.ts PUBLIC).
@@ -73,7 +74,7 @@ function dayAgo(now: Date): string {
   return new Date(now.getTime() - 86_400_000).toISOString();
 }
 
-function clientIp(request: Request): string {
+export function clientIp(request: Request): string {
   return request.headers.get('CF-Connecting-IP') ?? 'unknown';
 }
 
@@ -176,6 +177,8 @@ export async function signup(context: RouteContext): Promise<Response> {
   const user = await insertUser(env.DB, { email, passwordHash, firstName, lastName }, nowIso).first<UserRow>();
   if (!user) throw new Error('INSERT … RETURNING returned no account');
   const plan = await startOnDefaultPlan(env.DB, user, nowIso);
+  // The newsletter's box, unticked unless ticked: waits until the address is confirmed (verify).
+  if (body.news === true) await putSubscriber(env.DB, email, 'pending', 'signup', nowIso, false);
   // The one mail a new account gets: the welcome, with the button that confirms the address.
   await sendVerification(context, user, true);
   notify(context, { kind: 'new_member', via: 'email', plan: plan.name }, user.id, `new_member-${user.id}`);
@@ -210,6 +213,8 @@ interface GoogleFlow {
   state: string;
   verifier: string;
   next: string | null;
+  /** The sign-up page's newsletter box was ticked (?news=1 on the Google button). */
+  news?: boolean;
 }
 
 function googleCookie(url: URL, value: string, maxAge: number): [string, string] {
@@ -250,7 +255,7 @@ function googleOff(): HttpError {
 export async function googleStart({ env, url }: RouteContext): Promise<Response> {
   if (!GOOGLE_LOGIN) throw googleOff();
   if (!env.GOOGLE_CLIENT_SECRET?.trim()) return googleProblem(url, 'unavailable');
-  const flow: GoogleFlow = { state: randomToken(), verifier: randomToken(), next: safeNext(url.searchParams.get('next'), url.origin) };
+  const flow: GoogleFlow = { state: randomToken(), verifier: randomToken(), next: safeNext(url.searchParams.get('next'), url.origin), news: url.searchParams.get('news') === '1' };
   const redirectUri = `${siteOrigin(env, url)}/api/auth/google/callback`;
   const cookie = googleCookie(url, encodeURIComponent(btoa(JSON.stringify(flow))), GOOGLE_COOKIE_SECONDS);
   return redirect(authorizeUrl(env, redirectUri, flow.state, await pkceChallenge(flow.verifier)), [cookie]);
@@ -306,6 +311,11 @@ export async function googleCallback(context: RouteContext): Promise<Response> {
     const plan = await startOnDefaultPlan(env.DB, user, nowIso);
     sendGoogleWelcome(context, user);
     notify(context, { kind: 'new_member', via: 'google', plan: plan.name }, user.id, `new_member-${user.id}`);
+  }
+  // The sign-up page's box ticked: Google has confirmed the address, so it is on the list at once.
+  if (flow.news) {
+    await putSubscriber(env.DB, user.email, 'subscribed', 'signup', nowIso, false);
+    syncLater(context.ctx, env, user.email, true, nowIso);
   }
   if (!user.avatar_key && google.picture) {
     const key = await importGoogleAvatar(env, user.id, google.picture);
@@ -449,12 +459,14 @@ export async function reset({ request, env, url, now }: RouteContext): Promise<R
 }
 
 /** POST /api/auth/verify { token }: confirms the address. Works signed out too (a phone's mail app). */
-export async function verify({ request, env, now }: RouteContext): Promise<Response> {
+export async function verify({ request, env, now, ctx }: RouteContext): Promise<Response> {
   const hash = await sha256Hex(tokenValue((await readJsonObject(request)).token));
   const nowIso = now.toISOString();
   const token = await claimToken(env.DB, hash, ['verify'], nowIso);
   if (!token || token.user_id === null) throw linkInvalid();
   await markVerified(env.DB, token.user_id, nowIso).run();
+  // What the address asked for while it waited (the sign-up box, the account page's switch) starts now.
+  if (await activateWaiting(env.DB, token.email, nowIso)) syncLater(ctx, env, token.email, true, nowIso);
   const body: VerifiedResponse = { email: token.email };
   return json(body);
 }

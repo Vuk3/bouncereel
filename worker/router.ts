@@ -66,6 +66,7 @@ import {
   startInstagram,
   startTikTok,
 } from './routes/videos.ts';
+import { confirmSubscription, exportSubscribers, listSubscribers, putNews, putNewsletter, removeSubscriber, subscribe, syncSubscribers, unsubscribe } from './routes/newsletter.ts';
 
 interface Route {
   method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE';
@@ -76,7 +77,7 @@ interface Route {
 // Which routes need what is decided by the path, before any route is matched (handleApi), so a
 // caller who is not allowed cannot learn which routes exist:
 //
-//   public      PUBLIC below: signing up and in (Google too), the links in mails, the plans, the webhook, the checkout's Paddle settings, a clip's link for Instagram
+//   public      PUBLIC below: signing up and in (Google too), the links in mails, the plans, the webhook, the checkout's Paddle settings, a clip's link for Instagram, the newsletter's form and its mails' links
 //   signed in   everything else
 //   superadmin  /api/admin/*
 /** A clip's link for Instagram (worker/instagram.ts clipLink): its sealed name, "<iv>.<ciphertext>" in base64url. */
@@ -95,6 +96,15 @@ const ROUTES: Route[] = [
   { method: 'GET', pattern: /^\/api\/plans$/, handler: listPlans },
   { method: 'POST', pattern: /^\/api\/billing\/webhook$/, handler: webhook },
   { method: 'GET', pattern: /^\/api\/billing\/client$/, handler: client },
+  { method: 'POST', pattern: /^\/api\/newsletter$/, handler: subscribe },
+  { method: 'POST', pattern: /^\/api\/newsletter\/unsubscribe$/, handler: unsubscribe },
+  { method: 'POST', pattern: /^\/api\/newsletter\/confirm$/, handler: confirmSubscription },
+  { method: 'PUT', pattern: /^\/api\/account\/news$/, handler: putNews },
+  { method: 'GET', pattern: /^\/api\/admin\/subscribers$/, handler: listSubscribers },
+  { method: 'GET', pattern: /^\/api\/admin\/subscribers\/export$/, handler: exportSubscribers },
+  { method: 'POST', pattern: /^\/api\/admin\/subscribers\/sync$/, handler: syncSubscribers },
+  { method: 'DELETE', pattern: /^\/api\/admin\/subscribers\/(?<id>\d+)$/, handler: removeSubscriber },
+  { method: 'PUT', pattern: /^\/api\/admin\/newsletter$/, handler: putNewsletter },
 
   { method: 'GET', pattern: /^\/api\/inbox$/, handler: getInbox },
   { method: 'GET', pattern: /^\/api\/inbox\/live$/, handler: getLive },
@@ -202,7 +212,13 @@ const ROUTES: Route[] = [
  * its sealed name, which only Publish makes and which ends within the hour, is what it trusts
  * (routes/videos.ts getClipByLink).
  */
-const PUBLIC = [/^\/api\/auth\/[a-z-]+$/, /^\/api\/auth\/google\/callback$/, /^\/api\/plans$/, /^\/api\/billing\/webhook$/, /^\/api\/billing\/client$/, CLIP_LINK];
+/*
+ * The newsletter (/api/newsletter, …/unsubscribe, …/confirm) is on it because a visitor with no
+ * account subscribes from the footer, and its mails' links, and an inbox's one-click unsubscribe
+ * (a POST from the mail provider's servers, with no session), must work for anyone: the form is
+ * throttled per network, and the links trust only their token.
+ */
+const PUBLIC = [/^\/api\/auth\/[a-z-]+$/, /^\/api\/auth\/google\/callback$/, /^\/api\/plans$/, /^\/api\/billing\/webhook$/, /^\/api\/billing\/client$/, CLIP_LINK, /^\/api\/newsletter(?:\/(?:unsubscribe|confirm))?$/];
 /** The payment provider's events come from its servers: no session, not this origin. Its signature is checked instead. */
 const WEBHOOK = '/api/billing/webhook';
 

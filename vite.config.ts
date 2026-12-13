@@ -61,6 +61,7 @@ const PAGES = {
   refunds: 'refunds.html',
   contact: 'contact.html',
   checkout: 'checkout.html',
+  newsletter: 'newsletter.html',
   notFound: '404.html',
   // Behind the sign-in (worker/pages.ts checks it before serving them).
   studio: 'app.html',
@@ -74,6 +75,7 @@ const PAGES = {
   adminEmails: 'admin/emails.html',
   adminPublishing: 'admin/publishing.html',
   adminMessages: 'admin/messages.html',
+  adminSubscribers: 'admin/subscribers.html',
 };
 
 function partial(name: string): string {

@@ -37,6 +37,7 @@ throttling, plans, subscriptions and the change log in
 | [0026_checkout_paid.sql](./0026_checkout_paid.sql) | `checkout_paid_at` on `subscriptions`: when the open checkout was seen paid, for the payment dock until Paddle confirms it |
 | [0027_queue_order.sql](./0027_queue_order.sql) | `queue_rank` on `videos`: a recording's place in the order automatic publishing takes them in, as the owner drags it on the Publishing page; NULL (every row until then) goes after the placed ones, oldest take first |
 | [0028_signup_via.sql](./0028_signup_via.sql) | `signup_via` on `users`: how the account was made (`email`, `google`, `terminal`), for its admin page; existing rows filled from what each way leaves behind (confirmed in the instant it was made, tied to Google, a password) |
+| [0029_newsletter.sql](./0029_newsletter.sql) | `subscribers`: the newsletter's list, a row per address (status, where it asked, when, confirmed, left, the hash of its last link's token, Resend's word on it); its switches are rows of `site_settings` |
 
 ## Rules
 

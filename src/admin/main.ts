@@ -16,6 +16,11 @@ import {
   type AdminUser,
   type SignupVia,
   SIGNUP_VIAS,
+  SUBSCRIBER_STATUSES,
+  type SubscriberSource,
+  type SubscriberStatus,
+  type SubscribersResponse,
+  type SyncResponse,
   type AdminUserResponse,
   type AdminUsersResponse,
   type LogEntry,
@@ -368,6 +373,164 @@ async function overview(): Promise<void> {
     el('div', 'columns', plans, changes),
     accounts,
   );
+}
+
+// ── Subscribers: the newsletter's list ────────────────────────────────────
+
+const SUBSCRIBER_LABELS: Record<SubscriberStatus, string> = { subscribed: 'Subscribed', pending: 'Waiting', unsubscribed: 'Unsubscribed' };
+/** The pill's colour by status, as the accounts' pills have theirs. */
+const SUBSCRIBER_PILLS: Record<SubscriberStatus, string> = { subscribed: 'active', pending: 'canceled', unsubscribed: 'expired' };
+const SOURCE_LABELS: Record<SubscriberSource, string> = { footer: 'The footer', signup: 'Sign-up', account: 'Account page' };
+
+/**
+ * The Subscribers page (docs/accounts-and-billing.md §13): who asked for the news by email, from
+ * where, where each stands and whether Resend has it; the footer's confirmation switch and the Resend
+ * segment; Sync with Resend; the CSV; and how to send a newsletter, written where it is done.
+ */
+async function subscribers(): Promise<void> {
+  const params = new URLSearchParams(location.search);
+  const state = { q: params.get('q') ?? '', status: params.get('status') ?? '', page: Math.max(1, Number(params.get('page')) || 1) };
+  let data: SubscribersResponse;
+
+  const search = Object.assign(el('input'), { type: 'search', name: 'q', placeholder: 'Search by email', value: state.q, spellcheck: false });
+  search.setAttribute('aria-label', 'Search by email');
+  const status = el('select', '', Object.assign(el('option', '', 'Any status'), { value: '' }), ...SUBSCRIBER_STATUSES.map((s) => Object.assign(el('option', '', SUBSCRIBER_LABELS[s]), { value: s })));
+  status.setAttribute('aria-label', 'Status');
+  status.value = state.status;
+  const kpis = el('section', 'kpis');
+  const settings = el('section', 'card');
+  const results = el('section', 'card flush results');
+  const exportLink = link('/api/admin/subscribers/export', [icon('download'), 'Export CSV'], 'button ghost');
+  exportLink.setAttribute('download', '');
+  root.replaceChildren(
+    viewHead('Subscribers', 'Who asked for BounceReel’s news by email: from the footer, the sign-up page or the account page.', exportLink),
+    kpis,
+    settings,
+    el('div', 'filters', el('label', 'search', icon('search'), search), status),
+    results,
+    el(
+      'section',
+      'card',
+      cardHead('Sending a newsletter'),
+      el(
+        'ol',
+        'news-steps',
+        el('li', '', 'Press Sync with Resend above, so Resend has everyone subscribed and BounceReel knows who left from a Broadcast.'),
+        el('li', '', 'In Resend, make a Broadcast to the segment whose id is above, from hello@bouncereel.com.'),
+        el('li', '', 'Put the unsubscribe link at its foot, always: ', el('code', '', '{{{RESEND_UNSUBSCRIBE_URL}}}'), '. Resend also adds the one-click unsubscribe header for the inbox.'),
+        el('li', '', 'Send yourself a test first, then send.'),
+      ),
+    ),
+  );
+
+  const drawSettings = () => {
+    const s = data.settings;
+    const confirm = Object.assign(el('input'), { type: 'checkbox', checked: s.confirm });
+    confirm.setAttribute('role', 'switch');
+    confirm.setAttribute('aria-label', 'Ask for a confirmation by mail');
+    confirm.addEventListener('change', async () => {
+      confirm.disabled = true;
+      const ok = await act(async () => {
+        data = await api<SubscribersResponse>('PUT', '/api/admin/newsletter', { confirm: confirm.checked });
+      }, confirm.checked ? 'The footer asks for a confirmation by mail now.' : 'The footer puts an address on the list at once now, with a welcome.');
+      if (!ok) confirm.checked = !confirm.checked;
+      confirm.disabled = false;
+      draw();
+    });
+    const segment = Object.assign(el('input'), { type: 'text', name: 'segment', value: s.segmentId ?? '', placeholder: 'The segment’s id, from Resend', spellcheck: false, autocomplete: 'off' });
+    segment.setAttribute('aria-label', 'Resend segment id');
+    const saveSegment = button('Save', 'ghost', async () => {
+      const ok = await act(async () => {
+        data = await api<SubscribersResponse>('PUT', '/api/admin/newsletter', { segmentId: segment.value.trim() || null });
+      }, segment.value.trim() ? 'The segment is saved: subscribers go there.' : 'No segment: nothing goes to Resend.');
+      if (ok) draw();
+    });
+    const sync = button([icon('restore'), 'Sync with Resend'], 'ghost', async () => {
+      sync.disabled = true;
+      try {
+        const result = await api<SyncResponse>('POST', '/api/admin/subscribers/sync');
+        data = result;
+        const parts = [`${count(result.sent, 'address', 'addresses')} sent to Resend`];
+        if (result.unsubscribedThere) parts.push(`${count(result.unsubscribedThere, 'address', 'addresses')} unsubscribed there, now off the list`);
+        if (result.failed) parts.push(`${result.failed} refused (see the list)`);
+        if (result.unsynced) parts.push(`${result.unsynced} left: press again`);
+        flash(`${parts.join('; ')}.`, result.failed ? 'error' : 'ok');
+      } catch (err) {
+        flash(errorText(err), 'error');
+      }
+      draw();
+    });
+    sync.disabled = !s.mail || !s.segmentId;
+    settings.replaceChildren(
+      cardHead('Settings'),
+      el(
+        'dl',
+        'facts',
+        el('dt', '', 'Mail'),
+        el('dd', '', s.mail ? 'On: welcomes and confirmations go out through Resend' : 'Off: no RESEND_API_KEY, so nothing is sent'),
+        el('dt', '', 'Resend segment'),
+        el('dd', 'news-segment', segment, saveSegment),
+        el('dt', '', 'Confirmation'),
+        el('dd', '', el('label', 'switch', confirm, el('span', '', 'The footer asks for a confirmation by mail before an address is on the list'))),
+        el('dt', '', 'At Resend'),
+        el('dd', '', data.unsynced ? `${count(data.unsynced, 'subscribed address', 'subscribed addresses')} not there yet` : 'Everyone subscribed is there', ' ', sync),
+      ),
+      el('p', 'card-text', 'Off, someone who subscribes in the footer is on the list at once and gets a welcome that says how to leave. On, they get a mail to confirm first. Sign-ups and the account page never ask: the address is confirmed with the account.'),
+    );
+  };
+
+  const drawList = () => {
+    const kpi = (label: string, value: number) => el('div', 'kpi', el('span', '', label), el('strong', '', value.toLocaleString('en-US')));
+    kpis.replaceChildren(kpi('Subscribed', data.counts.subscribed), kpi('Waiting', data.counts.pending), kpi('Unsubscribed', data.counts.unsubscribed));
+    const rows = data.subscribers.map((s) => {
+      const remove = iconButton('trash', `Delete ${s.email} from the list`, async () => {
+        if (!(await ask({ title: `Delete ${s.email}?`, text: 'The address goes from the list and from Resend, with no record that it was ever on it. For someone who asks to be forgotten; to stop the news, they unsubscribe.', yes: 'Delete it', danger: true }))) return;
+        const ok = await act(() => api('DELETE', `/api/admin/subscribers/${s.id}`), `${s.email} is deleted from the list.`);
+        if (ok) void load();
+      });
+      const resend = s.syncError ? el('span', 'news-sync error', s.syncError) : s.syncedAt ? el('span', 'news-sync', `Synced ${date(s.syncedAt)}`) : el('span', 'news-sync quiet', s.status === 'subscribed' ? 'Not yet' : '—');
+      return row(
+        cell('', s.accountId ? link(`/admin/user?id=${s.accountId}`, s.email) : s.email),
+        el('span', `pill ${SUBSCRIBER_PILLS[s.status]}`, SUBSCRIBER_LABELS[s.status]),
+        cell('quiet', SOURCE_LABELS[s.source]),
+        cell('quiet', date(s.createdAt)),
+        cell('', resend),
+        cell('num', remove),
+      );
+    });
+    results.replaceChildren(
+      table(['Address', 'Status', 'From', 'Subscribed', 'Resend', ''], rows, state.q || state.status ? 'No address matches.' : 'Nobody has subscribed yet.', 'wide'),
+      pager(data.page, data.pageSize, data.total, (page) => ((state.page = page), void load())),
+    );
+  };
+  const draw = () => {
+    drawSettings();
+    drawList();
+  };
+
+  const load = async () => {
+    const query = new URLSearchParams();
+    if (state.q) query.set('q', state.q);
+    if (state.status) query.set('status', state.status);
+    if (state.page > 1) query.set('page', String(state.page));
+    history.replaceState(null, '', `${location.pathname}${query.size ? `?${query}` : ''}`);
+    results.setAttribute('aria-busy', 'true');
+    try {
+      data = await api<SubscribersResponse>('GET', `/api/admin/subscribers?${query}`);
+      draw();
+    } catch (err) {
+      results.replaceChildren(el('p', 'empty', `The list could not be loaded: ${errorText(err)}.`));
+    } finally {
+      results.removeAttribute('aria-busy');
+    }
+  };
+  let typing = 0;
+  search.addEventListener('input', () => {
+    window.clearTimeout(typing);
+    typing = window.setTimeout(() => ((state.q = search.value.trim()), (state.page = 1), void load()), 250);
+  });
+  status.addEventListener('change', () => ((state.status = status.value), (state.page = 1), void load()));
+  await load();
 }
 
 // ── Users ─────────────────────────────────────────────────────────────────
@@ -2462,7 +2625,7 @@ bindThemeToggle($('#theme'));
 const current = view === 'user' ? 'users' : view;
 for (const a of document.querySelectorAll<HTMLAnchorElement>('.side-nav a')) if (a.dataset.view === current) a.setAttribute('aria-current', 'page');
 
-const VIEWS: Record<string, () => Promise<void>> = { overview, users, user, plans: plansView, log: () => log(), emails, publishing, messages };
+const VIEWS: Record<string, () => Promise<void>> = { overview, users, user, plans: plansView, log: () => log(), emails, subscribers, publishing, messages };
 // The sidebar's Messages count, live on every admin page: read on each connection, moved by what arrives.
 onLive((event) => event.type === 'support' && paintMessagesCount(event.unread));
 onConnect(() => void api<AdminThreadsResponse>('GET', '/api/admin/threads').then((r) => paintMessagesCount(r.unread), () => undefined));

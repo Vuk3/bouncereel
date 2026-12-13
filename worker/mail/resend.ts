@@ -26,6 +26,8 @@ export interface Mail {
   ref: string;
   /** The one-time link inside: logged instead of sent when there is no key, and only locally. */
   link: string;
+  /** Headers of its own: the newsletter's mails carry List-Unsubscribe and List-Unsubscribe-Post (one click, RFC 8058). */
+  headers?: Record<string, string>;
 }
 
 /**
@@ -52,7 +54,7 @@ export async function deliver(env: Env, url: URL, mail: Mail): Promise<MailResul
         'User-Agent': 'BounceReel',
         'Idempotency-Key': mail.ref,
       },
-      body: JSON.stringify({ from: MAIL_FROM, to: [mail.to], reply_to: CONTACT_EMAIL, subject: mail.subject, html: mail.html, text: mail.text }),
+      body: JSON.stringify({ from: MAIL_FROM, to: [mail.to], reply_to: CONTACT_EMAIL, subject: mail.subject, html: mail.html, text: mail.text, headers: mail.headers }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (res.ok) {

@@ -549,6 +549,8 @@ export interface DayResponse {
 
 export interface AccountResponse {
   account: Account;
+  /** The account's address is on the newsletter's list (subscribed, or waiting for the address to be confirmed). */
+  news: boolean;
   /** The plan in force now: the subscription's, or the default plan once it has ended. */
   plan: { id: number; name: string };
   subscription: Subscription | null;
@@ -987,4 +989,61 @@ export interface PublishingResponse {
 /** POST /api/admin/publishing/sweep: the page as it stands after the sweep (nothing past its days), and what it deleted. */
 export interface SweepResponse extends PublishingResponse {
   swept: ClipTally;
+}
+
+// ── The newsletter (worker/newsletter.ts, migrations/0029) ───────────────
+
+export const SUBSCRIBER_STATUSES = ['subscribed', 'pending', 'unsubscribed'] as const;
+export type SubscriberStatus = (typeof SUBSCRIBER_STATUSES)[number];
+/** Where the address asked for the news: the footer's form, the sign-up page's box, the account page's switch. */
+export type SubscriberSource = 'footer' | 'signup' | 'account';
+
+/** POST /api/newsletter { email }: on the list now, or waiting for the confirmation mail (while the admin asks for one). */
+export interface SubscribeResponse {
+  status: 'subscribed' | 'pending';
+}
+
+/** One address on the list, as the admin's Subscribers page shows it. */
+export interface AdminSubscriber {
+  id: number;
+  email: string;
+  status: SubscriberStatus;
+  source: SubscriberSource;
+  createdAt: string;
+  confirmedAt: string | null;
+  unsubscribedAt: string | null;
+  /** The account with this address, if there is one. */
+  accountId: number | null;
+  /** The last time Resend was told of its status, and what went wrong if it did not take it. */
+  syncedAt: string | null;
+  syncError: string | null;
+}
+
+/** The newsletter's settings, on the Subscribers page. */
+export interface NewsletterSettings {
+  /** The footer's form asks for a confirmation by mail before an address is on the list. */
+  confirm: boolean;
+  /** The Resend segment the list is sent to (Broadcasts); null until set. */
+  segmentId: string | null;
+  /** Whether mail can be sent at all (RESEND_API_KEY set). */
+  mail: boolean;
+}
+
+/** GET /api/admin/subscribers?q=&status=&page= */
+export interface SubscribersResponse {
+  subscribers: AdminSubscriber[];
+  total: number;
+  page: number;
+  pageSize: number;
+  counts: Record<SubscriberStatus, number>;
+  /** Subscribed addresses Resend has not taken yet (never told, or it refused). */
+  unsynced: number;
+  settings: NewsletterSettings;
+}
+
+/** POST /api/admin/subscribers/sync: what it sent to Resend, what Resend said was unsubscribed there, and what is left to send. */
+export interface SyncResponse extends SubscribersResponse {
+  sent: number;
+  failed: number;
+  unsubscribedThere: number;
 }

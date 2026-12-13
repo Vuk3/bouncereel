@@ -1,4 +1,4 @@
-import type { AccountResponse } from '../../shared/api.ts';
+import type { AccountResponse, SubscribeResponse } from '../../shared/api.ts';
 import { api } from '../api.ts';
 import { logout, memberAccount } from '../session.ts';
 import { avatar, displayName } from '../ui/avatar.ts';
@@ -145,6 +145,39 @@ if (document.documentElement.hasAttribute('data-member')) {
       if (location.pathname !== '/checkout') startPaymentDock(account, { reload: () => api<AccountResponse>('GET', '/api/account').catch(() => null) });
     } else if (previewing && !document.documentElement.hasAttribute('data-member')) {
       paintPreview(null);
+    }
+  });
+}
+
+// The footer's newsletter form (docs/accounts-and-billing.md §13): the address to /api/newsletter,
+// the answer in the line under it. The hidden "website" field goes too: only a script fills it.
+const news = document.querySelector<HTMLFormElement>('#footer-news');
+if (news) {
+  const email = news.querySelector<HTMLInputElement>('input[name="email"]')!;
+  const trap = news.querySelector<HTMLInputElement>('input[name="website"]')!;
+  const note = news.querySelector<HTMLElement>('#footer-news-note')!;
+  const submit = news.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  const say = (text: string, state: 'ok' | 'error' | '') => {
+    note.textContent = text;
+    note.dataset.state = state;
+  };
+  news.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const address = email.value.trim();
+    if (!email.checkValidity() || !address) {
+      say('Enter your email address, like you@example.com.', 'error');
+      email.focus();
+      return;
+    }
+    submit.disabled = true;
+    try {
+      const { status } = await api<SubscribeResponse>('POST', '/api/newsletter', { email: address, website: trap.value });
+      say(status === 'pending' ? `Almost there: open the mail we sent to ${address} and confirm.` : `You are on the list. A welcome is on its way to ${address}.`, 'ok');
+      news.reset();
+    } catch (err) {
+      say(err instanceof Error ? `${err.message.replace(/[.!?]?$/, '.')}` : 'That did not work. Try again in a moment.', 'error');
+    } finally {
+      submit.disabled = false;
     }
   });
 }

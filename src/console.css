@@ -4928,3 +4928,41 @@ a.pub-mark:hover {
 .signup-via:not(.google) {
   color: var(--muted);
 }
+
+/* The Subscribers page (admin/main.ts subscribers): the segment's field beside its Save, Resend's word on each address, the steps for a newsletter. */
+.news-segment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.news-segment input {
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+.news-sync {
+  color: var(--ok);
+  font-size: 13.5px;
+}
+.news-sync.quiet {
+  color: var(--muted);
+}
+.news-sync.error {
+  color: var(--rec);
+}
+.news-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 1.3em;
+  color: var(--text);
+  line-height: 1.5;
+}
+.news-steps code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--sunken);
+  font-size: 13px;
+}
+.news-switch {
+  margin-bottom: 8px;
+}

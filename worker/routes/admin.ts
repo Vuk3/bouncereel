@@ -52,6 +52,7 @@ import { chargedAgain, settleCheckout } from './billing.ts';
 import { clipDaysValue, idParam, mailKindParam, queueOrderValue, scheduleValue } from '../validate.ts';
 import { forgetMissingClips, selectClipAccounts, selectClipRows, selectPublishingSettings, selectRecentJobs, selectVideos, setAutoPublishing, setClipDays, setLastTurn, setQueueOrder, setSchedule } from '../videos.ts';
 import { publisher, publishNextNow } from '../publisher.ts';
+import { deleteContactLater } from '../newsletter.ts';
 import { countUnread, deliver, insertNotice, planNotice, selectAdminThreads } from '../inbox.ts';
 import { appEnvironment } from '../site.ts';
 import { sendReset } from './auth.ts';
@@ -261,7 +262,10 @@ export async function removeUser(context: RouteContext): Promise<Response> {
   await context.env.DB.batch([
     logChange(context.env.DB, { at: nowIso, actorId: signedIn(context).id, subject: 'account', userId: user.id, action: 'deleted by a superadmin' }),
     deleteUser(context.env.DB, user.id),
+    // Its newsletter row goes with it, as when the account deletes itself (routes/account.ts).
+    context.env.DB.prepare('DELETE FROM subscribers WHERE email = ?1').bind(user.email),
   ]);
+  deleteContactLater(context.ctx, context.env, user.email);
   await deleteFile(context.env, user.avatar_key);
   return noContent();
 }

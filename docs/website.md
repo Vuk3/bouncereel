@@ -27,6 +27,7 @@ the legal pages. Accounts, plans and the admin area are in
 | indexing: robots, noindex, the sitemap | `INDEXED` in [shared/site.ts](../shared/site.ts), [public/robots.txt](../public/robots.txt), [public/sitemap.xml](../public/sitemap.xml), [public/_headers](../public/_headers), `noindex` in a page's `site:head` line (§7) |
 | BounceReel's own accounts (TikTok, Instagram, YouTube) | `SOCIAL` in [shared/site.ts](../shared/site.ts): the footer's marks, the follow cards under the gallery and `sameAs` in the home page's structured data all come from it (§2, §4, §7) |
 | an old address that moved | [public/_redirects](../public/_redirects) |
+| the newsletter's footer form, the sign-up page's box, the newsletter page | `#footer-news` in [partials/footer.html](../src/site/partials/footer.html) and [chrome.ts](../src/site/chrome.ts), `#news` in [signup.html](../signup.html) and [auth.ts](../src/site/auth.ts), [newsletter.html](../newsletter.html) and [src/site/newsletter.ts](../src/site/newsletter.ts); how the list works: [accounts-and-billing §13](./accounts-and-billing.md#13-the-newsletter) |
 | the contact address, the canonical origin, who runs the site (the legal pages) | [shared/site.ts](../shared/site.ts) `CONTACT_EMAIL`, `SITE_URL`, `OPERATOR_NAME`, `OPERATOR_PLACE` |
 | a game's icon, its card on the home page and its band on /games | [public/games/](../public/games/) `<id>.svg` (written into a page by `<!-- game:icon <id> -->`), `.gcard` (played by [src/site/game-cards.ts](../src/site/game-cards.ts)) and `.game-band` in [site.css](../src/site/site.css), which plans make it `fillGamePlans` in [src/site/pricing.ts](../src/site/pricing.ts) (§4) |
 | the home-screen apps (the site's, the admin's) | [public/site.webmanifest](../public/site.webmanifest), [public/admin.webmanifest](../public/admin.webmanifest), linked by [src/site/partials/head.html](../src/site/partials/head.html) and [admin.html](../admin.html) (§2) |
@@ -49,6 +50,7 @@ Vite, and its address is the file's path without `.html` (Workers Assets'
 | `/forgot`, `/reset?token=`, `/verify?token=` | everyone | [forgot.html](../forgot.html), [reset.html](../reset.html), [verify.html](../verify.html) |
 | `/terms`, `/privacy`, `/refunds` | everyone | the three legal pages |
 | `/contact` | everyone | [contact.html](../contact.html): the address to write to (§4, The contact page) |
+| `/newsletter?unsubscribe=` or `?confirm=` | everyone (not listed: noindex) | [newsletter.html](../newsletter.html): where the newsletter's mails lead; it asks before it unsubscribes, and confirms at once ([accounts-and-billing §13](./accounts-and-billing.md#13-the-newsletter)) |
 | `/checkout?_ptxn=` | everyone (not listed: noindex) | [checkout.html](../checkout.html): where the purchase stands (three steps, the state's colour, the way on) under Paddle's checkout, for a payment begun on the plans or linked from Paddle's mails; the one page without cross-origin isolation ([accounts-and-billing §11](./accounts-and-billing.md#11-payments-paddle)) |
 | `/app` | signed in | [app.html](../app.html), the studio |
 | `/app/videos` | signed in | [app/videos.html](../app/videos.html), the Videos page |
@@ -116,6 +118,11 @@ each in big white words, then Start free (or Open studio) yellow and full width 
 [partials/header.html](../src/site/partials/header.html), opened by [chrome.ts](../src/site/chrome.ts)).
 A link followed, Escape, a tap outside it or a window grown past a phone's closes it. On a phone the
 header's name, theme, picture and menu are each a 44 px target, 8 px apart.
+
+**The newsletter's form** sits under the accounts in the footer, on every public page: what it is (news
+of new games and features, about once a month), the address and Subscribe on one line, and under them
+what happened or "Unsubscribe anytime" with the privacy policy's line on it
+([accounts-and-billing §13](./accounts-and-billing.md#13-the-newsletter)).
 
 **The footer on a phone** (to 760 px) is one screen: the name with the three accounts across from
 it, what BounceReel makes under them, then each column as a row (its name on the left, its links
@@ -1151,3 +1158,4 @@ used for.
 - 2026-12-13 - GSAP out, at the owner's word, with nothing on the page moving otherwise: the games' story and its cut, and the viewer's grow and shrink (a FLIP), by the browser's Web Animations API on the same easings and durations (game-story.ts, viewer.ts); motion.ts and `curve()` gone; the viewer 1.0 kB from 8.9 (and GSAP's core, 24.1 kB, no longer fetched).
 - 2026-12-13 - the mobile pass, every public page on a phone (to 760 px; laptop and tablet unchanged): 44 px targets 8 px apart in the header, the footer, the hero's channels, the crawl's Pause and the text links standing alone; the footer in one screen (columns as rows); the last band running into the footer with no white between; the plan cards fitted to one screen (price and deal on one line, specs two by two, what a plan adds as tags, no drawing) and the comparison one group at a time under tabs; /games' bands and the game pages' heads with the screen beside the numbers, the facts as rows to swipe, How it plays with its second screen rising out of the band's foot, ledes without the sentence the band under them repeats (`.phone-cut`); the contact cards with their mark beside the heading; the sign-in pages with a game's frame under the form; 404 with the ball falling through broken layers; the checkout's steps a dot over each word; the legal pages' title on the race's deep violet and their contents folded; the privacy tables scrolling sideways only.
 - 2026-12-13 - the privacy policy says how an account was made is kept (with an email address and a password, or with Google; `users.signup_via`), last updated 13 December 2026.
+- 2026-12-13 - the newsletter on the site: its form in the footer, the unticked box on /signup (over both ways in), `/newsletter` for its mails' links (noindex); the privacy policy's newsletter row (consent, withdrawn any time), Resend's part, how long it is kept, and the right to withdraw consent.

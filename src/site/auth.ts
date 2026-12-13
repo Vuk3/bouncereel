@@ -36,6 +36,19 @@ if (next) {
   for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-keep-next]')) link.href += `?next=${encodeURIComponent(next)}`;
 }
 
+// The sign-up page's newsletter box counts for Google too: its button carries it there and back
+// (worker/routes/auth.ts keeps it in the Google flow's cookie).
+const newsBox = document.querySelector<HTMLInputElement>('#news');
+const googleButton = document.querySelector<HTMLAnchorElement>('.google-button');
+if (newsBox && googleButton) {
+  newsBox.addEventListener('change', () => {
+    const to = new URL(googleButton.href);
+    if (newsBox.checked) to.searchParams.set('news', '1');
+    else to.searchParams.delete('news');
+    googleButton.href = to.toString();
+  });
+}
+
 function link(href: string, text: string): HTMLAnchorElement {
   return Object.assign(document.createElement('a'), { href, textContent: text });
 }
@@ -116,7 +129,8 @@ form?.addEventListener('submit', async (e) => {
   try {
     if (action === 'signup' || action === 'login') {
       const names = action === 'signup' ? { firstName: $<HTMLInputElement>('#first-name')?.value ?? '', lastName: $<HTMLInputElement>('#last-name')?.value ?? '' } : {};
-      await api('POST', `/api/auth/${action}`, { ...names, email, password });
+      const news = action === 'signup' ? { news: $<HTMLInputElement>('#news')?.checked === true } : {};
+      await api('POST', `/api/auth/${action}`, { ...names, ...news, email, password });
       location.assign(next ?? '/app');
       return;
     }

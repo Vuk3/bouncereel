@@ -5058,6 +5058,76 @@ main {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+/*
+ * The newsletter's form (src/site/chrome.ts): a line on what it is, the address and Subscribe on one
+ * line, and under them what happened, or how to leave and where the privacy policy says what is kept.
+ * The trap field is for scripts: off screen, out of the tab order and the accessibility tree.
+ */
+.footer-news {
+  display: grid;
+  gap: 10px;
+  max-width: 26rem;
+  margin-top: 26px;
+}
+.footer-news-label {
+  color: var(--ink);
+  font-weight: 620;
+}
+.footer-news-row {
+  display: flex;
+  gap: 8px;
+}
+.footer-news-row .input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  /* On the footer's night in either theme: a field of the night, its edge and its words light. */
+  border-color: rgb(255 255 255 / 0.32);
+  background: rgb(255 255 255 / 0.07);
+  color: #ffffff;
+}
+.footer-news-row .input::placeholder {
+  color: rgb(255 255 255 / 0.55);
+}
+.footer-news-row .button {
+  flex: none;
+  min-height: 44px;
+}
+.footer-news-trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.footer-brand .footer-news-note {
+  margin-top: 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.footer-news-note a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.footer-news-note[data-state='ok'] {
+  color: var(--ink);
+}
+.footer-news-note[data-state='error'] {
+  color: #ffb4ad;
+}
+@media (max-width: 760px) {
+  .footer-brand .footer-news {
+    grid-column: 1 / -1;
+    max-width: none;
+    margin-top: 20px;
+  }
+  .footer-news-note a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 /* BounceReel's own accounts (SOCIAL in shared/site.ts), in the ink rather than the networks' colours. */
 .social {
   display: flex;
@@ -5144,6 +5214,17 @@ main {
   display: grid;
   gap: 18px;
   margin-top: 4px;
+}
+/* The sign-up page's newsletter box, over both ways in: quieter than the form, a full line's target. */
+.news-check {
+  padding: 10px 12px;
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--small);
+}
+.news-check input {
+  margin-top: 0;
 }
 /* Two fields side by side (the sign-up's first and last name), one above the other on a narrow phone. */
 .form-pair {

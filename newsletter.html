@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- site:head /newsletter noindex -->
+    <title>Newsletter · BounceReel</title>
+    <meta name="description" content="Confirm or end your subscription to BounceReel's news." />
+  </head>
+  <body class="rd">
+    <!-- site:header -->
+
+    <!--
+      Where the newsletter's mails lead (worker/newsletter.ts): ?unsubscribe=<token> asks before it
+      unsubscribes (a mail scanner opening the link must not), ?confirm=<token> confirms at once.
+      src/site/newsletter.ts posts the token and says how it went. Not listed: noindex.
+    -->
+    <main id="main" class="band band-first band-tint">
+      <div class="band-inner auth">
+        <section class="auth-box" aria-labelledby="news-title">
+          <h1 id="news-title">Newsletter</h1>
+          <p id="news-text">This page confirms or ends a subscription to BounceReel’s news, from the link in its mail.</p>
+          <p class="form-error" id="error" role="alert" hidden></p>
+          <p class="form-ok" id="ok" role="status" hidden></p>
+          <button class="button button-primary button-large button-wide" id="news-unsubscribe" type="button" hidden>Unsubscribe</button>
+          <p class="auth-alt"><a href="/">BounceReel’s home page</a></p>
+        </section>
+        <aside class="auth-show" data-game="ball-race" aria-hidden="true"><img src="/games/ball-race.webp" srcset="/games/ball-race-270.webp 270w, /games/ball-race.webp 540w" sizes="340px" width="540" height="960" loading="lazy" alt="" /></aside>
+      </div>
+    </main>
+
+    <!-- site:footer -->
+    <script type="module" src="/src/site/newsletter.ts"></script>
+  </body>
+</html>

@@ -4,6 +4,17 @@
           <a class="wordmark" href="/"><span class="mark" aria-hidden="true"></span><span>BounceReel</span></a>
           <p>Game videos for Shorts, TikTok and Reels, made in your browser: ball races, flag battles and football derbies.</p>
           <!-- site:social -->
+          <!-- The newsletter (src/site/chrome.ts posts it to /api/newsletter): an address, nothing else.
+               "website" is for scripts only: hidden from people and screen readers, a filled one is ignored. -->
+          <form class="footer-news" id="footer-news" novalidate>
+            <label class="footer-news-label" for="footer-news-email">News by email: new games and features, about once a month.</label>
+            <div class="footer-news-row">
+              <input class="input" id="footer-news-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required />
+              <button class="button button-primary" type="submit">Subscribe</button>
+            </div>
+            <input class="footer-news-trap" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" />
+            <p class="footer-news-note" id="footer-news-note" role="status">Unsubscribe anytime. <a href="/privacy#newsletter">How we use your address</a>.</p>
+          </form>
         </div>
         <nav class="footer-links" aria-label="Footer">
           <div>

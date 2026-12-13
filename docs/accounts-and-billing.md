@@ -816,6 +816,15 @@ The video routes (signed in, each account its own) are in
 | POST | `/api/admin/mails/:kind/test` | superadmin | that notice as it would arrive, to the asking superadmin alone → `{ mail: 'sent' \| 'failed' \| 'off' }` |
 | GET | `/api/admin/publishing` | superadmin | the settings, the asking superadmin's recordings on the server and what the bucket holds → `{ clipDays, clipDaysChange, schedule: { windows }, scheduleChange, clips, held: { clips, bytes }, expired: { clips, bytes } }` (§9, The Publishing page) |
 | PUT | `/api/admin/publishing` | superadmin | `{ clipDays }`, a whole number from 1 to 30 → the same; deletes nothing; 400 `invalid_clipDays` |
+| POST | `/api/newsletter` | public | `{ email, website }`: the footer's form (§13) → `{ status: 'subscribed' \| 'pending' }`; ten an hour per network (429); `website` filled is a script, answered alike and kept nowhere |
+| POST | `/api/newsletter/unsubscribe` | public | `{ token }` or `?token=` (one-click, RFC 8058) → 204; 404 `link_invalid` |
+| POST | `/api/newsletter/confirm` | public | `{ token }`: the confirmation mail's link → 204; 404 `link_invalid` |
+| PUT | `/api/account/news` | signed in | `{ on }`: the account's address on the list (waiting while unconfirmed) or off it → `{ news }` |
+| GET | `/api/admin/subscribers` | superadmin | `?q=&status=&page=` → `SubscribersResponse` (a page, counts, how many Resend lacks, the settings) |
+| PUT | `/api/admin/newsletter` | superadmin | `{ confirm?, segmentId? }`: the footer's confirmation switch, the Resend segment → the page; 400 `invalid_confirm`, `invalid_segmentId` |
+| POST | `/api/admin/subscribers/sync` | superadmin | unsubscribes read back from Resend, then up to 35 addresses sent → `SyncResponse`; 409 `mail_off`, `no_segment`; 502 `resend_refused` |
+| DELETE | `/api/admin/subscribers/:id` | superadmin | the address off the list and out of Resend, no record kept → 204; 404 `subscriber_not_found` |
+| GET | `/api/admin/subscribers/export` | superadmin | the whole list as CSV, with each row's proof |
 | DELETE | `/api/admin/videos/:id/clip` | superadmin | the video's file and first frame off the server now (the Publishing page's Delete); the video stays → 204; 404 `video_not_found` |
 | GET, HEAD | `/api/admin/videos/:id/clip/file` | superadmin | the asking superadmin's own video's file as a download under its file name, while its days last; 409 `no_clip` once it is gone, 404 `video_not_found` for another's |
 | PUT | `/api/admin/publishing/order` | superadmin | `{ ids }`: the order automatic publishing takes the asking superadmin's recordings in, first to go first (places 0, 1, 2… on `queue_rank`; the others keep theirs, those with none go after, oldest take first); `ids: null` clears every place → the page; 400 `invalid_ids` |
@@ -1198,6 +1207,65 @@ another site's WebSocket too.
 **Words**: a notice's title, body and figure are stored as sent (`notifications`), so they read
 the same later; a message's own words are its body, kept with their line breaks.
 
+## 13. The newsletter
+
+**News by email, only for whoever asks for it** ([worker/newsletter.ts](../worker/newsletter.ts),
+[worker/routes/newsletter.ts](../worker/routes/newsletter.ts), `subscribers` in migrations/0029). The
+consent is the newsletter's own: an unticked box or a form of its own, never part of the terms, never
+a condition of an account.
+
+**Three ways onto the list**, a row per address (`subscribers`: status, where it asked, when, when
+confirmed, when it left), matched to an account by its address:
+
+- **The footer's form** on every public page (`#footer-news` in
+  [partials/footer.html](../src/site/partials/footer.html), posted by [chrome.ts](../src/site/chrome.ts)
+  to `POST /api/newsletter`, public): an address and Subscribe. On the list at once, with a **welcome**
+  that says what comes and how to leave ("Not you, or changed your mind? Unsubscribe"), so an address
+  someone else typed in leaves with one click instead of a spam report; or, while the Subscribers
+  page's **Confirmation** switch is on (`newsletter_confirm` in `site_settings`), waiting for a
+  **confirmation mail** first. Throttled to ten an hour per network; a hidden field (`website`) only a
+  script fills makes the answer the same and keeps nothing. No "I am not a robot": a third-party frame
+  is ruled out on every page (cross-origin isolation, §5 of website). An address already on it gets
+  nothing new; one that left and comes back is on it again.
+- **The sign-up page's box**, unticked, over both ways in ("Email me news from BounceReel…"): sent with
+  the form (`news`), and carried through Google's round trip (`?news=1` on the Google button, kept in
+  the Google flow's cookie). An address from the form waits (`pending`) until the account's address is
+  confirmed (`/api/auth/verify` starts it); Google's is confirmed already, so it is on the list at once.
+  Ticked on /signup by an account that exists and comes back through Google, it subscribes too.
+- **The account page's switch** (Newsletter, `PUT /api/account/news`): on or off at any time; on
+  while the address waits for its confirmation waits too. `GET /api/account` says `news`.
+
+**Leaving.** Every mail about the list carries the unsubscribe link (`/newsletter?unsubscribe=<token>`,
+[newsletter.html](../newsletter.html): the page asks, then posts, so a mail scanner opening links
+unsubscribes nobody) and the one-click headers (`List-Unsubscribe`, `List-Unsubscribe-Post`, RFC 8058,
+to `POST /api/newsletter/unsubscribe?token=`). The confirmation's link is `/newsletter?confirm=<token>`
+(`POST /api/newsletter/confirm`). Tokens are kept as hashes; a new one is made only for a mail about to
+go, so an older mail's link keeps working until the next. An unsubscribed row stays, marked, as the
+record of the opt-out and so the address is never added back by mistake; **Delete** on the
+Subscribers page removes it with no record (someone who asks to be forgotten). Deleting an account
+deletes its row.
+
+**Sending is Resend's** (Broadcasts to a segment: free to 1,000 contacts, unlimited sends; $40 a month
+to 5,000, resend.com/pricing). BounceReel keeps the list and the proof of each consent; every change of
+status is told to Resend after the answer (`syncLater`: a contact created in the segment, or marked
+unsubscribed; Resend's contacts are global, `PATCH /contacts/{email}`), and the row says when Resend
+took it or why not (a full-access key is needed: a sending-only key cannot touch contacts). **Sync with
+Resend** on the Subscribers page reads back who unsubscribed from a Broadcast (100 a page, eight pages)
+and sends the addresses Resend has not taken, 35 at a time (a Worker may make 50 requests out).
+
+**The Subscribers page** (`/admin/subscribers`, [admin/subscribers.html](../admin/subscribers.html),
+`subscribers` in [src/admin/main.ts](../src/admin/main.ts)): how many are subscribed, waiting and
+unsubscribed; the settings (whether mail is on, the **Resend segment**'s id, the **Confirmation**
+switch, how many Resend has not taken and Sync with Resend); the list, newest first, searchable and by
+status: the address (a link to its account when it has one), its status, where it asked, when, and
+Resend's word on it, with Delete; **Export CSV** (every row with its proof); and **Sending a
+newsletter**, the steps written where it is done.
+
+**⚠️ Every newsletter has the unsubscribe link at its foot**: in a Resend Broadcast,
+`{{{RESEND_UNSUBSCRIBE_URL}}}`, which Resend fills in for each contact (and it adds the one-click
+header). The law asks for it in every marketing mail, and Gmail and Yahoo refuse bulk mail without
+one-click unsubscribe. Send a test to yourself first.
+
 ## Changelog
 
 - 2026-10-20 - page created: accounts and roles, sessions and the hint cookie, passwords and one-time links, throttling, the session check for the API and the pages, plans and features, subscriptions without a cron, the change log, the admin area, the payment skeleton.
@@ -1274,3 +1342,4 @@ the same later; a message's own words are its body, kept with their line breaks.
 - 2026-12-13 - the Publishing page's order set by hand: a handle on each waiting clip in the plan and the list, dragged onto another to take its place (or moved by the arrow keys), saved at once (`PUT /api/admin/publishing/order`, `queue_rank` in migrations/0027); the list in the order the clips go out; Back to recording order.
 - 2026-12-13 - how an account was made kept on it (`users.signup_via`: `email`, `google`, `terminal`; migrations/0028, existing rows filled from what each way leaves behind) and shown on its admin page, with how it can sign in now.
 - 2026-12-13 - how an account signed up everywhere it is shown: the users list (a column and a filter, `via`), the overview (accounts made with Google, and the newest accounts' column), its page, and the member's own account page ("You signed up with Google…"); the privacy policy says it is kept.
+- 2026-12-13 - the newsletter (§13, migrations/0029 `subscribers`): the footer's form on every public page (on the list at once with a welcome that says how to leave, or a confirmation mail while the admin's switch asks), the sign-up page's unticked box (Google's way in too), the account page's switch; unsubscribe and confirm links (`/newsletter`) and one-click headers; Resend Broadcasts as the sender, the list synced to a segment; the admin's Subscribers page; an account deleted takes its row.
