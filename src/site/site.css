@@ -1241,7 +1241,8 @@ main {
 
 /*
  * The games on the home page (#games, src/site/game-cards.ts): a card each in its game's deep colour,
- * three abreast on a laptop and a row to swipe on a phone. On the card's top a phone plays nine
+ * three abreast on a laptop and a row to swipe under it (laid out for one screen of a phone, below).
+ * On the card's top a phone plays nine
  * seconds of the game, three moments as a story has them (white bars across its top fill as each
  * plays; a video over its still, which reduced motion keeps), on a texture of
  * the game's own (the race's layers, the arena's fan of strings, the pitch's mown stripes); under it
@@ -1260,7 +1261,9 @@ main {
   gap: 0 14px;
   margin: 0 calc(var(--page-pad) * -1);
   padding: 4px var(--page-pad) 12px;
-  overflow-x: auto;
+  /* Sideways only: a finger moving up the page over a card moves the page, never the row (an
+   * overflow-x of its own would make the row scroll up and down as well). */
+  overflow: auto hidden;
   scroll-snap-type: x mandatory;
   scroll-padding-inline: var(--page-pad);
   scrollbar-width: none;
@@ -1532,6 +1535,146 @@ main {
   padding-top: 18px;
 }
 
+/*
+ * Where the cards are a row to swipe (under 1024 px), a card is one screen of a phone, the header
+ * and the bottom bar taken off: its name and line across the top, then the phone beside its three
+ * rules, the moments it plays side by side with it, then the numbers and the foot. The phone on top
+ * of the card made it 890 px tall at 390, two screens and more. The body's box steps aside
+ * (display: contents) so its parts take the card's own five rows, still shared by the three cards
+ * (the subgrid); the game's texture moves from the phone's stage to the card's top.
+ */
+@media (max-width: 1023px) {
+  .gcard {
+    grid-row: span 5;
+    grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+    column-gap: 14px;
+    padding: 16px 18px 18px;
+  }
+  .gcard[data-game='ball-race'] {
+    background:
+      linear-gradient(transparent 30%, var(--game-deep) 75%),
+      repeating-linear-gradient(180deg, transparent 0 30px, rgb(255 255 255 / 0.06) 30px 37px),
+      var(--game-deep);
+  }
+  .gcard[data-game='arena-clash'] {
+    background:
+      linear-gradient(transparent 30%, var(--game-deep) 75%),
+      repeating-conic-gradient(from 0deg at 50% -18%, rgb(255 255 255 / 0.08) 0 0.5deg, transparent 0.5deg 4.5deg),
+      var(--game-deep);
+  }
+  .gcard[data-game='goal-rush'] {
+    background:
+      linear-gradient(transparent 30%, var(--game-deep) 75%),
+      repeating-linear-gradient(90deg, rgb(255 255 255 / 0.05) 0 24px, transparent 24px 48px),
+      var(--game-deep);
+  }
+  .gcard-body {
+    display: contents;
+  }
+  .gcard-title {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .gcard-title .game-icon {
+    width: 32px;
+  }
+  .gcard-line {
+    grid-area: 2 / 1 / 3 / -1;
+    margin-top: 6px;
+    font-size: var(--small);
+    line-height: 1.4;
+  }
+  .gcard[data-game] .gcard-stage {
+    grid-area: 3 / 1;
+    align-self: start;
+    margin-top: 14px;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .gcard-phone {
+    width: min(100%, 180px);
+    border-radius: 16px;
+  }
+  .gcard-phone::before {
+    height: 36px;
+  }
+  .gcard-bars {
+    inset: 7px 7px auto;
+    gap: 3px;
+  }
+  .gcard-beats {
+    grid-area: 3 / 2;
+    align-self: center;
+    margin-top: 14px;
+  }
+  .gcard-beats button {
+    padding: 5px 0 5px 12px;
+    font-size: var(--micro);
+    line-height: 1.4;
+  }
+  .gcard-beats b {
+    font-size: var(--small);
+    line-height: 1.3;
+  }
+  .gcard-figures {
+    grid-area: 4 / 1 / 5 / -1;
+    margin-top: 14px;
+    padding-top: 10px;
+  }
+  .gcard-foot {
+    grid-area: 5 / 1 / 6 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+    padding-top: 14px;
+  }
+}
+
+/*
+ * Over the row, where it is one (games-nav in game-cards.ts): a button a game, the one in view in
+ * its game's deep colour, as the plans have theirs; a press glides the row to it. So the three
+ * games are named on the first look, not only hinted at by the next card's edge.
+ */
+.games-nav {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 12px;
+  padding: 3px;
+  border-radius: var(--r-control);
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--race) 22%, transparent);
+}
+@media (min-width: 1024px) {
+  .games-nav {
+    display: none;
+  }
+}
+.games-name {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: 650 var(--small) / 1 var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-ui) var(--ease-out),
+    color var(--dur-ui) var(--ease-out);
+}
+.games-name[aria-current='true'] {
+  background: var(--game-deep);
+  color: #ffffff;
+}
+.games-name:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gcard-beats button,
   .gcard-beats button > span {
@@ -1584,16 +1727,24 @@ main {
 /*
  * A digit on its drum (src/site/roll.ts): the game cards' numbers rolling up, a plan's price rolling
  * to the year's or the month's. The real digit holds its place, see-through, while a column of
- * digits turns over it, cut at the line's top and bottom (and not at its sides, where a wider digit
- * passing over a narrow one may reach).
+ * digits turns over it in a window cut at the line's top and bottom (and half an em out at its
+ * sides, where a wider digit passing over a narrow one may reach). The window clips rather than the
+ * digit itself: a clip-path leaves the column, up to twenty lines below, in the page's scrollable
+ * area, which on a phone made the games' row scroll up and down under a finger instead of the page;
+ * and an overflow on the inline-block would move its baseline in Safari. Out of flow, the window
+ * moves nothing.
  */
 .roll {
   position: relative;
   display: inline-block;
-  clip-path: inset(0 -0.5em);
 }
 .roll-to {
   color: transparent;
+}
+.roll-win {
+  position: absolute;
+  inset: 0 -0.5em;
+  overflow: clip;
 }
 .roll-col {
   position: absolute;
@@ -2174,7 +2325,7 @@ main {
   margin: 0 calc(var(--page-pad) * -1);
   padding: 0 var(--page-pad) 12px;
   list-style: none;
-  overflow-x: auto;
+  overflow: auto hidden;
   scroll-snap-type: x mandatory;
   scroll-padding-inline: var(--page-pad);
   scrollbar-width: none;
@@ -4238,7 +4389,7 @@ main {
   margin: 0;
   padding: 0 0 12px;
   list-style: none;
-  overflow-x: auto;
+  overflow: auto hidden;
   scroll-snap-type: x mandatory;
 }
 .moments li {

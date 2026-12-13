@@ -441,7 +441,7 @@
   /* Room over the row for a recording to lift in, taken back from the heading's. */
   padding: 12px var(--edge) 28px;
   margin-top: -12px;
-  overflow-x: auto;
+  overflow: auto hidden;
   scroll-padding-inline: var(--edge);
   scroll-snap-type: x proximity;
 }

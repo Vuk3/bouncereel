@@ -51,8 +51,12 @@ export function drums(el: HTMLElement, from: string, { trend, duration = 620, de
     if (trend < 0) digits.reverse();
     const col = span('roll-col');
     col.append(...digits.map((d) => span('', d)));
+    // The column is up to twenty lines tall and waits on its first one: its window cuts it to the
+    // digit's line, so it never makes the page, or a row to swipe, taller (site.css `.roll-win`).
+    const win = span('roll-win');
+    win.append(col);
     const wrap = span('roll');
-    wrap.append(span('roll-to', ch), col);
+    wrap.append(span('roll-to', ch), win);
     parts.push(wrap);
     // The column is `steps + 1` lines tall: a step is its share of the column's own height.
     const far = `translate(-50%, ${(-steps / (steps + 1)) * 100}%)`;

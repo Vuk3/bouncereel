@@ -228,8 +228,12 @@ and See how it works; Google's button ("Continue with Google", its own mark on a
 and the "or with your email" line come only with `GOOGLE_LOGIN`.
 
 Mobile first: one column, the header's links behind its menu on a phone (§2). Nothing scrolls the
-page sideways at 360 px: a row to swipe (the game cards, the gallery, the plans) scrolls inside
-itself, out to the screen's edges, the next card's edge showing; no table scrolls sideways. A plain
+page sideways at 360 px: a row to swipe (the game cards, the gallery, the plans, a game page's
+moments) scrolls inside itself, out to the screen's edges, the next card's edge showing; no table
+scrolls sideways. **A row scrolls sideways only** (`overflow: auto hidden`): with an `overflow-x` of
+its own alone its `overflow-y` computes to `auto`, and anything reaching past its foot makes it
+scroll up and down under a finger, so a phone moves the row, not the page, and the cards slide up
+over an empty field (the game cards did, under their waiting drums). A plain
 band just before a coloured one keeps the section's space at its foot, so its last thing does not
 sit on the colour's edge.
 Focus is a visible 2 px ring in `--focus` (white or ink on the ink cards). Under
@@ -330,10 +334,13 @@ first heading drops its ball once its words have landed.
   reader reads, and what shows without a script and under reduced motion.
 
 **The drums** ([roll.ts](../src/site/roll.ts) `drums`): each digit that changes turns on a column
-of digits, clipped to its line, with the same easeOutBack; the real digits stay in place,
+of digits, clipped to its line by a window of its own (`.roll-win`, out of flow, half an em wider
+each side), with the same easeOutBack; the real digits stay in place,
 see-through, so the width is the final number's from the first frame, and a screen reader reads the
 number whole from a hidden copy. When they stop, the plain text is back. The dice's reels hold their
-place the same way.
+place the same way. ⚠️ The window clips, not the digit: a `clip-path` on it left the column (up to
+twenty lines, waiting on zero below its number) in the scrollable area of whatever held it, and an
+`overflow` on the inline-block moves its baseline in Safari.
 
 **A link within the page** glides, and stops with its band's edge under the sticky header
 (`scroll-padding-top`). Gliding starts once the page has loaded (`data-glide`), so an address with a
@@ -431,7 +438,13 @@ reduced motion, the phone shows the still it has had all along (`mid`, `start`, 
 `public/games/<id>/`; under reduced motion a rule shows its own). The three share their rows (a subgrid), so names, rules, numbers
 and feet line up whatever the length of each line, and a card keeps its height from moment to
 moment (its rules hold the height they have with the longest detail open). Three abreast from
-1024 px; under that a row to swipe, the next card's edge showing. That clubs and players are drawn
+1024 px; under that a row to swipe, the next card's edge showing, each card **one phone screen**
+with the header and the bottom bar (about 515 px at 390): its name and line across the top, then
+the phone beside its three rules (the moments it plays, side by side with it), then the numbers and
+the foot; the card's body steps aside (`display: contents`) so its parts take the card's five rows,
+and the game's texture is the card's top. Over the row **the games by name** (`.games-nav`, built by
+`gameNav` in game-cards.ts, as the plans have theirs): a button a game, the one in view in its deep
+colour, a press gliding the row to it; without a script the row alone. That clubs and players are drawn
 in their colours, with no crests or photos, is said under How it works (`.how-plan`), on /games
 and on Goal Rush's page: the real ones are the owner's alone
 ([goal-rush](./goal-rush.md#3-the-sides-and-their-pictures)), and nothing on the site asks for
@@ -1097,3 +1110,4 @@ used for.
 - 2026-12-11 - a contact page (`/contact`, in the footer and the sitemap): the address, copied on a press, and three cards that open an email with its subject; no form.
 - 2026-12-12 - GSAP (`gsap` 3.15) added for the site's motion, at the owner's asking, and the rules it runs under (§3).
 - 2026-12-12 - the landing page made over and GSAP's pieces built, at the owner's asking: the hero's screen in the light of the game on air (a round of its colour and its arena's rings), landing as the page opens and leaning towards a mouse, the way in larger with a shine, a shorter line, and on a phone the computer block under the game so the whole game is on the first screen; colour in every band (the recordings on the arena's sky, the questions on the pitch's tint, the games' row on the race's tint, the end card the whole band on every page, with confetti and a finish line into the footer); the games as a scroll story on a laptop (CSS sticky, ScrollTrigger scrubbed: game-story.ts); the recordings' viewer (a dialog, Flip: viewer.ts); the hero's ball falling through by ScrollTrigger where there is no scroll timeline (ball-scroll.ts); the ball, the landing words, the drops and the drums on /games, the game pages, /pricing and /contact, with colour where they were white (game pages' rules on the yellow and questions on the night, the other games on their deep fields, /games' facts on the yellow, the comparison and the plans' questions on tints, the sign-in pages on the race's tint); one set of easings and durations in tokens.css, read by the scripts (timing.ts); ScrollTrigger enabled only while the page scrolls (motion.ts), no `ScrollTrigger.config()`; the stills unchanged (the first frame is the same).
+- 2026-12-13 - phones: the games' row no longer scrolls up and down under a finger (the drums' waiting columns reached past its foot, so the page stuck and the cards slid up over an empty field); every row to swipe scrolls sideways only and the drums clip in a window of their own; each game card fits one phone screen (890 px at 390 to about 515), the phone beside its rules, with the three games named over the row.

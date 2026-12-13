@@ -25,6 +25,7 @@ const BOUNCES = [58, 20];
 /** What comes in after a band's ball, in order; the rest of a band is there all along. */
 const CONTENT = [
   '.band-head p',
+  '.games-nav',
   '.gcard',
   '.how-games',
   '.how-studio',

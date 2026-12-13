@@ -36,6 +36,49 @@ export function startGameCards(): void {
     }
   });
   for (const list of document.querySelectorAll<HTMLElement>('.gcard-beats')) measuring.observe(list);
+  gameNav();
+}
+
+/**
+ * Over the row to swipe (under 1024 px; site.css hides it wider, and in the scroll story): a button a
+ * game, the one in view marked, as the plans have theirs (pricing.ts planNav). A press glides the row
+ * to its card. Built here, so a page without a script has the row alone, which still swipes.
+ */
+function gameNav(): void {
+  const row = document.querySelector<HTMLElement>('#games .gcards');
+  if (!row) return;
+  const cards = [...row.querySelectorAll<HTMLElement>(':scope > .gcard')];
+  const nav = document.createElement('div');
+  nav.className = 'games-nav';
+  nav.setAttribute('role', 'group');
+  nav.setAttribute('aria-label', 'The three games');
+  // Where a card starts, as the row's scroll position: the row's padding is its scroll padding.
+  const start = (card: HTMLElement) => card.offsetLeft - (parseFloat(getComputedStyle(row).scrollPaddingInlineStart) || 0);
+  const buttons = cards.map((card) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button', className: 'games-name' });
+    button.dataset.game = card.dataset.game;
+    button.textContent = card.querySelector('.gcard-title')!.textContent!.trim();
+    button.addEventListener('click', () =>
+      row.scrollTo({ left: start(card), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),
+    );
+    return button;
+  });
+  nav.append(...buttons);
+  row.before(nav);
+
+  // The card in view is the one whose start is nearest the row's; at the end of the row, the last.
+  const mark = () => {
+    const x = row.scrollLeft;
+    let at = cards.reduce((best, card, i) => (Math.abs(start(card) - x) < Math.abs(start(cards[best]) - x) ? i : best), 0);
+    if (x > 0 && x >= row.scrollWidth - row.clientWidth - 2) at = cards.length - 1;
+    buttons.forEach((button, i) => button.setAttribute('aria-current', String(i === at)));
+  };
+  let frame = 0;
+  row.addEventListener('scroll', () => {
+    if (!frame) frame = requestAnimationFrame(() => ((frame = 0), mark()));
+  }, { passive: true });
+  addEventListener('resize', mark, { passive: true });
+  mark();
 }
 
 function startCard(card: HTMLElement, still: boolean): void {
