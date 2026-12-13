@@ -15,6 +15,7 @@ import {
   type AdminThreadsResponse,
   type AdminUser,
   type SignupVia,
+  SIGNUP_VIAS,
   type AdminUserResponse,
   type AdminUsersResponse,
   type LogEntry,
@@ -119,6 +120,7 @@ const ICONS = {
   alert: 'M12 3 2 20h20ZM12 10v4M12 17h.01',
   user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  terminal: 'M4 17l6-5-6-5M12 19h8',
 } as const;
 
 function icon(name: keyof typeof ICONS): SVGSVGElement {
@@ -190,6 +192,33 @@ const SIGNUP_VIA: Record<SignupVia, string> = {
   google: 'With Google',
   terminal: 'In the terminal (npm run admin)',
 };
+/** The same, short, for a list's column, and as its filter offers it. */
+const SIGNUP_SHORT: Record<SignupVia, string> = { email: 'Email', google: 'Google', terminal: 'Terminal' };
+const SIGNUP_FILTER: Record<SignupVia, string> = { email: 'With email', google: 'With Google', terminal: 'In the terminal' };
+/** Google's own G (its brand colours, as the sign-in button draws it), so an account made with Google reads at a glance in a list. */
+function googleMark(): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 48 48');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const [fill, d] of [
+    ['#EA4335', 'M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z'],
+    ['#4285F4', 'M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z'],
+    ['#FBBC05', 'M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z'],
+    ['#34A853', 'M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z'],
+  ]) {
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', d);
+    // Inline, so the console's rule for its line icons (no fill, a stroke) leaves the colours alone.
+    path.style.fill = fill;
+    path.style.stroke = 'none';
+    svg.append(path);
+  }
+  return svg;
+}
+/** How an account was made, as a mark and words: Google's G, a letter for the form, a prompt for the terminal. */
+const signupMark = (u: AdminUser, words = SIGNUP_SHORT[u.signupVia]) =>
+  el('span', `signup-via ${u.signupVia}`, u.signupVia === 'google' ? googleMark() : icon(u.signupVia === 'terminal' ? 'terminal' : 'mail'), words);
 /** How it can sign in now, which can differ from how it was made: a form account tied to Google since, a Google one that set a password. */
 const signsInWith = (u: AdminUser) => (u.google && u.hasPassword ? 'Google or its password' : u.google ? 'Google only' : u.hasPassword ? 'Its password' : 'Nothing yet: it needs a password reset');
 
@@ -318,8 +347,8 @@ async function overview(): Promise<void> {
     'card flush',
     cardHead('Newest accounts', link('/admin/users', 'Every account', 'card-link')),
     table(
-      ['Account', 'Plan', 'Status', 'Joined'],
-      newest.users.slice(0, 6).map((u) => row(person(u), planOf(u), statusPill(u.status), cell('quiet', date(u.createdAt)))),
+      ['Account', 'Plan', 'Status', 'Signed up', 'Joined'],
+      newest.users.slice(0, 6).map((u) => row(person(u), planOf(u), statusPill(u.status), el('td', '', signupMark(u)), cell('quiet', date(u.createdAt)))),
       'Nobody has signed up yet.',
     ),
   );
@@ -332,6 +361,7 @@ async function overview(): Promise<void> {
       kpi('Accounts', o.users.total),
       kpi('New in 7 days', o.users.last7),
       kpi('New in 30 days', o.users.last30),
+      kpi('With Google', o.users.google),
       kpi('Suspended', o.users.suspended, true),
       kpi('Videos saved', o.videos),
     ),
@@ -348,6 +378,7 @@ async function users(): Promise<void> {
     q: params.get('q') ?? '',
     plan: params.get('plan') ?? '',
     status: params.get('status') ?? '',
+    via: params.get('via') ?? '',
     sort: (params.get('sort') as UserSort | null) ?? 'joined',
     dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
     page: Math.max(1, Number(params.get('page')) || 1),
@@ -362,22 +393,25 @@ async function users(): Promise<void> {
   const status = el('select', '', Object.assign(el('option', '', 'Any status'), { value: '' }), ...(Object.keys(STATUS_LABELS) as UserStatus[]).map((s) => Object.assign(el('option', '', STATUS_LABELS[s]), { value: s })));
   status.setAttribute('aria-label', 'Status');
   status.value = state.status;
+  const via = el('select', '', Object.assign(el('option', '', 'Any sign-up'), { value: '' }), ...SIGNUP_VIAS.map((v) => Object.assign(el('option', '', SIGNUP_FILTER[v]), { value: v })));
+  via.setAttribute('aria-label', 'Signed up');
+  via.value = state.via;
   const results = el('section', 'card flush results');
   const total = el('p', '', '\u00a0');
   const head = viewHead('Users', null);
   head.querySelector('.titles')!.append(total);
-  root.replaceChildren(head, el('div', 'filters', el('label', 'search', icon('search'), search), plan, status), results);
+  root.replaceChildren(head, el('div', 'filters', el('label', 'search', icon('search'), search), plan, status, via), results);
 
   const load = async () => {
     const query = new URLSearchParams();
     // Only what differs from the defaults goes in the address, so it stays short to share.
-    const defaults: Record<string, unknown> = { q: '', plan: '', status: '', sort: 'joined', dir: 'desc', page: 1 };
+    const defaults: Record<string, unknown> = { q: '', plan: '', status: '', via: '', sort: 'joined', dir: 'desc', page: 1 };
     for (const [key, value] of Object.entries(state)) if (value !== defaults[key]) query.set(key, String(value));
     history.replaceState(null, '', `${location.pathname}${query.size ? `?${query}` : ''}`);
     results.setAttribute('aria-busy', 'true');
     try {
       const data = await api<AdminUsersResponse>('GET', `/api/admin/users?${query}`);
-      const filtered = state.q || state.plan || state.status;
+      const filtered = state.q || state.plan || state.status || state.via;
       total.textContent = filtered ? `${count(data.total, 'account')} match.` : `${count(data.total, 'account')} in all.`;
       results.replaceChildren(usersTable(data, state, load), pager(data.page, data.pageSize, data.total, (page) => ((state.page = page), void load())));
     } catch (err) {
@@ -393,6 +427,7 @@ async function users(): Promise<void> {
   });
   plan.addEventListener('change', () => ((state.plan = plan.value), (state.page = 1), void load()));
   status.addEventListener('change', () => ((state.status = status.value), (state.page = 1), void load()));
+  via.addEventListener('change', () => ((state.via = via.value), (state.page = 1), void load()));
   await load();
 }
 
@@ -425,6 +460,7 @@ function usersTable(data: AdminUsersResponse, state: { sort: UserSort; dir: stri
     header('joined', 'Joined'),
     header('lastLogin', 'Last sign-in'),
     header('videos', 'Videos', 'num'),
+    header(null, 'Signed up'),
     header(null, 'Email'),
   ];
   const rows = data.users.map((u: AdminUser) =>
@@ -436,6 +472,7 @@ function usersTable(data: AdminUsersResponse, state: { sort: UserSort; dir: stri
       cell('quiet', date(u.createdAt)),
       cell('quiet', u.lastLoginAt ? date(u.lastLoginAt) : 'never'),
       cell('num', String(u.videos)),
+      el('td', '', signupMark(u)),
       cell('quiet', u.verified ? 'Confirmed' : 'Not yet'),
     ),
   );
@@ -543,7 +580,7 @@ async function user(): Promise<void> {
       el('dt', '', 'Joined'),
       el('dd', '', when(u.createdAt)),
       el('dt', '', 'Signed up'),
-      el('dd', '', SIGNUP_VIA[u.signupVia]),
+      el('dd', '', signupMark(u, SIGNUP_VIA[u.signupVia])),
       el('dt', '', 'Signs in with'),
       el('dd', '', signsInWith(u)),
       el('dt', '', 'Last sign-in'),

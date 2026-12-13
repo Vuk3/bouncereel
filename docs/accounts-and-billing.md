@@ -524,12 +524,14 @@ portal once a subscription is over) or Upgrade to <next plan>, the day's videos 
 bars, what it includes, and what the next plan up adds (from `GET /api/plans`, loaded beside the
 account). Then the profile, the password, signing out and deleting.
 
-- **Overview**: accounts, new in the last 7 and 30 days, suspended; each plan's accounts in
+- **Overview**: accounts, new in the last 7 and 30 days, made with Google, suspended; each plan's accounts in
   force as a bar against every account, then the superadmins' (on no plan, every feature), so the
   bars add up to the total; videos saved; the latest changes and the newest
-  accounts. Three aggregate queries, then a page of the log and of the users.
-- **Users** (`/admin/users`): search by address, filter by plan and status (`active`,
-  `canceled`, `expired` for a passed end date, `suspended`), sort by address, plan, end date,
+  accounts (each with how it signed up). Three aggregate queries, then a page of the log and of the users.
+- **Users** (`/admin/users`): search by address, filter by plan, status (`active`,
+  `canceled`, `expired` for a passed end date, `suspended`) and how the account signed up
+  (`via`: with email, with Google, in the terminal; a column shows it, Google's G in its colours,
+  a letter for email, a prompt for the terminal), sort by address, plan, end date,
   joined, last sign-in or videos, 50 a page. **Filtering, sorting, counting and paging are all
   SQL** (`selectUsers` in [worker/admin.ts](../worker/admin.ts)): a request has 10 ms of CPU. The
   address bar keeps the filters, so a view can be shared and reloaded.
@@ -1271,3 +1273,4 @@ the same later; a message's own words are its body, kept with their line breaks.
 - 2026-12-13 - phones: the checkout's three steps a dot over each word, a third of the row each; the plan preview's tab with 44 px buttons clear of the home bar; the account page's bar (in console.css) scrolls away with the page, its pages a row of four, every control 44 px.
 - 2026-12-13 - the Publishing page's order set by hand: a handle on each waiting clip in the plan and the list, dragged onto another to take its place (or moved by the arrow keys), saved at once (`PUT /api/admin/publishing/order`, `queue_rank` in migrations/0027); the list in the order the clips go out; Back to recording order.
 - 2026-12-13 - how an account was made kept on it (`users.signup_via`: `email`, `google`, `terminal`; migrations/0028, existing rows filled from what each way leaves behind) and shown on its admin page, with how it can sign in now.
+- 2026-12-13 - how an account signed up everywhere it is shown: the users list (a column and a filter, `via`), the overview (accounts made with Google, and the newest accounts' column), its page, and the member's own account page ("You signed up with Google…"); the privacy policy says it is kept.

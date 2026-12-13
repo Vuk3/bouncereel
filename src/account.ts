@@ -318,7 +318,15 @@ function renderProfile(a: AccountResponse): void {
   picture.id = 'profile-avatar';
   $('#profile-avatar').replaceWith(picture);
   $('#photo-remove').hidden = !a.account.avatarUrl;
-  $('#profile-google').hidden = !a.account.google;
+  // How the account was made, and Google as a way in once it is tied to it.
+  const google = $('#profile-google');
+  google.hidden = !a.account.google && a.account.signupVia !== 'google';
+  google.textContent =
+    a.account.signupVia === 'google'
+      ? a.account.hasPassword
+        ? 'You signed up with Google. You can sign in with Google or with your password.'
+        : 'You signed up with Google, and sign in with it.'
+      : 'You signed up with your email address. You can also sign in with Google.';
 }
 
 /** WebP where the browser can write it (the smallest), else JPEG: Safari answers PNG for a type it cannot write. */

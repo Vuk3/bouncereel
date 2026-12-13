@@ -367,6 +367,8 @@ export interface Account {
   hasPassword: boolean;
   /** The account has signed in with Google. */
   google: boolean;
+  /** How it was made: the sign-up form, Google, or the terminal. */
+  signupVia: SignupVia;
 }
 
 /** PUT /api/account/profile: empty or missing clears a name. */
@@ -591,7 +593,8 @@ export type UserStatus = SubscriptionStatus | 'expired' | 'suspended';
 
 export interface AdminOverview {
   /** Superadmins are on no plan (they have everything), so the plans' bars and theirs add up to the total. */
-  users: { total: number; last7: number; last30: number; suspended: number; superadmins: number };
+  /** `google`: accounts made with Google (the rest with the form, or the terminal's superadmins). */
+  users: { total: number; last7: number; last30: number; suspended: number; superadmins: number; google: number };
   /** Subscriptions naming each plan, and how many of them are in force now. */
   plans: { id: number; name: string; archived: boolean; subscribers: number; inForce: number }[];
   videos: number;
@@ -601,7 +604,10 @@ export const USER_SORTS = ['email', 'joined', 'lastLogin', 'videos', 'plan', 'en
 export type UserSort = (typeof USER_SORTS)[number];
 
 /** How an account was made: the sign-up form, Continue with Google, or `npm run admin` in the terminal (migrations/0028). */
-export type SignupVia = 'email' | 'google' | 'terminal';
+export const SIGNUP_VIAS = ['email', 'google', 'terminal'] as const;
+export type SignupVia = (typeof SIGNUP_VIAS)[number];
+/** A stored way read as one this code knows; one a later way of signing up writes reads as the form until then. */
+export const readSignupVia = (value: unknown): SignupVia => SIGNUP_VIAS.find((v) => v === value) ?? 'email';
 
 export interface AdminUser {
   id: number;

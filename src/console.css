@@ -4907,3 +4907,24 @@ a.pub-mark:hover {
     inset 0 0 0 2px var(--focus),
     0 0 0 4px color-mix(in srgb, var(--focus) 22%, transparent);
 }
+
+/* How an account was made (admin/main.ts signupMark): Google's G in its colours, a letter or a prompt in the ink, and the word. */
+.signup-via {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.signup-via svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.signup-via:not(.google) {
+  color: var(--muted);
+}

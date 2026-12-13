@@ -1,4 +1,4 @@
-import type { Account, Role } from '../../shared/api.ts';
+import { readSignupVia, type Account, type Role } from '../../shared/api.ts';
 import { avatarUrl } from '../files.ts';
 
 // Queries for accounts, sessions, one-time links and throttling (migrations/0002_accounts.sql).
@@ -19,10 +19,12 @@ export interface UserRow {
   avatar_key: string | null;
   /** Google's id for the account, once it has signed in with Google. */
   google_sub: string | null;
+  /** How it was made: 'email', 'google' or 'terminal' (migrations/0028). */
+  signup_via: string;
 }
 
 const USER_COLUMNS =
-  'id, email, password_hash, role, created_at, last_login_at, email_verified_at, suspended_at, first_name, last_name, avatar_key, google_sub';
+  'id, email, password_hash, role, created_at, last_login_at, email_verified_at, suspended_at, first_name, last_name, avatar_key, google_sub, signup_via';
 
 export function toAccount(row: UserRow): Account {
   return {
@@ -37,6 +39,7 @@ export function toAccount(row: UserRow): Account {
     // '' for an account made with Google that has not set one (0010_profiles.sql).
     hasPassword: row.password_hash !== '',
     google: row.google_sub !== null,
+    signupVia: readSignupVia(row.signup_via),
   };
 }
 

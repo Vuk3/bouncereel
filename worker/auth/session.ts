@@ -1,4 +1,4 @@
-import type { Role } from '../../shared/api.ts';
+import { readSignupVia, type Role, type SignupVia } from '../../shared/api.ts';
 import { HttpError } from '../lib/http.ts';
 import { randomToken, sha256Hex } from './crypto.ts';
 import { deleteExpiredSessions, findSessionUser, insertSession, touchLogin, type UserRow } from './store.ts';
@@ -29,6 +29,7 @@ export interface AuthUser {
   avatarKey: string | null;
   hasPassword: boolean;
   google: boolean;
+  signupVia: SignupVia;
   /**
    * The plan a superadmin is previewing in this browser (the preview cookie); null for every other
    * account, and when there is none. entitlements gives that plan's features instead of everything.
@@ -127,6 +128,7 @@ export function toAuthUser(row: UserRow): AuthUser {
     avatarKey: row.avatar_key,
     hasPassword: row.password_hash !== '',
     google: row.google_sub !== null,
+    signupVia: readSignupVia(row.signup_via),
     preview: null,
   };
 }

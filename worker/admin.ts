@@ -1,4 +1,4 @@
-import { MAIL_KINDS, MAIL_ON_BY_DEFAULT, type AdminOverview, type AdminUser, type MailKind, type MailSetting, type Role, type SignupVia, type UserSort, type UserStatus } from '../shared/api.ts';
+import { MAIL_KINDS, MAIL_ON_BY_DEFAULT, type AdminOverview, type AdminUser, type MailKind, type MailSetting, readSignupVia, type Role, type SignupVia, type UserSort, type UserStatus } from '../shared/api.ts';
 import { avatarUrl } from './files.ts';
 import { IN_FORCE } from './plans.ts';
 
@@ -35,7 +35,7 @@ function toAdminUser(row: AdminUserRow): AdminUserDetail {
     email: row.email,
     role: row.role,
     // A value a later way of signing up writes reads as the form until this code knows it.
-    signupVia: (['email', 'google', 'terminal'] as const).find((v) => v === row.signup_via) ?? ('email' satisfies SignupVia),
+    signupVia: readSignupVia(row.signup_via),
     google: row.google === 1,
     hasPassword: row.has_password === 1,
     planId: row.plan_id,
@@ -86,6 +86,7 @@ export interface UserQuery {
   q: string;
   planId: number | null;
   status: UserStatus | null;
+  signupVia: SignupVia | null;
   sort: UserSort;
   dir: 'asc' | 'desc';
   page: number;
@@ -97,15 +98,15 @@ export async function selectUsers(db: D1Database, query: UserQuery, now: string)
   // The search is a substring of the address or of the name; %, _ and \ in it are taken literally.
   const like = `%${query.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const where = `WHERE (?2 = '' OR email LIKE ?3 ESCAPE '\\' OR (COALESCE(first_name, '') || ' ' || COALESCE(last_name, '')) LIKE ?3 ESCAPE '\\')
-    AND (?4 IS NULL OR plan_id = ?4) AND (?5 IS NULL OR status = ?5)`;
-  const filters = [now, query.q, like, query.planId, query.status];
+    AND (?4 IS NULL OR plan_id = ?4) AND (?5 IS NULL OR status = ?5) AND (?6 IS NULL OR signup_via = ?6)`;
+  const filters = [now, query.q, like, query.planId, query.status, query.signupVia];
   const order = `${SORTS[query.sort]} ${query.dir === 'asc' ? 'ASC' : 'DESC'}, id DESC`;
   const [rows, count] = await db.batch<AdminUserRow | { n: number }>([
     db
       .prepare(
         `WITH accounts AS (${ACCOUNTS}), listed AS (SELECT * FROM accounts ${where})
          SELECT listed.*, (SELECT COUNT(*) FROM videos v WHERE v.user_id = listed.id) AS videos
-           FROM listed ORDER BY ${order} LIMIT ?6 OFFSET ?7`,
+           FROM listed ORDER BY ${order} LIMIT ?7 OFFSET ?8`,
       )
       .bind(...filters, query.pageSize, (query.page - 1) * query.pageSize),
     db.prepare(`WITH accounts AS (${ACCOUNTS}) SELECT COUNT(*) AS n FROM accounts ${where}`).bind(...filters),
@@ -128,7 +129,8 @@ export async function selectOverview(db: D1Database, now: Date): Promise<AdminOv
     db
       .prepare(
         `SELECT COUNT(*) AS total, COALESCE(SUM(created_at > ?1), 0) AS last7, COALESCE(SUM(created_at > ?2), 0) AS last30,
-                COALESCE(SUM(suspended_at IS NOT NULL), 0) AS suspended, COALESCE(SUM(role = 'superadmin'), 0) AS superadmins
+                COALESCE(SUM(suspended_at IS NOT NULL), 0) AS suspended, COALESCE(SUM(role = 'superadmin'), 0) AS superadmins,
+                COALESCE(SUM(signup_via = 'google'), 0) AS google
            FROM users`,
       )
       .bind(days(7), days(30)),
@@ -143,7 +145,7 @@ export async function selectOverview(db: D1Database, now: Date): Promise<AdminOv
   ]);
   const u = users.results[0];
   return {
-    users: { total: Number(u.total), last7: Number(u.last7), last30: Number(u.last30), suspended: Number(u.suspended), superadmins: Number(u.superadmins) },
+    users: { total: Number(u.total), last7: Number(u.last7), last30: Number(u.last30), suspended: Number(u.suspended), superadmins: Number(u.superadmins), google: Number(u.google) },
     plans: plans.results.map((p) => ({
       id: Number(p.id),
       name: String(p.name),

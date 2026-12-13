@@ -38,6 +38,7 @@ export async function getAccount(context: RouteContext): Promise<Response> {
       avatarUrl: avatarUrl(user.avatarKey),
       hasPassword: user.hasPassword,
       google: user.google,
+      signupVia: user.signupVia,
     },
     plan: plan.plan,
     subscription: plan.subscription,

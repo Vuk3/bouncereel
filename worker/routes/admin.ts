@@ -2,6 +2,7 @@ import {
   PLAN_TONES,
   PRICE_INTERVALS,
   SUBSCRIPTION_STATUSES,
+  SIGNUP_VIAS,
   USER_SORTS,
   type AdminPlan,
   type AdminPlansResponse,
@@ -92,6 +93,7 @@ export async function listUsers({ env, url, now }: RouteContext): Promise<Respon
   const p = url.searchParams;
   const plan = Number(p.get('plan'));
   const status = STATUSES.find((s) => s === p.get('status')) ?? null;
+  const signupVia = SIGNUP_VIAS.find((v) => v === p.get('via')) ?? null;
   const sort = USER_SORTS.find((s) => s === p.get('sort')) ?? 'joined';
   const page = pageParam(url);
   const { users, total } = await selectUsers(
@@ -100,6 +102,7 @@ export async function listUsers({ env, url, now }: RouteContext): Promise<Respon
       q: (p.get('q') ?? '').trim().slice(0, 200),
       planId: Number.isSafeInteger(plan) && plan > 0 ? plan : null,
       status,
+      signupVia,
       sort,
       dir: p.get('dir') === 'asc' ? 'asc' : 'desc',
       page,
