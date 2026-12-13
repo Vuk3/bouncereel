@@ -147,6 +147,10 @@ photos would expose to the clubs' and photographers' claims.
   parts standing clear of it, like the stars over Red Star's and Partizan's, go) and drawn big on
   white going to its kit's colour at the edge, a photo fills the ball with the player's number on a
   small badge of the shirt. A side with no picture is its kit.
+- The Videos page of a superadmin (not previewing a plan) shows them on each match's thumbnail too:
+  both sides, home over away, the winner ringed in gold
+  ([video library](./video-library.md#6-the-videos-page)); everyone else's thumbnail is the
+  winner's kit.
 
 ## 4. The look
 
@@ -252,3 +256,4 @@ and won). The superadmin's text for posts starts `BounceReel goal rush:` ([libra
 - 2026-11-24 - a goal sounds like one, at the owner's asking (synthesised, the crowd was a hiss and the whistle a toy): a real referee's whistle and a real stadium's roar (CC0 recordings), 2 s, with a thud; the crowd on screen jumps 1.6 s; no second whistle at the kick-off after a goal.
 - 2026-12-05 - a superadmin previewing a plan sees the kits, not the real crests and photos.
 - 2026-12-07 - the goal difference, at the owner's asking (every match ended 3–2, 3–1 or 4–2): 1 goal, 2–3 goals, 4+ goals or Random, the default, dealing one from the seed (4 in 10 by one, 4 by two or three, 2 by four or more); `match.margin`, `marginBand`; won by three or fewer is gone.
+- 2026-12-13 - a superadmin's Videos page shows each match's real crests or photos on its thumbnail.

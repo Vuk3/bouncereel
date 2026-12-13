@@ -476,11 +476,6 @@
   box-shadow: none;
   color: var(--accent-text);
 }
-/* Something about to run out: a superadmin's file on its last day on the server (dashboard.ts clipTag). */
-.tag.warn {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent);
-  color: var(--warn);
-}
 
 /* ── Buttons: the studio's (src/style.css), a little larger on these roomier pages. ── */
 
@@ -2665,14 +2660,62 @@ a.pub-mark:hover {
   padding: 0;
   list-style: none;
 }
+/*
+ * A row: the thumbnail, what the video is (its title, its game and how it ended, when it was made,
+ * and what stands between it and its posts), then a column a platform and All, and the way to the
+ * studio and to its drawer. On a wide list the columns line up under the head, which names the
+ * platforms once (`--posts`, `--actions`: the head and every row share them); narrower, the tiles go
+ * under the title and name their platform themselves.
+ */
+.video-list,
+.video-head {
+  --posts: 124px 124px 124px 112px;
+  --actions: 112px;
+}
 .video-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: 52px minmax(0, 1fr) auto var(--actions);
   align-items: center;
   gap: 14px 22px;
   padding: 16px 24px;
   border-bottom: 1px solid var(--line);
   transition: background-color 0.15s var(--ease);
+}
+.video-head {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto var(--actions);
+  gap: 0 22px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.video-head[hidden] {
+  display: none;
+}
+.video-head-video {
+  grid-column: 1 / 3;
+}
+.video-head-posts {
+  display: grid;
+  grid-template-columns: var(--posts);
+  gap: 10px;
+}
+.video-head-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.video-head-cell svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .video-row:last-child {
   border-bottom: 0;
@@ -2691,10 +2734,10 @@ a.pub-mark:hover {
   grid-template-rows: 1fr 1fr;
   gap: 3px;
   flex: none;
-  width: 44px;
-  height: 78px;
+  width: 52px;
+  height: 92px;
   padding: 4px;
-  border-radius: 10px;
+  border-radius: 11px;
   background: #000000;
   box-shadow: inset 0 0 0 1px light-dark(transparent, rgb(255 255 255 / 0.12));
 }
@@ -2706,8 +2749,8 @@ a.pub-mark:hover {
 }
 .thumb i::before {
   content: '';
-  width: 13px;
-  height: 13px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
   background: var(--ball);
   box-shadow: 0 0 12px color-mix(in srgb, var(--ball) 75%, transparent);
@@ -2730,14 +2773,39 @@ a.pub-mark:hover {
   display: none;
 }
 .thumb.clash i::before {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   background: var(--flag) center / cover, #fff;
   box-shadow:
     0 0 0 2px rgb(255 255 255 / 0.85),
     0 0 12px rgb(255 255 255 / 0.25);
 }
 .drawer-video .thumb.clash i::before {
+  width: 20px;
+  height: 20px;
+}
+/*
+ * A superadmin's Goal Rush with its real pictures (dashboard.ts paintThumb): both sides, home over
+ * away, each its crest (whole, on white) or photo (filling the round), or its kit where it has none;
+ * the winner ringed in the scoreboard's gold, the other a step back.
+ */
+.thumb.sides i::before {
+  width: 30px;
+  height: 30px;
+  background: var(--pic) center / cover, #ffffff;
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.5);
+  opacity: 0.6;
+}
+.thumb.sides i[data-kind='crest']::before {
+  background: var(--pic) center / 74% no-repeat, #ffffff;
+}
+.thumb.sides i.won::before {
+  box-shadow:
+    0 0 0 2px #ffd23f,
+    0 0 12px rgb(255 210 63 / 0.45);
+  opacity: 1;
+}
+.drawer-video .thumb.sides i::before {
   width: 20px;
   height: 20px;
 }
@@ -2780,22 +2848,25 @@ a.pub-mark:hover {
   outline-offset: 3px;
   border-radius: 4px;
 }
-.video-sub {
-  color: var(--muted);
-  font-size: 13.5px;
-}
+.video-sub,
 .video-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
-  margin-top: 4px;
+  gap: 2px 10px;
   color: var(--muted);
+  font-size: 13.5px;
+}
+.video-sub {
+  color: var(--text, var(--ink));
+}
+.video-meta {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-/* A dot between the facts, none before a tag. */
-.video-meta > span:not(.tag) + span:not(.tag)::before {
+/* A dot between the facts. */
+.video-sub > span + span::before,
+.video-meta > span + span::before {
   content: '';
   display: inline-block;
   width: 3px;
@@ -2805,13 +2876,229 @@ a.pub-mark:hover {
   background: var(--faint);
   vertical-align: middle;
 }
-
-/* The ticks: a real checkbox under each pill, so the keyboard and a screen reader get one. In the drawer the pill fills its column. */
-.posted {
+/*
+ * What stands between a video and its posts (dashboard.ts statusLine): a word each with its mark, a
+ * green dot for what is ready, a hollow one for what is missing, the warning's colour for what is
+ * about to run out; the file's days left as a bar that empties as they go (--left, 0 to 1).
+ */
+.video-status {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
 }
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.state::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+.state.ok {
+  color: var(--ok);
+}
+.state.warn {
+  color: var(--warn);
+}
+.state.off {
+  color: var(--faint);
+}
+.state.off::before {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.state.file:not(.warn)::before {
+  background: var(--ok);
+}
+.state.file::after {
+  content: '';
+  order: 2;
+  width: 38px;
+  height: 4px;
+  border-radius: 2px;
+  background:
+    linear-gradient(currentColor, currentColor) 0 0 / calc(var(--left, 1) * 100%) 100% no-repeat,
+    color-mix(in srgb, currentColor 22%, transparent);
+}
+
+/*
+ * A row's platforms (dashboard.ts platformCell, allCell): a cell a platform, a tile in it that is a
+ * real checkbox for the keyboard and a screen reader. Posted, the tile is green with a tick (and the
+ * way to the post once it has a link); not yet, a dashed outline with an empty box, so the eye finds
+ * the gaps down a column. A superadmin's, where the video can go up now, is the box alone with Publish
+ * beside it on the same line (`.can-publish`), and his All cell is Publish all.
+ */
+.posted {
+  display: grid;
+  grid-template-columns: var(--posts);
+  align-items: start;
+  gap: 10px;
+}
+.post-cell {
+  display: grid;
+  /* A track that never grows to the tile's words: a narrow tile cuts its name with an ellipsis instead. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+.post-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s var(--ease),
+    border-color 0.15s var(--ease),
+    color 0.15s var(--ease);
+}
+.post-tile:hover {
+  border-color: var(--muted);
+  color: var(--ink);
+}
+.post-tile input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.post-box {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+}
+.post-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.post-platform,
+.post-state {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Wide, the head names the platform over its column, its mark and all: the tile says where it stands. */
+.post-cell .post-platform,
+.post-cell .post-icon {
+  display: none;
+}
+.all-tile .post-platform {
+  display: inline;
+}
+.post-count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.post-tile.is-posted,
+.is-posted > .post-tile {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  color: var(--ok);
+}
+.post-tile input:checked ~ .post-box,
+.post-tile input:indeterminate ~ .post-box {
+  box-shadow: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 10.5 2.6 2.5L14 7.5' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / 16px no-repeat,
+    var(--ok);
+}
+.post-tile input:indeterminate ~ .post-box {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 10h8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+:root[data-theme='dark'] .post-tile input:checked ~ .post-box {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 10.5 2.6 2.5L14 7.5' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+:root[data-theme='dark'] .post-tile input:indeterminate ~ .post-box {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 10h8' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.post-tile:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.post-tile:has(input:disabled) {
+  opacity: 0.6;
+}
+/* Publish beside the tick's box: the tile keeps the box (and, narrower, the platform's mark) and no words. */
+.post-cell.can-publish {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+.all-cell.can-publish {
+  grid-template-columns: minmax(0, 1fr);
+}
+.can-publish .post-tile {
+  padding: 0 9px;
+}
+.post-cell.can-publish .post-platform,
+.post-cell.can-publish .post-state {
+  display: none;
+}
+.can-publish .publish-button {
+  height: 36px;
+}
+/* The way to the post, over the tile's checkbox at its right end. */
+.post-go {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  margin-right: -4px;
+  border-radius: 6px;
+  color: inherit;
+}
+.post-go:hover {
+  background: color-mix(in srgb, var(--ok) 18%, transparent);
+}
+.post-go:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.post-go svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The ticks in the drawer: a real checkbox under each pill, so the keyboard and a screen reader get one; the pill fills its column. */
 .post-check {
   position: relative;
   display: inline-flex;
@@ -2892,23 +3179,20 @@ a.pub-mark:hover {
   opacity: 0.6;
 }
 /*
- * A superadmin's row: Publish under each tick and Publish all under All (dashboard.ts
- * publishButton), each column as wide as the wider of the two; a gap where it is posted already.
- * Softer than the ticks, in the accent's tint: four of them a row would shout in ink.
+ * A superadmin's Publish under a tile, and Publish all under All (dashboard.ts publishButton): only
+ * where the video can go up now. In the accent's tint, an arrow up before its word, softer than ink:
+ * a column of them would shout.
  */
-.posted.with-publish {
-  display: grid;
-  grid-template-rows: auto auto;
-  grid-auto-flow: column;
-  justify-content: start;
-  gap: 6px 8px;
-}
 .publish-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   width: 100%;
-  height: 26px;
-  padding: 0 10px;
+  height: 28px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 8px;
   background: var(--accent-soft);
   color: var(--accent-text);
   font: inherit;
@@ -2918,6 +3202,17 @@ a.pub-mark:hover {
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.15s var(--ease);
+}
+.publish-button::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  flex: none;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 19V5M6 11l6-6 6 6' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.publish-button:disabled::before {
+  display: none;
 }
 .publish-button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 24%, transparent);
@@ -2929,39 +3224,6 @@ a.pub-mark:hover {
 .publish-button:disabled {
   opacity: 0.45;
   cursor: default;
-}
-/*
- * A phone has no room for four columns: the three ticks with a Publish under each, a third of the
- * line each, then All and Publish all on a line of their own. All comes back into the group from the
- * actions' line (a row without Publish keeps it there), which then starts at the row's edge.
- */
-@media (max-width: 560px) {
-  .posted.with-publish {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: none;
-    grid-auto-flow: row;
-  }
-  .posted.with-publish > .post-check {
-    grid-row: 1;
-  }
-  .posted.with-publish > .publish-button,
-  .posted.with-publish > .publish-gap {
-    grid-row: 2;
-  }
-  .posted.with-publish > .post-all {
-    position: static;
-    grid-row: 3;
-    grid-column: 1;
-    width: auto;
-  }
-  .posted.with-publish > .publish-all {
-    grid-row: 3;
-    grid-column: 2 / -1;
-    height: 34px;
-  }
-  .video-row:has(.posted.with-publish) .video-actions {
-    padding-left: 0;
-  }
 }
 .post-link {
   display: grid;
@@ -2990,6 +3252,7 @@ a.pub-mark:hover {
 .video-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
 }
 
@@ -3004,19 +3267,44 @@ a.pub-mark:hover {
   .board-stats {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+/*
+ * Narrower than a wide list, the head goes and the tiles go under the title, as wide as the row
+ * gives them, each naming its platform; the thumbnail stands beside both.
+ */
+@media (max-width: 1199px) {
+  .video-head,
+  .video-head[hidden] {
+    display: none;
+  }
+  .video-list {
+    --posts: repeat(3, minmax(0, 1fr)) minmax(0, 0.8fr);
+    --actions: auto;
+  }
   .video-row {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: 52px minmax(0, 1fr) auto;
   }
   .video-row .thumb {
     grid-row: 1 / span 2;
+    align-self: start;
   }
   .video-actions {
     grid-column: 3;
     grid-row: 1;
+    align-self: start;
   }
   .posted {
     grid-column: 2 / -1;
     grid-row: 2;
+  }
+  .post-cell .post-platform {
+    display: inline;
+  }
+  .post-cell .post-icon {
+    display: block;
+  }
+  .post-cell .post-state {
+    display: none;
   }
 }
 @media (max-width: 720px) {
@@ -3056,60 +3344,91 @@ a.pub-mark:hover {
     margin-left: 58px;
   }
 }
+/*
+ * A phone: the thumbnail beside what the video is, then the three platforms a third of the line
+ * each, then All with Publish all beside it and the way to the studio and the drawer.
+ */
 @media (max-width: 560px) {
   .video-row {
-    position: relative;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: 44px minmax(0, 1fr) auto;
     gap: 12px 14px;
-    padding: 16px 20px;
+    padding: 16px 18px;
   }
   .video-row .thumb {
     grid-row: 1;
-    width: 38px;
-    height: 68px;
+    width: 44px;
+    height: 78px;
+  }
+  .video-actions {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .video-actions .button {
+    display: none;
   }
   .posted {
     grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 6px;
   }
-  .video-actions {
+  .post-tile {
+    gap: 5px;
+    padding: 0 7px;
+    font-size: 12px;
+  }
+  .post-cell .post-icon {
+    display: none;
+  }
+  /* The way to the post is in the drawer: a phone's tile keeps the platform's whole name. */
+  @media (max-width: 380px) {
+    .post-tile {
+      gap: 4px;
+      padding: 0 5px;
+      font-size: 11.5px;
+    }
+    .post-box {
+      width: 14px;
+      height: 14px;
+    }
+  }
+  .post-go {
+    display: none;
+  }
+  /* Beside Publish a phone's tile is the platform's mark alone, the dashed outline its empty box. */
+  .post-cell.can-publish .post-icon {
+    display: block;
+  }
+  .post-cell.can-publish .post-box {
+    display: none;
+  }
+  .can-publish .post-tile {
+    padding: 0 8px;
+  }
+  .can-publish .publish-button {
+    padding: 0 6px;
+  }
+  .can-publish .publish-button:not(.publish-all)::before {
+    display: none;
+  }
+  .all-cell {
     grid-column: 1 / -1;
-    grid-row: 3;
-    padding-left: 66px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   }
-  /*
-   * The three ticks fill their line by themselves at 390 px, so All starts the actions' line
-   * instead, in the row's bottom-left corner (its padding), the actions moved over by its width
-   * and their gap. It stays in the ticks' group for the keyboard and a screen reader. Both lines
-   * are 34 px tall, so they align.
-   */
-  .posted .post-all {
-    position: absolute;
-    left: 20px;
-    bottom: 16px;
-    width: 58px;
+  /* Posted on all three, the tiles above say it all: no line for All. */
+  .all-cell:has(.all-tile.is-posted) {
+    display: none;
   }
-  .video-actions .button {
-    flex: 1;
+  .all-cell .publish-all {
+    height: 36px;
   }
   /* A dot would start the line its fact wraps to: spacing alone separates them here. */
+  .video-sub,
   .video-meta {
     gap: 2px 12px;
   }
-  .video-meta > span:not(.tag) + span:not(.tag)::before {
+  .video-sub > span + span::before,
+  .video-meta > span + span::before {
     content: none;
-  }
-  /* The three ticks on one line, a third of it each. */
-  .posted {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .posted .post-check span {
-    width: 100%;
-    justify-content: center;
-    gap: 6px;
-    padding: 0 8px;
-    font-size: 12.5px;
   }
   .library-count {
     flex-basis: 100%;

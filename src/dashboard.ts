@@ -29,6 +29,7 @@ import { openTikTok, TIKTOK_RETURNS } from './tiktok.ts';
 import { flagSrc } from './battle/flags.ts';
 import { savedConfig } from './config.ts';
 import { kitIcon } from './football/kits.ts';
+import { loadSideIndex, sideKind, sideSrc } from './football/pictures.ts';
 import { side, sideName } from './football/teams.ts';
 import { postPrompt, retryPending } from './library.ts';
 import { loadAccount, toLogin } from './session.ts';
@@ -167,13 +168,25 @@ function color(value: string | undefined, fallback: string): string {
 
 /**
  * The two balls on the dark stage, top then bottom: the video's two cards in small. An Arena Clash
- * is its one arena with the winner's flag in it, a Goal Rush the same with the winner's kit. Either
- * way the game's icon sits on its corner.
+ * is its one arena with the winner's flag in it, a Goal Rush the same with the winner's kit. A
+ * superadmin's Goal Rush with a real picture for either side (his alone: docs/goal-rush.md §3) is
+ * both sides instead, home over away, each its crest or photo (or its kit, where it has none), the
+ * winner ringed in the scoreboard's gold. Either way the game's icon sits on its corner.
  */
 function paintThumb(thumb: HTMLElement, video: VideoSummary): void {
   const flag = video.battle?.winner ?? video.battle?.flags[0];
   const m = video.match;
-  const kit = m ? kitIcon(side(m.winner === 'away' ? m.away : m.home), 96) : null;
+  const real = Boolean(m && admin && (sideSrc(m.home) || sideSrc(m.away)));
+  thumb.classList.toggle('sides', real);
+  if (m && real) {
+    const [top, bottom] = thumb.querySelectorAll<HTMLElement>('i');
+    for (const [box, id, won] of [[top, m.home, m.winner === 'home'], [bottom, m.away, m.winner === 'away']] as const) {
+      box.style.setProperty('--pic', `url("${sideSrc(id) ?? kitIcon(side(id), 96)}")`);
+      box.dataset.kind = sideKind(id) ?? 'kit';
+      box.classList.toggle('won', won);
+    }
+  }
+  const kit = m && !real ? kitIcon(side(m.winner === 'away' ? m.away : m.home), 96) : null;
   thumb.classList.toggle('clash', !!flag || !!kit);
   thumb.style.setProperty('--flag', flag ? `url("${flagSrc(flag)}")` : kit ? `url("${kit}")` : 'none');
   thumb.style.setProperty('--a', color(video.colors?.a, 'var(--team-a)'));
@@ -534,29 +547,24 @@ function row(video: VideoSummary): HTMLLIElement {
   const title = el('button', 'video-title', video.title);
   title.type = 'button';
   title.addEventListener('click', () => void openVideo(video));
+  const sub = el('p', 'video-sub');
+  for (const part of [matchupLine(video), finishLine(video)]) if (part) sub.append(el('span', '', part));
   const meta = el('p', 'video-meta');
-  const finish = finishLine(video);
-  for (const part of [`${dateFormat.format(recorded)}, ${timeFormat.format(recorded)}`, `${video.videoLength} s`, finish]) {
-    if (part) meta.append(el('span', '', part));
-  }
-  if (video.stoppedEarly) meta.append(el('span', 'tag', 'Stopped early'));
-  if (admin && video.hasTexts) meta.append(el('span', 'tag accent', 'Texts ready'));
-  if (admin && video.clip) meta.append(clipTag(video.clip));
-  main.append(title, el('p', 'video-sub', matchupLine(video)), meta);
+  for (const part of [`${dateFormat.format(recorded)}, ${timeFormat.format(recorded)}`, `${video.videoLength} s`]) meta.append(el('span', '', part));
+  main.append(title, sub, meta);
+  const status = statusLine(video);
+  if (status) main.append(status);
 
-  const posted = el('div', admin ? 'posted with-publish' : 'posted');
+  const posted = el('div', 'posted');
   posted.setAttribute('role', 'group');
   posted.setAttribute('aria-label', `Where ${video.title} is posted`);
-  // A superadmin's row has Publish under each tick and under All: a gap where it is posted already.
-  const under = (platform: Platform) => (postOn(video, platform) ? el('span', 'publish-gap') : publishButton(video, platform, 'Publish'));
-  for (const p of PLATFORMS) posted.append(postCheck(video, p), ...(admin ? [under(p)] : []));
-  posted.append(allCheck(video));
-  if (admin) posted.append(PUBLISHES.some((p) => !postOn(video, p)) ? publishButton(video, 'all', 'Publish all', 'publish-button publish-all') : el('span', 'publish-gap publish-all'));
+  posted.append(...PLATFORMS.map((p) => platformCell(video, p)), allCell(video));
 
   const actions = el('div', 'video-actions');
-  const open = el('a', 'button small ghost', 'Open in studio');
+  const open = el('a', 'button small ghost', 'Studio');
   open.href = `/app?video=${video.id}`;
   open.title = 'Loads this video’s config into the studio: the same race, ready to record again or change';
+  open.setAttribute('aria-label', `Open “${video.title}” in the studio`);
   const more = el('button', 'icon-button small');
   more.type = 'button';
   more.title = 'Links, details and more';
@@ -570,17 +578,86 @@ function row(video: VideoSummary): HTMLLIElement {
 }
 
 /**
- * A superadmin's row: until when its file is on the server to publish, the day it goes, or the hour
- * on its last day, in the warning's colour then.
+ * Under the facts, what stands between a video and its posts, each as a word with a mark: stopped
+ * early; and a superadmin's, whether its texts are in (Publish needs them) and where its file is,
+ * the days it has left on the server with a bar that empties as they go (in the warning's colour,
+ * and the hour, on its last day), or that it is not there and Publish will ask for it. Posted
+ * everywhere, its file has left by design, and nothing is said of it. Null when there is nothing.
  */
-function clipTag(clip: NonNullable<VideoSummary['clip']>): HTMLElement {
-  const ends = new Date(clip.expiresAt);
-  const lastDay = ends.getTime() - Date.now() < 86_400_000;
-  const today = ends.toDateString() === new Date().toDateString();
-  const when = lastDay ? `${today ? 'today' : 'tomorrow'}, ${timeFormat.format(ends)}` : dayFormat.format(ends);
-  const tag = el('span', lastDay ? 'tag warn' : 'tag', `On the server until ${when}`);
-  tag.title = 'Its file stays on the server for the days the Publishing page sets, to publish it; after that Publish asks for the file.';
-  return tag;
+function statusLine(video: VideoSummary): HTMLElement | null {
+  const line = el('p', 'video-status');
+  const say = (kind: string, text: string, title = '') => {
+    const part = el('span', `state ${kind}`, text);
+    if (title) part.title = title;
+    line.append(part);
+    return part;
+  };
+  if (video.stoppedEarly) say('warn', 'Stopped early', 'Stop & save ended it before the winner card had its time');
+  if (admin) {
+    if (video.hasTexts) say('ok', 'Texts ready');
+    else say('off', 'No texts yet', 'Publish needs them: Copy what it is about, in its drawer');
+    const clip = video.clip;
+    if (clip) {
+      const ends = new Date(clip.expiresAt);
+      const left = ends.getTime() - Date.now();
+      const days = Math.ceil(left / 86_400_000);
+      const lastDay = left < 86_400_000;
+      const today = ends.toDateString() === new Date().toDateString();
+      const text = lastDay ? `File leaves ${today ? 'today' : 'tomorrow'}, ${timeFormat.format(ends)}` : `File on the server · ${days} days left`;
+      const part = say(lastDay ? 'warn file' : 'file', text, `On the server until ${dateFormat.format(ends)}, ${timeFormat.format(ends)}, to publish it; after that Publish asks for the file.`);
+      const whole = ends.getTime() - new Date(clip.uploadedAt).getTime();
+      part.style.setProperty('--left', String(whole > 0 ? Math.max(0.04, Math.min(1, left / whole)) : 1));
+    } else if (!postedEverywhere(video.posts)) say('off', 'File not on the server', 'Publish asks for it: the one in your Downloads');
+  }
+  return line.childElementCount ? line : null;
+}
+
+/**
+ * A platform's cell in a row: a tile that says whether the video is posted there, green with a tick
+ * (and the way to the post, once it has a link) or a dashed outline, and ticks or unticks it when
+ * pressed. A superadmin's, where the video can go up there now (its texts are in), is the tick's
+ * box alone with Publish beside it, on the same line, so his rows are no taller than anyone's. A
+ * wide list names the platforms once over their column (`#video-head`), so the tile says Posted or
+ * Not posted; a narrower one names the platform in the tile itself, or shows its mark beside Publish.
+ */
+function platformCell(video: VideoSummary, platform: Platform): HTMLElement {
+  const post = postOn(video, platform);
+  const can = admin && !post && notPublishable(video, platform) === null;
+  const cell = el('div', post ? 'post-cell is-posted' : can ? 'post-cell can-publish' : 'post-cell');
+  cell.dataset.platform = platform;
+  const label = el('label', 'post-tile');
+  const input = el('input');
+  input.type = 'checkbox';
+  input.name = platform;
+  input.checked = Boolean(post);
+  input.setAttribute('aria-label', `Posted on ${PLATFORM_LABELS[platform]}`);
+  label.append(input, el('span', 'post-box'), icon(ICONS[platform], 'post-icon'), el('span', 'post-platform', PLATFORM_LABELS[platform]), el('span', 'post-state', post ? 'Posted' : 'Not posted'));
+  label.title = post ? (post.url ? `Posted on ${PLATFORM_LABELS[platform]}` : `Posted on ${PLATFORM_LABELS[platform]}; no link yet (add it in the drawer)`) : `Not on ${PLATFORM_LABELS[platform]} yet: press to mark it posted`;
+  input.addEventListener('change', () => void setPosted(video, platform, input));
+  cell.append(label);
+  if (post?.url) {
+    const go = el('a', 'post-go');
+    go.href = post.url;
+    go.target = '_blank';
+    go.rel = 'noopener noreferrer';
+    go.title = `Open it on ${PLATFORM_LABELS[platform]}`;
+    go.setAttribute('aria-label', `Open “${video.title}” on ${PLATFORM_LABELS[platform]}`);
+    go.append(icon('<path d="M8 16 16 8M10 8h6v6" />'));
+    label.append(go);
+  }
+  if (can) cell.append(publishButton(video, platform, 'Publish'));
+  return cell;
+}
+
+/**
+ * The row's last cell: All, ticking the three at once, with how many are posted; for a superadmin,
+ * where the video can go up somewhere now, Publish all in its place (his ticks are each platform's).
+ */
+function allCell(video: VideoSummary): HTMLElement {
+  const can = admin && PUBLISHES.some((p) => !postOn(video, p) && notPublishable(video, p) === null);
+  const cell = el('div', can ? 'post-cell all-cell can-publish' : 'post-cell all-cell');
+  cell.append(can ? publishButton(video, 'all', 'Publish all', 'publish-button publish-all') : allCheck(video));
+  return cell;
 }
 
 /**
@@ -648,14 +725,14 @@ async function setPosted(video: VideoSummary, platform: Platform, input: HTMLInp
  */
 function allCheck(video: VideoSummary): HTMLElement {
   const count = PLATFORMS.filter((p) => postOn(video, p)).length;
-  const label = el('label', 'post-check post-all');
+  const label = el('label', count === PLATFORMS.length ? 'post-tile all-tile is-posted' : 'post-tile all-tile');
   const input = el('input');
   input.type = 'checkbox';
   input.name = 'all';
   input.checked = count === PLATFORMS.length;
   input.indeterminate = count > 0 && !input.checked;
   input.setAttribute('aria-label', 'Posted on all three');
-  label.append(input, el('span', '', 'All'));
+  label.append(input, el('span', 'post-box'), el('span', 'post-platform', 'All'), el('span', 'post-count', `${count}/${PLATFORMS.length}`));
   label.title = input.checked ? 'Untick all three' : 'Tick all three';
   input.addEventListener('change', () => void setAllPosted(video, input));
   return label;
@@ -1513,7 +1590,25 @@ async function load(account: AccountResponse): Promise<void> {
     return;
   }
   renderSummary();
+  renderHead();
   renderList();
+  // A superadmin's real pictures for Goal Rush, for the thumbnails: the list again once they are known.
+  if (admin) void loadSideIndex().then(() => renderList());
+}
+
+/** Over a wide list, the platforms named once over their columns (console.css hides it narrower, where each tile names its own). */
+function renderHead(): void {
+  const head = $('#video-head');
+  const name = (text: string, paths?: string) => {
+    const cell = el('span', 'video-head-cell');
+    if (paths) cell.append(icon(paths));
+    cell.append(text);
+    return cell;
+  };
+  const platforms = el('span', 'video-head-posts');
+  platforms.append(...PLATFORMS.map((p) => name(PLATFORM_LABELS[p], ICONS[p])), name('All'));
+  head.replaceChildren(el('span', 'video-head-cell video-head-video', 'Video'), platforms);
+  head.hidden = false;
 }
 
 /** The games whose statistics are folded away, by their section's id: kept in this browser, as the theme is. */
@@ -1584,6 +1679,7 @@ if (HOSTED) {
   const ready = loadAccount().then(async (account) => {
     admin = superadminView(account);
     videos = (await api<VideosResponse>('GET', '/api/videos')).videos;
+    if (admin) await loadSideIndex();
   });
   document.addEventListener('open-video', (event) => {
     const id = (event as CustomEvent<number>).detail;

@@ -255,31 +255,50 @@ address, redirects here. It shows the signed-in account's videos only.
 - **Search** across title, sequences, seed, file name and length; **Show**: all, not posted
   anywhere, not on YouTube / TikTok / Instagram; **sort**: newest or oldest first, title, length
   either way, closest finish. Ties stay newest first.
-- **A row per video**: a thumbnail (its two cards on the dark stage, each ball in the colour its
-  config gave it, from `colors` in the list; an Arena Clash's arena with its winner's flag; the
-  game's icon from public/games/ on its corner, so a list of both games reads at a glance), the title (opens the drawer), the sequences with
-  their powers, then when it was recorded, its length and the finish (winner and margin), with
-  a tag for **Stopped early** and, for a superadmin, **Texts ready** and until when its file is on
-  the server (**On the server until 13 Dec**; on its last day the hour, "today, 18:40", in the
-  warning's colour; section 7). Then a **tick per platform**
-  and **All**, **Open in studio**, and the arrow to the drawer. Narrower, the ticks go under the
-  title; on a phone the three platforms share one line and All starts the next, before the
-  actions.
-- **Publish**, a superadmin's, under each tick of a row and **Publish all** under All (section 7):
-  each puts the video up there with its texts, saying in the button where it stands ("Sending 42%",
-  "Publishing…", "Preparing…") and in the toast how it ended, then its tick follows; where it is
-  posted already there is a gap instead. Off without texts. TikTok's opens its posting window
-  (section 7), and Publish all opens it too, after YouTube and Instagram are on their way. On a phone the three Publish sit under the three ticks, and All with Publish all on a line
-  of their own.
+- **A row per video**, one line of columns on a wide list (from 1,200 px), under a head that names
+  the platforms once (`#video-head`, `renderHead`):
+  - **the thumbnail**: its two cards on the dark stage, each ball in the colour its config gave
+    it, from `colors` in the list; an Arena Clash's arena with its winner's flag; a Goal Rush the
+    same with the winner's kit, or for a superadmin with a real picture for either side
+    ([goal-rush](./goal-rush.md#3-the-sides-and-their-pictures)) both sides, home over away, each
+    its crest or photo (its kit where it has none), the winner ringed in gold (`loadSideIndex`,
+    the list drawn again once the pictures are known); the game's icon from public/games/ on its
+    corner, so a list of the games reads at a glance;
+  - **what it is**: the title (opens the drawer); the matchup and how it ended ("Goal Rush,
+    clubs · Flamengo wins 6–1"); when it was recorded and its length;
+  - **what stands between it and its posts** (`statusLine`), a word each with its mark: **Stopped
+    early** in the warning's colour; for a superadmin **Texts ready** (green) or **No texts yet**,
+    and where its file is (section 7): **File on the server · 13 days left** with a bar that
+    empties as its days go (its date and hour in the tooltip), **File leaves today, 18:40** in the
+    warning's colour on its last day, or **File not on the server** (Publish asks for it); nothing
+    once it is posted everywhere, when its file has left by design;
+  - **a cell per platform and All** (`platformCell`, `allCell`): a tile that is the platform's
+    tick, green with a tick when it is posted there (and an arrow to the post once it has a link),
+    a dashed outline with an empty box when not, so the gaps show down a column; wide, the tile
+    says Posted or Not posted under its column's name, narrower it names the platform itself;
+  - **Studio** (Open in studio) and the arrow to the drawer.
+
+  Narrower than 1,200 px the head goes and the tiles go under the title, four abreast; on a phone
+  the three platforms share a line, All (or Publish all) the next, and Studio is in the drawer
+  (the arrow stays). Nothing overflows a tile at 360 px.
+- **Publish**, a superadmin's, on the same line as the tick (section 7): where the video can go up
+  there now (its texts are in, not posted there yet) the tile is its box alone (narrower, with the
+  platform's mark) and Publish beside it, so his rows are no taller than anyone's; All is then
+  **Publish all**. Each puts the video up there with its texts, saying in the button where it
+  stands ("Sending 42%", "Publishing…", "Preparing…") and in the toast how it ended, then its tile
+  turns green. Without texts there is no Publish, only the tick, and the status says No texts
+  yet. TikTok's opens its posting window (section 7), and Publish all opens it too, after YouTube
+  and Instagram are on their way.
 - **A tick** marks the video posted on that platform: `PUT …/posts/:platform` with no link.
   Unticking removes the post, asking first when it has a link, which goes with it. A save
   redraws only its row and the totals and gives the focus back to the tick, so the list does
   not jump; the filter applies again on the next search, filter or sort.
-- **All** ticks the three at once, a select-all box: half-ticked (a dash) while some are, and a
-  click then ticks the rest; with all three ticked it unticks them, asking first when one has a
-  link. One request per platform, side by side, the row's ticks disabled meanwhile; one that
-  fails leaves that platform as it was and says which, the others stay saved. It is on the row
-  only: the drawer keeps one line per platform.
+- **All** ticks the three at once, a select-all box with how many are posted ("1/3"): half-ticked
+  (a dash) while some are, and a click then ticks the rest; with all three ticked it unticks them,
+  asking first when one has a link. One request per platform, side by side, the row's ticks
+  disabled meanwhile; one that fails leaves that platform as it was and says which, the others
+  stay saved. It is on the row only (a superadmin's where there is nothing to publish): the drawer
+  keeps one line per platform.
 - **The drawer** (from the right, the account page's drawer at 560 px):
   - **Where it went up**: each platform's tick and its link box, with an arrow to the post once
     it has a link. A link saves when its box loses focus or on Enter and ticks the platform; an
@@ -669,3 +688,4 @@ who has won, and every club and player as a leaderboard). A fourth game adds its
 - 2026-12-08 - TikTok is out of automatic publishing until TikTok approves the app (`TIKTOK_AUTO` false): no turn goes there, and the posting window hides Schedule for its turn and Every clip like this.
 - 2026-12-08 - automatic publishing sends for real in production alone (`APP_ENVIRONMENT`); elsewhere a turn marks its clip posted, without a link, and sends nothing.
 - 2026-12-12 - a recording's file back down from the server (`GET …/clip/file`): Download in the drawer's Details and on each row of the Publishing page, and Download over each page's list, which asks which recordings to save (`pickMany`).
+- 2026-12-13 - the Videos page's rows made over, at the owner's asking: one line of columns under a head naming the platforms, each platform a tile (green and ticked when posted, with the way to the post; dashed when not), what stands between a video and its posts as words with marks (texts, the file's days left with a bar, the warning's colour on its last day, no file), a superadmin's Publish beside its tick on the same line and Publish all in All's place, a larger thumbnail with a superadmin's real crests and photos for Goal Rush, and Studio for Open in studio.
